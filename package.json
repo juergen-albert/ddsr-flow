@@ -1,0 +1,21 @@
+{
+  "name": "ddsr-flow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Flow tool with DDSR services as nodes; BPMN-oriented model on EMFTs, executed by embedded Node-RED",
+  "license": "EPL-2.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "@emfts/codegen@0.0.2-next.14": "patches/@emfts__codegen@0.0.2-next.14.patch"
+    }
+  }
+}

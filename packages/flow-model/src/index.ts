@@ -1,0 +1,5 @@
+// Hand-written entry point; everything below org/ is generated (pnpm generate).
+export * from './org/eclipse/fennec/flow/index.js';
+export * from './org/eclipse/fennec/flow/ddsr/index.js';
+export * from './org/eclipse/fennec/flow/red/index.js';
+export * from './resources.js';

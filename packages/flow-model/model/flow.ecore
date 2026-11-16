@@ -38,9 +38,9 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="location" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="importType" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" defaultValueLiteral="http://www.eclipse.org/emf/2002/Ecore"/>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="FlowElementsContainer" abstract="true" eSuperTypes="#//BaseElement">
+  <eClassifiers xsi:type="ecore:EClass" name="FlowElementsContainer" abstract="true">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="BPMN: FlowElementsContainer."/>
+      <details key="documentation" value="BPMN: FlowElementsContainer. Unlike BPMN without the supertype BaseElement: every concrete container is a BaseElement through its first supertype, and emfts-codegen 0.0.2-next.14 numbers features of a diamond twice (docs/tickets-emfts-codegen.md)."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="flowElements" upperBound="-1" eType="#//FlowElement" containment="true"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="properties" upperBound="-1" eType="#//Property" containment="true">
@@ -64,12 +64,10 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="FlowNode" abstract="true" eSuperTypes="#//FlowElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="BPMN: FlowNode. Position is kept here for now; BPMN keeps it in BPMNDI (later: separate diagram model)."/>
+      <details key="documentation" value="BPMN: FlowNode (incoming/outgoing are not stored: computed from the SequenceFlows of the container). Position is kept here for now; BPMN keeps it in BPMNDI (later: separate diagram model)."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="x" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="y" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="incoming" upperBound="-1" eType="#//SequenceFlow" derived="true" transient="true" volatile="true" changeable="false"/>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="outgoing" upperBound="-1" eType="#//SequenceFlow" derived="true" transient="true" volatile="true" changeable="false"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SequenceFlow" eSuperTypes="#//FlowElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

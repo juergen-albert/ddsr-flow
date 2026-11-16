@@ -1,0 +1,32 @@
+{
+  "name": "@ddsr-flow/model",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Flow, DDSR and Node-RED metamodels (BPMN-oriented), generated with emfts-codegen",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./model/*": "./model/*"
+  },
+  "scripts": {
+    "generate": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src && emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:flow": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src",
+    "generate:ddsr": "emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:red": "emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@emfts/codegen": "0.0.2-next.14",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

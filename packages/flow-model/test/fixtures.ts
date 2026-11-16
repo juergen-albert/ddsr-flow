@@ -1,0 +1,78 @@
+// The spike flow of Phase 0, built as a model. Switches only matter:2/1 (test rule).
+import {
+  FlowFactory, DdsrFactory, type Definitions, type FlowNode, type Process,
+} from '../src/index.js';
+
+const f = FlowFactory.eINSTANCE;
+const d = DdsrFactory.eINSTANCE;
+
+export function spikeDefinitions(): Definitions {
+  const defs = f.createDefinitions();
+  defs.id = 'defs-spike';
+  defs.name = 'spike';
+
+  const broker = d.createBroker();
+  broker.id = 'broker-pi';
+  broker.name = 'pi';
+  broker.url = 'http://192.168.60.106:8096/broker';
+  broker.callBase = 'http://192.168.60.106:8096';
+  defs.rootElements.add(broker);
+
+  const process = f.createProcess();
+  process.id = 'process-spike';
+  process.name = 'spike: matter node 2';
+  defs.rootElements.add(process);
+
+  const add = <T extends FlowNode>(node: T, id: string, name: string, x: number): T => {
+    node.id = id;
+    node.name = name;
+    node.x = x;
+    node.y = 100;
+    process.flowElements.add(node);
+    return node;
+  };
+  const call = (id: string, name: string, operation: string, x: number) => {
+    const task = d.createDdsrServiceTask();
+    task.broker = broker;
+    task.operation = operation;
+    const contract = d.createContractRef();
+    contract.name = 'matter.OnOff';
+    task.contract = contract;
+    const selector = d.createImplementationSelector();
+    selector.implementationId = 'matter:2/1';
+    task.selector = selector;
+    return add(task, id, name, x);
+  };
+
+  const start = add(f.createStartEvent(), 'start', 'on deploy', 0);
+  const timer = f.createTimerEventDefinition();
+  timer.id = 'start-timer';
+  timer.timeDuration = 'PT0.5S';
+  start.eventDefinitions.add(timer);
+
+  const read = call('read', 'read state', 'getState', 150);
+  const toggle = call('toggle', 'toggle', 'toggle', 300);
+
+  const wait = add(f.createIntermediateCatchEvent(), 'wait', '2 s', 450);
+  const waitTimer = f.createTimerEventDefinition();
+  waitTimer.id = 'wait-timer';
+  waitTimer.timeDuration = 'PT2S';
+  wait.eventDefinitions.add(waitTimer);
+
+  const flow = (id: string, from: FlowNode, to: FlowNode) => {
+    const sf = f.createSequenceFlow();
+    sf.id = id;
+    sf.sourceRef = from;
+    sf.targetRef = to;
+    process.flowElements.add(sf);
+    return sf;
+  };
+  flow('f1', start, read);
+  flow('f2', read, toggle);
+  flow('f3', toggle, wait);
+  return defs;
+}
+
+export function processOf(defs: Definitions): Process {
+  return defs.rootElements.get(1) as Process;
+}

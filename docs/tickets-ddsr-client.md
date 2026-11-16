@@ -50,3 +50,12 @@ The catalog refers to eTypes by nsURI (`https://iwoms.org/emf/matter/1.6.1/clust
 the data and for generated forms).
 
 Expected: `GET {base}/packages/{nsURI}` (or a link in the catalog) that returns the `.ecore`.
+
+## T6 – `@ddsr/model`: publish it, or align the `@emfts/core` version
+
+`@ddsr/model` is not on npm and pins `@emfts/core 0.3.0-next.4`; the Daanse Board and ddsr-flow
+use `0.3.0-next.6`. Linking the package locally loads two copies of `@emfts/core` (separate
+registries, `instanceof` fails). ddsr-flow therefore types `ContractRef.resolved` and
+`DdsrProvider.ownContract` as `EObject` and loads `services.ecore` at run time.
+
+Expected: `@ddsr/model` published (next tag) with `@emfts/core` as a peer dependency.

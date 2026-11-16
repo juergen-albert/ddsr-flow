@@ -1,0 +1,37 @@
+diff --git a/dist/templates/partials/emf/class-file.ejs b/dist/templates/partials/emf/class-file.ejs
+index 1a75ed014e19a30b623b11e93e56b189aec3cde5..779388ba6891c833f589d0337c048316a73b73ce 100644
+--- a/dist/templates/partials/emf/class-file.ejs
++++ b/dist/templates/partials/emf/class-file.ejs
+@@ -363,10 +363,32 @@ for (const genFeature of features) {
+ <% for (const mf of (mixinFeatures || [])) {
+   const featureType = typeMapper.mapFeature(mf.feature);
+   const featureIsMany = isMany(mf.feature);
++-%>
++<% if (useEList && featureIsMany) {
++  // ddsr-flow patch: lazy-init many-valued mixin features like own features
++  // (upstream: eclipse-fennec/emf.ts.codegen, see ddsr-flow docs/tickets-emfts-codegen.md)
++  const mIsRef = typeMapper.isReference(mf.feature);
++  const mIsCont = mIsRef && isContainment(mf.feature);
++  let mFactory;
++  if (mIsCont) {
++    mFactory = `createContainmentEList<any>(this, this.eClass().getEStructuralFeature('${mf.name}') as EReference)`;
++  } else if (mIsRef) {
++    mFactory = `createEObjectEList(this, this.eClass().getEStructuralFeature('${mf.name}') as EReference) as unknown as ${featureType}`;
++  } else {
++    mFactory = `createBasicEList<any>(this, this.eClass().getEStructuralFeature('${mf.name}')!)`;
++  }
+ -%>
++  get <%- mf.name %>(): <%- featureType %> {
++    if (!this._<%- mf.name %>) {
++      this._<%- mf.name %> = <%- mFactory %>;
++    }
++    return this._<%- mf.name %>;
++  }
++<% } else { -%>
+   get <%- mf.name %>(): <%- featureType %> {
+     return this._<%- mf.name %><% if (!featureIsMany) { %>!<% } %>;
+   }
++<% } -%>
+ 
+   set <%- mf.name %>(value: <%- featureType %>) {
+ <% if (typeMapper.isReference(mf.feature) && isContainment(mf.feature) && !featureIsMany) { -%>

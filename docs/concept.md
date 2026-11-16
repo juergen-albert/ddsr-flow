@@ -64,8 +64,8 @@ Node-RED-Editors.
 Die Ports eines `ServiceNode` werden **aus dem Vertrag abgeleitet**, nicht gespeichert
 (abgeleitete Features); ändert sich der Vertrag, zeigt die Validierung die Abweichung.
 
-**Ersetzt durch Entwurf 2 (BPMN-orientiert): `metamodel.md`, `model/flow.ecore`, `model/ddsr.ecore`,
-`model/red.ecore`.** Entwurf 1 zur Nachvollziehbarkeit:
+**Ersetzt durch Entwurf 2 (BPMN-orientiert): `metamodel.md`, `packages/flow-model/model/*.ecore`
+** Entwurf 1 zur Nachvollziehbarkeit:
 - Rolle `OBSERVER` zusätzlich zu `CONSUMER`/`PROVIDER` (wird `ddsr-in`: Readings abfragen per
   `pollInterval`, später Push).
 - `Broker` (url, callBase, transport) als eigenes Objekt im Flow; jeder `ServiceNode` verweist

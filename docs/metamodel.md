@@ -3,7 +3,7 @@
 Stand 2026-11-16. Entscheidung Markus: eigenes Metamodell, bis Mark sich festlegt; Gestaltung
 **an BPMN orientiert**; wenn Mark es mag, übernimmt er es, sonst wird umgebaut.
 
-Dateien (`docs/model/`):
+Dateien (`packages/flow-model/model/`):
 
 | Paket | nsURI | Inhalt |
 |---|---|---|

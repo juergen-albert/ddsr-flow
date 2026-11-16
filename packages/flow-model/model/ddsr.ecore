@@ -25,9 +25,9 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="version" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="fingerprint" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="resolved" eType="ecore:EClass http://eclipse.org/fennec/services/1.0#//ServiceInterface" transient="true">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="resolved" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject" transient="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Set when the catalog is loaded; validation reports a missing contract or a changed fingerprint."/>
+        <details key="documentation" value="A services:ServiceInterface (http://eclipse.org/fennec/services/1.0), typed as EObject until @ddsr/model is published with the same @emfts/core version (ticket T6). Set when the catalog is loaded; validation reports a missing contract or a changed fingerprint."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -79,9 +79,9 @@
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" lowerBound="1" eType="#//ContractRef" containment="true"/>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="ownContract" eType="ecore:EClass http://eclipse.org/fennec/services/1.0#//ServiceInterface" containment="true">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="ownContract" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="A new contract the flow publishes to the catalog (decision 4, 2026-11-16)."/>
+        <details key="documentation" value="A services:ServiceInterface, typed as EObject (see ContractRef.resolved). A new contract the flow publishes to the catalog (decision 4, 2026-11-16)."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="implementationId" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
