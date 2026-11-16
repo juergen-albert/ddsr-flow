@@ -1,6 +1,6 @@
 # Ticket-Entwürfe für den DDSR-Client (`eclipse-fennec/emf.services`, `ddsr-ts-client`)
 
-Stand 2026-11-16. Noch **nicht** angelegt – Markus gibt frei. Grundsatz (Markus): wenig Logik in
+Stand 2026-11-16. Noch **nicht** angelegt – Markus: „EMF-Services warten wir noch“. Grundsatz (Markus): wenig Logik in
 den Client; ddsr-flow baut seine Logik selbst und meldet nur echte Lücken.
 
 ---
