@@ -1,0 +1,614 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" xmlns:services="http://eclipse.org/fennec/services/1.0">
+  <services:RemoteServiceRegistry name="ddsr-broker" kind="REMOTE" implementations="/1/@implementations.0 /1/@implementations.1 /1/@implementations.2 /1/@implementations.3 /2/@implementations.0" providers="/1 /2 /3 /4 /5 /6 /7 /8 /9 /10 /11 /12 /13 /14 /15 /16 /17 /18 /19 /20 /21 /22 /23 /24 /25 /26 /27 /28 /29 /30">
+    <catalog name="BrokerCatalog" version="1.0.0" description="Governance of the contracts a broker knows: list them, read one, add one, deprecate or remove one. What this states is what the broker serves — the flavor beside it says where every value travels." addedBy="broker-self-publisher">
+      <operations name="listCatalog" description="The registry as it stands, catalog included.">
+        <returnValue name="result" description="The whole registry document.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//RemoteServiceRegistry"/>
+        </returnValue>
+      </operations>
+      <operations name="getCatalogEntry" description="One contract by name. Several contracts may share a name — they are told apart by content fingerprint — so a bare name is only answered while it is unambiguous." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <returnValue name="result" description="The contract as the catalog holds it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </returnValue>
+      </operations>
+      <operations name="addCatalogEntry" description="Add a contract. Adding the identical contract again is accepted; a different one under a name already taken is not." exceptions="/0/@catalog.0/@exceptions.1">
+        <parameters name="serviceInterface" description="The contract to add, fully populated.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </parameters>
+        <parameters name="requestor" index="1" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-provider</scopes>
+        </security>
+      </operations>
+      <operations name="deprecateCatalogEntry" description="Soft-deprecate a contract. Existing implementations keep working; new publishes against it are answered with a WARNING." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract to deprecate."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <parameters name="governance" index="2" optional="true" description="Carries deprecationReason and replacedBy; everything else about it is ignored.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </parameters>
+        <parameters name="requestor" index="3" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeCatalogEntry" description="Remove a contract. Refused while any live implementation still references it." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.2 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract to remove."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <parameters name="requestor" index="2" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <exceptions name="CatalogEntryNotFound" description="No contract of that name — or none with that fingerprint." type="CatalogEntryNotFound">
+        <properties xsi:type="services:IntProperty" name="code" value="201"/>
+      </exceptions>
+      <exceptions name="CatalogEntryAlreadyExists" description="A different contract already holds that name." type="CatalogEntryAlreadyExists">
+        <properties xsi:type="services:IntProperty" name="code" value="202"/>
+      </exceptions>
+      <exceptions name="CatalogHasLiveImplementations" description="Live implementations still reference this contract." type="CatalogHasLiveImplementations">
+        <properties xsi:type="services:IntProperty" name="code" value="200"/>
+      </exceptions>
+      <exceptions name="CatalogEntryAmbiguous" description="The name covers several coexisting contracts — address one by its fingerprint." type="CatalogEntryAmbiguous">
+        <properties xsi:type="services:IntProperty" name="code" value="203"/>
+      </exceptions>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="BrokerImplementations" version="1.0.0" description="What a provider does with the broker: announce an implementation, change it in place, take it back. Every one of them carries the provider document itself — the broker reads the single implementation inside it." addedBy="broker-self-publisher">
+      <operations name="publishImplementation" description="Announce one implementation of a contract that is in the catalog. Announcing the identical implementation again is the same registration, not a second one." exceptions="/0/@catalog.1/@exceptions.0 /0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.3 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document, carrying exactly one implementation. Contracts it references may travel as sibling roots.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <operations name="modifyImplementation" description="Change a live implementation in place — same identity, drifted endpoint. Consumers see MODIFIED under the reference id they already hold, instead of losing and rebinding it." exceptions="/0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.2 /0/@catalog.1/@exceptions.3 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document, carrying the changed implementation under its existing identity.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <operations name="withdrawImplementation" description="Take an implementation back. Answers only once consumers have been told, so a provider can stop serving afterwards and no one calls a dead endpoint." exceptions="/0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.2 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document naming the implementation to withdraw.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <exceptions name="InterfaceNotInCatalog" description="The implementation names a contract the catalog does not hold." type="InterfaceNotInCatalog">
+        <properties xsi:type="services:IntProperty" name="code" value="210"/>
+      </exceptions>
+      <exceptions name="OwnershipViolation" description="The caller is not the provider of that implementation." type="OwnershipViolation">
+        <properties xsi:type="services:IntProperty" name="code" value="211"/>
+      </exceptions>
+      <exceptions name="ImplementationNotPublished" description="No live registration for that implementation." type="ImplementationNotPublished">
+        <properties xsi:type="services:IntProperty" name="code" value="212"/>
+      </exceptions>
+      <exceptions name="ContractChanged" description="The implementation states a different contract than the one it is registered against." type="ContractChanged">
+        <properties xsi:type="services:IntProperty" name="code" value="214"/>
+      </exceptions>
+      <exceptions name="PersistenceFailed" description="The broker could not write its registry; nothing was changed." type="PersistenceFailed">
+        <properties xsi:type="services:IntProperty" name="code" value="500"/>
+      </exceptions>
+      <security authenticated="true">
+        <scopes>service-provider</scopes>
+      </security>
+    </catalog>
+    <catalog name="BrokerLookup" version="1.0.0" description="What a consumer asks the broker: who implements this contract, and — once bound — that the provider is still alive." addedBy="broker-self-publisher">
+      <operations name="getServiceReferences" description="Every live registration of a contract that a consumer can use. The answer is one document: the references, the implementations behind them, and the contracts they name, copied out of the broker's state so nothing in it can be reached from the answer.">
+        <parameters name="interfaceName" type="string" description="Name of the contract. Travels as 'interface' — the word is a keyword in more than one of the languages that read this."/>
+        <parameters name="filter" index="1" type="string" optional="true" description="LDAP filter over the registration's properties."/>
+        <parameters name="flavors" index="2" type="string" optional="true" description="Comma-separated transports the consumer can use; a registration that offers none of them is not a hit."/>
+        <parameters name="consumerId" index="3" type="string" optional="true" description="Symbolic identity of the consumer, so the broker can pair this lookup with its session."/>
+        <parameters name="fingerprint" index="4" type="string" optional="true" description="sd1 of the contract the consumer was built against; only registrations of exactly that contract are hits."/>
+        <returnValue name="result" description="References, implementations and contracts in one envelope.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//LocalServiceRegistry"/>
+        </returnValue>
+      </operations>
+      <operations name="heartbeat" description="A provider says it is still there. Missing two intervals is what makes the broker declare it lost, so consumers hear about a provider that died without withdrawing." exceptions="/0/@catalog.2/@exceptions.0 /0/@catalog.2/@exceptions.1">
+        <parameters name="referenceId" type="string" description="The registration this heartbeat is for."/>
+        <parameters name="intervalSeconds" index="1" type="long" optional="true" defaultValue="30" description="How often the provider intends to report in. The broker sweeps on twice this."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-provider</scopes>
+        </security>
+      </operations>
+      <exceptions name="HeartbeatInvalid" description="The interval is not one the broker accepts." type="HeartbeatInvalid">
+        <properties xsi:type="services:IntProperty" name="code" value="215"/>
+      </exceptions>
+      <exceptions name="ImplementationNotPublished" description="No live registration under that reference id." type="ImplementationNotPublished">
+        <properties xsi:type="services:IntProperty" name="code" value="212"/>
+      </exceptions>
+      <security authenticated="true">
+        <scopes>service-consumer</scopes>
+      </security>
+    </catalog>
+    <catalog name="BrokerEvents" version="1.0.0" description="What changes in the registry, as it happens, for everyone who listens. A consumer that falls behind, or connects anew, takes a fresh snapshot of what it looks up instead of catching up on events (FR-Sync-Reconnect)." addedBy="broker-self-publisher">
+      <operations name="events" description="Every lifecycle change of a registration: registered, modified, unregistering, retired, an upgrade available. A stream every receiver shares; the broker ends it when an event could not be delivered, and every receiver takes a fresh snapshot. A receiver that says which consumer it is (the request parameter consumerId) ties the connection to that consumer's session.">
+        <returnValue name="result" upperBound="-1" description="The event, with the reference, implementation, provider and contracts it is about." delivery="BROADCAST">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceEvent"/>
+        </returnValue>
+      </operations>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="Tags" version="1.0.0" description="The tag overlay (#272): a tree of categories put on contracts and implementations. Reading needs service-consumer, changing service-admin. A tag is named by its path, the ids from the root down joined by '/'; a path a tag had before a rename is accepted too, and answers carry the current one." addedBy="broker-self-publisher">
+      <operations name="tags" description="The whole tree: a registry holding only the tags, without assignments.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="putTag" description="Create a tag, or change name, description and selfAssignable of the one that is there." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.1 /0/@catalog.4/@exceptions.2">
+        <parameters name="parentPath" type="string" optional="true" description="The parent; empty for a root."/>
+        <parameters name="id" index="1" type="string" description="The tag's id: no '/', unique among its siblings."/>
+        <parameters name="name" index="2" type="string" optional="true"/>
+        <parameters name="description" index="3" type="string" optional="true"/>
+        <parameters name="selfAssignable" index="4" type="boolean" optional="true" defaultValue="false" description="Whether a target may give itself this tag."/>
+        <returnValue name="result" type="string" description="The tag's path."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="moveTag" description="Rename a tag, move it under another parent, or both. The tag and every descendant remember the path they had." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.1 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="newParentPath" index="1" type="string" optional="true" description="The new parent; empty for a root."/>
+        <parameters name="newId" index="2" type="string" optional="true" description="The new id; empty keeps it."/>
+        <returnValue name="result" type="string" description="The tag's new path."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeTag" description="Remove a tag with its subtree and every assignment to any of them." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="assign" description="Put a tag on a target. Twice changes nothing; the target need not exist yet." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.1 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" description="contract or implementation"/>
+        <parameters name="key" index="2" type="string" description="A contract's interface name, or provider name and contract name joined by '/'."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="unassign" description="Take an administrator's assignment away; tags carried for another reason stay." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="find" description="The keys of the targets of a kind that carry the tags. A tag counts for its ancestors. Only targets the registry holds right now; a path no tag has matches nothing.">
+        <parameters name="paths" type="string" upperBound="-1"/>
+        <parameters name="mode" index="1" optional="true" defaultValue="ANY" description="ANY: at least one of the paths; ALL: every one.">
+          <eType xsi:type="ecore:EEnum" href="http://eclipse.org/fennec/tags/1.0#//MatchMode"/>
+        </parameters>
+        <parameters name="kind" index="2" type="string"/>
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//FoundTargets"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="tagsOf" description="The tags a target carries, each with where it comes from.">
+        <parameters name="kind" type="string"/>
+        <parameters name="key" index="1" type="string"/>
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TaggedTarget"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="requestedTags" description="What targets asked for at registration and may not give themselves — the tag does not exist or is not self-assignable — oldest first: a registry holding only the open requests.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="acceptRequestedTag" description="Grant a request: the tag is created where it is missing, with the parents it needs, and assigned to the target." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.1 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="discardRequestedTag" description="Turn a request down. Nothing is blocked: it comes back with the next registration that asks for it." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="putRule" description="Every target of the kind whose properties match the LDAP filter carries the tag. Applied when a query asks, so it covers what is there already." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.1 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" optional="true" defaultValue="implementation" description="Which kind of target the rule looks at; implementations have properties, contracts none."/>
+        <parameters name="filter" index="2" type="string" description="An LDAP filter (RFC 4515, as in OSGi) over the target's properties, e.g. (payment.scheme=card)."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeRule" description="Take a rule away." exceptions="/0/@catalog.4/@exceptions.0 /0/@catalog.4/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" optional="true" defaultValue="implementation"/>
+        <parameters name="filter" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="rules" description="The rules, in a registry holding them together with the tree they reference.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="changes" description="Every change to the tag registry — a tag put, moved or removed, an assignment, a rule, a request filed, accepted or discarded — after it was kept and in the order it was made. A stream every receiver shares; a receiver that falls behind is ended and reads the registry again when it comes back.">
+        <returnValue name="result" upperBound="-1" delivery="BROADCAST">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagChange"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <exceptions name="UnknownTag" description="No tag has this path, neither now nor before a rename — or no such request or rule." type="UnknownTagException">
+        <properties xsi:type="services:IntProperty" name="code" value="300"/>
+      </exceptions>
+      <exceptions name="InvalidTag" description="The tree would break — an empty id, a '/' in it, an id taken among the siblings, a tag under itself — or a rule's filter cannot be read." type="InvalidTagException">
+        <properties xsi:type="services:IntProperty" name="code" value="301"/>
+      </exceptions>
+      <exceptions name="TagNotKept" description="The change could not be written and was rolled back." type="TagStoreException">
+        <properties xsi:type="services:IntProperty" name="code" value="302"/>
+      </exceptions>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="flow.test.VirtualPlug" version="1.0.0" description="A plug that exists only in memory (ddsr-flow tests)." addedBy="virtual-plug-t995100">
+      <operations name="isOn" description="Whether the plug is on.">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="setOn" description="Switches the plug. Returns the new state.">
+        <parameters name="on" type="boolean" description="true = on."/>
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="toggle" description="Inverts the plug. Returns the new state.">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="changes" description="Every new state, as it happens.">
+        <returnValue name="result" type="boolean" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+      </operations>
+    </catalog>
+    <catalog name="flow.test.Presence" version="1.0.0" description="Whether somebody is at home (provided by a flow)." addedBy="ddsr-flow:flow:presence-1009619">
+      <operations name="setPresent" description="Sets the presence. Returns the new value.">
+        <parameters name="present" type="boolean"/>
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="isPresent">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="setMode" description="away, home or holiday." exceptions="/0/@catalog.6/@exceptions.0">
+        <parameters name="mode" type="string"/>
+        <returnValue name="result" type="string"/>
+      </operations>
+      <operations name="changes" description="Every new presence.">
+        <returnValue name="result" type="boolean" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+      </operations>
+      <exceptions name="UnknownMode" description="The mode is not one of away, home, holiday." type="flow.test.UnknownMode"/>
+    </catalog>
+    <catalog name="flow.test.Presence" version="1.0.0" description="Whether somebody is at home (provided by a flow)." addedBy="ddsr-flow:flow:presence-1010020">
+      <operations name="setPresent" description="Sets the presence. Returns the new value.">
+        <parameters name="present" type="boolean"/>
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="isPresent">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="setMode" description="away, home or holiday." exceptions="/0/@catalog.7/@exceptions.0">
+        <parameters name="mode" type="string"/>
+        <returnValue name="result" type="string"/>
+      </operations>
+      <operations name="changes" description="Every new presence.">
+        <returnValue name="result" type="boolean" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+      </operations>
+      <exceptions name="UnknownMode" description="The mode is not one of away, home, holiday." type="flow.test.UnknownMode">
+        <properties xsi:type="services:IntProperty" name="code" value="409"/>
+      </exceptions>
+    </catalog>
+  </services:RemoteServiceRegistry>
+  <services:ServiceProvider name="ddsr-broker" version="1.0.0" symbolicName="org.eclipse.fennec.services.broker">
+    <implementations name="ddsr-broker-catalog" version="1.0.0" description="The broker's catalog API, served from this document by the generic REST distribution." implementationId="ddsr-broker:catalog:1.0.0" serviceInterfaces="/0/@catalog.0">
+      <flavors xsi:type="services:RestFlavor" name="broker-catalog-rest" host="http://localhost:18887" basePath="/ddsr/rest/catalog">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="listCatalog" operation="/0/@catalog.0/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="getCatalogEntry" operation="/0/@catalog.0/@operations.1" path="/{name}">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.1/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.1/@parameters.1" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="addCatalogEntry" operation="/0/@catalog.0/@operations.2" method="POST" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.2/@parameters.0"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.2/@parameters.1" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.1" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="deprecateCatalogEntry" operation="/0/@catalog.0/@operations.3" method="PUT" path="/{name}/deprecate">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.2"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.3" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeCatalogEntry" operation="/0/@catalog.0/@operations.4" method="DELETE" path="/{name}">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.2" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.2" status="409"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-implementations" version="1.0.0" description="The broker's implementation registry API, served from this document by the generic REST distribution." implementationId="ddsr-broker:implementations:1.0.0" serviceInterfaces="/0/@catalog.1">
+      <flavors xsi:type="services:RestFlavor" name="broker-implementations-rest" host="http://localhost:18887" basePath="/ddsr/rest/implementations">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="publishImplementation" operation="/0/@catalog.1/@operations.0" method="POST" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.0/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.0" status="422"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.3" status="409"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="modifyImplementation" operation="/0/@catalog.1/@operations.1" method="PUT" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.1/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.3" status="409"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="withdrawImplementation" operation="/0/@catalog.1/@operations.2" method="POST" path="/withdraw">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.2/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="withdrawImplementationViaDelete" operation="/0/@catalog.1/@operations.2" method="DELETE" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.2/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-lookup" version="1.0.0" description="The broker's lookup API, served from this document by the generic REST distribution." implementationId="ddsr-broker:lookup:1.0.0" serviceInterfaces="/0/@catalog.2">
+      <flavors xsi:type="services:RestFlavor" name="broker-lookup-rest" host="http://localhost:18887" basePath="/ddsr/rest/references">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="getServiceReferences" operation="/0/@catalog.2/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.0" binding="QUERY" wireName="interface"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.2" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.3" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.4" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="heartbeat" operation="/0/@catalog.2/@operations.1" method="PUT" path="/{referenceId}/heartbeat">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.2/@operations.1/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.1/@parameters.1" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.2/@exceptions.0" status="400"/>
+          <exceptionBindings exception="/0/@catalog.2/@exceptions.1" status="404"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-events" version="1.0.0" description="The broker's lifecycle events, served from this document by the generic REST distribution as a broadcast over Server-Sent Events." implementationId="ddsr-broker:events:1.0.0" serviceInterfaces="/0/@catalog.3">
+      <flavors xsi:type="services:RestFlavor" name="broker-events-rest" host="http://localhost:18887" basePath="/ddsr/rest/events">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="events" operation="/0/@catalog.3/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="ddsr-tags" version="1.0.0" symbolicName="org.eclipse.fennec.services.broker">
+    <implementations name="ddsr-tags" version="1.0.0" description="The tag overlay (#272) beside the broker, served from this document by the generic REST distribution." implementationId="ddsr-tags:tags:1.0.0" serviceInterfaces="/0/@catalog.4">
+      <flavors xsi:type="services:RestFlavor" name="tags-rest" host="http://localhost:18887" basePath="/ddsr/rest/tags">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="tags" operation="/0/@catalog.4/@operations.0" path="/tree">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="putTag" operation="/0/@catalog.4/@operations.1" method="PUT" path="/tag">
+          <produces>text/plain</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.1/@parameters.0" binding="QUERY" wireName="parent"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.1/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.1/@parameters.2" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.1/@parameters.3" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.1/@parameters.4" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="moveTag" operation="/0/@catalog.4/@operations.2" method="POST" path="/tag/move">
+          <produces>text/plain</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.2/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.2/@parameters.1" binding="QUERY" wireName="parent"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.2/@parameters.2" binding="QUERY" wireName="id"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeTag" operation="/0/@catalog.4/@operations.3" method="DELETE" path="/tag">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.3/@parameters.0" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="assign" operation="/0/@catalog.4/@operations.4" method="PUT" path="/assignment">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.4/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.4/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.4/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="unassign" operation="/0/@catalog.4/@operations.5" method="DELETE" path="/assignment">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.5/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.5/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.5/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="find" operation="/0/@catalog.4/@operations.6" path="/find">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.6/@parameters.0" binding="QUERY" wireName="path"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.6/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.6/@parameters.2" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="tagsOf" operation="/0/@catalog.4/@operations.7" path="/of">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.7/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.7/@parameters.1" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="requestedTags" operation="/0/@catalog.4/@operations.8" path="/requests">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="acceptRequestedTag" operation="/0/@catalog.4/@operations.9" method="PUT" path="/request">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.9/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.9/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.9/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="discardRequestedTag" operation="/0/@catalog.4/@operations.10" method="DELETE" path="/request">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.10/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.10/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.10/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="putRule" operation="/0/@catalog.4/@operations.11" method="PUT" path="/rule">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.11/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.11/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.11/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeRule" operation="/0/@catalog.4/@operations.12" method="DELETE" path="/rule">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.4/@operations.12/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.12/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.4/@operations.12/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.4/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="rules" operation="/0/@catalog.4/@operations.13" path="/rules">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="changes" operation="/0/@catalog.4/@operations.14" path="/changes">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="virtual-plug-t995100"/>
+  <services:ServiceProvider name="virtual-plug-t995519"/>
+  <services:ServiceProvider name="virtual-plug-t995708"/>
+  <services:ServiceProvider name="virtual-plug-t996202"/>
+  <services:ServiceProvider name="virtual-plug-t999756"/>
+  <services:ServiceProvider name="virtual-plug-fc999757"/>
+  <services:ServiceProvider name="virtual-plug-t999880"/>
+  <services:ServiceProvider name="virtual-plug-fc999881"/>
+  <services:ServiceProvider name="virtual-plug-nr1000732"/>
+  <services:ServiceProvider name="virtual-plug-accept"/>
+  <services:ServiceProvider name="virtual-plug-t1002964"/>
+  <services:ServiceProvider name="virtual-plug-fc1002963"/>
+  <services:ServiceProvider name="virtual-plug-nr1002957"/>
+  <services:ServiceProvider name="virtual-plug-t1003758"/>
+  <services:ServiceProvider name="virtual-plug-fc1003769"/>
+  <services:ServiceProvider name="virtual-plug-nr1003757"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence-1009619"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence-1009730"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence-1010020"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence-1011322"/>
+  <services:ServiceProvider name="virtual-plug-t1011303"/>
+  <services:ServiceProvider name="virtual-plug-fc1011309"/>
+  <services:ServiceProvider name="virtual-plug-nr1011302"/>
+  <services:ServiceProvider name="ddsr-flow:flow:presence-1022642"/>
+  <services:ServiceProvider name="virtual-plug-t1022629"/>
+  <services:ServiceProvider name="virtual-plug-fc1022635"/>
+  <services:ServiceProvider name="virtual-plug-nr1022617"/>
+</xmi:XMI>

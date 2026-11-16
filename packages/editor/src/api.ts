@@ -1,5 +1,6 @@
 // Client of the ddsr-flow server REST API (packages/server/src/server.ts).
 import type { Problem } from '@ddsr-flow/m2t';
+import type { CatalogModel } from '@ddsr-flow/catalog';
 
 export interface StoredFlow { name: string; deployed: boolean }
 export interface NodeType { type: string; module: string; set: string; enabled: boolean }
@@ -47,5 +48,11 @@ export class Api {
   catalog(url: string, callBase?: string): Promise<CatalogView> {
     const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}) });
     return this.json(`/catalog?${q}`);
+  }
+
+  /** The broker's contracts in full (signatures, exceptions, offers, data types). */
+  contracts(url: string, callBase?: string, refresh = false): Promise<CatalogModel> {
+    const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });
+    return this.json(`/contracts?${q}`);
   }
 }

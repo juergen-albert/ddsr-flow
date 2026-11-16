@@ -48,3 +48,12 @@ button.danger { color: var(--error); margin-top: 12px; }
   .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto auto; grid-template-areas: "bar" "pal" "main" "insp" "prob"; }
   .palette { max-height: 160px; }
 }
+.tabs .contracts-tab { margin-left: auto; }
+.contract-card { margin: 6px 0 10px; padding: 6px 8px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--ddsr); font-size: 12px; }
+.contract-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.contract-card-head button { font-size: 11px; padding: 1px 6px; }
+.contract-card small { color: var(--muted); }
+.contract-card .sig { display: block; margin-top: 4px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.contract-card .desc { margin: 3px 0 0; color: var(--muted); }
+.contract-card .bad { margin: 3px 0 0; color: var(--error); }
+.app.contracts-mode { grid-template-columns: 0 1fr 340px; }

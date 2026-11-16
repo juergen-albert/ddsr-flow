@@ -5,12 +5,15 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import type { EObject } from '@emfts/core';
 import type { Broker, FlowElementsContainer, FlowNode, Process } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
+import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove } from './ops';
 import { basicItems, catalogItems, providerItems, redItems } from './palette';
 import { labelOf } from './forms';
+import { contractKey, contractNamed, signature } from './contracts';
 import FlowCanvas from './components/FlowCanvas.vue';
+import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
 import ObjectEditor from './components/ObjectEditor.vue';
 
@@ -22,6 +25,11 @@ const storedName = ref('');
 const processIndex = ref(0);
 const selected = shallowRef<EObject | undefined>();
 const catalog = shallowRef<CatalogView | undefined>();
+const contracts = shallowRef<CatalogModel | undefined>();
+const contractsError = ref('');
+/** -1: the contract view instead of a process. */
+const CONTRACTS = -1;
+const highlight = ref<string | undefined>();
 const nodeTypes = shallowRef<NodeType[]>([]);
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
@@ -50,9 +58,12 @@ async function refresh() {
   flows.value = await api.flows();
   nodeTypes.value = await api.palette().catch(() => []);
 }
-async function loadCatalog() {
+async function loadCatalog(refresh = false) {
   const b = doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined;
-  if (!b?.url) { catalog.value = undefined; return; }
+  if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
+  contractsError.value = '';
+  void api.contracts(b.url, b.callBase || undefined, refresh).then((m) => { contracts.value = m; })
+    .catch((err) => { contracts.value = undefined; contractsError.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
   try {
     catalog.value = await api.catalog(b.url, b.callBase || undefined);
     status.value = `Katalog: ${catalog.value.contracts.length} Verträge, ${catalog.value.implementations.length} Implementierungen`;
@@ -125,6 +136,40 @@ function onConnect({ from, to }: { from: FlowNode; to: FlowNode }) {
   const r = connect(doc.value, from, to);
   if (typeof r === 'string') status.value = r; else selected.value = r as unknown as EObject;
 }
+/** Contracts the model refers to (name, version, operation), on an element or in its event definitions. */
+interface ContractUse { name: string; version?: string; operation?: string }
+function usesOf(o: EObject): ContractUse[] {
+  const x = o as unknown as { contract?: { name?: string; version?: string }; operation?: string; eventDefinitions?: { toArray(): EObject[] } };
+  const own = x.contract?.name ? [{ name: x.contract.name, version: x.contract.version || undefined, operation: x.operation || undefined }] : [];
+  return [...own, ...(x.eventDefinitions?.toArray() ?? []).flatMap(usesOf)];
+}
+const usedContracts = computed(() => {
+  void rev.value;
+  const m = contracts.value;
+  if (!m || !doc.value) return [];
+  const keys = doc.value.all().flatMap(usesOf).map((u) => contractNamed(m, u.name, u.version)).filter((c) => !!c).map((c) => contractKey(m, c!));
+  return [...new Set(keys)];
+});
+/** The contract (and operation) of the selected element, as the catalog states it. */
+const selectedContract = computed(() => {
+  void rev.value;
+  const m = contracts.value;
+  if (!selected.value) return [];
+  return usesOf(selected.value).map((u) => {
+    const c = m ? contractNamed(m, u.name, u.version) : undefined;
+    const op = c?.operations.find((o) => o.name === u.operation);
+    return { use: u, contract: c, key: c && m ? contractKey(m, c) : undefined, op };
+  });
+});
+function showContract(key: string | undefined, operation?: string) {
+  if (!key) return;
+  highlight.value = operation ? `${key}|${operation}` : undefined;
+  focusContracts.value = [key];
+  processIndex.value = CONTRACTS;
+}
+const focusContracts = ref<string[]>([]);
+const contractFocus = computed(() => focusContracts.value.length ? focusContracts.value : usedContracts.value);
+
 function addProcess() {
   if (!doc.value) return;
   const f = doc.value.defs;
@@ -165,7 +210,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'contracts-mode': processIndex === CONTRACTS }">
     <header class="toolbar">
       <strong class="brand">ddsr-flow</strong>
       <select :value="storedName" @change="openStored(($event.target as HTMLSelectElement).value)">
@@ -176,19 +221,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <button :disabled="!doc || busy" @click="save">Speichern</button>
       <button :disabled="!doc || busy" class="primary" @click="deploy">Deploy</button>
       <button :disabled="!doc || busy || !deployed" @click="undeploy">Zurückziehen</button>
-      <button :disabled="!doc" @click="loadCatalog">Katalog laden</button>
+      <button :disabled="!doc" @click="loadCatalog(true)">Katalog laden</button>
       <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? 'läuft' : 'nicht deployt') : '' }}</span>
       <span class="status">{{ status }}</span>
     </header>
 
-    <PalettePanel :items="items" />
+    <PalettePanel v-if="processIndex !== CONTRACTS" :items="items" />
 
     <main class="center">
       <nav v-if="doc" class="tabs">
         <button v-for="(p, i) in doc.processes()" :key="p.id" :class="{ active: i === processIndex }" @click="processIndex = i">{{ p.name || p.id }}</button>
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
+        <button class="contracts-tab" :class="{ active: processIndex === CONTRACTS }" title="Verträge des Brokers als Klassendiagramm"
+                @click="focusContracts = []; highlight = undefined; processIndex = CONTRACTS">Verträge</button>
       </nav>
-      <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
+      <ContractView v-if="doc && processIndex === CONTRACTS" :model="contracts" :error="contractsError" :initial="contractFocus" :highlight="highlight"
+                    @refresh="loadCatalog(true)" />
+      <FlowCanvas v-else-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
     </main>
@@ -201,6 +250,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </div>
         <template v-if="selected">
           <h3>{{ kind(selected) }} <small>{{ (selected as any).id }}</small></h3>
+          <div v-for="(sc, i) in selectedContract" :key="i" class="contract-card">
+            <div class="contract-card-head">
+              <span>Vertrag <b>{{ sc.use.name }}</b> <small v-if="sc.contract?.version">v{{ sc.contract.version }}</small></span>
+              <button v-if="sc.key" @click="showContract(sc.key, sc.use.operation)">im Diagramm</button>
+            </div>
+            <template v-if="sc.contract">
+              <code v-if="sc.op" class="sig">{{ signature(sc.op) }}<small v-if="sc.op.delivery !== 'VALUE'"> {{ sc.op.delivery }}</small></code>
+              <p v-if="sc.op?.description" class="desc">{{ sc.op.description }}</p>
+              <p v-if="sc.op?.exceptions.length" class="desc">wirft: {{ sc.op.exceptions.join(', ') }}</p>
+              <p v-if="sc.use.operation && !sc.op" class="bad">Operation „{{ sc.use.operation }}“ gibt es in diesem Vertrag nicht.</p>
+            </template>
+            <p v-else-if="contracts" class="bad">Vertrag nicht im Katalog des Brokers.</p>
+          </div>
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>
         </template>
