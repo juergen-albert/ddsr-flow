@@ -4,7 +4,7 @@
     "type": "ddsr-broker",
     "name": "pi",
     "url": "http://192.168.60.106:8096/broker",
-    "callBase": "http://192.168.60.106:8096",
+    "callBase": "http://192.168.60.106:8096/runtime",
     "transport": "REST"
   },
   {

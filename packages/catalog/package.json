@@ -1,0 +1,22 @@
+{
+  "name": "@ddsr-flow/catalog",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DDSR catalog core: read a broker catalog, find implementations and REST calls (with relay), call operations, read state. Browser-safe. Taken over from daanse-board-ddsr/datasource-ddsr.",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "scripts": {
+    "embed": "node scripts/embed-ecore.mjs",
+    "build": "node scripts/embed-ecore.mjs && tsc"
+  },
+  "dependencies": {
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

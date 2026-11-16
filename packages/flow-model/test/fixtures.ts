@@ -15,7 +15,7 @@ export function spikeDefinitions(): Definitions {
   broker.id = 'broker-pi';
   broker.name = 'pi';
   broker.url = 'http://192.168.60.106:8096/broker';
-  broker.callBase = 'http://192.168.60.106:8096';
+  broker.callBase = 'http://192.168.60.106:8096/runtime';
   defs.rootElements.add(broker);
 
   const process = f.createProcess();

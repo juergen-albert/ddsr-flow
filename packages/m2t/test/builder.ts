@@ -21,7 +21,7 @@ export function broker(defs: Definitions, id = 'broker-pi'): Broker {
   b.id = id;
   b.name = 'pi';
   b.url = 'http://192.168.60.106:8096/broker';
-  b.callBase = 'http://192.168.60.106:8096';
+  b.callBase = 'http://192.168.60.106:8096/runtime';
   defs.rootElements.add(b);
   return b;
 }
