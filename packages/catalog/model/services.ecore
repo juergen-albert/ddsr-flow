@@ -123,10 +123,11 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="FlavorKind">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Identifier of a transport flavor. Reference values REST and MQTT ship with the prototype. New flavors are added by extending ServiceFlavor and adding a literal here. Consumers attach FlavorKind values to their ConsumerCapability so the registry can filter implementations by transport compatibility."/>
+      <details key="documentation" value="Identifier of a transport flavor. Reference values REST, MQTT and AMQP ship with the project. New flavors are added by extending ServiceFlavor and adding a literal here. Consumers attach FlavorKind values to their ConsumerCapability so the registry can filter implementations by transport compatibility."/>
     </eAnnotations>
     <eLiterals name="REST"/>
     <eLiterals name="MQTT" value="1"/>
+    <eLiterals name="AMQP" value="2"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="HttpMethod">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -149,9 +150,26 @@
     <eLiterals name="HEADER" value="2"/>
     <eLiterals name="PATH" value="3"/>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="MqttQos">
+  <eClassifiers xsi:type="ecore:EEnum" name="Delivery">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="MQTT quality-of-service level. AT_MOST_ONCE (0, fire-and-forget); AT_LEAST_ONCE (1, ack-with-redelivery — DDSR default); EXACTLY_ONCE (2, four-way handshake)."/>
+      <details key="documentation" value="How the value of a slot arrives (Parameter.delivery). VALUE = at once and complete; the default, so a slot that says nothing is a value and the literal is not serialized. PROMISE = one value that arrives later, as an event: the operation may take its time, and a caller should not wait for it on a thread or with a short timeout. Only a return value can be a promise. It says WHEN the value comes and nothing about what it is, so it is not part of the sd1 fingerprint — the same contract may be read synchronously. STREAM = any number of values, one after the other, over time: their number is not known in advance, the stream ends or fails, and either end may stop it. A return value that is a stream flows from the provider to the caller, an argument that is one flows from the caller to the provider, and an operation may have both. STREAM changes what is exchanged and is part of the sd1 fingerprint. What the kinds are called in a language is the language's: Java PushStream or Flow.Publisher for a stream and Promise or CompletionStage for a promise, TypeScript AsyncIterable and Promise, Python AsyncIterator and Awaitable. BROADCAST = a stream that one source sends to every receiver at once, at its own pace (#252): it is subscribed to, not called, so it has no arguments and no session, and only a return value can be one. The source never learns how fast a receiver is — there is no backpressure — and each receiver protects itself with a buffer whose overflow the contract states (Parameter.overflow). BROADCAST is part of the sd1 fingerprint, together with the overflow policy."/>
+    </eAnnotations>
+    <eLiterals name="VALUE"/>
+    <eLiterals name="PROMISE" value="1"/>
+    <eLiterals name="STREAM" value="2"/>
+    <eLiterals name="BROADCAST" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="OverflowPolicy">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What a receiver of a BROADCAST does when its buffer is full (Parameter.overflow). The values follow the per-subscription buffer of Gecko Messaging. FAIL = the receiver must not lose a value: its subscription ends with an error and it starts over, e.g. from a snapshot; the default, so a contract that says nothing promises no loss. DISCARD_OLDEST = latest wins: the oldest buffered value is dropped for the new one, for readings where only the current value counts. BLOCK = the receiver holds up its own delivery until there is room; nothing is lost, but a messaging broker may drop or disconnect a receiver that stays slow. A receiver may make the policy stricter (replace DISCARD_OLDEST with FAIL or BLOCK), never looser."/>
+    </eAnnotations>
+    <eLiterals name="FAIL"/>
+    <eLiterals name="DISCARD_OLDEST" value="1"/>
+    <eLiterals name="BLOCK" value="2"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="MessagingQos">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Quality-of-service level of a message. AT_MOST_ONCE (0, fire-and-forget); AT_LEAST_ONCE (1, acknowledged, redelivered — the default); EXACTLY_ONCE (2, where the protocol has it: MQTT does, AMQP 0-9-1 does not and refuses it)."/>
     </eAnnotations>
     <eLiterals name="AT_MOST_ONCE"/>
     <eLiterals name="AT_LEAST_ONCE" value="1"/>
@@ -201,6 +219,15 @@
     <eLiterals name="BEARER_TOKEN"/>
     <eLiterals name="MUTUAL_TLS" value="1"/>
     <eLiterals name="CONNECTION" value="2"/>
+    <eLiterals name="API_KEY" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="ApiKeyLocation">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Where an API key travels on an HTTP call, as OpenAPI's 'in' of an apiKey scheme says."/>
+    </eAnnotations>
+    <eLiterals name="HEADER"/>
+    <eLiterals name="QUERY" value="1"/>
+    <eLiterals name="COOKIE" value="2"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="NamedElement" abstract="true" interface="true">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -293,7 +320,26 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="EObjectListProperty" eSuperTypes="#//Property">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Property carrying an ordered list of models, for an argument or a result whose slot is model-typed and many-valued (upperBound other than 1). The twin of StringListProperty for models; containment for the reason EObjectProperty gives. Empty list = no values; a list keeps its order and may not hold the same object twice."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="value" upperBound="-1"
+        eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The models this property carries, in order. What each is allowed to be is stated by the slot it fills - the Parameter's eType."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ServiceOperation" eSuperTypes="#//NamedElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="onlyAReturnValueIsPromised onlyAReturnValueIsBroadcast broadcastTakesNoArguments"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/fennec/m2x/ocl/1.0">
+      <details key="onlyAReturnValueIsPromised" value="parameters->forAll(p | p.delivery &lt;> Delivery::PROMISE)"/>
+      <details key="onlyAReturnValueIsBroadcast" value="parameters->forAll(p | p.delivery &lt;> Delivery::BROADCAST)"/>
+      <details key="broadcastTakesNoArguments" value="returnValue = null or returnValue.delivery &lt;> Delivery::BROADCAST or parameters->isEmpty()"/>
+    </eAnnotations>
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="A single language-neutral operation on a ServiceInterface: parameters in order, optional return type with constraints, declared exceptions. The Code Publisher uses ServiceOperations to emit typed method signatures in Java/TS/Python stub artifacts."/>
     </eAnnotations>
@@ -341,7 +387,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Parameter" eSuperTypes="#//NamedElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
-      <details key="constraints" value="typeOrEType boundsOrdered requiredSlotHasLowerBound"/>
+      <details key="constraints" value="typeOrEType boundsOrdered requiredSlotHasLowerBound streamIsUnbounded overflowOnlyOnBroadcast"/>
     </eAnnotations>
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="A typed, named, positional input to a ServiceOperation — and, as ServiceOperation.returnValue, its return slot. Constraints attach as containments. The parameter name appears as the argument name in generated stubs (subject to language-specific keyword escaping)."/>
@@ -350,6 +396,8 @@
       <details key="typeOrEType" value="type &lt;> null or eType &lt;> null"/>
       <details key="boundsOrdered" value="upperBound = -1 or upperBound >= lowerBound"/>
       <details key="requiredSlotHasLowerBound" value="optional or lowerBound >= 1"/>
+      <details key="streamIsUnbounded" value="(delivery &lt;> Delivery::STREAM and delivery &lt;> Delivery::BROADCAST) or upperBound = -1"/>
+      <details key="overflowOnlyOnBroadcast" value="delivery = Delivery::BROADCAST or overflow = OverflowPolicy::FAIL"/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="index" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -375,7 +423,7 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="upperBound" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"
         defaultValueLiteral="1">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Maximum number of values, inclusive. 1 = single value (the default), -1 = unbounded but finite collection. Unbounded streams over time are NOT meant here — those belong to the interaction-style work in WIRE_CHANNELS.md. As soon as it deviates from 1 the slot is multi-valued, and the sd1 canonical form renders both bounds."/>
+        <details key="documentation" value="Maximum number of values, inclusive. 1 = single value (the default), -1 = unbounded. Whether an unbounded slot is a collection that arrives complete or a stream over time is said by 'delivery'. As soon as it deviates from 1 the slot is multi-valued, and the sd1 canonical form renders both bounds."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="optional" lowerBound="1"
@@ -392,6 +440,18 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="description" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Doc text; rendered as @param JavaDoc / TSDoc tag / Python docstring entry."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="delivery" lowerBound="1" eType="#//Delivery"
+        defaultValueLiteral="VALUE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="How the value of this slot arrives: VALUE (the default) at once, PROMISE later as one event, STREAM as any number of values over time. On ServiceOperation.returnValue it describes what comes back; on a parameter it describes what the caller hands over, where only VALUE and STREAM make sense. A STREAM slot is unbounded (upperBound = -1): how many values there will be is exactly what a stream does not say in advance. It differs from a multi-valued VALUE slot — a list — in that a list arrives complete. BROADCAST, only on a return value of an operation without arguments, is a stream shared by every receiver; it is unbounded as well."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="overflow" lowerBound="1"
+        eType="#//OverflowPolicy" defaultValueLiteral="FAIL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="What a receiver of a BROADCAST may lose when it falls behind: FAIL (the default) nothing, it fails and starts over; DISCARD_OLDEST the oldest buffered values, latest wins; BLOCK nothing, it holds up its own delivery. Only meaningful on a BROADCAST slot and left at the default everywhere else (constraint overflowOnlyOnBroadcast). It is the receiver's default for its buffer, which a receiver may only make stricter, and it is part of the sd1 fingerprint of a BROADCAST slot."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="constraints" upperBound="-1"
@@ -573,7 +633,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ServiceInterface" eSuperTypes="#//NamedElement #//VersionedElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
-      <details key="constraints" value="replacedByIsDeprecated"/>
+      <details key="constraints" value="replacedByIsDeprecated modelsUnique"/>
     </eAnnotations>
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="The core catalog citizen: a versioned, identified service contract carrying operations and exceptions. Lives containment in RemoteServiceRegistry.catalog. Providers reference it (non-containment) from their ServiceImplementations; consumers look up services by its name."/>
@@ -581,6 +641,7 @@
     <eAnnotations source="http://www.eclipse.org/fennec/m2x/ocl/1.0">
       <details key="immutableAfterPublish" value="-- ServiceInterface is conceptually immutable once added to the catalog (semver: changes mean a new entry, old one optionally deprecated). Enforced at addCatalogEntry / mutation operations, not as a static invariant — placeholder."/>
       <details key="replacedByIsDeprecated" value="replacedBy = null or status.toString() = 'DEPRECATED'"/>
+      <details key="modelsUnique" value="models->isUnique(m | m.nsURI)"/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="description" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -641,6 +702,34 @@
         eType="#//SecurityRequirement" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Default requirement for every operation of this contract; an operation may override it via ServiceOperation.security. Part of the contract, not of a deployment: it states WHAT a caller must be, transport-neutral. HOW that is proven is the flavor's business (ServiceFlavor.securitySchemes). Absent here and on every operation = the contract states no requirement; whether such a contract may then be called anonymously is a decision of the serving node's configuration, never an implicit 'open'. The broker's own contracts carry these too (#88): the broker's access matrix — publish, consume, curate — is expressed and enforced with the same mechanism as on every peer."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="models" upperBound="-1"
+        eType="#//ModelReference" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The payload models this contract's slots are typed with (Parameter.eType), each pinned to the version it means by its fingerprint. Part of the contract: a payload model that changes under the same nsURI is a different exchange, and with the fingerprint here the sd1 moves with it. A broker with a model source checks that every eType's package is listed and resolves at its fingerprint; a consumer fetches what it does not have. Empty = the contract pins no model (eType references still travel as hrefs)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="tags" upperBound="-1"
+        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Tag paths the contract asks for, e.g. 'payment/terms/instant' (#272). Only a request: the tag service assigns a tag that exists and is self-assignable, and files every other one for an administrator to accept or discard. Not part of the sd1 fingerprint — tagging something does not change what it is."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ModelReference">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One payload model a contract uses: its namespace URI and the fingerprint of the version meant. The fingerprint is the one fennec EMF generates for a package (fp1:..., EPackageConfigurator.FINGERPRINT, @EPackage(fingerprint)) and the one the Model Atlas reports, so a reference resolves the same everywhere."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="nsURI" lowerBound="1"
+        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Namespace URI of the EPackage, as in the eType hrefs of the contract's slots."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fingerprint" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Fingerprint of the package version meant (fp1:...). Absent = any version under the nsURI; a broker with a model source may then pin the one it resolves."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -846,7 +935,7 @@
       <details key="operationFlavorsCoverInterfaces" value="flavors->forAll(f | f.operationFlavors->forAll(of | serviceInterfaces->exists(si | si.operations->includes(of.operation))))"/>
       <details key="replacesIsNotSelf" value="replaces = null or replaces &lt;> self"/>
       <details key="authenticatedContractsHaveAScheme" value="flavors->forAll(f | f.securitySchemes->notEmpty() or serviceInterfaces->forAll(si | si.operations->forAll(op | (op.security &lt;> null and not op.security.authenticated) or (op.security = null and (si.security = null or not si.security.authenticated)))))"/>
-      <details key="scopesNeedAPerCallScheme" value="flavors->forAll(f | f.securitySchemes->exists(s | s.kind.toString() &lt;> 'CONNECTION') or serviceInterfaces->forAll(si | si.operations->forAll(op | (op.security &lt;> null and op.security.scopes->isEmpty()) or (op.security = null and (si.security = null or si.security.scopes->isEmpty())))))"/>
+      <details key="scopesNeedAPerCallScheme" value="flavors->forAll(f | f.securitySchemes->exists(s | s.kind.toString() &lt;> 'CONNECTION' and s.kind.toString() &lt;> 'API_KEY') or serviceInterfaces->forAll(si | si.operations->forAll(op | (op.security &lt;> null and op.security.scopes->isEmpty()) or (op.security = null and (si.security = null or si.security.scopes->isEmpty())))))"/>
       <details key="cutoverGraceNonNegative" value="cutoverGraceMillis >= 0"/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="description" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
@@ -905,10 +994,16 @@
         <details key="documentation" value="Implementation-level capabilities, valid for every flavor of this implementation (content types, encodings, tenant/region, …). Transport-specific ones belong on the ServiceFlavor. The broker derives a 'services.transport' capability per flavor from ServiceFlavor.kind automatically, so plain publishers need not declare anything here."/>
       </eAnnotations>
     </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="tags" upperBound="-1"
+        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Tag paths the implementation asks for, e.g. 'payment/terms/instant' (#272). Only a request: the tag service assigns a tag that exists and is self-assignable, and files every other one for an administrator to accept or discard. Not part of the im1 fingerprint — tagging something does not change what it is."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ServiceFlavor" abstract="true" eSuperTypes="#//NamedElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Abstract base for a transport binding. Concrete subclasses (RestFlavor, MqttFlavor, …) add transport-specific defaults. Operation-level bindings live in operationFlavors. Extended by third-party flavor plugins."/>
+      <details key="documentation" value="Abstract base for a transport binding. Concrete subclasses (RestFlavor, MessagingFlavor, …) add transport-specific defaults. Operation-level bindings live in operationFlavors. Extended by third-party flavor plugins."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="kind" lowerBound="1" eType="#//FlavorKind">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -918,7 +1013,7 @@
     <eStructuralFeatures xsi:type="ecore:EReference" name="operationFlavors" upperBound="-1"
         eType="#//ServiceOperationFlavor" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Per-operation transport bindings (HTTP method+path for REST, request/response topic for MQTT, …). Empty = the flavor's interface-level defaults apply to every operation."/>
+        <details key="documentation" value="Per-operation transport bindings (HTTP method+path for REST, request/reply channel for a messaging broker, …). Empty = the flavor's interface-level defaults apply to every operation."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="capabilities" upperBound="-1"
@@ -956,44 +1051,43 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="MqttFlavor" eSuperTypes="#//ServiceFlavor">
+  <eClassifiers xsi:type="ecore:EClass" name="MessagingFlavor" eSuperTypes="#//ServiceFlavor">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="MQTT pub/sub transport. Operations are addressed via a request topic; responses go either to a response topic, a per-operation override topic, or via correlationId-on-shared-topic depending on configuration."/>
+      <details key="documentation" value="A transport over a messaging broker, whichever protocol the broker speaks. Over messaging the API is one — publish to a channel, subscribe to a channel, a request and its answer — so one flavor describes it: where the broker is, which channel each operation is reached on, and where answers go. The protocol is the flavor's kind (MQTT, AMQP) and the scheme of its broker URLs; it decides what a channel is called (a topic with '/' levels, a routing key with '.' segments) and nothing about the shape of this class."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="brokers" lowerBound="1"
         upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="One or more broker URLs (mqtt://… or mqtts://…). Multiple brokers indicate a high-availability cluster; the client picks one and fails over."/>
+        <details key="documentation" value="One or more broker URLs — tcp://, ssl://, ws://, wss:// for MQTT, amqp:// or amqps:// (the virtual host as the path) for AMQP. Without user or password: the flavor is announced to every consumer. Multiple brokers indicate a high-availability cluster; the client picks one and fails over."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="requestTopic" lowerBound="1"
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="channel" lowerBound="1"
         eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Default topic for incoming requests. Operations can override via MqttOperationFlavor.requestTopic."/>
+        <details key="documentation" value="Base channel for incoming calls: a topic over MQTT, a routing key over AMQP. An operation is reached on &lt;channel>&lt;separator>&lt;operation name> — '/' over MQTT, '.' over AMQP — unless its MessagingOperationFlavor.channel says otherwise."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="responseTopic" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="replyChannel" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Default topic for responses. Null = use MQTT v5 response-topic property or correlate via correlationId on the request topic."/>
+        <details key="documentation" value="Base channel for answers. Set: a consumer listens on a subtree of its own name below it and names the exact channel in each call, which is what lets a broker's ACL say who may read which answers. Null: the flavor names no place for answers and the consumer's connection provides one — a reply channel only it reads, named in the call."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="exchange" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The exchange calls are published to, where the protocol has exchanges (AMQP). Null = the topic exchange every AMQP 0-9-1 broker declares, amq.topic. Meaningless over MQTT."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="defaultQos" lowerBound="1"
-        eType="#//MqttQos" defaultValueLiteral="AT_LEAST_ONCE">
+        eType="#//MessagingQos" defaultValueLiteral="AT_LEAST_ONCE">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Default QoS for operations. Per-operation override possible via MqttOperationFlavor.qos."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="defaultRetained" lowerBound="1"
-        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean" defaultValueLiteral="false">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Default retained flag on published messages. Per-operation override possible."/>
+        <details key="documentation" value="Default QoS for operations. Per-operation override possible via MessagingOperationFlavor.qos."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ServiceOperationFlavor" abstract="true"
       eSuperTypes="#//NamedElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Abstract transport-binding refinement for a single operation. Concrete subclasses (RestOperationFlavor, MqttOperationFlavor) add transport-specific fields."/>
+      <details key="documentation" value="Abstract transport-binding refinement for a single operation. Concrete subclasses (RestOperationFlavor, MessagingOperationFlavor) add transport-specific fields."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="operation" lowerBound="1"
         eType="#//ServiceOperation">
@@ -1019,7 +1113,7 @@
       <details key="constraints" value="bindingsReferenceOperationParameters oneBindingPerParameter pathBindingsNeedPath exceptionBindingsReferenceOperationExceptions oneBindingPerException"/>
     </eAnnotations>
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="REST binding for one operation: HTTP method + path under the RestFlavor.basePath + expected success status codes + optional per-parameter wire placement (parameterBindings) + the status a declared error travels as (exceptionBindings)."/>
+      <details key="documentation" value="REST binding for one operation: HTTP method + path under the RestFlavor.basePath + expected success status codes + optional per-parameter wire placement (parameterBindings) + the status a declared error travels as (exceptionBindings). An operation whose return value is a stream (Delivery::STREAM or Delivery::BROADCAST) is served as Server-Sent Events: a STREAM as the response to the call, one event per value, ended by the provider or by the caller closing the connection; a BROADCAST to every open subscription, at the provider's pace, each receiver buffering by its overflow policy."/>
     </eAnnotations>
     <eAnnotations source="http://www.eclipse.org/fennec/m2x/ocl/1.0">
       <details key="bindingsReferenceOperationParameters" value="parameterBindings->forAll(b | operation.parameters->includes(b.parameter))"/>
@@ -1097,41 +1191,24 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="MqttOperationFlavor" eSuperTypes="#//ServiceOperationFlavor">
+  <eClassifiers xsi:type="ecore:EClass" name="MessagingOperationFlavor" eSuperTypes="#//ServiceOperationFlavor">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="MQTT binding for one operation. Topic/QoS/retained values override the MqttFlavor defaults when set."/>
+      <details key="documentation" value="How one operation is reached over a messaging broker. Each value overrides the MessagingFlavor default when set."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="requestTopic" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="channel" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Overrides MqttFlavor.requestTopic for this operation. Null = use the flavor default."/>
+        <details key="documentation" value="The full channel of this operation. Null = &lt;MessagingFlavor.channel>&lt;separator>&lt;operation name>."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="responseTopic" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="replyChannel" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Overrides MqttFlavor.responseTopic for this operation."/>
+        <details key="documentation" value="Overrides MessagingFlavor.replyChannel for this operation."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="qos" unsettable="true"
-        eType="#//MqttQos">
+        eType="#//MessagingQos">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Overrides MqttFlavor.defaultQos for this operation. Unsettable, and that is what makes the override expressible at all (issue #81): without it EMF reports the enum's first literal, AT_MOST_ONCE, for an operation that states nothing, so every operation looks like an override and defaultQos can never apply. Ask isSetQos() before getQos(). The XMI is unchanged either way — an unset attribute is simply absent."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="retained" unsettable="true"
-        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Overrides MqttFlavor.defaultRetained for this operation. Unsettable for the same reason as qos (issue #81): a boolean without it reports false for an operation that states nothing, so defaultRetained could never apply. Ask isSetRetained() before isRetained(). correlation needs none of this — there is no MqttFlavor.defaultCorrelation, so there is no precedence to express."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="correlation" lowerBound="1"
-        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean" defaultValueLiteral="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="If true, request and response are matched via MQTT v5 correlationId. If false, the framework assumes a one-way / fire-and-forget operation."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="returnPath" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Optional alternative convention for asynchronous responses: a topic pattern with placeholders the producer fills in when publishing the response."/>
+        <details key="documentation" value="Overrides MessagingFlavor.defaultQos for this operation. Unsettable, and that is what makes the override expressible at all (issue #81): without it EMF reports the enum's first literal for an operation that said nothing, and the flavor default could never apply."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -1206,6 +1283,22 @@
       <details key="documentation" value="Identity is established once per connection and enforced OUTSIDE the service: a messaging broker's authentication and ACL on the request and response topic trees (the consumer segment of a response topic is bound to the connection's identity, which is why request and response live in separate trees, #98), or a gateway that terminates authentication in front of a REST node. The serving node verifies nothing per call and this scheme says so explicitly, so that a document without any scheme is never mistaken for this one. Scopes cannot be checked per call under this scheme; a requirement that names scopes is therefore not satisfiable by it alone."/>
     </eAnnotations>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ApiKeyScheme" eSuperTypes="#//SecurityScheme">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The caller presents a key the endpoint issued to it, in a header, a query parameter or a cookie — OpenAPI's apiKey scheme (#299). Describes endpoints that are not Fennec Services nodes, such as those a bridge announces; a Fennec Services node never serves with it, and a flavor whose only scheme is an API key is refused rather than served open. Which key a caller presents is configuration of the calling node (ApiKeySupplier), never part of a document. A key identifies a caller and carries no scopes: a requirement that names scopes is not satisfiable by it alone, as with a ConnectionScheme."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="in" lowerBound="1" eType="#//ApiKeyLocation">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Where the key travels."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="parameterName" lowerBound="1"
+        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The name of the header, query parameter or cookie that carries the key, e.g. 'X-API-Key' or 'api_key'. Required: without it a caller cannot tell where to put the key."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Principal">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="The WHO: an authenticated identity as the broker or a serving node established it from a verified credential — never taken from a request body, a path segment or a self-declared header. Contrast with the origin token (ClientOrigin, #125): that is an audit label a client chooses, and it stays one. A principal is runtime state like the registration or session it hangs on; it is in no catalog document and in no snapshot."/>
@@ -1233,6 +1326,7 @@
     <eOperations name="getProperty" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EJavaObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Looks up a property value by key. Returns null when no property with that name exists. Return type is EJavaObject because the concrete value type depends on the Property subclass."/>
+        <details key="body" value="for (Property property : getProperties()) {&#xA;&#x9;if (key != null &amp;&amp; key.equals(property.getName())) {&#xA;&#x9;&#x9;&lt;%org.eclipse.emf.ecore.EStructuralFeature%> value = property.eClass().getEStructuralFeature(&quot;value&quot;);&#xA;&#x9;&#x9;return value == null ? null : property.eGet(value);&#xA;&#x9;}&#xA;}&#xA;return null;"/>
       </eAnnotations>
       <eParameters name="key" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
         <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -1243,6 +1337,7 @@
     <eOperations name="getPropertyKeys" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Returns the names of all defined properties, in undefined order. Empty list if no properties are set."/>
+        <details key="body" value="&lt;%org.eclipse.emf.common.util.EList%>&lt;String> keys = new &lt;%org.eclipse.emf.common.util.BasicEList%>&lt;String>();&#xA;for (Property property : getProperties()) {&#xA;&#x9;if (property.getName() != null) {&#xA;&#x9;&#x9;keys.add(property.getName());&#xA;&#x9;}&#xA;}&#xA;return keys;"/>
       </eAnnotations>
     </eOperations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="id" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"
@@ -2033,7 +2128,7 @@
         <details key="documentation" value="Where the generated code lives, in the naming of the target language: a package for Java ('org.acme.payment'), a module path for TypeScript ('@acme/payment'), a module for Python ('acme.payment'). The output DIRECTORY is not part of this — that is the build's business (bnd's 'output' attribute); the generator derives the path inside it from this name."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fileHeader" upperBound="-1"
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fileHeader" unique="false" upperBound="-1"
         eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Header text placed at the top of every generated file, one entry per line and WITHOUT comment markers — the generator wraps the lines in the comment syntax of its own language, so the same header serves Java, TypeScript and Python. Empty = no header. One entry per line on purpose: a header does not end up as escaped newlines inside one attribute, and a template can prefix and indent each line the way its language wants."/>
@@ -2042,7 +2137,7 @@
     <eStructuralFeatures xsi:type="ecore:EReference" name="typeMappings" upperBound="-1"
         eType="#//TypeMapping" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Overrides for Parameter.type, the language-neutral type name. A generator knows the standard set ('string', 'int', 'double', …) on its own; only what it cannot know is stated here, e.g. 'money.Money' to 'com.acme.money.Money'."/>
+        <details key="documentation" value="Overrides for Parameter.type, the language-neutral type name, and the names of declared errors (ServiceException.type). A generator knows the standard set ('string', 'int', 'double', …) on its own; only what it cannot know is stated here, e.g. 'money.Money' to 'com.acme.money.Money'. An entry is asked BEFORE the standard set, for a parameter and a return value alike, so it may also say that a standard name is something else in this binding. It decides how a slot is written in the generated code and nothing about how its value travels."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="packageMappings" upperBound="-1"
@@ -2065,7 +2160,7 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="target" lowerBound="1"
         eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The type name emitted for it, qualified as the target language needs it."/>
+        <details key="documentation" value="The type name emitted for it, qualified as the target language needs it. Java: the fully qualified class name ('java.time.Instant'); the generator imports it and writes the simple name. TypeScript: the type name, with the module in front where it has to be imported ('@acme/money#Money'); a name without a module ('Date') is written as it stands."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="generated" lowerBound="1"
@@ -2104,12 +2199,12 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="TypeScriptBinding" eSuperTypes="#//LanguageBinding">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="TypeScript rendering: targetPackage is the module path. Carries no language specifics yet — it exists so a template can dispatch on the binding type, and gains attributes when the TypeScript generator does."/>
+      <details key="documentation" value="TypeScript rendering: targetPackage is the npm name of the generated package. It has no attributes of its own and needs none — targetPackage, fileHeader, typeMappings and packageMappings from LanguageBinding are all the TypeScript generator reads. The class exists so that a binding document says which language it is for."/>
     </eAnnotations>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="PythonBinding" eSuperTypes="#//LanguageBinding">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Python rendering: targetPackage is the module. Same as TypeScriptBinding — a discriminator today, attributes when its generator arrives."/>
+      <details key="documentation" value="Python rendering: targetPackage is the module. There is no Python generator yet; like TypeScriptBinding it says which language a binding document is for, and gains attributes only if that generator turns out to need some."/>
     </eAnnotations>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Argument">

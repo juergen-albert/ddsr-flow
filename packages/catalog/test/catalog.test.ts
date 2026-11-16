@@ -66,10 +66,9 @@ describe('catalog of the Pi broker (fixture, 2026-11-16)', () => {
 });
 
 describe('services.ecore', () => {
-  it('is byte-identical to the canonical copy in emf.services (when present)', () => {
-    const canonical = new URL('../../../../emf.services/org.eclipse.fennec.services.model/model/services.ecore', import.meta.url);
-    let expected: string;
-    try { expected = readFileSync(canonical, 'utf8'); } catch { return; }
-    expect(readFileSync(new URL('../model/services.ecore', import.meta.url), 'utf8')).toBe(expected);
+  it('is byte-identical to the model of the vendored DDSR client (@ddsr/model)', () => {
+    // vendor/README.md: both come from the same emf.services commit.
+    const vendored = new URL('../../messaging/node_modules/@ddsr/model/model/ddsr.ecore', import.meta.url);
+    expect(readFileSync(new URL('../model/services.ecore', import.meta.url), 'utf8')).toBe(readFileSync(vendored, 'utf8'));
   });
 });

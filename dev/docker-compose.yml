@@ -1,0 +1,20 @@
+# Local DDSR stack for ddsr-flow development (no Pi needed):
+#   DDSR broker (emf.services, open, MQTT events on)  http://localhost:18887/ddsr/rest
+#   Mosquitto                                         mqtt://localhost:18830
+# Start: docker compose -f dev/docker-compose.yml up -d
+name: ddsr-flow-dev
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["18830:1883"]
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  broker:
+    image: eclipsefennec/emf.services:broker-0.1.0.202611152113-SNAPSHOT
+    depends_on: [mosquitto]
+    ports: ["18887:8887"]
+    environment:
+      DDSR_PUBLIC_URL: http://localhost:18887/ddsr/rest
+      DDSR_AUTH_MODE: none
+      DDSR_MQTT_URL: tcp://mosquitto:1883
+      DDSR_MQTT_CLIENT_ID: ddsr-flow-dev-broker
+    tmpfs: ["/opt/services/data:uid=65532,gid=65532"]

@@ -7,6 +7,10 @@ settings:
 overrides:
   '@emfts/core': 0.3.0-next.6
   '@emfts/ocl.model': 0.0.1-next.4
+  '@ddsr/client': file:vendor/ddsr-client-1.0.0.tgz
+  '@ddsr/model': file:vendor/ddsr-model-1.0.0.tgz
+  '@ddsr/telemetry': file:vendor/ddsr-telemetry-1.0.0.tgz
+  '@ddsr/transport-mqtt': file:vendor/ddsr-transport-mqtt-1.0.0.tgz
 
 patchedDependencies:
   '@emfts/codegen@0.0.2-next.14':
@@ -68,6 +72,37 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))
+
+  packages/messaging:
+    dependencies:
+      '@ddsr-flow/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@ddsr/client':
+        specifier: file:../../vendor/ddsr-client-1.0.0.tgz
+        version: file:vendor/ddsr-client-1.0.0.tgz(sax@1.6.1)
+      '@ddsr/model':
+        specifier: file:../../vendor/ddsr-model-1.0.0.tgz
+        version: file:vendor/ddsr-model-1.0.0.tgz(sax@1.6.1)
+      '@ddsr/transport-mqtt':
+        specifier: file:../../vendor/ddsr-transport-mqtt-1.0.0.tgz
+        version: file:vendor/ddsr-transport-mqtt-1.0.0.tgz(sax@1.6.1)
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+      mqtt:
+        specifier: ^5.15.2
+        version: 5.16.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
 
   packages/node-red-contrib-ddsr:
     dependencies:
@@ -167,6 +202,22 @@ packages:
 
   '@chevrotain/utils@11.0.3':
     resolution: {integrity: sha512-YslZMgtJUyuMbZ+aKvfF3x1f5liK4mWNxghFRv7jqRR9C3R3fAOGTTKvxXDa2Y1s9zSbcpuO0cAxDYsc9SrXoQ==}
+
+  '@ddsr/client@file:vendor/ddsr-client-1.0.0.tgz':
+    resolution: {integrity: sha512-XxHGQ8SSKmUlMKpkn27blg1TuP8YgthGWTD+2C0Txgkkiq6hCJbFgFdFJxOwLdyX9d4EtTwOAeO0NxeejgZNnA==, tarball: file:vendor/ddsr-client-1.0.0.tgz}
+    version: 1.0.0
+
+  '@ddsr/model@file:vendor/ddsr-model-1.0.0.tgz':
+    resolution: {integrity: sha512-iMItEgghobsgQrL27YyaNWiuP0guOmw/hqqWWZv1utPGEbB3FXwDOTVVT9QyAO85pDOMDf7po0GPnKadrptVrw==, tarball: file:vendor/ddsr-model-1.0.0.tgz}
+    version: 1.0.0
+
+  '@ddsr/telemetry@file:vendor/ddsr-telemetry-1.0.0.tgz':
+    resolution: {integrity: sha512-HkUXANPgNXrjVQmaQBYjRyq80QuJqPg/MgPme1x6tB52YkWyPqHRf78hxzrLP0oPJpxplRFhrk2M7X2t/DkAqw==, tarball: file:vendor/ddsr-telemetry-1.0.0.tgz}
+    version: 1.0.0
+
+  '@ddsr/transport-mqtt@file:vendor/ddsr-transport-mqtt-1.0.0.tgz':
+    resolution: {integrity: sha512-6tpfNBjysFYNV/3+htBbWlEjf+hTioazukoOMy3vhYJZeDFQWa31OpYq58nII0j11td+KkHvg2BwKgeggsuNfw==, tarball: file:vendor/ddsr-transport-mqtt-1.0.0.tgz}
+    version: 1.0.0
 
   '@emfts/codegen@0.0.2-next.14':
     resolution: {integrity: sha512-cNdTrgvvWaxDa3f+T6mTy4e0YmbE2ScByKLQ26+0RSaawqcNRqvIHLe9ftoHqPRg0e3/mPjVTyAWwR++VlTv0A==}
@@ -791,6 +842,10 @@ packages:
   ajv@8.17.1:
     resolution: {integrity: sha512-B/gBuNg5SiMTrPkC+A2+cW0RszwxYmn6VYxB/inlBStS5nx6xHIt/ehKRhIMhqusl7a8LjQoZnjCs5vhwxOQ1g==}
 
+  amqplib@2.4.0:
+    resolution: {integrity: sha512-HNxvtv3etFqFNTJZlXCQLGljtxghyY7Wz9elG7qHMfj4O2Fdpd+XrQuJ+4NQ6M7+9NjGHNk5XncNsnb1nqIPYw==}
+    engines: {node: '>=18'}
+
   ansi-colors@4.1.3:
     resolution: {integrity: sha512-/6w/C21Pm1A7aZitlI5Ni/2J6FFQN8i1Cvz3kHABAAbw93v/NlvKdVOqz7CCWz/3iv/JplRSEEZ83XION15ovw==}
     engines: {node: '>=6'}
@@ -853,6 +908,9 @@ packages:
 
   brace-expansion@2.1.8:
     resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
+
+  broker-factory@3.1.15:
+    resolution: {integrity: sha512-ko+aWvgNuP49meGrdjUu7rC+Y+Wai3cCPxP3xWwHsHfehFjOh5ZQM2yC4gEB2UddeZ/YXhm0K1eG/L6fxym2Og==}
 
   buffer-from@1.1.2:
     resolution: {integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==}
@@ -1131,6 +1189,10 @@ packages:
     resolution: {integrity: sha512-7OnTFAVPefgw2eBJ1xj2PGGR9FwYzSUso9decayHgCDX4sJkHLdcsYTytTg+tYv+wKF3U8gJuSBz2jJpQV4u/g==}
     engines: {node: '>=16.1.0'}
 
+  fast-unique-numbers@9.0.27:
+    resolution: {integrity: sha512-nDA9ADeINN8SA2u2wCtU+siWFTTDqQR37XvgPIDDmboWQeExz7X0mImxuaN+kJddliIqy2FpVRmnvRZ+j8i1/A==}
+    engines: {node: '>=18.2.0'}
+
   fast-uri@3.1.9:
     resolution: {integrity: sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==}
 
@@ -1270,6 +1332,10 @@ packages:
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
+
+  ip-address@10.7.6:
+    resolution: {integrity: sha512-00LYkM6byILa9eQIx6qoaXCM40xTLd56AZ4vyaPW3YTyb49VZYPo5xsiAq4tuQ54GH4R7gVdYScJ1B7B77PuTg==}
+    engines: {node: '>= 12'}
 
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
@@ -1489,6 +1555,11 @@ packages:
 
   mqtt-packet@9.0.2:
     resolution: {integrity: sha512-MvIY0B8/qjq7bKxdN1eD+nrljoeaai+qjLJgfRn3TiMuz0pamsIWY2bFODPZMSNmabsLANXsLl4EMoWvlaTZWA==}
+
+  mqtt@5.16.1:
+    resolution: {integrity: sha512-9aEaiR/mLblsMAiynD8quhcGTaINdta2bdyknAtfVzESfoe6Ncdh/uEs5p+3zqcTEtgYErwL4pNk0QkAynXxlg==}
+    engines: {node: '>=16.0.0'}
+    hasBin: true
 
   mqtt@5.7.0:
     resolution: {integrity: sha512-/o0CBYSjZzddmQDV2iglCafsA0xWKpqnS62tGbOLOliubBxszpXO1DAQPyfI7ZcPDG0b9ni7QITn+5FW1E2UTg==}
@@ -1753,6 +1824,14 @@ packages:
   siginfo@2.0.0:
     resolution: {integrity: sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==}
 
+  smart-buffer@4.2.0:
+    resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
+    engines: {node: '>= 6.0.0', npm: '>= 3.0.0'}
+
+  socks@2.8.10:
+    resolution: {integrity: sha512-e0VyvkVTwVYViNovRkZ9aodhxVlyoMn7eJhVUPxZ+eK9P/7CBkxvvsBOHqFPEH416726W8tLXXXjKwqgTErrCQ==}
+    engines: {node: '>= 10.0.0', npm: '>= 3.0.0'}
+
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
@@ -1986,14 +2065,26 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
+  worker-factory@7.0.50:
+    resolution: {integrity: sha512-hhwc0G+sFwM4qBuhJIUBn2p1Jf8v/FwmLUANBf/Q+Lt2uI8mfIZQhXaZQACodQD4R7Zp6cn/6702bIvNn2puJQ==}
+
   worker-timers-broker@6.1.8:
     resolution: {integrity: sha512-FUCJu9jlK3A8WqLTKXM9E6kAmI/dR1vAJ8dHYLMisLNB/n3GuaFIjJ7pn16ZcD1zCOf7P6H62lWIEBi+yz/zQQ==}
+
+  worker-timers-broker@8.0.18:
+    resolution: {integrity: sha512-FrjzDVX1wKfZN0gRbCFqv8VHuTncG4sbI/WGEg4tSSQeIsnwqg4YBYWMAHYLJtUDEYYmiK65UKFrVMVk2irDSg==}
 
   worker-timers-worker@7.0.71:
     resolution: {integrity: sha512-ks/5YKwZsto1c2vmljroppOKCivB/ma97g9y77MAAz2TBBjPPgpoOiS1qYQKIgvGTr2QYPT3XhJWIB6Rj2MVPQ==}
 
+  worker-timers-worker@9.0.15:
+    resolution: {integrity: sha512-KKUe7lZ/Aignr51H6hOUik8LwTnIgojH/1lwhli8A8qIEIyewogZTpNpMW5B6BF7nmwBOkUoTYgf1H3QShcjSA==}
+
   worker-timers@7.1.8:
     resolution: {integrity: sha512-R54psRKYVLuzff7c1OTFcq/4Hue5Vlz4bFtNEIarpSiCYhpifHU3aIQI29S84o1j87ePCYqbmEJPqwBTf+3sfw==}
+
+  worker-timers@8.0.34:
+    resolution: {integrity: sha512-WXL+Dqsm0G6dnC66rQsvM3tPT2adhbqSirWUCZGglkALOr8ocS0KlpU0iuKbjflJOlu3ydZikMEVrYnHOM9suw==}
 
   ws@7.5.10:
     resolution: {integrity: sha512-+dbF1tHwZpXcbOJdVOkzLDxZP1ailvSxM6ZweXTegylPny803bFhA+vqBYw4s31NSAk4S2Qz+AKXK9a4wkdjcQ==}
@@ -2058,6 +2149,35 @@ snapshots:
   '@chevrotain/types@11.0.3': {}
 
   '@chevrotain/utils@11.0.3': {}
+
+  '@ddsr/client@file:vendor/ddsr-client-1.0.0.tgz(sax@1.6.1)':
+    dependencies:
+      '@ddsr/model': file:vendor/ddsr-model-1.0.0.tgz(sax@1.6.1)
+      '@ddsr/telemetry': file:vendor/ddsr-telemetry-1.0.0.tgz
+      '@emfts/core': 0.3.0-next.6(sax@1.6.1)
+    transitivePeerDependencies:
+      - sax
+
+  '@ddsr/model@file:vendor/ddsr-model-1.0.0.tgz(sax@1.6.1)':
+    dependencies:
+      '@emfts/core': 0.3.0-next.6(sax@1.6.1)
+    transitivePeerDependencies:
+      - sax
+
+  '@ddsr/telemetry@file:vendor/ddsr-telemetry-1.0.0.tgz': {}
+
+  '@ddsr/transport-mqtt@file:vendor/ddsr-transport-mqtt-1.0.0.tgz(sax@1.6.1)':
+    dependencies:
+      '@ddsr/client': file:vendor/ddsr-client-1.0.0.tgz(sax@1.6.1)
+      '@ddsr/model': file:vendor/ddsr-model-1.0.0.tgz(sax@1.6.1)
+      '@emfts/core': 0.3.0-next.6(sax@1.6.1)
+      amqplib: 2.4.0
+      mqtt: 5.16.1
+    transitivePeerDependencies:
+      - bufferutil
+      - sax
+      - supports-color
+      - utf-8-validate
 
   '@emfts/codegen@0.0.2-next.14(patch_hash=erwuenj2r5ifvesfc35fu3gwrq)':
     dependencies:
@@ -2660,6 +2780,8 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
+  amqplib@2.4.0: {}
+
   ansi-colors@4.1.3: {}
 
   ansi-regex@5.0.1: {}
@@ -2731,6 +2853,13 @@ snapshots:
   brace-expansion@2.1.8:
     dependencies:
       balanced-match: 1.0.2
+
+  broker-factory@3.1.15:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      fast-unique-numbers: 9.0.27
+      tslib: 2.9.1
+      worker-factory: 7.0.50
 
   buffer-from@1.1.2: {}
 
@@ -3054,6 +3183,11 @@ snapshots:
       '@babel/runtime': 7.29.14
       tslib: 2.9.1
 
+  fast-unique-numbers@9.0.27:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      tslib: 2.9.1
+
   fast-uri@3.1.9: {}
 
   fdir@6.5.0(picomatch@4.0.7):
@@ -3207,6 +3341,8 @@ snapshots:
   ieee754@1.2.1: {}
 
   inherits@2.0.4: {}
+
+  ip-address@10.7.6: {}
 
   ipaddr.js@1.9.1: {}
 
@@ -3383,6 +3519,28 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  mqtt@5.16.1:
+    dependencies:
+      '@types/readable-stream': 4.0.25
+      '@types/ws': 8.18.2
+      commist: 3.2.0
+      concat-stream: 2.0.0
+      debug: 4.4.3
+      help-me: 5.0.0
+      lru-cache: 10.4.3
+      minimist: 1.2.8
+      mqtt-packet: 9.0.2
+      readable-stream: 4.8.0
+      rfdc: 1.4.1
+      socks: 2.8.10
+      split2: 4.2.0
+      worker-timers: 8.0.34
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - supports-color
+      - utf-8-validate
+
   mqtt@5.7.0:
     dependencies:
       '@types/readable-stream': 4.0.25
@@ -3393,6 +3551,7 @@ snapshots:
       help-me: 5.0.0
       lru-cache: 10.4.3
       minimist: 1.2.8
+      mqtt: 5.16.1
       mqtt-packet: 9.0.2
       number-allocator: 1.0.14
       readable-stream: 4.8.0
@@ -3715,6 +3874,13 @@ snapshots:
 
   siginfo@2.0.0: {}
 
+  smart-buffer@4.2.0: {}
+
+  socks@2.8.10:
+    dependencies:
+      ip-address: 10.7.6
+      smart-buffer: 4.2.0
+
   source-map-js@1.2.2: {}
 
   split2@4.2.0: {}
@@ -3907,6 +4073,12 @@ snapshots:
       siginfo: 2.0.0
       stackback: 0.0.2
 
+  worker-factory@7.0.50:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      fast-unique-numbers: 9.0.27
+      tslib: 2.9.1
+
   worker-timers-broker@6.1.8:
     dependencies:
       '@babel/runtime': 7.29.14
@@ -3914,10 +4086,24 @@ snapshots:
       tslib: 2.9.1
       worker-timers-worker: 7.0.71
 
+  worker-timers-broker@8.0.18:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      broker-factory: 3.1.15
+      fast-unique-numbers: 9.0.27
+      tslib: 2.9.1
+      worker-timers-worker: 9.0.15
+
   worker-timers-worker@7.0.71:
     dependencies:
       '@babel/runtime': 7.29.14
       tslib: 2.9.1
+
+  worker-timers-worker@9.0.15:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      tslib: 2.9.1
+      worker-factory: 7.0.50
 
   worker-timers@7.1.8:
     dependencies:
@@ -3925,6 +4111,13 @@ snapshots:
       tslib: 2.9.1
       worker-timers-broker: 6.1.8
       worker-timers-worker: 7.0.71
+
+  worker-timers@8.0.34:
+    dependencies:
+      '@babel/runtime': 7.29.14
+      tslib: 2.9.1
+      worker-timers-broker: 8.0.18
+      worker-timers-worker: 9.0.15
 
   ws@7.5.10: {}
 

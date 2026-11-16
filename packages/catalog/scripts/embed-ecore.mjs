@@ -1,6 +1,7 @@
 // Embeds model/services.ecore as a string module, so the package loads it without a bundler
 // and without node:fs (browser-safe). model/services.ecore is a copy of
-// emf.services org.eclipse.fennec.services.model/model/services.ecore (test checks it).
+// emf.services org.eclipse.fennec.services.model/model/services.ecore, the same as the model of
+// the vendored @ddsr/model (test checks it).
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ecore = readFileSync(new URL('../model/services.ecore', import.meta.url), 'utf8');

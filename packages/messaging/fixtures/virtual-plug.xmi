@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ddsr-flow test device: a virtual plug served over MQTT only. Contract, implementation and
+  messaging flavor as one document; src/testing/virtual-plug.ts fills in the provider name, the
+  implementation id, the MQTT broker and the channel.
+  changes is a BROADCAST (every receiver at once, latest wins); it is not retained, so a
+  receiver reads isOn first.
+-->
+<xmi:XMI xmi:version="2.0"
+    xmlns:xmi="http://www.omg.org/XMI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:services="http://eclipse.org/fennec/services/1.0">
+  <services:ServiceProvider name="virtual-plug">
+    <implementations name="virtual-plug-mqtt" implementationId="vplug:1" serviceInterfaces="/1">
+      <flavors xsi:type="services:MessagingFlavor" name="virtual-plug-mqtt" kind="MQTT" channel="ddsr/rpc/virtual-plug">
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="isOn" operation="/1/@operations.0"/>
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="setOn" operation="/1/@operations.1"/>
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="toggle" operation="/1/@operations.2"/>
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="changes" operation="/1/@operations.3"/>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceInterface name="flow.test.VirtualPlug" version="1.0.0" description="A plug that exists only in memory (ddsr-flow tests).">
+    <operations name="isOn" description="Whether the plug is on.">
+      <returnValue name="result" type="boolean"/>
+    </operations>
+    <operations name="setOn" description="Switches the plug. Returns the new state.">
+      <parameters name="on" type="boolean" description="true = on."/>
+      <returnValue name="result" type="boolean"/>
+    </operations>
+    <operations name="toggle" description="Inverts the plug. Returns the new state.">
+      <returnValue name="result" type="boolean"/>
+    </operations>
+    <operations name="changes" description="Every new state, as it happens.">
+      <returnValue name="result" type="boolean" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+    </operations>
+  </services:ServiceInterface>
+</xmi:XMI>

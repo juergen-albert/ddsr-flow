@@ -1,0 +1,271 @@
+// DDSR messaging for flows: the typed catalog of one broker, calls over a MessagingFlavor,
+// BROADCAST/STREAM return values as subscriptions, and registry events over SSE or MQTT.
+// The wire is the DDSR TS client's (@ddsr/client, @ddsr/transport-mqtt); this module only
+// finds the implementation, operation and flavor a flow names.
+import '@ddsr/model';
+import type { EObject } from '@emfts/core';
+import { RestEventSource, deserializeFromXmi, toArray, type DdsrEventSource, type EventSubscription } from '@ddsr/client';
+import type {
+  MessagingFlavor, RemoteServiceRegistry, ServiceEvent, ServiceFlavor, ServiceImplementation, ServiceInterface,
+  ServiceOperation, ServiceOperationFlavor,
+} from '@ddsr/model';
+import { MqttEventSource, MqttFlavorPlugin } from '@ddsr/transport-mqtt';
+import { idMatcher } from '@ddsr-flow/catalog';
+
+export type EventTransport = 'sse' | 'mqtt' | 'none';
+
+export interface MessagingOptions {
+  /** DDSR broker REST base, e.g. http://localhost:18887/ddsr/rest */
+  brokerUrl: string;
+  /** Where registry events come from (default sse). */
+  events?: EventTransport;
+  /** MQTT broker of the registry events (events = mqtt), e.g. mqtt://localhost:18830 */
+  mqttUrl?: string;
+  /** Overrides the MQTT broker a MessagingFlavor announces (e.g. a container name seen from the host). */
+  callBrokerUrl?: string;
+  /** Which system this is, on every call (CloudEvents source) and on the reply topics. */
+  originLabel?: string;
+  /** Reply wait for calls, in ms (default 10 s). */
+  timeoutMs?: number;
+  catalogTtlMs?: number;
+  fetcher?: typeof fetch;
+  log?: (message: string) => void;
+}
+
+/** A registry change as a flow sees it. */
+export interface RegistryEvent {
+  /** REGISTERED, MODIFIED, MODIFIED_ENDMATCH, UNREGISTERING, RETIRED, UPGRADE_AVAILABLE; RESYNC after a (re)connect. */
+  type: string;
+  /** The implementation, when the event names exactly one. */
+  implementationId?: string;
+  implementationIds: string[];
+  contracts: string[];
+  reason?: string;
+  timestamp?: string;
+}
+
+/** The kinds of the flavors an implementation announces for one operation. */
+export type CallPath = { kind: 'REST' | 'MESSAGING'; delivery: string };
+
+interface Resolved {
+  implementation: ServiceImplementation;
+  operation: ServiceOperation;
+  flavor: ServiceFlavor;
+  operationFlavor: ServiceOperationFlavor;
+}
+
+const className = (o: unknown) => (o as EObject | undefined)?.eClass?.().getName();
+
+export class Messaging {
+  private cached?: { at: number; registry: RemoteServiceRegistry };
+  private loading?: Promise<RemoteServiceRegistry>;
+  private readonly fetcher: typeof fetch;
+  private readonly log: (message: string) => void;
+  private plugin?: MqttFlavorPlugin;
+  private source?: EventSubscription;
+  private readonly listeners = new Set<(event: RegistryEvent) => void>();
+
+  constructor(readonly options: MessagingOptions) {
+    this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
+    this.log = options.log ?? (() => undefined);
+  }
+
+  /** The broker's registry, typed (cached; dropped on every registry event). */
+  async registry(force = false): Promise<RemoteServiceRegistry> {
+    const ttl = this.options.catalogTtlMs ?? 30_000;
+    if (!force && this.cached && Date.now() - this.cached.at < ttl) return this.cached.registry;
+    this.loading ??= (async () => {
+      try {
+        const url = `${this.options.brokerUrl.replace(/\/+$/, '')}/catalog/`;
+        const response = await this.fetcher(url, { headers: { accept: 'application/xml' } });
+        if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
+        const read = deserializeFromXmi(await response.text(), 'services:registry');
+        const roots = (Array.isArray(read) ? read : [read]) as EObject[];
+        const registry = roots.find((r) => className(r) === 'RemoteServiceRegistry') as unknown as RemoteServiceRegistry | undefined;
+        if (!registry) throw new Error(`${url} holds no RemoteServiceRegistry`);
+        this.cached = { at: Date.now(), registry };
+        return registry;
+      } finally {
+        this.loading = undefined;
+      }
+    })();
+    return this.loading;
+  }
+
+  invalidate(): void {
+    this.cached = undefined;
+  }
+
+  /** Implementations of the contract whose id matches the selector (glob, comma separated). */
+  async implementations(contract: string, implementationId: string | undefined): Promise<ServiceImplementation[]> {
+    const registry = await this.registry();
+    const matches = idMatcher(implementationId);
+    const own = toArray<ServiceImplementation>(registry.implementations);
+    const all = own.length ? own : toArray<{ implementations: unknown }>(registry.providers)
+      .flatMap((p) => toArray<ServiceImplementation>(p.implementations));
+    return all.filter((i) => matches(i.implementationId)
+      && toArray<ServiceInterface>(i.serviceInterfaces).some((c) => c.name === contract));
+  }
+
+  /** How contract.operation can be called on this implementation: REST, messaging, or not at all. */
+  callPath(implementation: ServiceImplementation, contract: string, operation: string): CallPath | undefined {
+    const found = this.resolveIn(implementation, contract, operation, true);
+    if (!found) return undefined;
+    return {
+      kind: className(found.flavor) === 'MessagingFlavor' ? 'MESSAGING' : 'REST',
+      delivery: String(found.operation.returnValue?.delivery ?? 'VALUE'),
+    };
+  }
+
+  /** Calls contract.operation over messaging on every matching implementation. */
+  async invoke(contract: string, operation: string, implementationId: string, args: Record<string, unknown>, multiple = false):
+    Promise<Array<{ implementationId: string; result: unknown }>> {
+    const targets = await this.targets(contract, operation, implementationId, multiple);
+    const out = [];
+    for (const t of targets) {
+      if (t.operation.returnValue?.delivery && String(t.operation.returnValue.delivery) !== 'VALUE'
+        && String(t.operation.returnValue.delivery) !== 'PROMISE') {
+        throw new Error(`${contract}.${operation} returns a ${t.operation.returnValue.delivery}; subscribe to it instead`);
+      }
+      out.push({ implementationId: t.implementation.implementationId, result: await this.call(t, args) });
+    }
+    return out;
+  }
+
+  /**
+   * Receives the values of a BROADCAST or STREAM return value, of every matching implementation.
+   * Ends when close() is called; onError gets a failed stream (it is not restarted here).
+   */
+  async subscribe(
+    contract: string, operation: string, implementationId: string, args: Record<string, unknown>,
+    onValue: (value: unknown, implementationId: string) => void, onError: (error: Error, implementationId: string) => void,
+  ): Promise<{ implementationIds: string[]; close(): void }> {
+    const targets = await this.targets(contract, operation, implementationId, true);
+    const iterators: AsyncIterator<unknown>[] = [];
+    for (const t of targets) {
+      const delivery = String(t.operation.returnValue?.delivery ?? 'VALUE');
+      if (delivery !== 'BROADCAST' && delivery !== 'STREAM') {
+        throw new Error(`${contract}.${operation} returns a ${delivery}, not a stream; call it instead`);
+      }
+      const values = (await this.call(t, args)) as AsyncIterable<unknown>;
+      const it = values[Symbol.asyncIterator]();
+      iterators.push(it);
+      const id = t.implementation.implementationId;
+      void (async () => {
+        try {
+          for (let next = await it.next(); !next.done; next = await it.next()) onValue(next.value, id);
+        } catch (err) {
+          onError(err as Error, id);
+        }
+      })();
+    }
+    return {
+      implementationIds: targets.map((t) => t.implementation.implementationId),
+      close: () => { for (const it of iterators) void it.return?.(); },
+    };
+  }
+
+  /** Listens to registry events; the first listener opens the event stream. Returns the unsubscribe. */
+  watch(listener: (event: RegistryEvent) => void): () => void {
+    this.listeners.add(listener);
+    if (!this.source) this.openEvents();
+    return () => {
+      this.listeners.delete(listener);
+      if (!this.listeners.size && this.source) {
+        const s = this.source;
+        this.source = undefined;
+        void s.close();
+      }
+    };
+  }
+
+  async close(): Promise<void> {
+    this.listeners.clear();
+    await this.source?.close().catch(() => undefined);
+    this.source = undefined;
+    await this.plugin?.close();
+    this.plugin = undefined;
+  }
+
+  private async targets(contract: string, operation: string, implementationId: string, multiple: boolean): Promise<Resolved[]> {
+    const impls = await this.implementations(contract, implementationId);
+    if (!impls.length) throw new Error(`no implementation of ${contract} matches "${implementationId}"`);
+    if (!multiple && impls.length > 1) {
+      throw new Error(`"${implementationId}" matches ${impls.length} implementations of ${contract}; set multiple to call all`);
+    }
+    return impls.map((impl) => {
+      const found = this.resolveIn(impl, contract, operation, false);
+      if (!found) throw new Error(`implementation ${impl.implementationId} has no messaging flavor for ${contract}.${operation}`);
+      return found;
+    });
+  }
+
+  private resolveIn(implementation: ServiceImplementation, contract: string, operation: string, anyFlavor: boolean): Resolved | undefined {
+    const c = toArray<ServiceInterface>(implementation.serviceInterfaces).find((x) => x.name === contract);
+    const op = c && toArray<ServiceOperation>(c.operations).find((o) => o.name === operation);
+    if (!op) return undefined;
+    // Messaging first: a flow that can be told should not ask.
+    const flavors = toArray<ServiceFlavor>(implementation.flavors)
+      .filter((f) => anyFlavor || className(f) === 'MessagingFlavor')
+      .sort((a, b) => Number(className(b) === 'MessagingFlavor') - Number(className(a) === 'MessagingFlavor'));
+    for (const flavor of flavors) {
+      const opFlavor = toArray<ServiceOperationFlavor>(flavor.operationFlavors)
+        .find((f) => f.operation === op || f.operation?.name === operation || f.name === operation);
+      if (opFlavor) return { implementation, operation: op, flavor, operationFlavor: opFlavor };
+    }
+    return undefined;
+  }
+
+  private call(t: Resolved, args: Record<string, unknown>): Promise<unknown> {
+    if (className(t.flavor) !== 'MessagingFlavor') {
+      return Promise.reject(new Error(`${t.implementation.implementationId}: ${t.operation.name} is not offered over messaging`));
+    }
+    const kind = String((t.flavor as MessagingFlavor).kind ?? 'MQTT');
+    if (kind !== 'MQTT') return Promise.reject(new Error(`messaging kind ${kind} is not supported yet (MQTT only)`));
+    this.plugin ??= new MqttFlavorPlugin({
+      brokerUrl: this.options.callBrokerUrl,
+      originLabel: this.options.originLabel ?? 'ddsr-flow',
+      timeoutMs: this.options.timeoutMs,
+      log: this.log,
+    });
+    return this.plugin.invoke(t.operation, args, t.flavor, t.operationFlavor);
+  }
+
+  private openEvents(): void {
+    const transport = this.options.events ?? 'sse';
+    if (transport === 'none') return;
+    const source: DdsrEventSource = transport === 'mqtt'
+      ? new MqttEventSource({ brokerUrl: required(this.options.mqttUrl, 'mqttUrl'), clientId: `ddsr-flow-${process.pid}-${Date.now()}`, log: this.log })
+      : new RestEventSource({ brokerUrl: this.options.brokerUrl, flavors: '', originLabel: this.options.originLabel ?? 'ddsr-flow', fetchFn: this.fetcher, log: this.log });
+    const emit = (event: RegistryEvent) => {
+      this.invalidate();
+      for (const l of this.listeners) {
+        try { l(event); } catch (err) { this.log(`registry listener: ${String(err)}`); }
+      }
+    };
+    this.source = source.open({
+      onEvent: (e) => emit(toRegistryEvent(e)),
+      onStreamEstablished: () => emit({ type: 'RESYNC', implementationIds: [], contracts: [] }),
+    });
+  }
+}
+
+function required(value: string | undefined, name: string): string {
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+export function toRegistryEvent(e: ServiceEvent): RegistryEvent {
+  // The event document carries copies of the reference, its provider and its implementations.
+  const fromRegistration = e.reference?.registration?.implementation;
+  const ofProvider = toArray<ServiceImplementation>(e.reference?.provider?.implementations);
+  const impls = fromRegistration ? [fromRegistration] : ofProvider;
+  return {
+    type: String(e.type),
+    implementationId: impls.length === 1 ? impls[0].implementationId : undefined,
+    implementationIds: impls.map((i) => i.implementationId),
+    contracts: [...new Set(impls.flatMap((i) => toArray<ServiceInterface>(i.serviceInterfaces).map((c) => c.name)))],
+    reason: e.reasonCode,
+    timestamp: e.timestamp ? new Date(e.timestamp).toISOString() : undefined,
+  };
+}

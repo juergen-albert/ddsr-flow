@@ -19,7 +19,11 @@
     },
     "overrides": {
       "@emfts/core": "0.3.0-next.6",
-      "@emfts/ocl.model": "0.0.1-next.4"
+      "@emfts/ocl.model": "0.0.1-next.4",
+      "@ddsr/client": "file:vendor/ddsr-client-1.0.0.tgz",
+      "@ddsr/model": "file:vendor/ddsr-model-1.0.0.tgz",
+      "@ddsr/telemetry": "file:vendor/ddsr-telemetry-1.0.0.tgz",
+      "@ddsr/transport-mqtt": "file:vendor/ddsr-transport-mqtt-1.0.0.tgz"
     }
   }
 }
