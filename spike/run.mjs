@@ -12,7 +12,7 @@ mkdirSync(userDir, { recursive: true });
 process.env.DDSR_BROKER ??= "http://192.168.60.106:8096/broker";
 process.env.DDSR_CALLBASE ??= "http://192.168.60.106:8096";
 
-const initial = await fetch("http://192.168.60.106:8094/nodes/5/1/OnOff").then((r) => r.json()).then((s) => s.onOff).catch(() => undefined);
+const initial = await fetch("http://192.168.60.106:8094/nodes/2/1/OnOff").then((r) => r.json()).then((s) => s.onOff).catch(() => undefined);
 let finish;
 const finished = new Promise((r) => (finish = r));
 const app = express();
@@ -38,9 +38,9 @@ await RED.runtime.flows.setFlows({ flows: { flows: JSON.parse(readFileSync(join(
 const result = await Promise.race([finished, new Promise((r) => setTimeout(() => r("TIMEOUT"), 30000))]);
 console.log(`\nRESULT ${result} (${Date.now() - t0} ms), rss=${Math.round(process.memoryUsage().rss / 1e6)} MB`);
 await RED.stop();
-// Safety net: always leave Matter node 5 as found (test rule of the project).
+// Safety net: always leave Matter node 2 as found (node 5 has a TV: never switch it) (test rule of the project).
 if (initial !== undefined) {
-  const base = "http://192.168.60.106:8094/nodes/5/1/OnOff";
+  const base = "http://192.168.60.106:8094/nodes/2/1/OnOff";
   const now = (await (await fetch(base)).json()).onOff;
   if (now !== initial) { await fetch(`${base}/${initial ? "on" : "off"}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); console.log(`RESTORED onOff=${initial}`); }
 }

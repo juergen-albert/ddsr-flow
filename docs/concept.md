@@ -145,41 +145,45 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 ## 5. Phasen (Vorschlag)
 
 0. ~~Klärung & Spike~~ – erledigt (`phase0-results.md`).
-1. **Metamodell + M2T:** `flow.ecore` final, EMFTs-Codegen, Validierung, `flows.json`-Erzeugung
+1. **Metamodell + M2T:** `flow.ecore` final (Ausdrücke OCL + JavaScript), EMFTs-Codegen, Validierung, `flows.json`-Erzeugung
    mit Golden-File-Tests; der Spike-Flow als erster Testfall (aus dem Modell erzeugt statt
    handgeschrieben). EMFTs-Version mit dem Board angleichen.
 2. **DDSR-Kern:** `@ddsr/catalog` aus datasource-ddsr herauslösen; `node-red-contrib-ddsr` mit
    `ddsr-broker`, `ddsr-call`, `ddsr-in` (Abfrage); Server mit eingebettetem Node-RED,
-   Deploy ohne Neustart, Paketinstallation. Abnahme: Flow aus Modell schaltet Node 5 über Relay.
+   Deploy ohne Neustart, Paketinstallation. Abnahme: Flow aus Modell schaltet `matter:2/1` über Relay.
 3. **Editor:** Canvas, Palette (Katalog + Node-RED-Typen), Formulare aus Composer,
    Verdrahten mit Live-Validierung, Deploy-Knopf.
 4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply` mit `restDispatcher` + Provider-Publish aus
    `@ddsr/client`; Zurückziehen beim Undeploy.
-5. **Push:** `ddsr-in` über SSE (`/events`, schon am Pi), danach Messaging nach Broker-Update.
-6. **Betrieb:** eigenes Image (offizielles `node`-Basisimage, Deps eingebacken), armhf-Test,
-   Pi 3 neben den anderen Containern.
+5. **Push:** `ddsr-in` über SSE (`/events`, schon am Pi), Messaging (MQTT,
+   `@ddsr/transport-mqtt`) sobald der Pi-Broker aktualisiert ist – **vorziehen**, wenn das
+   Update früher kommt (Entscheidung 6).
+6. ~~Betrieb auf dem Pi~~ – entfällt vorerst: Node-RED läuft lokal (Entscheidung 7).
 
-## 6. Offene Fragen (mit Empfehlung, zur Klärung mit Markus)
+## 6. Entscheidungen (Markus, 2026-11-16) und Restfragen
 
-1. **Ort des Codes.** Empfehlung: privates Repo `ddsr-flow` bis Phase 3; `@ddsr/catalog` aber
-   früh (Phase 2) nach `emf.services/ddsr-ts-client`, weil datasource-ddsr es mitnutzt.
-2. **Editor: eigene App oder Board.** Empfehlung: Editor als Bibliothek + schlanke eigene App;
-   nutzt Composer/`formFor` aus dem Board als Pakete. Einbau als Board-Workbench später –
-   das Board hat noch keinen Graph-Editor, und der geteilte Working Tree bremst.
-3. **Ausdrücke: JSONata oder OCL.** Empfehlung: Modell offen lassen (abstrakte `Expression`),
-   zuerst `Literal` + `MessagePath` + `Jsonata` (läuft in Node-RED ohne Zusatz); `Ocl`, sobald
-   Marks Prüfer als Bibliothek nutzbar ist.
-4. **Neue Verträge in den Katalog.** Empfehlung: ja, aber nur für `PROVIDER`-Knoten und als
-   ausdrückliche Aktion „Vertrag veröffentlichen“ (`POST /catalog/`), nicht automatisch beim
-   Deploy. Phase 4.
-5. **Verhältnis zu Marks Regelsprache.** Empfehlung: nebeneinander, gemeinsame Bausteine
-   (OCL-Ausdrücke, Composer, Live-Modelle); kein Übersetzen Flow → RuleSet. Ein Flow kann
-   eine Regel auslösen bzw. auf ihr CloudEvent hören. Kurz mit Mark abstimmen.
-6. **Messaging-Update vor/nach Phase 2.** Empfehlung: danach. REST + Abfrage reichen für
-   Phase 2; SSE (`/events`) ist auf dem Pi schon da und überbrückt bis Phase 5.
-7. **(neu) Laufort der Node-RED-Laufzeit.** Auf dem Pi laufen schon zwei Node-RED-Container,
-   frei ~390 MB. Empfehlung: Entwicklung lokal gegen den Pi (wie im Spike, über Relay);
-   eigener Container auf dem Pi erst in Phase 6, nach Messung auf armhf.
+1. **Ort des Codes:** alles bleibt in `ddsr-flow`, auch `@ddsr/catalog`. Lücken im DDSR-Client
+   werden dort als Ticket gemeldet, nicht selbst eingebaut; wenig Logik in den Client
+   (Entwürfe: `tickets-ddsr-client.md`).
+2. **Editor:** eigene App mit den vorhandenen Mitteln (EMFTs, EMFTs UI/Composer, …).
+   Daanse Dashboard/Workbench nur als Anregung. Kandidat für die Fläche:
+   `@emfts/uimodel-diagram` (modellgetriebene Diagramme, ELK-Layout) – auf Bearbeiten prüfen.
+3. **Ausdrücke:** **OCL ist gesetzt** (`@emfts/ocl.engine`, `ocl.langium`, `ocl.lsp.worker`).
+   Zusätzlich **JavaScript** (wie Node-RED-`function`). **JSONata** optional.
+4. **Neue Verträge in den Katalog:** offen, Frage war unklar – siehe Erläuterung unten.
+5. **Marks Regelsprache:** muss im Editor abbildbar sein, ggf. als eigene Knoten. Entwurf:
+   `rules-in-flow.md`.
+6. **Messaging:** so früh wie möglich. Der Pi-Broker kennt heute nur `RestFlavor`; dafür braucht
+   es das Broker-Update auf dem Pi (Container dort fassen wir nicht an).
+7. **Laufort:** Node-RED läuft **lokal**, nicht auf dem Pi (dort keine weitere Node-RED-Last).
+   Phase 6 (Image für den Pi) entfällt vorerst.
+
+**Zu Frage 4, ausführlicher:** Ein Flow kann selbst einen Dienst anbieten (Rolle `PROVIDER`),
+z. B. „Abwesenheit“ mit `activate()`/`deactivate()`, den dann Board oder andere Flows aufrufen.
+Dazu braucht der Broker einen Vertrag (`ServiceInterface`). Gibt es ihn noch nicht, müsste der
+Flow ihn **neu in den Katalog eintragen** (`POST /catalog/`). Frage: Darf ddsr-flow das (z. B.
+per ausdrücklicher Aktion „Vertrag veröffentlichen“), oder kommen Verträge nur von
+Runtimes/Entwicklern und ein Flow darf nur bestehende umsetzen?
 
 ## 7. Regeln für die Umsetzung
 
@@ -188,5 +192,5 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
   Agenten in ASD-STE100.
 - Eigene Images: offizielles Basisimage + eingebackene Abhängigkeiten.
 - Keine Router-Änderungen; auf dem Pi keine fremden Container anfassen; Schalttests nur an
-  Matter-Node 5 und Matter-Node 2 (`matter:2/1`, seit 2026-11-16 freigegeben; Zustand wiederherstellen).
+  Matter-Node 2 (`matter:2/1`, leere Steckdose; Zustand wiederherstellen). **Node 5 nie schalten** (Fernseher).
 - Sparsam: ein Arbeitsstrang parallel, Berichte max. zehn Zeilen.

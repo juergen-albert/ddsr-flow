@@ -8,7 +8,7 @@ Generischer Knoten `ddsr-call` (`spike/nodes/`): lädt den Katalog (`GET <broker
 löst `implementationId` + `<Vertrag>.<Operation>` über den RestFlavor auf und ruft auf.
 
 Ablauf: `getState` → `toggle` (Operation per `msg.operation`) → `getState` → Ausgangszustand
-wiederherstellen → `getState`. Nur Matter-Node 5 (`matter:5/1`).
+wiederherstellen → `getState`. Spike lief an Matter-Node 5 (`matter:5/1`). Ab jetzt nur noch `matter:2/1` (an Node 5 hängt ein Fernseher).
 
 | Weg | Broker | Aufruf | Ergebnis |
 |---|---|---|---|
