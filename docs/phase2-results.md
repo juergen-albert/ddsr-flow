@@ -9,7 +9,7 @@
 | `packages/node-red-contrib-ddsr` | `ddsr-broker`, `ddsr-call` (Bindings JS/JSONata/OCL, `multiple`, `msg.ddsrException`), `ddsr-in` (Abfrage, meldet erste Lesung und jede Änderung mit `msg.previous`), `flow-condition`, `flow-switch`, `flow-script` (OCL) |
 | `packages/server` (`@ddsr-flow/server`) | eingebettetes Node-RED, REST-API (Ablage, Prüfung inkl. Katalog, Vorschau, Deploy/Undeploy mehrerer Modelle ohne Neustart, Palette, Paketinstallation, Katalog-Sicht); `pnpm --filter @ddsr-flow/server start` |
 
-Tests: 83 grün (`pnpm test`); Node-RED-Knoten und Server gegen eingebettetes Node-RED mit
+Tests: 80 grün (`pnpm test`); Node-RED-Knoten und Server gegen eingebettetes Node-RED mit
 gefälschtem Netz.
 
 **Abnahme (live, Pi über Relay):** Server lokal gestartet, `toggle-twice.xmi` per `PUT` abgelegt
