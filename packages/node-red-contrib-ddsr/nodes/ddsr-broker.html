@@ -1,0 +1,12 @@
+<script type="text/javascript">
+  RED.nodes.registerType("ddsr-broker", {
+    category: "config",
+    defaults: { name: { value: "" }, url: { value: "", required: true }, callBase: { value: "" }, transport: { value: "REST" } },
+    label: function () { return this.name || this.url; }
+  });
+</script>
+<script type="text/html" data-template-name="ddsr-broker">
+  <div class="form-row"><label>Name</label><input type="text" id="node-config-input-name"></div>
+  <div class="form-row"><label>URL</label><input type="text" id="node-config-input-url"></div>
+  <div class="form-row"><label>Relay</label><input type="text" id="node-config-input-callBase"></div>
+</script>

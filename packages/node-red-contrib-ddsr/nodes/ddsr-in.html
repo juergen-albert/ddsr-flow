@@ -1,0 +1,11 @@
+<script type="text/javascript">
+  RED.nodes.registerType("ddsr-in", {
+    category: "ddsr", color: "#9fd4c4", inputs: 0, outputs: 1, icon: "inject.svg",
+    defaults: {
+      name: { value: "" }, broker: { value: "", type: "ddsr-broker" },
+      contract: { value: "", required: true }, version: { value: "" }, fingerprint: { value: "" },
+      implementationId: { value: "" }, filter: { value: "" }, multiple: { value: false }, pollInterval: { value: 5 }
+    },
+    label: function () { return this.name || this.contract; }
+  });
+</script>
