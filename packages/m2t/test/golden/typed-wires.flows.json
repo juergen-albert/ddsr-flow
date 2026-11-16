@@ -1,0 +1,253 @@
+[
+  {
+    "id": "7f7accc7b11abef6",
+    "type": "ddsr-broker",
+    "name": "local",
+    "url": "http://localhost:18887/ddsr/rest",
+    "callBase": "",
+    "transport": "MESSAGING",
+    "events": "NONE",
+    "mqttUrl": "mqtt://localhost:18830"
+  },
+  {
+    "id": "d52e842a52380183",
+    "type": "tab",
+    "label": "typed wires",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "624343af760e48a5",
+    "type": "inject",
+    "z": "d52e842a52380183",
+    "name": "1 s after deploy",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "",
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "dab521042ca98e04",
+        "47d1027a1e0869f8"
+      ]
+    ]
+  },
+  {
+    "id": "6def18be02d25d2f",
+    "type": "ddsr-call",
+    "z": "d52e842a52380183",
+    "name": "presence setMode",
+    "broker": "7f7accc7b11abef6",
+    "contract": "flow.test.Presence",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "flow:presence",
+    "filter": "",
+    "multiple": false,
+    "operation": "setMode",
+    "inputs": [],
+    "payloadArgs": true,
+    "x": 770,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "2c383ed024cfe516",
+    "type": "catch",
+    "z": "d52e842a52380183",
+    "name": "presence setMode",
+    "scope": [
+      "6def18be02d25d2f"
+    ],
+    "uncaught": false,
+    "x": 770,
+    "y": 140,
+    "wires": [
+      [
+        "9814cc37faaabab8"
+      ]
+    ]
+  },
+  {
+    "id": "9814cc37faaabab8",
+    "type": "switch",
+    "z": "d52e842a52380183",
+    "name": "presence setMode",
+    "property": "ddsrException",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "UnknownMode",
+        "vt": "str"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 1,
+    "x": 930,
+    "y": 180,
+    "wires": [
+      [
+        "53dddc51b26f7641"
+      ]
+    ]
+  },
+  {
+    "id": "1e15992917b2c4b8",
+    "type": "function",
+    "z": "d52e842a52380183",
+    "name": "catalog getCatalogEntry",
+    "func": "const latest = context.get('args') || {};\nlatest[msg.topic] = msg.payload;\ncontext.set('args', latest);\nmsg.payload = Object.assign({}, latest);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 610,
+    "y": 340,
+    "wires": [
+      [
+        "64d5d97d43b5ac2d"
+      ]
+    ]
+  },
+  {
+    "id": "e48b512ac44ec671",
+    "type": "change",
+    "z": "d52e842a52380183",
+    "name": "catalog getCatalogEntry-name",
+    "rules": [
+      {
+        "t": "set",
+        "p": "topic",
+        "pt": "msg",
+        "to": "name",
+        "tot": "str"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 450,
+    "y": 380,
+    "wires": [
+      [
+        "1e15992917b2c4b8"
+      ]
+    ]
+  },
+  {
+    "id": "64d5d97d43b5ac2d",
+    "type": "ddsr-call",
+    "z": "d52e842a52380183",
+    "name": "catalog getCatalogEntry",
+    "broker": "7f7accc7b11abef6",
+    "contract": "BrokerCatalog",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "ddsr-broker:catalog:1.0.0",
+    "filter": "",
+    "multiple": false,
+    "operation": "getCatalogEntry",
+    "inputs": [],
+    "payloadArgs": true,
+    "x": 770,
+    "y": 300,
+    "wires": [
+      [
+        "88298dfb07c7b1be"
+      ]
+    ]
+  },
+  {
+    "id": "dab521042ca98e04",
+    "type": "function",
+    "z": "d52e842a52380183",
+    "name": "mode",
+    "func": "msg.payload = 'party';\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 100,
+    "wires": [
+      [
+        "6def18be02d25d2f"
+      ]
+    ]
+  },
+  {
+    "id": "53dddc51b26f7641",
+    "type": "function",
+    "z": "d52e842a52380183",
+    "name": "log-exception",
+    "func": "node.log('FLOW EXCEPTION ' + msg.ddsrException);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 800,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "47d1027a1e0869f8",
+    "type": "function",
+    "z": "d52e842a52380183",
+    "name": "name",
+    "func": "msg.payload = 'flow.test.VirtualPlug';\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 300,
+    "wires": [
+      [
+        "e48b512ac44ec671"
+      ]
+    ]
+  },
+  {
+    "id": "88298dfb07c7b1be",
+    "type": "function",
+    "z": "d52e842a52380183",
+    "name": "log-entry",
+    "func": "node.log('FLOW ENTRY ' + JSON.stringify(msg.payload).slice(0, 120));\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 800,
+    "y": 300,
+    "wires": [
+      []
+    ]
+  }
+]

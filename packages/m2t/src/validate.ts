@@ -199,21 +199,47 @@ export function validate(defs: Definitions): Problem[] {
 
   /** Where a flow attaches to a node with typed inputs and outputs (a DDSR instance). */
   function ports(f: SequenceFlow) {
+    const cls = (o: EObject | undefined) => o?.eClass().getName();
+    const contractOf = (node: FlowNode) => (node as unknown as DdsrInstance).contract;
+    const sameContract = (o: EObject, node: FlowNode, what: string) => {
+      const a = refName(o), b = refName(contractOf(node));
+      if (a && b && (a.contract !== b.contract || (a.version && b.version && a.version !== b.version))) {
+        error(f, `${what} belongs to ${a.contract}, not to the contract ${b.contract}`);
+      }
+    };
     const at = (node: FlowNode, element: EObject | undefined, side: 'source' | 'target') => {
-      const instance = kind(node) === 'DdsrInstance';
-      if (!instance) {
+      if (kind(node) !== 'DdsrInstance') {
         if (element) error(f, `${side}Element is only for DDSR instances`);
         return;
       }
       if (!element) return error(f, `a flow ${side === 'source' ? 'from' : 'to'} a DDSR instance names its operation (${side}Element)`);
-      operationRef(f, element, (node as unknown as DdsrInstance).contract, true);
+      if (side === 'target' && cls(element) === 'Parameter') {
+        const r = refName(element);
+        if (!r?.parameter) error(f, 'parameter reference has no parameter name');
+        else sameContract(element, node, `parameter ${r.operation}.${r.parameter}`);
+        return;
+      }
+      operationRef(f, element, contractOf(node), true);
     };
     at(f.sourceRef, f.sourceElement, 'source');
     at(f.targetRef, f.targetElement, 'target');
     if (f.sourceFeature) {
-      if (!f.sourceElement) error(f, 'sourceFeature needs sourceElement (the operation whose result it reads)');
-      if (f.sourceFeature.eClass().getName() !== 'EAttribute') error(f, `sourceFeature refers to a ${f.sourceFeature.eClass().getName()}, not to an attribute`);
+      if (!f.sourceElement) error(f, 'sourceFeature needs sourceElement (the operation whose result or exception it is)');
+      const c = cls(f.sourceFeature);
+      if (c === 'ServiceException') {
+        sameContract(f.sourceFeature, f.sourceRef, `exception ${refName(f.sourceFeature)?.exception}`);
+        const op = opName(f.sourceElement);
+        const called = flowsHere(f).some((x) => x.targetRef === f.sourceRef && opName(x.targetElement) === op);
+        if (!called) error(f, `exception ${refName(f.sourceFeature)?.exception} of ${op}: the flow does not call ${op} on this instance`);
+      } else if (c !== 'EAttribute') {
+        error(f, `sourceFeature refers to a ${c}, not to an attribute or an exception`);
+      }
     }
+  }
+
+  function flowsHere(f: SequenceFlow): SequenceFlow[] {
+    const c = f.eContainer() as unknown as FlowElementsContainer | null;
+    return c ? (c.flowElements.toArray().filter((e) => kind(e) === 'SequenceFlow') as SequenceFlow[]) : [];
   }
 
   /** The contract a provider serves: its own, else the one from the catalog. */

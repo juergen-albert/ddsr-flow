@@ -1,7 +1,7 @@
 // Test models. Switches only matter:2/1 (node 5 has a TV attached; project rule).
 import { readFileSync } from 'node:fs';
 import { loadXmi, type BoundaryEvent, type Definitions, type ExclusiveGateway } from '@ddsr-flow/model';
-import { all, contractRef, get, operationRef, servicesPackage } from '@ddsr-flow/catalog';
+import { all, contractRef, exceptionRef, get, operationRef, parameterRef, servicesPackage } from '@ddsr-flow/catalog';
 import type { EObject } from '@emfts/core';
 import { JS, bind, broker, call, d, definitions, expr, f, flow, place, process, r, timer } from './builder.js';
 
@@ -303,5 +303,57 @@ export function autoOffInstance(): Definitions {
   flow(p, 'w3', wait, off);
   const setOn = flow(p, 'w4', off, plug);
   setOn.targetElement = operationRef('flow.test.VirtualPlug', 'setOn');
+  return defs;
+}
+
+/**
+ * Typed wires (local stack): a declared exception as its own output (presence.setMode("party")
+ * raises UnknownMode), and an argument by parameter (getCatalogEntry gets only name).
+ * Needs the presence flow deployed (flow:presence) for the exception.
+ */
+export function typedWires(): Definitions {
+  const defs = definitions('typed-wires', 'typed wires');
+  const b = d.createBroker();
+  b.id = 'broker-local';
+  b.name = 'local';
+  b.url = 'http://localhost:18887/ddsr/rest';
+  b.transport = 'MESSAGING';
+  b.mqttUrl = 'mqtt://localhost:18830';
+  defs.rootElements.add(b);
+  const p = process(defs, 'typed-process', 'typed wires');
+  const instance = (id: string, contract: string, impl: string, x: number, y: number) => {
+    const n = d.createDdsrInstance();
+    n.broker = b;
+    n.contract = contractRef(contract);
+    const s = d.createImplementationSelector();
+    s.implementationId = impl;
+    n.selector = s;
+    return place(p, n, id, id, x, y);
+  };
+  const script = (id: string, body: string, x: number, y: number) => {
+    const t = place(p, f.createScriptTask(), id, id, x, y);
+    t.scriptFormat = JS;
+    t.script = body;
+    return t;
+  };
+  const start = place(p, f.createStartEvent(), 'start', '1 s after deploy', 100, 100);
+  start.eventDefinitions.add(timer('start-timer', { duration: 'PT1S' }));
+  const presence = instance('presence', 'flow.test.Presence', 'flow:presence', 450, 100);
+  const catalog = instance('catalog', 'BrokerCatalog', 'ddsr-broker:catalog:1.0.0', 450, 300);
+
+  const mode = script('mode', "msg.payload = 'party';\nreturn msg;", 250, 100);
+  flow(p, 't1', start, mode);
+  flow(p, 't2', mode, presence).targetElement = operationRef('flow.test.Presence', 'setMode');
+  const bad = script('log-exception', "node.log('FLOW EXCEPTION ' + msg.ddsrException);\nreturn msg;", 800, 100);
+  const w3 = flow(p, 't3', presence, bad);
+  w3.sourceElement = operationRef('flow.test.Presence', 'setMode');
+  w3.sourceFeature = exceptionRef('flow.test.Presence', 'UnknownMode');
+
+  const name = script('name', "msg.payload = 'flow.test.VirtualPlug';\nreturn msg;", 250, 300);
+  flow(p, 't4', start, name);
+  flow(p, 't5', name, catalog).targetElement = parameterRef('BrokerCatalog', 'getCatalogEntry', 'name');
+  const entry = script('log-entry', "node.log('FLOW ENTRY ' + JSON.stringify(msg.payload).slice(0, 120));\nreturn msg;", 800, 300);
+  const w6 = flow(p, 't6', catalog, entry);
+  w6.sourceElement = operationRef('BrokerCatalog', 'getCatalogEntry');
   return defs;
 }

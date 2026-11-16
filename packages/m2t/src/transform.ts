@@ -148,44 +148,79 @@ export function toFlows(defs: Definitions): RedNode[] {
 
   /**
    * A DDSR instance: one ddsr-call per operation a flow calls (the arriving payload is the
-   * argument), one ddsr-in per operation whose values flow on without being called (a
-   * BROADCAST/STREAM, pushed; else polled), one change node per attribute read from a result.
+   * argument; with a wire per parameter, the latest value of each is collected into the
+   * arguments), one ddsr-in per operation whose values flow on without being called (a
+   * BROADCAST/STREAM, pushed; else polled), one change node per attribute read from a result,
+   * and per called operation with exception wires a catch (scoped to its call) and a switch
+   * by exception name.
    */
   function instance(n: DdsrInstance, z: string, elements: unknown[]): Fragment {
     const flows = elements.filter((e) => kind(e as EObject) === 'SequenceFlow') as SequenceFlow[];
-    const called = [...new Set(flows.filter((f) => f.targetRef === (n as unknown) && f.targetElement).map((f) => opName(f.targetElement)))];
+    const ins = flows.filter((f) => f.targetRef === (n as unknown) && f.targetElement);
     const outs = flows.filter((f) => f.sourceRef === (n as unknown) && f.sourceElement);
-    const at = (suffix: string, type: string, extra: Record<string, unknown>, row: number, dx = 0): RedNode => ({
+    const called = [...new Set(ins.map((f) => opName(f.targetElement)))];
+    let row = 0;
+    const at = (suffix: string, type: string, extra: Record<string, unknown>, dx = 0, outputs = 1): RedNode => ({
       id: nid(n.id, suffix), type, z, name: `${n.name || n.id} ${suffix.replace(/^[a-z]+-/, '')}`, ...extra,
-      x: (n.x ?? 0) + dx, y: (n.y ?? 0) + row * 40, wires: [[]],
+      x: (n.x ?? 0) + dx, y: (n.y ?? 0) + row++ * 40, wires: Array.from({ length: outputs }, () => []),
     });
     const props = { broker: nid(n.broker.id), ...contractProps(n.contract, n.selector) };
     const nodes: RedNode[] = [];
     const inputs = new Map<string, string>();
     const outputs = new Map<string, { node: string; port: number }>();
-    let row = 0;
+    const wire = (from: RedNode, to: RedNode, port = 0) => (from.wires as string[][])[port].push(to.id);
+
     for (const op of called) {
-      const rn = at(`call-${op}`, 'ddsr-call', { ...props, operation: op, inputs: [], payloadArgs: true }, row++);
-      nodes.push(rn);
-      inputs.set(`op:${op}`, rn.id);
-      outputs.set(`op:${op}`, { node: rn.id, port: 0 });
+      const call = at(`call-${op}`, 'ddsr-call', { ...props, operation: op, inputs: [], payloadArgs: true }, 320);
+      inputs.set(`op:${op}`, call.id);
+      outputs.set(`op:${op}`, { node: call.id, port: 0 });
+      const params = [...new Set(ins.filter((f) => opName(f.targetElement) === op && refName(f.targetElement)?.parameter)
+        .map((f) => refName(f.targetElement)!.parameter!))];
+      if (params.length) {
+        const collect = at(`args-${op}`, 'function', {
+          func: "const latest = context.get('args') || {};\nlatest[msg.topic] = msg.payload;\ncontext.set('args', latest);\nmsg.payload = Object.assign({}, latest);\nreturn msg;",
+          outputs: 1, timeout: 0, noerr: 0, initialize: '', finalize: '', libs: [],
+        }, 160);
+        wire(collect, call);
+        nodes.push(collect);
+        for (const p of params) {
+          const topic = at(`arg-${op}-${p}`, 'change', { rules: [{ t: 'set', p: 'topic', pt: 'msg', to: p, tot: 'str' }], action: '', property: '', from: '', to: '', reg: false });
+          wire(topic, collect);
+          nodes.push(topic);
+          inputs.set(`op:${op}(${p})`, topic.id);
+        }
+      }
+      nodes.push(call);
+      const exceptions = [...new Set(outs.filter((f) => opName(f.sourceElement) === op && refName(f.sourceFeature)?.exception)
+        .map((f) => refName(f.sourceFeature)!.exception!))];
+      if (exceptions.length) {
+        const c = at(`catch-${op}`, 'catch', { scope: [call.id], uncaught: false }, 320);
+        const sw = at(`exception-${op}`, 'switch', {
+          property: 'ddsrException', propertyType: 'msg', rules: exceptions.map((e) => ({ t: 'eq', v: e, vt: 'str' })),
+          checkall: 'false', repair: false, outputs: exceptions.length,
+        }, 480, exceptions.length);
+        wire(c, sw);
+        nodes.push(c, sw);
+        exceptions.forEach((e, i) => outputs.set(`op:${op}!${e}`, { node: sw.id, port: i }));
+      }
     }
     for (const f of outs) {
       const op = opName(f.sourceElement);
       if (!outputs.has(`op:${op}`)) {
-        const rn = at(`in-${op}`, 'ddsr-in', { ...props, operation: op, pollInterval: durationSeconds(n.pollInterval) ?? 5 }, row++);
+        const rn = at(`in-${op}`, 'ddsr-in', { ...props, operation: op, pollInterval: durationSeconds(n.pollInterval) ?? 5 });
         nodes.push(rn);
         outputs.set(`op:${op}`, { node: rn.id, port: 0 });
       }
-      if (f.sourceFeature && !outputs.has(portKey(f.sourceElement!, f.sourceFeature))) {
+      const key = portKey(f.sourceElement!, f.sourceFeature);
+      if (f.sourceFeature && !refName(f.sourceFeature)?.exception && !outputs.has(key)) {
         const attr = featureName(f.sourceFeature);
         const source = outputs.get(`op:${op}`)!;
         const rn = at(`attr-${op}-${attr}`, 'change', {
           rules: [{ t: 'set', p: 'payload', pt: 'msg', to: `payload.${attr}`, tot: 'msg' }], action: '', property: '', from: '', to: '', reg: false,
-        }, row++, 160);
-        (result.concat(nodes).find((x) => x.id === source.node)!.wires as string[][])[source.port].push(rn.id);
+        }, 480);
+        (nodes.find((x) => x.id === source.node)!.wires as string[][])[source.port].push(rn.id);
         nodes.push(rn);
-        outputs.set(portKey(f.sourceElement!, f.sourceFeature), { node: rn.id, port: 0 });
+        outputs.set(key, { node: rn.id, port: 0 });
       }
     }
     return { nodes, inputs, outputs };
@@ -331,9 +366,15 @@ export function toFlows(defs: Definitions): RedNode[] {
     return `${c.getEPackage()?.getNsURI() ?? ''}#//${c.getName()}`;
   }
 
-  /** Port of a DDSR instance: op:<operation> or op:<operation>/<attribute>. */
+  /**
+   * Port of a DDSR instance: op:<operation>, a parameter input op:<operation>(<parameter>), an
+   * attribute output op:<operation>/<attribute>, an exception output op:<operation>!<exception>.
+   */
   function portKey(element: EObject, feature?: EObject): string {
-    return `op:${opName(element)}${feature ? `/${featureName(feature)}` : ''}`;
+    const r = refName(element);
+    if (r?.parameter) return `op:${r.operation}(${r.parameter})`;
+    const e = refName(feature)?.exception;
+    return `op:${opName(element)}${e ? `!${e}` : feature ? `/${featureName(feature)}` : ''}`;
   }
 
   /** Name of an attribute (an EAttribute, resolved or a proxy #//Class/attribute). */

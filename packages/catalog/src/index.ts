@@ -18,5 +18,5 @@ export {
   type TypeInfo, type TypeUse, type FeatureInfo, type Delivery, type TransportKind,
 } from './contracts.js';
 export {
-  CONTRACTS_URI, ContractsResource, contractRef, operationRef, refName, resolveRef, isResolved, fragmentOf, parseFragment, type RefName,
+  CONTRACTS_URI, ContractsResource, contractRef, operationRef, parameterRef, exceptionRef, refName, resolveRef, isResolved, fragmentOf, parseFragment, type RefName,
 } from './refs.js';

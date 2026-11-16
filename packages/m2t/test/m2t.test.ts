@@ -5,7 +5,7 @@ import { loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type Fl
 import { BasicEAttribute, URI, type EObject } from '@emfts/core';
 import { operationRef } from '@ddsr-flow/catalog';
 import { toFlows, toFlowsJson, TransformError, validate, type RedNode } from '../src/index.js';
-import { autoOff, autoOffInstance, nightLight, presence, toggleTwice } from './fixtures.js';
+import { autoOff, autoOffInstance, nightLight, presence, toggleTwice, typedWires } from './fixtures.js';
 import { JS, definitions, f, flow, place, process as newProcess } from './builder.js';
 
 const golden = (name: string, text: string) => {
@@ -15,7 +15,7 @@ const golden = (name: string, text: string) => {
 };
 
 describe('model to flows.json', () => {
-  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff], ['presence', presence], ['auto-off-instance', autoOffInstance]] as const) {
+  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff], ['presence', presence], ['auto-off-instance', autoOffInstance], ['typed-wires', typedWires]] as const) {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
@@ -29,7 +29,7 @@ describe('model to flows.json', () => {
   }
 
   it('wires every node only to nodes that exist', () => {
-    for (const defs of [toggleTwice(), nightLight(), autoOff(), presence(), autoOffInstance()]) {
+    for (const defs of [toggleTwice(), nightLight(), autoOff(), presence(), autoOffInstance(), typedWires()]) {
       const nodes = toFlows(defs);
       const ids = new Set(nodes.map((n) => n.id));
       for (const n of nodes) for (const out of (n.wires as string[][] | undefined) ?? []) for (const t of out) expect(ids.has(t)).toBe(true);
@@ -91,6 +91,31 @@ describe('model to flows.json', () => {
     expect(change.rules).toEqual([{ t: 'set', p: 'payload', pt: 'msg', to: 'payload.onOff', tot: 'msg' }]);
     expect((nodes.find((n) => n.type === 'ddsr-call')!.wires as string[][])[0]).toEqual([change.id]);
     expect((change.wires as string[][])[0]).toEqual([nodes.find((n) => n.type === 'function' && n.name === 'log')!.id]);
+  });
+
+  it('maps exception wires to a catch on the call and a switch by name, parameter wires to collected arguments', () => {
+    const nodes = toFlows(typedWires());
+    const byId = (id: string) => nodes.find((n) => n.id === id)!;
+    const setMode = nodes.find((n) => n.type === 'ddsr-call' && n.operation === 'setMode')!;
+    const c = nodes.find((n) => n.type === 'catch')!;
+    expect(c.scope).toEqual([setMode.id]);
+    const sw = byId((c.wires as string[][])[0][0]);
+    expect(sw).toMatchObject({ type: 'switch', property: 'ddsrException', rules: [{ t: 'eq', v: 'UnknownMode', vt: 'str' }] });
+    expect(byId((sw.wires as string[][])[0][0]).name).toBe('log-exception');
+
+    const entry = nodes.find((n) => n.type === 'ddsr-call' && n.operation === 'getCatalogEntry')!;
+    const topic = nodes.find((n) => n.type === 'change' && (n.rules as Array<{ to: string }>)[0].to === 'name')!;
+    expect(byId(byId((topic.wires as string[][])[0][0]).id).type).toBe('function');
+    expect((byId((topic.wires as string[][])[0][0]).wires as string[][])[0]).toEqual([entry.id]);
+    expect(nodes.find((n) => n.type === 'function' && n.name === 'name')!.wires).toEqual([[topic.id]]);
+  });
+
+  it('wants an exception wire only where the operation is called', () => {
+    const defs = typedWires();
+    const p = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'typed-process') as unknown as FlowElementsContainer;
+    const t2 = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 't2') as unknown as SequenceFlow;
+    p.flowElements.remove(t2 as never);
+    expect(validate(defs).map((x) => x.message)).toContain('exception UnknownMode of setMode: the flow does not call setMode on this instance');
   });
 
   it('wants the operation at both ends of a wire at an instance', () => {

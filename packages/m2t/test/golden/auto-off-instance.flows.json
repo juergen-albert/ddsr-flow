@@ -31,7 +31,7 @@
     "operation": "setOn",
     "inputs": [],
     "payloadArgs": true,
-    "x": 100,
+    "x": 420,
     "y": 100,
     "wires": [
       []
