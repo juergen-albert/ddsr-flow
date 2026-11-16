@@ -206,7 +206,7 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 800,
+    "x": 860,
     "y": 100,
     "wires": [
       []
@@ -244,7 +244,7 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 800,
+    "x": 860,
     "y": 300,
     "wires": [
       []

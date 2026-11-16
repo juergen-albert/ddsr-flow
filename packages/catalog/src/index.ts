@@ -9,7 +9,7 @@ export {
 } from './operations.js';
 export { get, list, all, text, className } from './model.js';
 export {
-  valueKey, readingCalls, readingCallsVia, implementationFilter, readImplementation, readImplementations, type Readings,
+  valueKey, readingCalls, readingCallsVia, implementationFilter, readImplementation, readImplementations, liveOperations, type Readings,
 } from './readings.js';
 export { Broker, type BrokerOptions } from './broker.js';
 export {

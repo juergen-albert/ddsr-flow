@@ -10,6 +10,7 @@ import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
 import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isInstance, portKey, portOffset, targetOf, wiredPorts, type InstanceRow } from '../instance';
+import { clock, live, short as shortValue, valueOf } from '../live';
 import { FAMILY_LABEL, familyOf, fits, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
 const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
@@ -164,6 +165,17 @@ function onPortUp(node: FlowNode, row: InstanceRow) {
   linking.value = undefined;
 }
 const rowsOf = (n: FlowNode) => { void props.rev; return instanceRows(n); };
+/** The live value of a row (its operation's, or an attribute of it), if the instance is watched. */
+const liveOf = (n: FlowNode, r: InstanceRow) => {
+  if (r.parameter || r.exception) return undefined;
+  const attr = r.feature ? r.key.split('/')[1] : undefined;
+  return valueOf(live.get(n.id ?? ''), r.name, attr);
+};
+const STATUS_TEXT: Record<string, string> = { registered: 'registriert', absent: 'nicht registriert', connecting: 'verbinde …', offline: 'keine Verbindung zum Server' };
+const statusOf = (n: FlowNode) => live.get(n.id ?? '');
+/** Recently changed (for the flash). */
+const fresh = (at: number | undefined) => !!at && Date.now() - at < 2000;
+
 /** Shows or hides the attributes of an operation's result (view state). */
 function toggleAttributes(n: FlowNode, r: InstanceRow) {
   if (!r.attributes || r.feature || r.parameter) return;
@@ -249,9 +261,17 @@ const size = computed(() => {
         </rect>
         <rect class="head" :width="s.box.w" height="34" rx="6" @mousedown.stop="onNodeDown(s.node, $event)" />
         <text class="name" x="10" y="15" @mousedown.stop="onNodeDown(s.node, $event)">{{ instanceTitle(s.node).slice(0, 34) }}</text>
-        <text class="sub" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name && s.node.name !== s.node.id ? s.node.name : 'Instanz').slice(0, 36) }}</text>
+        <text class="sub" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name && s.node.name !== s.node.id ? s.node.name : 'Instanz').slice(0, 30) }}{{ statusOf(s.node) ? ' · ' + STATUS_TEXT[statusOf(s.node)!.status] : '' }}</text>
+        <circle v-if="statusOf(s.node)" class="live-dot" :class="statusOf(s.node)!.status" :cx="INSTANCE_W - 14" cy="16" r="5">
+          <title>{{ STATUS_TEXT[statusOf(s.node)!.status] }}{{ statusOf(s.node)!.error ? ' – ' + statusOf(s.node)!.error : '' }}</title>
+        </circle>
         <g v-for="r in rowsOf(s.node)" :key="r.key" class="row" :class="{ attr: r.feature && !r.exception, push: !r.input && !r.feature, exception: r.exception, param: r.parameter }">
-          <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)" @click.stop="toggleAttributes(s.node, r)">{{ r.label.length > 36 ? r.label.slice(0, 35) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
+          <rect v-if="liveOf(s.node, r)" :key="'flash' + liveOf(s.node, r)!.at" class="flash" :class="{ on: fresh(liveOf(s.node, r)!.at) }" x="2" :y="r.y - 9" :width="INSTANCE_W - 4" height="18" rx="3" />
+          <text v-if="liveOf(s.node, r)" class="live-value" :class="liveOf(s.node, r)!.source" :x="INSTANCE_W - 12" :y="r.y + 4">
+            {{ shortValue(liveOf(s.node, r)!.value) }}{{ liveOf(s.node, r)!.source === 'push' ? ' ' + clock(liveOf(s.node, r)!.at) : '' }}
+            <title>{{ liveOf(s.node, r)!.source === 'push' ? 'gepusht' : 'gelesen' }} {{ clock(liveOf(s.node, r)!.at) }}: {{ JSON.stringify(liveOf(s.node, r)!.value) }}</title>
+          </text>
+          <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)" @click.stop="toggleAttributes(s.node, r)">{{ r.label.length > (liveOf(s.node, r) ? 30 : 44) ? r.label.slice(0, liveOf(s.node, r) ? 29 : 43) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
           <circle v-if="r.input" class="port in" :class="['t-' + inFamily(r), fitClass(r), { wired: wired(s.node).in.has(r.key) }]" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
             <title>{{ inTitle(r) }}</title>
           </circle>
@@ -346,5 +366,15 @@ const size = computed(() => {
 .port.nofit { opacity: 0.25; }
 .edge.exception .line { stroke-dasharray: 6 4; }
 .edge.bad .line { stroke: var(--error); stroke-width: 2.6; }
+.live-dot { stroke: var(--node); stroke-width: 1.5; }
+.live-dot.registered { fill: var(--start); }
+.live-dot.absent { fill: var(--muted); }
+.live-dot.connecting { fill: var(--warning); }
+.live-dot.offline { fill: var(--error); }
+.live-value { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--accent); text-anchor: end; pointer-events: all; }
+.live-value.push { fill: var(--t-object); }
+.flash { fill: var(--accent); opacity: 0; pointer-events: none; }
+.flash.on { animation: flash 1.8s ease-out; }
+@keyframes flash { from { opacity: 0.35; } to { opacity: 0; } }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

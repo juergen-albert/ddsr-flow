@@ -50,3 +50,15 @@ describe('catalogModel (Pi broker, fixture 2026-11-16)', () => {
     expect(plug.offers.toggle).toContain('REST');
   });
 });
+
+describe('liveOperations: what shows the state of an instance without changing it', async () => {
+  const { liveOperations } = await import('../src/index.js');
+  it('reads getters, observes broadcasts, never calls toggle', () => {
+    const local = readCatalog(fixture('local-catalog.xmi'));
+    expect(liveOperations(local, 'flow.test.VirtualPlug', 'vplug:accept')).toEqual({ reads: ['isOn'], pushes: ['changes'] });
+    const pi = readCatalog(fixture('pi-catalog.xmi'));
+    const onOff = liveOperations(pi, 'matter.OnOff', 'matter:2/1');
+    expect(onOff.reads).toContain('getState');
+    for (const op of ['on', 'off', 'toggle']) expect(onOff.reads).not.toContain(op);
+  });
+});

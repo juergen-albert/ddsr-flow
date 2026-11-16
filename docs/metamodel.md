@@ -90,6 +90,14 @@ gibt es nur an Operationen, die der Flow an dieser Instanz aufruft. Der Editor z
 Draht, hebt beim Ziehen passende Eingänge hervor und lehnt unpassende mit Grund ab; die
 Typprüfung braucht den Katalog und läuft im Editor (noch nicht in der Server-Prüfung).
 
+**Live-Zustand.** Jede Instanz auf der Fläche zeigt, ob sie registriert ist, und die aktuellen
+Werte ihrer lesenden Operationen (abgefragt, und sofort nach jedem Push neu) sowie die Werte
+ihrer `BROADCAST`/`STREAM`-Operationen (gepusht, mit Uhrzeit); eine Änderung leuchtet kurz auf
+(`GET /api/live`, ein Ereignisstrom pro Instanz). Gelesen werden nur Operationen ohne
+Pflicht-Parameter, die als REST-GET angeboten werden oder nur lesend heißen (`is…`, `get…`,
+`has…`, `read…`, `list…`): `toggle()` und ähnliche werden nie automatisch aufgerufen. Das ist
+Anzeigezustand neben dem Modell, nicht Teil davon.
+
 `sourceElement`, `sourceFeature` und `targetElement` sind Erweiterungen von BPMN in
 `flow.ecore` (2026-11-16, mit Markus abgestimmt), neben `sourcePort` für Node-RED.
 

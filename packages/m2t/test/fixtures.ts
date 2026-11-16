@@ -291,10 +291,10 @@ export function autoOffInstance(): Definitions {
   sel.implementationId = 'vplug:accept';
   plug.selector = sel;
   place(p, plug, 'plug', 'plug', 100);
-  const isOn = place(p, f.createExclusiveGateway(), 'is-on', 'is on?', 350);
-  const wait = place(p, f.createIntermediateCatchEvent(), 'wait', '1 s', 500);
+  const isOn = place(p, f.createExclusiveGateway(), 'is-on', 'is on?', 460);
+  const wait = place(p, f.createIntermediateCatchEvent(), 'wait', '1 s', 620);
   wait.eventDefinitions.add(timer('wait-timer', { duration: 'PT1S' }));
-  const off = place(p, f.createScriptTask(), 'off', 'off', 650);
+  const off = place(p, f.createScriptTask(), 'off', 'off', 780);
   off.scriptFormat = JS;
   off.script = 'msg.payload = false;\nreturn msg;';
   const changes = flow(p, 'w1', plug, isOn);
@@ -344,7 +344,7 @@ export function typedWires(): Definitions {
   const mode = script('mode', "msg.payload = 'party';\nreturn msg;", 250, 100);
   flow(p, 't1', start, mode);
   flow(p, 't2', mode, presence).targetElement = operationRef('flow.test.Presence', 'setMode');
-  const bad = script('log-exception', "node.log('FLOW EXCEPTION ' + msg.ddsrException);\nreturn msg;", 800, 100);
+  const bad = script('log-exception', "node.log('FLOW EXCEPTION ' + msg.ddsrException);\nreturn msg;", 860, 100);
   const w3 = flow(p, 't3', presence, bad);
   w3.sourceElement = operationRef('flow.test.Presence', 'setMode');
   w3.sourceFeature = exceptionRef('flow.test.Presence', 'UnknownMode');
@@ -352,7 +352,7 @@ export function typedWires(): Definitions {
   const name = script('name', "msg.payload = 'flow.test.VirtualPlug';\nreturn msg;", 250, 300);
   flow(p, 't4', start, name);
   flow(p, 't5', name, catalog).targetElement = parameterRef('BrokerCatalog', 'getCatalogEntry', 'name');
-  const entry = script('log-entry', "node.log('FLOW ENTRY ' + JSON.stringify(msg.payload).slice(0, 120));\nreturn msg;", 800, 300);
+  const entry = script('log-entry', "node.log('FLOW ENTRY ' + JSON.stringify(msg.payload).slice(0, 120));\nreturn msg;", 860, 300);
   const w6 = flow(p, 't6', catalog, entry);
   w6.sourceElement = operationRef('BrokerCatalog', 'getCatalogEntry');
   return defs;

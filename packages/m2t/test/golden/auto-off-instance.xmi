@@ -6,11 +6,11 @@
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
       <selector implementationId="vplug:accept"/>
     </flowElements>
-    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="is on?" x="350" y="100"/>
-    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="500" y="100">
+    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="is on?" x="460" y="100"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="620" y="100">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="650" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = false;
+    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="780" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = false;
 return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="plug" targetRef="is-on">
       <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>

@@ -9,7 +9,7 @@ import { all, className, get, refName, resolveRef, text } from '@ddsr-flow/catal
 import { operationLabel } from './catalog-refs.js';
 import { containerOf, flowsOf, kind } from './document.js';
 
-export const INSTANCE_W = 250;
+export const INSTANCE_W = 300;
 const HEAD = 40;
 const ROW = 20;
 const PAD = 6;

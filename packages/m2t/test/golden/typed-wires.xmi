@@ -19,7 +19,7 @@ return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="t2" sourceRef="mode" targetRef="presence">
       <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.Presence/setMode"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="log-exception" name="log-exception" x="800" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="node.log(&apos;FLOW EXCEPTION &apos; + msg.ddsrException);
+    <flowElements xsi:type="flow:ScriptTask" id="log-exception" name="log-exception" x="860" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="node.log(&apos;FLOW EXCEPTION &apos; + msg.ddsrException);
 return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="t3" sourceRef="presence" targetRef="log-exception">
       <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.Presence/setMode"/>
@@ -31,7 +31,7 @@ return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="t5" sourceRef="name" targetRef="catalog">
       <targetElement xsi:type="services:Parameter" href="ddsr://contracts#BrokerCatalog/getCatalogEntry/name"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="log-entry" name="log-entry" x="800" y="300" scriptFormat="http://ecma-international.org/ecma-262" script="node.log(&apos;FLOW ENTRY &apos; + JSON.stringify(msg.payload).slice(0, 120));
+    <flowElements xsi:type="flow:ScriptTask" id="log-entry" name="log-entry" x="860" y="300" scriptFormat="http://ecma-international.org/ecma-262" script="node.log(&apos;FLOW ENTRY &apos; + JSON.stringify(msg.payload).slice(0, 120));
 return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="t6" sourceRef="catalog" targetRef="log-entry">
       <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#BrokerCatalog/getCatalogEntry"/>

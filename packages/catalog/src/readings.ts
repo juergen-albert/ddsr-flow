@@ -3,6 +3,7 @@
 import type { EObject } from '@emfts/core';
 import { idMatcher, implementationKey, type Catalog } from './catalog.js';
 import { operationCallsVia, type OperationCall } from './operations.js';
+import { all, get, text } from './model.js';
 
 export interface Readings {
   /** Answers by value key. */
@@ -96,4 +97,41 @@ export async function readImplementations(
     if (value !== undefined) values[key] = value;
   }
   return { values, problems };
+}
+
+// ddsr-flow: what the editor shows live at an instance.
+
+/** Names that only read: is…, get…, has…, read…, list… */
+const READER = /^(is|get|has|read|list)([A-Z_]|$)/;
+
+/**
+ * Which operations of an implementation show its state without changing it: reads are
+ * VALUE/PROMISE operations with a result and no required parameter that the implementation
+ * offers as REST GET, or whose name only reads (is…, get…, has…, read…, list…); pushes are
+ * BROADCAST/STREAM operations without required parameters. An operation like toggle() has no
+ * parameters either but changes the device, so it is never among the reads.
+ */
+export function liveOperations(catalog: Catalog, contractName: string, implementationId: string): { reads: string[]; pushes: string[] } {
+  const contracts = catalog.contracts.filter((c) => get(c, 'name') === contractName);
+  const contract = contracts.at(-1);
+  if (!contract) return { reads: [], pushes: [] };
+  const impl = catalog.implementations.find((i) => implementationKey(i) === implementationId);
+  const restGet = new Set<string>();
+  for (const flavor of all(impl, 'flavors')) {
+    for (const of of all(flavor, 'operationFlavors')) {
+      if (String(text(get(of, 'method'))).toUpperCase() === 'GET') restGet.add(get(get(of, 'operation'), 'name') ?? get(of, 'name'));
+    }
+  }
+  const reads: string[] = [];
+  const pushes: string[] = [];
+  for (const op of all(contract, 'operations')) {
+    const name = get(op, 'name') as string;
+    const ret = get(op, 'returnValue') as EObject | undefined;
+    const required = all(op, 'parameters').some((p) => !get(p, 'optional') && Number(get(p, 'lowerBound') ?? 1) !== 0);
+    if (required || !ret) continue;
+    const delivery = text(get(ret, 'delivery')) || 'VALUE';
+    if (delivery === 'BROADCAST' || delivery === 'STREAM') pushes.push(name);
+    else if (restGet.has(name) || READER.test(name)) reads.push(name);
+  }
+  return { reads, pushes };
 }

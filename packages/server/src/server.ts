@@ -16,6 +16,7 @@
 //   GET    /api/contracts?url=&callBase= the same in full: signatures, exceptions, offers, data types
 //   GET    /api/catalog/xmi?url=&callBase= the catalog document itself (the editor resolves references with it)
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
+//   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
-import { Broker, catalogModel, get, implementationKey, all, servicesPackage } from '@ddsr-flow/catalog';
+import { Broker, catalogModel, get, implementationKey, all, liveOperations, servicesPackage } from '@ddsr-flow/catalog';
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
@@ -260,6 +261,79 @@ export class FlowServer {
         const e = err as Error & { exception?: string; exceptionType?: string };
         res.status(e.exception ? 409 : 502).json({ error: e.message, exception: e.exception, exceptionType: e.exceptionType });
       }
+    });
+    // The state of one instance as it changes (server-sent events): whether it is registered,
+    // the results of its reading operations (polled, and again after every push) and the values
+    // of its BROADCAST/STREAM operations (pushed). Only operations that read are called
+    // (liveOperations): never toggle() and the like.
+    app.get('/api/live', async (req, res) => {
+      const q = req.query as Record<string, string | undefined>;
+      const url = q.url ?? '';
+      const contract = q.contract ?? '';
+      const id = q.implementationId ?? '';
+      if (!/^https?:\/\//.test(url) || !contract || !id || /[*,]/.test(id)) {
+        return res.status(400).json({ error: 'url, contract and one implementationId (no pattern) are needed' });
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      const send = (event: Record<string, unknown>) => { if (!closed) res.write(`data: ${JSON.stringify({ ...event, at: Date.now() })}\n\n`); };
+      const client = this.client({ url, callBase: q.callBase, transport: q.transport, mqttUrl: q.mqttUrl });
+      const rest = this.broker(url, q.callBase);
+      const last = new Map<string, string>();
+      let closed = false;
+      let registered: boolean | undefined;
+      let ops: { reads: string[]; pushes: string[] } | undefined;
+      let subs: Array<{ close(): void }> = [];
+      let reading = false;
+      const value = (operation: string, v: unknown, source: 'read' | 'push') => {
+        const text = JSON.stringify(v ?? null);
+        if (last.get(operation) === text) return;
+        last.set(operation, text);
+        send({ type: 'value', operation, value: v ?? null, source });
+      };
+      const read = async () => {
+        if (reading || closed || !registered || !ops) return;
+        reading = true;
+        try {
+          for (const op of ops.reads) {
+            try {
+              const r = await client.invoke(contract, op, id, {});
+              value(op, r[0]?.result, 'read');
+            } catch (err) { send({ type: 'error', operation: op, message: (err as Error).message }); }
+          }
+        } finally { reading = false; }
+      };
+      const status = async (force: boolean) => {
+        try {
+          const catalog = await rest.catalog(force);
+          const impl = catalog.implementations.find((i) => implementationKey(i) === id);
+          const present = !!impl && all(impl, 'serviceInterfaces').some((c) => get(c, 'name') === contract);
+          if (present === registered) return;
+          registered = present;
+          send({ type: 'status', registered: present });
+          for (const sub of subs) sub.close();
+          subs = [];
+          if (!present) { last.clear(); return; }
+          ops = liveOperations(catalog, contract, id);
+          send({ type: 'operations', ...ops });
+          for (const op of ops.pushes) {
+            try {
+              subs.push(await client.messaging.subscribe(contract, op, id, {},
+                (v) => { value(op, v, 'push'); void read(); },
+                (err) => send({ type: 'error', operation: op, message: err.message })));
+            } catch (err) { send({ type: 'error', operation: op, message: (err as Error).message }); }
+          }
+          await read();
+        } catch (err) { send({ type: 'error', message: (err as Error).message }); }
+      };
+      await status(true);
+      const readTimer = setInterval(() => void read(), Math.max(1, Number(q.poll ?? 3)) * 1000);
+      const statusTimer = setInterval(() => void status(true), 10_000);
+      req.on('close', () => {
+        closed = true;
+        clearInterval(readTimer);
+        clearInterval(statusTimer);
+        for (const sub of subs) sub.close();
+      });
     });
     app.get('/api/catalog/xmi', async (req, res) => {
       const url = String(req.query.url ?? '');

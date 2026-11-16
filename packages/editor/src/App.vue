@@ -13,6 +13,7 @@ import { basicItems, instanceItems, providerItems, redItems } from './palette';
 import { instanceTitle, isInstance, portKey, wiredPorts } from './instance';
 import { labelOfRef } from './catalog-refs';
 import InstancePanel from './components/InstancePanel.vue';
+import { closeAll, watchInstances } from './live';
 import { labelOf } from './forms';
 import { contractKey, contractNamed, signature } from './contracts';
 import { refName, resolveRef } from '@ddsr-flow/catalog';
@@ -246,7 +247,13 @@ onMounted(async () => {
   const first = new URLSearchParams(location.search).get('flow') ?? flows.value[0]?.name;
   if (first) await openStored(first);
 });
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); closeAll(); });
+
+// The live state of every instance of the open model (one stream each; follows adds, removes and edits).
+watch(() => {
+  void rev.value;
+  return doc.value ? doc.value.all().filter((o) => isInstance(o)) as unknown as FlowNode[] : [];
+}, (nodes) => watchInstances(nodes), { immediate: true });
 </script>
 
 <template>
