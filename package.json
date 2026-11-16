@@ -16,6 +16,10 @@
   "pnpm": {
     "patchedDependencies": {
       "@emfts/codegen@0.0.2-next.14": "patches/@emfts__codegen@0.0.2-next.14.patch"
+    },
+    "overrides": {
+      "@emfts/core": "0.3.0-next.6",
+      "@emfts/ocl.model": "0.0.1-next.4"
     }
   }
 }

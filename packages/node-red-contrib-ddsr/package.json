@@ -12,11 +12,13 @@
     "nodes": {
       "ddsr-broker": "nodes/ddsr-broker.js",
       "ddsr-call": "nodes/ddsr-call.js",
-      "ddsr-in": "nodes/ddsr-in.js"
+      "ddsr-in": "nodes/ddsr-in.js",
+      "flow-nodes": "nodes/flow-nodes.js"
     }
   },
   "dependencies": {
-    "@ddsr-flow/catalog": "workspace:*"
+    "@ddsr-flow/catalog": "workspace:*",
+    "@ddsr-flow/ocl": "workspace:*"
   },
   "devDependencies": {
     "node-red": "4.0.9",

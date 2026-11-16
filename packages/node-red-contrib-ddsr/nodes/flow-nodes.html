@@ -1,0 +1,11 @@
+<script type="text/javascript">
+  RED.nodes.registerType("flow-condition", { category: "flow", color: "#e2d96e", inputs: 1, outputs: 1, icon: "switch.svg",
+    defaults: { name: { value: "" }, language: { value: "ocl" }, expression: { value: "" }, contextType: { value: "" } },
+    label: function () { return this.name || this.expression; } });
+  RED.nodes.registerType("flow-switch", { category: "flow", color: "#e2d96e", inputs: 1, icon: "switch.svg",
+    defaults: { name: { value: "" }, language: { value: "ocl" }, conditions: { value: [] }, otherwise: { value: false }, outputs: { value: 1 } },
+    outputs: 1, label: function () { return this.name || "switch"; } });
+  RED.nodes.registerType("flow-script", { category: "flow", color: "#e2d96e", inputs: 1, outputs: 1, icon: "function.svg",
+    defaults: { name: { value: "" }, language: { value: "ocl" }, script: { value: "" } },
+    label: function () { return this.name || "script"; } });
+</script>

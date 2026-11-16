@@ -21,7 +21,7 @@ export async function start(): Promise<void> {
   RED.init(http.createServer(), {
     userDir, flowFile: join(userDir, 'flows.json'), nodesDir: [packageDir],
     httpAdminRoot: false, httpNodeRoot: false, editorTheme: { projects: { enabled: false } },
-    logging: { console: { level: 'off' } },
+    logging: { console: { level: process.env.NR_LOG ?? 'off' } },
   });
   RED.hooks.add('onSend.ddsr-test', (events: Array<{ destination: { id: string }; msg: Msg }>) => {
     for (const e of events) {

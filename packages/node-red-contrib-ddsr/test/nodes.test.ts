@@ -81,3 +81,36 @@ describe('ddsr-in', () => {
     expect(second).toMatchObject({ payload: { onOff: true }, previous: { onOff: false } });
   }, 5000);
 });
+
+describe('OCL nodes', () => {
+  it('flow-condition passes only messages for which the OCL condition holds, with @pre', async () => {
+    await load([
+      { id: 'cond', type: 'flow-condition', language: 'ocl', expression: 'self.onOff and not self.onOff@pre', wires: [['out']] },
+      { id: 'out', type: 'junction', wires: [[]] }]);
+    const got = nextTo('out');
+    inject('cond', { payload: { onOff: true }, previous: { onOff: true } });
+    inject('cond', { payload: { onOff: true }, previous: { onOff: false }, mark: 'edge' });
+    expect((await got).mark).toBe('edge');
+  });
+
+  it('flow-switch takes the first true condition, else otherwise', async () => {
+    await load([
+      { id: 'sw', type: 'flow-switch', language: 'ocl', conditions: ['self.level > 80', 'self.level > 20'], otherwise: true, outputs: 3, wires: [['high'], ['mid'], ['low']] },
+      { id: 'high', type: 'junction', wires: [[]] }, { id: 'mid', type: 'junction', wires: [[]] }, { id: 'low', type: 'junction', wires: [[]] }]);
+    const mid = nextTo('mid');
+    inject('sw', { payload: { level: 50 } });
+    expect((await mid).payload.level).toBe(50);
+    const low = nextTo('low');
+    inject('sw', { payload: { level: 5 } });
+    expect((await low).payload.level).toBe(5);
+  });
+
+  it('flow-script puts the OCL value into msg.payload', async () => {
+    await load([
+      { id: 'sc', type: 'flow-script', language: 'ocl', script: 'Sequence{self.a, self.b}->sum()', wires: [['out']] },
+      { id: 'out', type: 'junction', wires: [[]] }]);
+    const got = nextTo('out');
+    inject('sc', { payload: { a: 2, b: 3 } });
+    expect((await got).payload).toBe(5);
+  });
+});

@@ -1,0 +1,30 @@
+{
+  "name": "@ddsr-flow/ocl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OCL for flow conditions, switches and scripts: @emfts/ocl.langium + ocl.engine bundled with esbuild (the published packages do not load in plain Node), plus a now variable",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --external:@emfts/core --outfile=dist/index.js --log-level=warning \"--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && tsc --emitDeclarationOnly"
+  },
+  "dependencies": {
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@emfts/ocl.engine": "0.0.1-next.3",
+    "@emfts/ocl.langium": "0.0.1-next.3",
+    "@emfts/ocl.model": "0.0.1-next.4",
+    "esbuild": "0.28.2",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}
