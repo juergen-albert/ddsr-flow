@@ -9,7 +9,8 @@ import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
-import { INSTANCE_W, instanceRows, instanceTitle, isInstance, portKey, portOffset, wiredPorts, type InstanceRow } from '../instance';
+import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isInstance, portKey, portOffset, targetOf, wiredPorts, type InstanceRow } from '../instance';
+import { fits, outputType, rowIn, text as typeText, wireType } from '../types';
 
 const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
 const emit = defineEmits<{
@@ -43,7 +44,7 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; label?: string; mx: number; my: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; label?: string; type?: string; exception: boolean; problem?: string; mx: number; my: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
@@ -59,7 +60,9 @@ const edges = computed(() => {
       const d = back
         ? `M ${sx} ${sy} C ${sx + 40} ${sy}, ${sx + 40} ${low}, ${sx} ${low} L ${tx} ${low} C ${tx - 40} ${low}, ${tx - 40} ${ty}, ${tx} ${ty}`
         : `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+      const wt = f.sourceElement || f.targetElement || isInstance(f.sourceRef) || isInstance(f.targetRef) ? wireType(f) : undefined;
       out.push({
+        type: wt && wt.type.kind !== 'any' ? typeText(wt.type) : undefined, exception: wt?.type.kind === 'exception', problem: wt?.problem,
         flow: f, d,
         label: f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
@@ -152,10 +155,23 @@ function onPortDown(node: FlowNode, row: InstanceRow, e: MouseEvent) {
 }
 /** Ends a wire at an input of an instance: the operation the arriving value calls. */
 function onPortUp(node: FlowNode, row: InstanceRow) {
-  if (linking.value) emit('connect', { from: linking.value.node, to: node, ports: { ...linking.value.ports, targetElement: row.op } });
+  if (linking.value) emit('connect', { from: linking.value.node, to: node, ports: { ...linking.value.ports, targetElement: targetOf(row) } });
   linking.value = undefined;
 }
 const rowsOf = (n: FlowNode) => { void props.rev; return instanceRows(n); };
+/** Shows or hides the attributes of an operation's result (view state). */
+function toggleAttributes(n: FlowNode, r: InstanceRow) {
+  if (!r.attributes || r.feature || r.parameter) return;
+  const k = expandKey(n, r.name);
+  if (expanded.has(k)) expanded.delete(k); else expanded.add(k);
+}
+/** While a wire is drawn: the type it carries, so that inputs show whether they take it. */
+const linkType = computed(() => linking.value ? outputType(linking.value.node, linking.value.ports.sourceElement, linking.value.ports.sourceFeature) : undefined);
+const fitClass = (row: InstanceRow) => {
+  if (!linkType.value) return '';
+  return fits(linkType.value, rowIn(row)) === true ? 'fit' : 'nofit';
+};
+const inTitle = (row: InstanceRow) => `Eingang ${row.parameter ? 'Parameter ' + row.label.trim().slice(2) : row.name}: nimmt ${typeText(rowIn(row))}`;
 const wired = (n: FlowNode) => { void props.rev; return wiredPorts(n); };
 function onMove(e: MouseEvent) {
   const p = point(e);
@@ -204,10 +220,11 @@ const size = computed(() => {
       </g>
 
       <g class="edges">
-        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="{ selected: selected === (e.flow as unknown) }" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="{ selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <path :d="e.d" class="hit" />
           <path :d="e.d" class="line" marker-end="url(#arrow)" />
-          <text v-if="e.label" :x="e.mx" :y="e.my" class="edge-label">{{ e.label.length > 28 ? e.label.slice(0, 27) + '…' : e.label }}</text>
+          <title v-if="e.problem">{{ e.problem }}</title>
+          <text v-if="e.label || e.type" :x="e.mx" :y="e.my" class="edge-label">{{ [e.type, e.label].filter(Boolean).join(' · ').slice(0, 34) }}</text>
         </g>
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
       </g>
@@ -220,13 +237,13 @@ const size = computed(() => {
         <rect class="head" :width="s.box.w" height="34" rx="6" @mousedown.stop="onNodeDown(s.node, $event)" />
         <text class="name" x="10" y="15" @mousedown.stop="onNodeDown(s.node, $event)">{{ instanceTitle(s.node).slice(0, 34) }}</text>
         <text class="sub" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name && s.node.name !== s.node.id ? s.node.name : 'Instanz').slice(0, 36) }}</text>
-        <g v-for="r in rowsOf(s.node)" :key="r.key" class="row" :class="{ attr: r.feature, push: !r.input && !r.feature }">
-          <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)">{{ r.label.length > 36 ? r.label.slice(0, 35) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
-          <circle v-if="r.input" class="port in" :class="{ wired: wired(s.node).in.has(r.key) }" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
-            <title>Eingang: ruft {{ r.name }} auf (msg.payload = Argument)</title>
+        <g v-for="r in rowsOf(s.node)" :key="r.key" class="row" :class="{ attr: r.feature && !r.exception, push: !r.input && !r.feature, exception: r.exception, param: r.parameter }">
+          <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)" @click.stop="toggleAttributes(s.node, r)">{{ r.label.length > 36 ? r.label.slice(0, 35) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
+          <circle v-if="r.input" class="port in" :class="[fitClass(r), { wired: wired(s.node).in.has(r.key) }]" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
+            <title>{{ inTitle(r) }}</title>
           </circle>
-          <circle class="port out" :class="{ wired: wired(s.node).out.has(r.key) }" :cx="INSTANCE_W" :cy="r.y" r="5" @mousedown.stop="onPortDown(s.node, r, $event)">
-            <title>Ausgang: {{ r.feature ? 'Attribut ' + r.key.slice(3) : r.input ? 'Ergebnis von ' + r.name : 'Werte von ' + r.name + ' (' + r.delivery + ')' }}</title>
+          <circle v-if="!r.parameter" class="port out" :class="{ wired: wired(s.node).out.has(r.key), exception: r.exception }" :cx="INSTANCE_W" :cy="r.y" r="5" @mousedown.stop="onPortDown(s.node, r, $event)">
+            <title>Ausgang {{ r.exception ? 'Exception ' + r.exception + ' von ' + r.name : r.feature ? 'Attribut ' + r.key.slice(3) : r.input ? 'Ergebnis von ' + r.name : 'Werte von ' + r.name + ' (' + r.delivery + ')' }}: {{ typeText(outputType(s.node, r.op, r.feature)) }}</title>
           </circle>
         </g>
       </g>
@@ -283,5 +300,13 @@ const size = computed(() => {
 .port { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; cursor: crosshair; }
 .port.wired { fill: var(--accent); }
 .port:hover { stroke-width: 3; }
+.row.exception .op { fill: var(--error); }
+.row.param .op { fill: var(--muted); }
+.port.exception { stroke: var(--error); }
+.port.exception.wired { fill: var(--error); }
+.port.fit { stroke: var(--start); stroke-width: 3; }
+.port.nofit { opacity: 0.25; }
+.edge.exception .line { stroke: var(--error); stroke-dasharray: 6 4; }
+.edge.bad .line { stroke: var(--error); stroke-width: 2.6; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

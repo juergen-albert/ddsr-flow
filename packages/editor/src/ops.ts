@@ -4,6 +4,7 @@ import type { EObject } from '@emfts/core';
 import { FlowFactory, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { INSTANCE_W, instanceHeight, isInstance, portKey } from './instance.js';
+import { fits, inputType, outputType } from './types.js';
 
 export const NODE_W = 124;
 export const NODE_H = 46;
@@ -63,6 +64,8 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
   if (isA(to as unknown as EObject, 'StartEvent')) return 'ein Start-Ereignis hat keinen Eingang';
   if (isA(from as unknown as EObject, 'EndEvent')) return 'ein End-Ereignis hat keinen Ausgang';
+  const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));
+  if (t !== true) return `Typ: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';

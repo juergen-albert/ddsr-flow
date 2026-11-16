@@ -2,13 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject, EReference } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, Process } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
 import { basicItems, catalogItems, instanceItems, providerItems, redItems } from '../src/palette.js';
-import { instanceRows, instanceTitle, wiredPorts } from '../src/instance.js';
+import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
+import { outputType, rowIn, text, wireType } from '../src/types.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
 const item = (key: string, items = [...basicItems(), ...providerItems()]) => items.find((i) => i.key === key)!;
@@ -80,6 +81,55 @@ describe('DDSR instances', () => {
     expect(instanceTitle(n)).toBe('vplug:accept : VirtualPlug');
     expect(isResolved(resolveRef(n as unknown as EObject, (n as unknown as { contract: EObject }).contract))).toBe(true);
     expect(instanceRows(n)).toHaveLength(4);
+  });
+});
+
+describe('typed wires', () => {
+  const typed = () => {
+    const doc = FlowDocument.parse(golden('typed-wires.xmi'));
+    doc.useCatalog(localCatalog);
+    return doc;
+  };
+  const row = (n: FlowNode, key: string) => instanceRows(n).find((r) => r.key === key)!;
+
+  it('give every port a type: results, parameters, exceptions, broadcast values', () => {
+    const doc = typed();
+    const presence = doc.byId('presence') as unknown as FlowNode;
+    const catalog = doc.byId('catalog') as unknown as FlowNode;
+    // attributes of the result class (services package is known): collapsed until opened
+    expect(instanceRows(catalog).map((r) => r.label)).not.toContain('  .name: string');
+    expanded.add(expandKey(catalog, 'getCatalogEntry'));
+    const entryRows = instanceRows(catalog).filter((r) => r.name === 'getCatalogEntry').map((r) => r.label);
+    expanded.clear();
+    expect(entryRows).toContain('  .name: string');
+    expect(entryRows.slice(0, 5)).toEqual([
+      '▾ getCatalogEntry(name: string, fingerprint: string): ServiceInterface', '  ← name: string', '  ← fingerprint: string?',
+      '  ⚡ CatalogEntryNotFound', '  ⚡ CatalogEntryAmbiguous',
+    ]);
+    expect(text(outputType(presence, row(presence, 'op:setMode!UnknownMode').op, row(presence, 'op:setMode!UnknownMode').feature))).toBe('⚡ UnknownMode');
+    expect(text(rowIn(row(catalog, 'op:getCatalogEntry(name)')))).toBe('string');
+    expect(text(outputType(presence, row(presence, 'op:changes').op))).toBe('boolean');
+    // the wires of the model and their types
+    const types = Object.fromEntries(['t3', 't5', 't6'].map((id) => [id, text(wireType(doc.byId(id) as unknown as SequenceFlow).type)]));
+    expect(types).toEqual({ t3: '⚡ UnknownMode', t5: 'beliebig', t6: 'ServiceInterface' });
+    expect(doc.problems().filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('refuse a value that does not fit the input, and say why', () => {
+    const doc = typed();
+    const presence = doc.byId('presence') as unknown as FlowNode;
+    const catalog = doc.byId('catalog') as unknown as FlowNode;
+    const isPresent = row(presence, 'op:isPresent');
+    const name = row(catalog, 'op:getCatalogEntry(name)');
+    const setPresent = row(presence, 'op:setPresent');
+    const exception = row(presence, 'op:setMode!UnknownMode');
+    expect(connect(doc, presence, catalog, { sourceElement: isPresent.op, targetElement: targetOf(name) })).toBe('Typ: boolean passt nicht zu string');
+    expect(connect(doc, presence, presence, { sourceElement: exception.op, sourceFeature: exception.feature, targetElement: setPresent.op }))
+      .toBe('Typ: eine Exception (UnknownMode) ist kein Argument (boolean)');
+    // fits: boolean result into a boolean parameter; an exception into an operation without parameters (a trigger)
+    expect(typeof connect(doc, presence, presence, { sourceElement: isPresent.op, targetElement: setPresent.op })).not.toBe('string');
+    expect(typeof connect(doc, presence, presence, { sourceElement: exception.op, sourceFeature: exception.feature, targetElement: isPresent.op })).not.toBe('string');
+    expect(doc.toXmi()).toContain('href="ddsr://contracts#flow.test.Presence@1.0.0!UnknownMode"');
   });
 });
 

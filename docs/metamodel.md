@@ -74,6 +74,18 @@ dar: Broker, Vertrag (Verweis), Selektor. Ein- und Ausgänge sind die Operatione
 - Im Editor öffnet ein Doppelklick den Vertrag als Klassendiagramm, die verdrahteten
   Operationen markiert; im Inspector lassen sich die Operationen von Hand auslösen.
 
+**Drähte sind typisiert.** Der Typ folgt aus dem Ausgang: Rückgabetyp der Operation (bei
+`BROADCAST`/`STREAM` ein einzelner Wert), Typ des Attributs, oder eine deklarierte Exception;
+Weiche und Warten reichen ihn durch, Skripte und Node-RED-Knoten sind untypisiert (beliebig).
+Ein Eingang nimmt den Typ seines Parameters; eine Operation ohne Parameter nimmt jede Nachricht
+als Auslöser. Bei mehreren Parametern hat jeder einen eigenen Eingang
+(`targetElement` = `services:Parameter`, `href …#Vertrag@v/operation/parameter`); aufgerufen
+wird mit den jeweils letzten Werten. **Exceptions** sind eigene Ausgänge
+(`sourceFeature` = `services:ServiceException`, `href …#Vertrag@v!Name`), rot gestrichelt; sie
+gibt es nur an Operationen, die der Flow an dieser Instanz aufruft. Der Editor zeigt den Typ am
+Draht, hebt beim Ziehen passende Eingänge hervor und lehnt unpassende mit Grund ab; die
+Typprüfung braucht den Katalog und läuft im Editor (noch nicht in der Server-Prüfung).
+
 `sourceElement`, `sourceFeature` und `targetElement` sind Erweiterungen von BPMN in
 `flow.ecore` (2026-11-16, mit Markus abgestimmt), neben `sourcePort` für Node-RED.
 

@@ -8,6 +8,7 @@ import {
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
+import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
 
@@ -99,8 +100,9 @@ export class FlowDocument {
     return resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
   }
 
+  /** Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types). */
   problems(): Problem[] {
-    return validate(this.defs);
+    return [...validate(this.defs), ...typeProblems(this.all())];
   }
 
   processes(): Process[] {

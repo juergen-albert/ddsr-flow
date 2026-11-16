@@ -1,0 +1,121 @@
+// Typed wires: what flows over a wire follows from where it starts (the result of an operation,
+// an attribute of it, a declared exception, the values of a BROADCAST), passes unchanged through
+// gateways and waits, and must fit what the input it ends at takes (the parameter of the
+// operation). Untyped nodes (scripts, Node-RED nodes) give and take anything.
+import type { EObject } from '@emfts/core';
+import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
+import { get } from '@ddsr-flow/catalog';
+import { containerOf, flowsOf, kind } from './document.js';
+import { instanceRows, isInstance, portKey, type InstanceRow } from './instance.js';
+
+export interface WireType {
+  /** value: a typed value; exception: a declared exception; signal: a call without value; any: unknown. */
+  kind: 'value' | 'exception' | 'signal' | 'any';
+  name: string;
+  many: boolean;
+}
+
+export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
+const SIGNAL: WireType = { kind: 'signal', name: 'Auslöser', many: false };
+
+/** Same family, so that a value of one fits the other. */
+const FAMILY: Record<string, string> = {
+  boolean: 'boolean', EBoolean: 'boolean', EBooleanObject: 'boolean', Boolean: 'boolean',
+  string: 'string', EString: 'string', String: 'string',
+  int: 'integer', long: 'integer', short: 'integer', byte: 'integer', integer: 'integer',
+  EInt: 'integer', ELong: 'integer', EShort: 'integer', EByte: 'integer', EIntegerObject: 'integer', ELongObject: 'integer', EBigInteger: 'integer',
+  double: 'number', float: 'number', number: 'number', decimal: 'number',
+  EDouble: 'number', EFloat: 'number', EDoubleObject: 'number', EFloatObject: 'number', EBigDecimal: 'number',
+};
+const family = (name: string) => FAMILY[name] ?? name;
+
+/** The type of a Parameter (also a return value): its eType or type, many by upperBound. */
+export function typeOfParameter(p: EObject | undefined): WireType {
+  if (!p) return SIGNAL;
+  const t = get(p, 'eType') as { getName?(): string | null; eIsProxy?(): boolean; eProxyURI?(): unknown } | undefined;
+  const name = t?.getName?.() || (t?.eIsProxy?.() ? String(t.eProxyURI?.() ?? '').split('/').pop() : undefined) || (get(p, 'type') as string | undefined) || 'beliebig';
+  const upper = Number(get(p, 'upperBound') ?? 1);
+  return { kind: 'value', name: family(name), many: upper === -1 || upper > 1 };
+}
+
+function rowOut(row: InstanceRow): WireType {
+  if (row.exception) return { kind: 'exception', name: row.exception, many: false };
+  if (row.feature) {
+    const t = (row.feature as unknown as { getEType?(): { getName(): string } | null }).getEType?.();
+    return t ? { kind: 'value', name: family(t.getName()), many: (row.feature as unknown as { isMany(): boolean }).isMany() } : ANY;
+  }
+  const ret = get(row.op, 'returnValue') as EObject | undefined;
+  if (!ret) return row.delivery === '?' ? ANY : SIGNAL;
+  const t = typeOfParameter(ret);
+  // a BROADCAST or STREAM sends its values one by one: the wire carries one of them
+  return row.delivery === 'BROADCAST' || row.delivery === 'STREAM' ? { ...t, many: false } : t;
+}
+
+/** What an input of an instance takes: the parameter's type; an operation without parameters takes any message as a trigger. */
+export function rowIn(row: InstanceRow): WireType {
+  if (row.parameter) return typeOfParameter(row.parameter);
+  const params = (get(row.op, 'parameters') as { toArray?(): EObject[] } | undefined)?.toArray?.() ?? [];
+  if (row.delivery === '?') return ANY;
+  if (!params.length) return SIGNAL;
+  if (params.length === 1) return typeOfParameter(params[0]);
+  return { kind: 'value', name: `{${params.map((p) => get(p, 'name')).join(', ')}}`, many: false };
+}
+
+export function text(t: WireType): string {
+  if (t.kind === 'exception') return `⚡ ${t.name}`;
+  return `${t.name}${t.many ? '[*]' : ''}`;
+}
+
+const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent']);
+
+/** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
+export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {
+  if (isInstance(n)) {
+    if (!element) return ANY;
+    const key = portKey(element, feature);
+    const row = instanceRows(n).find((r) => r.key === key);
+    return row ? rowOut(row) : ANY;
+  }
+  if (!PASS_THROUGH.has(kind(n as unknown as EObject)) || seen.has(n)) return ANY;
+  seen.add(n);
+  const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
+  const incoming = c ? flowsOf(c).filter((f) => f.targetRef === n) : [];
+  const types = incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen));
+  const known = types.filter((t) => t.kind !== 'any');
+  if (!known.length) return ANY;
+  return known.every((t) => text(t) === text(known[0])) ? known[0] : ANY;
+}
+
+/** The type an input takes. */
+export function inputType(n: FlowNode, element?: EObject): WireType {
+  if (!isInstance(n) || !element) return ANY;
+  const key = portKey(element);
+  const row = instanceRows(n).find((r) => r.key === key && r.input);
+  return row ? rowIn(row) : ANY;
+}
+
+/** Whether a value of type out may arrive at an input of type into; else why not. */
+export function fits(out: WireType, into: WireType): true | string {
+  if (into.kind === 'signal' || into.kind === 'any' || out.kind === 'any') return true;
+  if (out.kind === 'exception') return `eine Exception (${out.name}) ist kein Argument (${text(into)})`;
+  if (out.kind === 'signal') return `hier kommt kein Wert an, ${text(into)} erwartet`;
+  if (into.name.startsWith('{')) return out.kind === 'value' && !FAMILY[out.name] ? true : `${text(out)} passt nicht zu ${text(into)} (ein Objekt mit diesen Namen erwartet)`;
+  const same = out.name === into.name || (out.name === 'integer' && into.name === 'number');
+  if (!same || out.many !== into.many) return `${text(out)} passt nicht zu ${text(into)}`;
+  return true;
+}
+
+/** The type of a wire, and whether it fits its input. */
+export function wireType(f: SequenceFlow): { type: WireType; problem?: string } {
+  const type = outputType(f.sourceRef, f.sourceElement, f.sourceFeature);
+  const ok = fits(type, inputType(f.targetRef, f.targetElement));
+  return ok === true ? { type } : { type, problem: ok };
+}
+
+/** Wires whose value does not fit the input they end at. */
+export function typeProblems(all: EObject[]): Array<{ severity: 'error'; element: string; message: string }> {
+  return all.filter((o) => kind(o) === 'SequenceFlow').flatMap((o) => {
+    const { problem } = wireType(o as unknown as SequenceFlow);
+    return problem ? [{ severity: 'error' as const, element: (o as unknown as { id?: string }).id ?? '?', message: `Typ: ${problem}` }] : [];
+  });
+}
