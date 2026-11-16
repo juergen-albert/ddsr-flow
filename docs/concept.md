@@ -108,7 +108,7 @@ Ein `ServiceNode` mit Rolle `PROVIDER` meldet eine Implementierung beim Broker a
 (REST-Flavor auf dem HTTP-Port des Servers), ein Aufruf wird zur Nachricht am Ausgang der
 Operation, `ddsr-reply` liefert Rückgabe oder deklarierte Exception. Zurückziehen beim
 Undeploy. Verträge kommen aus dem Katalog oder als `.ecore`/Vertrags-XMI mit dem Flow;
-Eintragen neuer Verträge in den Katalog ist eine offene Frage (Abschnitt 6).
+Ein Flow darf neue Verträge in den Katalog eintragen (Entscheidung 4, Abschnitt 6).
 
 ### 3.5 Paketschnitt (Vorschlag)
 
