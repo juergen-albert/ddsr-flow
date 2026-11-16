@@ -1,6 +1,6 @@
 # ddsr-flow – Konzept (Variante 3)
 
-Stand: 2026-11-16, Entwurf. Entschieden von Markus: Variante 3.
+Stand: 2026-11-16, Entwurf nach Phase 0 (Ergebnisse: `phase0-results.md`). Entschieden von Markus: Variante 3.
 
 ## 1. Ziel
 
@@ -64,6 +64,21 @@ Node-RED-Editors.
 Die Ports eines `ServiceNode` werden **aus dem Vertrag abgeleitet**, nicht gespeichert
 (abgeleitete Features); ändert sich der Vertrag, zeigt die Validierung die Abweichung.
 
+**Entwurf:** `docs/model/flow.ecore`. Änderungen gegenüber der Skizze:
+- Rolle `OBSERVER` zusätzlich zu `CONSUMER`/`PROVIDER` (wird `ddsr-in`: Readings abfragen per
+  `pollInterval`, später Push).
+- `Broker` (url, callBase, transport) als eigenes Objekt im Flow; jeder `ServiceNode` verweist
+  darauf (→ ein `ddsr-broker`-Config-Knoten in `flows.json`).
+- `ContractRef` (name, version, fingerprint, transient `resolved` → `services:ServiceInterface`)
+  und `ImplementationSelector` (ID oder Glob, LDAP-Filter wie `/references`, `multiple`).
+- `Port` ist nur eine abgeleitete Sicht (`Node.ports()`); ein `Wire` speichert Knoten +
+  Portname. Damit bleibt ein Flow lesbar, wenn ein Vertrag eine Operation verliert –
+  die Validierung meldet den toten Port.
+- `Binding` = (operation, parameter, `Expression`); `Expression` abstrakt mit `Literal`,
+  `MessagePath`, `Jsonata`, `Ocl` – die Wahl der Ausdruckssprache bleibt offen (Frage 3).
+- `RedNode` (type, module, moduleVersion, outputs, `RedProperty`), `RedConfig` für
+  Node-RED-Config-Knoten; `RedProperty.config` statt ID-Strings.
+
 ### 3.2 Ausführung: Modell → Node-RED
 
 - Transformation `flow.ecore` → `flows.json` (M2T, deterministisch, eine Richtung).
@@ -73,6 +88,10 @@ Die Ports eines `ServiceNode` werden **aus dem Vertrag abgeleitet**, nicht gespe
   in `msg.operation`).
 - Node-RED läuft eingebettet (`node-red` als Bibliothek, `RED.init(server, settings)`,
   `httpAdminRoot: false` bzw. nur intern). Deploy über die Runtime-API, kein Neustart.
+- **Aus dem Spike:** M2T erzeugt je benutzter Eingangs-Operation eines `ServiceNode` einen
+  eigenen `ddsr-call` (kein `msg.operation` im generierten Flow); IDs werden erzeugt
+  (16 hex), nie aus Namen; Deploy erst nach `flows:started`; GET-Aufrufe mit einem
+  Wiederholungsversuch.
 - Node-RED-Pakete werden über die Laufzeit installiert (neue Module ohne Neustart; Update
   eines geladenen Moduls braucht Neustart – Node-RED-Eigenschaft).
 
@@ -91,7 +110,26 @@ Operation, `ddsr-reply` liefert Rückgabe oder deklarierte Exception. Zurückzie
 Undeploy. Verträge kommen aus dem Katalog oder als `.ecore`/Vertrags-XMI mit dem Flow;
 Eintragen neuer Verträge in den Katalog ist eine offene Frage (Abschnitt 6).
 
+### 3.5 Paketschnitt (Vorschlag)
+
+pnpm-Workspace, ESM, TypeScript, Vitest – wie `ddsr-ts-client`.
+
+| Paket | Inhalt | läuft in |
+|---|---|---|
+| `@ddsr/catalog` | gemeinsamer Kern aus datasource-ddsr: services-EPackage, `readCatalog`, Aufrufe mit callBase, JSON-/XMI-Body, Readings | Browser + Node |
+| `@ddsr-flow/model` | `flow.ecore`, generierter EMFTs-Code, Validierung (Ports, Typen, Verträge) | Browser + Node |
+| `@ddsr-flow/m2t` | Flow-Modell → `flows.json`, deterministisch | Browser + Node |
+| `node-red-contrib-ddsr` | `ddsr-broker` (Config), `ddsr-call`, `ddsr-in`, später `ddsr-provide`/`ddsr-reply` | Node-RED |
+| `@ddsr-flow/server` | eingebettetes Node-RED, Modellablage, Deploy, Palette-API (Knotentypen aus `RED.runtime.nodes`), Paketinstallation | Node |
+| `@ddsr-flow/editor` | Canvas (`@vue-flow/core`) + Composer-Formulare (`formFor`), als Bibliothek + kleine App | Browser |
+
+`@ddsr/catalog` gehört fachlich nach `emf.services/ddsr-ts-client`; bis zur Entscheidung (Frage 1)
+entsteht es hier und wird später verschoben.
+
 ## 4. Wiederverwendung (prüfen, nicht neu bauen)
+
+Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
+
 
 - **DDSR-TS-Client** (`emf.services/ddsr-ts-client`): `@ddsr/client`, `@ddsr/flavor-rest`,
   `@ddsr/transport-mqtt`, `@ddsr/model`, `@ddsr/codegen` (hat schon eine Anbieter-Seite:
@@ -106,26 +144,42 @@ Eintragen neuer Verträge in den Katalog ist eine offene Frage (Abschnitt 6).
 
 ## 5. Phasen (Vorschlag)
 
-0. **Klärung & Spike:** Wiederverwendung prüfen (Abschnitt 4), Node-RED eingebettet starten,
-   einen handgeschriebenen `flows.json` mit generischem DDSR-Node gegen den Pi-Broker
-   ausführen (lesen + schalten, nur Matter-Node 5 schalten).
-1. **Metamodell + M2T:** `flow.ecore`, Transformation nach `flows.json`, Tests.
-2. **DDSR-Kern im Node-RED:** `ddsr-call`, `ddsr-in`, Katalog-Auswahl, `callBase`.
-3. **Editor:** EMFTs/UIModel, Palette aus Katalog und Node-RED-Typen, Verdrahten, Validierung.
-4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply`, Anmelden/Zurückziehen.
-5. **Messaging:** nach Broker-Update auf aktuellen `emf.services` snapshot.
-6. **Betrieb:** eigenes Image (offizielles Node-Basisimage + eingebackene Deps), Pi 3 (armhf)
-   neben den anderen Containern.
+0. ~~Klärung & Spike~~ – erledigt (`phase0-results.md`).
+1. **Metamodell + M2T:** `flow.ecore` final, EMFTs-Codegen, Validierung, `flows.json`-Erzeugung
+   mit Golden-File-Tests; der Spike-Flow als erster Testfall (aus dem Modell erzeugt statt
+   handgeschrieben). EMFTs-Version mit dem Board angleichen.
+2. **DDSR-Kern:** `@ddsr/catalog` aus datasource-ddsr herauslösen; `node-red-contrib-ddsr` mit
+   `ddsr-broker`, `ddsr-call`, `ddsr-in` (Abfrage); Server mit eingebettetem Node-RED,
+   Deploy ohne Neustart, Paketinstallation. Abnahme: Flow aus Modell schaltet Node 5 über Relay.
+3. **Editor:** Canvas, Palette (Katalog + Node-RED-Typen), Formulare aus Composer,
+   Verdrahten mit Live-Validierung, Deploy-Knopf.
+4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply` mit `restDispatcher` + Provider-Publish aus
+   `@ddsr/client`; Zurückziehen beim Undeploy.
+5. **Push:** `ddsr-in` über SSE (`/events`, schon am Pi), danach Messaging nach Broker-Update.
+6. **Betrieb:** eigenes Image (offizielles `node`-Basisimage, Deps eingebacken), armhf-Test,
+   Pi 3 neben den anderen Containern.
 
-## 6. Offene Fragen (mit Markus klären)
+## 6. Offene Fragen (mit Empfehlung, zur Klärung mit Markus)
 
-1. Ort des Codes: privates Repo (`ddsr-flow`) bis zur Reife, oder direkt upstream
-   (eclipse-fennec / eclipse-daanse)?
-2. Editor: eigene App oder Teil des Daanse Board (Workbench)?
-3. Ausdrücke in Parameterbelegungen: JSONata (Node-RED-nah) oder OCL (Modell-nah)?
-4. Darf ein Flow neue Verträge in den Katalog eintragen?
-5. Verhältnis zu Marks Regelsprache.
-6. Messaging-Update des Pi-Brokers vor oder nach Phase 2?
+1. **Ort des Codes.** Empfehlung: privates Repo `ddsr-flow` bis Phase 3; `@ddsr/catalog` aber
+   früh (Phase 2) nach `emf.services/ddsr-ts-client`, weil datasource-ddsr es mitnutzt.
+2. **Editor: eigene App oder Board.** Empfehlung: Editor als Bibliothek + schlanke eigene App;
+   nutzt Composer/`formFor` aus dem Board als Pakete. Einbau als Board-Workbench später –
+   das Board hat noch keinen Graph-Editor, und der geteilte Working Tree bremst.
+3. **Ausdrücke: JSONata oder OCL.** Empfehlung: Modell offen lassen (abstrakte `Expression`),
+   zuerst `Literal` + `MessagePath` + `Jsonata` (läuft in Node-RED ohne Zusatz); `Ocl`, sobald
+   Marks Prüfer als Bibliothek nutzbar ist.
+4. **Neue Verträge in den Katalog.** Empfehlung: ja, aber nur für `PROVIDER`-Knoten und als
+   ausdrückliche Aktion „Vertrag veröffentlichen“ (`POST /catalog/`), nicht automatisch beim
+   Deploy. Phase 4.
+5. **Verhältnis zu Marks Regelsprache.** Empfehlung: nebeneinander, gemeinsame Bausteine
+   (OCL-Ausdrücke, Composer, Live-Modelle); kein Übersetzen Flow → RuleSet. Ein Flow kann
+   eine Regel auslösen bzw. auf ihr CloudEvent hören. Kurz mit Mark abstimmen.
+6. **Messaging-Update vor/nach Phase 2.** Empfehlung: danach. REST + Abfrage reichen für
+   Phase 2; SSE (`/events`) ist auf dem Pi schon da und überbrückt bis Phase 5.
+7. **(neu) Laufort der Node-RED-Laufzeit.** Auf dem Pi laufen schon zwei Node-RED-Container,
+   frei ~390 MB. Empfehlung: Entwicklung lokal gegen den Pi (wie im Spike, über Relay);
+   eigener Container auf dem Pi erst in Phase 6, nach Messung auf armhf.
 
 ## 7. Regeln für die Umsetzung
 

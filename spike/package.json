@@ -1,0 +1,12 @@
+{
+  "name": "ddsr-flow-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 0 spike: embedded Node-RED runs a hand-written flows.json with a generic ddsr-call node against the DDSR broker.",
+  "scripts": { "start": "node run.mjs" },
+  "dependencies": {
+    "express": "4.21.2",
+    "fast-xml-parser": "4.5.1",
+    "node-red": "4.0.9"
+  }
+}
