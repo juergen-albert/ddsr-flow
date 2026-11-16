@@ -49,8 +49,9 @@ describe.skipIf(!up)('messaging against the local stack', () => {
   it('finds the plug and calls it over MQTT', async () => {
     const [impl] = await sse.implementations(VIRTUAL_PLUG_CONTRACT, id);
     expect(impl.implementationId).toBe(id);
-    expect(sse.callPath(impl, VIRTUAL_PLUG_CONTRACT, 'setOn')).toEqual({ kind: 'MESSAGING', delivery: 'VALUE' });
-    expect(sse.callPath(impl, VIRTUAL_PLUG_CONTRACT, 'changes')).toEqual({ kind: 'MESSAGING', delivery: 'BROADCAST' });
+    expect(sse.offers(impl, VIRTUAL_PLUG_CONTRACT, 'setOn')).toEqual({ rest: false, messaging: true, delivery: 'VALUE', required: ['on'] });
+    expect(sse.offers(impl, VIRTUAL_PLUG_CONTRACT, 'changes')).toEqual({ rest: false, messaging: true, delivery: 'BROADCAST', required: [] });
+    expect(await sse.streamOperations(VIRTUAL_PLUG_CONTRACT)).toEqual(['changes']);
     expect(await sse.invoke(VIRTUAL_PLUG_CONTRACT, 'isOn', id, {})).toEqual([{ implementationId: id, result: false }]);
     expect(await sse.invoke(VIRTUAL_PLUG_CONTRACT, 'setOn', id, { on: true })).toEqual([{ implementationId: id, result: true }]);
     expect(plug.on).toBe(true);
@@ -74,6 +75,10 @@ describe.skipIf(!up)('messaging against the local stack', () => {
     await plug.stop();
     for (const t of ['sse', 'mqtt'] as const) {
       await until(`UNREGISTERING over ${t}`, () => heard[t].some((e) => e.type === 'UNREGISTERING'));
+    }
+    await new Promise((r) => setTimeout(r, 500)); // a duplicate would arrive by now
+    for (const t of ['sse', 'mqtt'] as const) {
+      expect(heard[t].filter((e) => e.type === 'UNREGISTERING' && e.implementationId === id), `once over ${t}`).toHaveLength(1);
     }
     expect(await sse.implementations(VIRTUAL_PLUG_CONTRACT, id)).toEqual([]);
   });

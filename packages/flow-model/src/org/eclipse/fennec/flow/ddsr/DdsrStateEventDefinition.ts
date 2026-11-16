@@ -20,5 +20,6 @@ export interface DdsrStateEventDefinition extends EventDefinition {
   contract: ContractRef;
   selector: ImplementationSelector;
   pollInterval?: string;
+  operation?: string;
 
 }

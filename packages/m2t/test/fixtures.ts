@@ -114,3 +114,74 @@ export function nightLight(): Definitions {
   bind(on, 'request', expr('{}', JS));
   return defs;
 }
+
+/**
+ * Phase 5 acceptance flow, local only (dev/docker-compose.yml) with the virtual plug
+ * vplug:accept: a rule turns the plug off one second after it was switched on (pushed over
+ * MQTT, OCL condition on the pushed value); a second rule logs registry events.
+ */
+export function autoOff(): Definitions {
+  const defs = definitions('auto-off', 'auto off');
+  const b = d.createBroker();
+  b.id = 'broker-local';
+  b.name = 'local';
+  b.url = 'http://localhost:18887/ddsr/rest';
+  b.transport = 'MESSAGING';
+  b.events = 'MQTT';
+  b.mqttUrl = 'mqtt://localhost:18830';
+  defs.rootElements.add(b);
+  const p = process(defs, 'plug', 'virtual plug');
+  const sel = (id: string) => { const s = d.createImplementationSelector(); s.implementationId = id; return s; };
+  const contract = () => { const c = d.createContractRef(); c.name = 'flow.test.VirtualPlug'; return c; };
+
+  const off = f.createRule();
+  off.id = 'auto-off-rule';
+  off.name = 'autoOff';
+  off.triggeredByEvent = true;
+  p.flowElements.add(off);
+  const switchedOn = place(off, f.createStartEvent(), 'switched-on', 'switched on', 100);
+  const state = d.createDdsrStateEventDefinition();
+  state.id = 'plug-state';
+  state.broker = b;
+  state.contract = contract();
+  state.selector = sel('vplug:accept');
+  state.operation = 'changes';
+  switchedOn.eventDefinitions.add(state);
+  const cond = f.createConditionalEventDefinition();
+  cond.id = 'is-on';
+  cond.condition = expr('self');
+  switchedOn.eventDefinitions.add(cond);
+  switchedOn.parallelMultiple = true;
+  const wait = place(off, f.createIntermediateCatchEvent(), 'wait', '1 s', 250);
+  wait.eventDefinitions.add(timer('wait-timer', { duration: 'PT1S' }));
+  const setOff = call(off, b, 'set-off', 'flow.test.VirtualPlug', 'setOn', 'vplug:accept', 400);
+  bind(setOff, 'on', expr('false', JS));
+  const log = place(off, f.createScriptTask(), 'log-off', 'log', 550);
+  log.scriptFormat = JS;
+  log.script = "node.log('FLOW AUTO-OFF on=' + msg.payload);\nreturn msg;";
+  const end = place(off, f.createEndEvent(), 'off-done', 'done', 700);
+  flow(off, 'o1', switchedOn, wait);
+  flow(off, 'o2', wait, setOff);
+  flow(off, 'o3', setOff, log);
+  flow(off, 'o4', log, end);
+
+  const seen = f.createRule();
+  seen.id = 'registry-rule';
+  seen.name = 'registry';
+  seen.triggeredByEvent = true;
+  p.flowElements.add(seen);
+  const appeared = place(seen, f.createStartEvent(), 'appeared', 'plug registered or gone', 100, 300);
+  const reg = d.createDdsrRegistryEventDefinition();
+  reg.id = 'plug-registry';
+  reg.broker = b;
+  reg.contract = contract();
+  reg.selector = sel('vplug:*');
+  appeared.eventDefinitions.add(reg);
+  const note = place(seen, f.createScriptTask(), 'log-registry', 'log', 250, 300);
+  note.scriptFormat = JS;
+  note.script = "node.log('FLOW REGISTRY ' + msg.payload.type + ' ' + msg.topic);\nreturn msg;";
+  const done = place(seen, f.createEndEvent(), 'registry-done', 'done', 400, 300);
+  flow(seen, 's1', appeared, note);
+  flow(seen, 's2', note, done);
+  return defs;
+}

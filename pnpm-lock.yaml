@@ -109,6 +109,9 @@ importers:
       '@ddsr-flow/catalog':
         specifier: workspace:*
         version: link:../catalog
+      '@ddsr-flow/messaging':
+        specifier: workspace:*
+        version: link:../messaging
       '@ddsr-flow/ocl':
         specifier: workspace:*
         version: link:../ocl

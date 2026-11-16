@@ -4,7 +4,7 @@
     defaults: {
       name: { value: "" }, broker: { value: "", type: "ddsr-broker" },
       contract: { value: "", required: true }, version: { value: "" }, fingerprint: { value: "" },
-      implementationId: { value: "" }, filter: { value: "" }, multiple: { value: false }, pollInterval: { value: 5 }
+      implementationId: { value: "" }, filter: { value: "" }, multiple: { value: false }, pollInterval: { value: 5 }, operation: { value: "" }
     },
     label: function () { return this.name || this.contract; }
   });

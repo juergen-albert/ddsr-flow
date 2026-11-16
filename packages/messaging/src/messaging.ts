@@ -42,10 +42,19 @@ export interface RegistryEvent {
   contracts: string[];
   reason?: string;
   timestamp?: string;
+  /** The service reference the event is about. */
+  referenceId?: string;
 }
 
-/** The kinds of the flavors an implementation announces for one operation. */
-export type CallPath = { kind: 'REST' | 'MESSAGING'; delivery: string };
+/** What an implementation announces for one operation. */
+export interface Offer {
+  rest: boolean;
+  messaging: boolean;
+  /** VALUE, PROMISE, STREAM or BROADCAST */
+  delivery: string;
+  /** Names of the parameters that are not optional. */
+  required: string[];
+}
 
 interface Resolved {
   implementation: ServiceImplementation;
@@ -107,14 +116,29 @@ export class Messaging {
       && toArray<ServiceInterface>(i.serviceInterfaces).some((c) => c.name === contract));
   }
 
-  /** How contract.operation can be called on this implementation: REST, messaging, or not at all. */
-  callPath(implementation: ServiceImplementation, contract: string, operation: string): CallPath | undefined {
-    const found = this.resolveIn(implementation, contract, operation, true);
-    if (!found) return undefined;
+  /** How contract.operation can be called on this implementation: over REST, over messaging, both or neither. */
+  offers(implementation: ServiceImplementation, contract: string, operation: string): Offer {
+    const c = toArray<ServiceInterface>(implementation.serviceInterfaces).find((x) => x.name === contract);
+    const op = c && toArray<ServiceOperation>(c.operations).find((o) => o.name === operation);
+    const kinds = new Set<string>();
+    if (op) {
+      for (const flavor of toArray<ServiceFlavor>(implementation.flavors)) {
+        if (findOperationFlavor(flavor, op)) kinds.add(className(flavor) === 'MessagingFlavor' ? 'messaging' : 'rest');
+      }
+    }
     return {
-      kind: className(found.flavor) === 'MessagingFlavor' ? 'MESSAGING' : 'REST',
-      delivery: String(found.operation.returnValue?.delivery ?? 'VALUE'),
+      rest: kinds.has('rest'), messaging: kinds.has('messaging'),
+      delivery: String(op?.returnValue?.delivery ?? 'VALUE'),
+      required: op ? toArray<{ name: string; optional?: boolean }>(op.parameters).filter((p) => !p.optional).map((p) => p.name) : [],
     };
+  }
+
+  /** Operations of the contract whose return value is a BROADCAST or STREAM. */
+  async streamOperations(contract: string): Promise<string[]> {
+    const registry = await this.registry();
+    const c = toArray<ServiceInterface>(registry.catalog).find((x) => x.name === contract);
+    return c ? toArray<ServiceOperation>(c.operations)
+      .filter((o) => ['BROADCAST', 'STREAM'].includes(String(o.returnValue?.delivery ?? ''))).map((o) => o.name) : [];
   }
 
   /** Calls contract.operation over messaging on every matching implementation. */
@@ -194,23 +218,19 @@ export class Messaging {
       throw new Error(`"${implementationId}" matches ${impls.length} implementations of ${contract}; set multiple to call all`);
     }
     return impls.map((impl) => {
-      const found = this.resolveIn(impl, contract, operation, false);
+      const found = this.resolveIn(impl, contract, operation);
       if (!found) throw new Error(`implementation ${impl.implementationId} has no messaging flavor for ${contract}.${operation}`);
       return found;
     });
   }
 
-  private resolveIn(implementation: ServiceImplementation, contract: string, operation: string, anyFlavor: boolean): Resolved | undefined {
+  private resolveIn(implementation: ServiceImplementation, contract: string, operation: string): Resolved | undefined {
     const c = toArray<ServiceInterface>(implementation.serviceInterfaces).find((x) => x.name === contract);
     const op = c && toArray<ServiceOperation>(c.operations).find((o) => o.name === operation);
     if (!op) return undefined;
-    // Messaging first: a flow that can be told should not ask.
-    const flavors = toArray<ServiceFlavor>(implementation.flavors)
-      .filter((f) => anyFlavor || className(f) === 'MessagingFlavor')
-      .sort((a, b) => Number(className(b) === 'MessagingFlavor') - Number(className(a) === 'MessagingFlavor'));
-    for (const flavor of flavors) {
-      const opFlavor = toArray<ServiceOperationFlavor>(flavor.operationFlavors)
-        .find((f) => f.operation === op || f.operation?.name === operation || f.name === operation);
+    for (const flavor of toArray<ServiceFlavor>(implementation.flavors)) {
+      if (className(flavor) !== 'MessagingFlavor') continue;
+      const opFlavor = findOperationFlavor(flavor, op);
       if (opFlavor) return { implementation, operation: op, flavor, operationFlavor: opFlavor };
     }
     return undefined;
@@ -237,7 +257,16 @@ export class Messaging {
     const source: DdsrEventSource = transport === 'mqtt'
       ? new MqttEventSource({ brokerUrl: required(this.options.mqttUrl, 'mqttUrl'), clientId: `ddsr-flow-${process.pid}-${Date.now()}`, log: this.log })
       : new RestEventSource({ brokerUrl: this.options.brokerUrl, flavors: '', originLabel: this.options.originLabel ?? 'ddsr-flow', fetchFn: this.fetcher, log: this.log });
+    // The broker over-delivers on purpose (e.g. an UNREGISTERING on the interface topic and on
+    // _unknown); a flow fires once per transition.
+    const recent: string[] = [];
     const emit = (event: RegistryEvent) => {
+      if (event.type !== 'RESYNC') {
+        const key = `${event.type}|${event.referenceId ?? event.implementationIds.join(',')}|${event.timestamp ?? ''}`;
+        if (recent.includes(key)) return;
+        recent.push(key);
+        if (recent.length > 64) recent.shift();
+      }
       this.invalidate();
       for (const l of this.listeners) {
         try { l(event); } catch (err) { this.log(`registry listener: ${String(err)}`); }
@@ -248,6 +277,11 @@ export class Messaging {
       onStreamEstablished: () => emit({ type: 'RESYNC', implementationIds: [], contracts: [] }),
     });
   }
+}
+
+function findOperationFlavor(flavor: ServiceFlavor, op: ServiceOperation): ServiceOperationFlavor | undefined {
+  return toArray<ServiceOperationFlavor>(flavor.operationFlavors)
+    .find((f) => f.operation === op || (f.operation?.name ?? f.name) === op.name);
 }
 
 function required(value: string | undefined, name: string): string {
@@ -267,5 +301,6 @@ export function toRegistryEvent(e: ServiceEvent): RegistryEvent {
     contracts: [...new Set(impls.flatMap((i) => toArray<ServiceInterface>(i.serviceInterfaces).map((c) => c.name)))],
     reason: e.reasonCode,
     timestamp: e.timestamp ? new Date(e.timestamp).toISOString() : undefined,
+    referenceId: e.reference?.id,
   };
 }

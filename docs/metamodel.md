@@ -45,7 +45,8 @@ eine einfache Transformation.
 | `JavaServiceTask` | `call java` | – (nur Java-Engine) |
 | `BusinessRuleTask` → `Rule` (`mode = DECISION`) | Entscheidungsmodus | Unterflow-Aufruf |
 | `ddsr:DdsrServiceTask` | `invoke(cluster, command)` | `ddsr-call` |
-| `ddsr:DdsrStateEventDefinition` | Live-Modell-Änderung | `ddsr-in` |
+| `ddsr:DdsrStateEventDefinition` | Live-Modell-Änderung | `ddsr-in` (Push über `BROADCAST`/`STREAM`, sonst Abfrage) |
+| `ddsr:DdsrRegistryEventDefinition` | Dienst erscheint/verschwindet (Registry-Ereignis) | `ddsr-registry` |
 | `ddsr:DdsrProvider` + `DdsrOperationEventDefinition` / `DdsrReplyEventDefinition` | – | `ddsr-provide` / `ddsr-reply` |
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
 | `red:RedTask` | – | beliebiger Knoten |

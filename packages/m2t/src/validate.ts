@@ -1,6 +1,7 @@
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, ConditionalEventDefinition, DataAssociation, DdsrServiceTask, DdsrStateEventDefinition,
+  BoundaryEvent, Broker, ConditionalEventDefinition, DataAssociation, DdsrRegistryEventDefinition, DdsrServiceTask,
+  DdsrStateEventDefinition,
   Definitions, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow,
   TimerEventDefinition, ImplementationSelector, ContractRef,
 } from '@ddsr-flow/model';
@@ -18,6 +19,8 @@ const SUPPORTED_NODES = new Set([
   'StartEvent', 'IntermediateCatchEvent', 'EndEvent', 'BoundaryEvent',
   'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'RedTask', 'SubProcess', 'Rule',
 ]);
+const REGISTRY_TYPES = new Set(['REGISTERED', 'MODIFIED', 'MODIFIED_ENDMATCH', 'UNREGISTERING', 'RETIRED', 'UPGRADE_AVAILABLE']);
+const eventsOf = (b: Broker) => String(b.events ?? 'NONE');
 const NOT_HERE: Record<string, string> = {
   JavaServiceTask: 'runs only in a Java rule engine, not in Node-RED',
 };
@@ -61,6 +64,13 @@ export function validate(defs: Definitions): Problem[] {
     if (!c?.name) error(owner, 'contract name is missing');
     if (!s || (!s.implementationId && !s.filter)) error(owner, 'selector needs an implementationId or a filter');
   };
+
+  for (const r of defs.rootElements) {
+    if (kind(r) !== 'Broker') continue;
+    const b = r as unknown as Broker;
+    if (eventsOf(b) === 'MQTT' && !b.mqttUrl) error(b as unknown as EObject, 'registry events over MQTT need mqttUrl');
+    if (b.mqttUrl && !/^(mqtts?|tcp|ssl|wss?):\/\//.test(b.mqttUrl)) error(b as unknown as EObject, `"${b.mqttUrl}" is not an MQTT URL`);
+  }
 
   for (const c of containers(defs)) {
     const elements = c.flowElements.toArray();
@@ -137,7 +147,9 @@ export function validate(defs: Definitions): Problem[] {
         case 'ConditionalEventDefinition': {
           const c = d as ConditionalEventDefinition;
           expression(ev, c.condition, 'condition');
-          if (!kinds.includes('DdsrStateEventDefinition')) error(ev, 'a condition needs a source of values (DDSR state event) on the same event');
+          if (!kinds.includes('DdsrStateEventDefinition') && !kinds.includes('DdsrRegistryEventDefinition')) {
+            error(ev, 'a condition needs a source of values (DDSR state or registry event) on the same event');
+          }
           if (c.holdFor) error(ev, 'holdFor is not supported yet');
           break;
         }
@@ -146,6 +158,15 @@ export function validate(defs: Definitions): Problem[] {
           if (!s.broker) error(ev, 'broker is missing');
           contract(ev, s.contract, s.selector);
           if (s.pollInterval && durationSeconds(s.pollInterval) === undefined) error(ev, `"${s.pollInterval}" is not an ISO-8601 duration`);
+          break;
+        }
+        case 'DdsrRegistryEventDefinition': {
+          const r = d as DdsrRegistryEventDefinition;
+          if (kind(ev) !== 'StartEvent') error(ev, 'a registry event starts a flow (start event only)');
+          if (!r.broker) error(ev, 'broker is missing');
+          else if (eventsOf(r.broker) === 'NONE') error(ev, `broker ${r.broker.id} has no registry events (set events to SSE or MQTT)`);
+          if (r.contract && !r.contract.name) error(ev, 'contract name is missing');
+          for (const t of r.types.toArray()) if (!REGISTRY_TYPES.has(t)) error(ev, `"${t}" is not a registry event type (${[...REGISTRY_TYPES].join(', ')})`);
           break;
         }
         case 'ErrorEventDefinition':

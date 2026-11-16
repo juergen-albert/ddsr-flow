@@ -42,6 +42,11 @@ export class Broker {
     return this.loading;
   }
 
+  /** Drops the cached catalog (a registry event said it changed). */
+  invalidate(): void {
+    this.cached = undefined;
+  }
+
   /** Implementations of a contract matching the id pattern. */
   async implementations(contract: string, implementationId: string | undefined): Promise<EObject[]> {
     return implementationsOf(await this.catalog(), contract, implementationId);

@@ -152,9 +152,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
    Verdrahten mit Live-Validierung, Deploy-Knopf.
 4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply` mit `restDispatcher` + Provider-Publish aus
    `@ddsr/client`; Zurückziehen beim Undeploy.
-5. **Push:** `ddsr-in` über SSE (`/events`, schon am Pi), Messaging (MQTT,
-   `@ddsr/transport-mqtt`) sobald der Pi-Broker aktualisiert ist – **vorziehen**, wenn das
-   Update früher kommt (Entscheidung 6).
+5. ~~**Messaging/Push**~~ – erledigt 2026-11-16, vorgezogen und lokal (`phase5-results.md`).
 6. ~~Betrieb auf dem Pi~~ – entfällt vorerst: Node-RED läuft lokal (Entscheidung 7).
 
 ## 6. Entscheidungen (Markus, 2026-11-16) und Restfragen
@@ -172,8 +170,8 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 5. **Marks Regelsprache:** muss im Editor abbildbar sein. Solange Mark nichts festlegt, bauen wir
    ein **eigenes Metamodell, orientiert an BPMN**; Mark bekommt es zur Ansicht und übernimmt es
    oder wir bauen um. Regeln = Event-Sub-Prozesse in `flow.ecore` (`metamodel.md`).
-6. **Messaging:** so früh wie möglich. Der Pi-Broker kennt heute nur `RestFlavor`; dafür braucht
-   es das Broker-Update auf dem Pi (Container dort fassen wir nicht an).
+6. **Messaging:** so früh wie möglich. Umgesetzt lokal gegen den aktuellen emf.services-Broker
+   (`dev/docker-compose.yml`); der Pi-Broker wird dafür nicht gebraucht (Markus, 2026-11-16).
 7. **Laufort:** Node-RED läuft **lokal**, nicht auf dem Pi (dort keine weitere Node-RED-Last).
    Phase 6 (Image für den Pi) entfällt vorerst.
 

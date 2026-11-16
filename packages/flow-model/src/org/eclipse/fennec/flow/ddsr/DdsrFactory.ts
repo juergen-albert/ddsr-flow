@@ -18,6 +18,8 @@ import type { DdsrServiceTask } from './DdsrServiceTask.js';
 import { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
 import type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
 import { DdsrStateEventDefinitionImpl } from './DdsrStateEventDefinitionImpl.js';
+import type { DdsrRegistryEventDefinition } from './DdsrRegistryEventDefinition.js';
+import { DdsrRegistryEventDefinitionImpl } from './DdsrRegistryEventDefinitionImpl.js';
 import type { DdsrProvider } from './DdsrProvider.js';
 import { DdsrProviderImpl } from './DdsrProviderImpl.js';
 import type { DdsrOperationEventDefinition } from './DdsrOperationEventDefinition.js';
@@ -81,6 +83,13 @@ export class DdsrFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new DdsrRegistryEventDefinition instance
+   */
+  createDdsrRegistryEventDefinition(): DdsrRegistryEventDefinition {
+    return new DdsrRegistryEventDefinitionImpl();
+  }
+
+  /**
    * Create a new DdsrProvider instance
    */
   createDdsrProvider(): DdsrProvider {
@@ -116,6 +125,8 @@ export class DdsrFactory extends BasicEFactory {
         return this.createDdsrServiceTask();
       case 'DdsrStateEventDefinition':
         return this.createDdsrStateEventDefinition();
+      case 'DdsrRegistryEventDefinition':
+        return this.createDdsrRegistryEventDefinition();
       case 'DdsrProvider':
         return this.createDdsrProvider();
       case 'DdsrOperationEventDefinition':

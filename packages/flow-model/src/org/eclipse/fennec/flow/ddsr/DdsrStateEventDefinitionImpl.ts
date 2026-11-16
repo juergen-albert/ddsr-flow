@@ -24,12 +24,14 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   static readonly CONTRACT: number = 3;
   static readonly SELECTOR: number = 4;
   static readonly POLL_INTERVAL: number = 5;
+  static readonly OPERATION: number = 6;
 
   // Private fields
   private _broker?: Broker;
   private _contract?: ContractRef;
   private _selector?: ImplementationSelector;
   private _pollInterval?: string;
+  private _operation?: string;
 
   /**
    * Returns the EClass of this object
@@ -155,6 +157,30 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
     }
   }
 
+  get operation(): string {
+    return this._operation!;
+  }
+
+  set operation(value: string) {
+    const oldValue = this._operation;
+    this._operation = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(DdsrStateEventDefinitionImpl.OPERATION),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => DdsrStateEventDefinitionImpl.OPERATION,
+        merge: () => false
+      });
+    }
+  }
+
   /**
    * Remove a value from its previous container before it is contained here,
    * like Java EMF's eInverseRemove on the old container (#61)
@@ -195,6 +221,8 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
         return this.selector;
       case DdsrStateEventDefinitionImpl.POLL_INTERVAL:
         return this.pollInterval;
+      case DdsrStateEventDefinitionImpl.OPERATION:
+        return this.operation;
       default:
         return super.eGet(feature);
     }
@@ -222,6 +250,10 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
         this.pollInterval = newValue as string;
         super.eSet(feature, newValue);
         break;
+      case DdsrStateEventDefinitionImpl.OPERATION:
+        this.operation = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -241,6 +273,8 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
         return this._selector !== undefined;
       case DdsrStateEventDefinitionImpl.POLL_INTERVAL:
         return this._pollInterval !== undefined;
+      case DdsrStateEventDefinitionImpl.OPERATION:
+        return this._operation !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -265,6 +299,9 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
         return;
       case DdsrStateEventDefinitionImpl.POLL_INTERVAL:
         this._pollInterval = undefined;
+        return;
+      case DdsrStateEventDefinitionImpl.OPERATION:
+        this._operation = undefined;
         return;
       default:
         super.eUnset(feature);

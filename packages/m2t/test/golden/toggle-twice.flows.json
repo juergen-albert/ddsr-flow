@@ -5,7 +5,9 @@
     "name": "pi",
     "url": "http://192.168.60.106:8096/broker",
     "callBase": "http://192.168.60.106:8096/runtime",
-    "transport": "REST"
+    "transport": "REST",
+    "events": "NONE",
+    "mqttUrl": ""
   },
   {
     "id": "44cf0c07165d74a4",

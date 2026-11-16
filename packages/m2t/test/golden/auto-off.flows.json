@@ -1,0 +1,208 @@
+[
+  {
+    "id": "55eb52ce7e499c44",
+    "type": "ddsr-broker",
+    "name": "local",
+    "url": "http://localhost:18887/ddsr/rest",
+    "callBase": "",
+    "transport": "MESSAGING",
+    "events": "MQTT",
+    "mqttUrl": "mqtt://localhost:18830"
+  },
+  {
+    "id": "68040eb6f5f08dd3",
+    "type": "tab",
+    "label": "virtual plug",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "d876beda51740865",
+    "type": "group",
+    "z": "68040eb6f5f08dd3",
+    "name": "autoOff",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "5382f3bfdeee42b6",
+      "1d080640e690dda6",
+      "51273a7e834cfe8c",
+      "bada03648b68118e",
+      "b1d1eac437d30d13"
+    ],
+    "disabled": false,
+    "x": 20,
+    "y": 60,
+    "w": 610,
+    "h": 80
+  },
+  {
+    "id": "5382f3bfdeee42b6",
+    "type": "ddsr-in",
+    "z": "68040eb6f5f08dd3",
+    "name": "switched on",
+    "broker": "55eb52ce7e499c44",
+    "contract": "flow.test.VirtualPlug",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "vplug:accept",
+    "filter": "",
+    "multiple": false,
+    "pollInterval": 5,
+    "operation": "changes",
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "1d080640e690dda6"
+      ]
+    ],
+    "g": "d876beda51740865"
+  },
+  {
+    "id": "1d080640e690dda6",
+    "type": "flow-condition",
+    "z": "68040eb6f5f08dd3",
+    "name": "switched on",
+    "language": "ocl",
+    "expression": "self",
+    "contextType": "",
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "51273a7e834cfe8c"
+      ]
+    ],
+    "g": "d876beda51740865"
+  },
+  {
+    "id": "51273a7e834cfe8c",
+    "type": "delay",
+    "z": "68040eb6f5f08dd3",
+    "name": "1 s",
+    "pauseType": "delay",
+    "timeout": "1",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "drop": false,
+    "outputs": 1,
+    "x": 250,
+    "y": 100,
+    "wires": [
+      [
+        "bada03648b68118e"
+      ]
+    ],
+    "g": "d876beda51740865"
+  },
+  {
+    "id": "bada03648b68118e",
+    "type": "ddsr-call",
+    "z": "68040eb6f5f08dd3",
+    "name": "setOn",
+    "broker": "55eb52ce7e499c44",
+    "contract": "flow.test.VirtualPlug",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "vplug:accept",
+    "filter": "",
+    "multiple": false,
+    "operation": "setOn",
+    "inputs": [
+      {
+        "target": "on",
+        "language": "js",
+        "expression": "false"
+      }
+    ],
+    "x": 400,
+    "y": 100,
+    "wires": [
+      [
+        "b1d1eac437d30d13"
+      ]
+    ],
+    "g": "d876beda51740865"
+  },
+  {
+    "id": "b1d1eac437d30d13",
+    "type": "function",
+    "z": "68040eb6f5f08dd3",
+    "name": "log",
+    "func": "node.log('FLOW AUTO-OFF on=' + msg.payload);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 550,
+    "y": 100,
+    "wires": [
+      []
+    ],
+    "g": "d876beda51740865"
+  },
+  {
+    "id": "1d2f6c45bdebe2cd",
+    "type": "group",
+    "z": "68040eb6f5f08dd3",
+    "name": "registry",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "3f2472b89ae7de5f",
+      "23cc509db7585b89"
+    ],
+    "disabled": false,
+    "x": 20,
+    "y": 260,
+    "w": 310,
+    "h": 80
+  },
+  {
+    "id": "3f2472b89ae7de5f",
+    "type": "ddsr-registry",
+    "z": "68040eb6f5f08dd3",
+    "name": "plug registered or gone",
+    "broker": "55eb52ce7e499c44",
+    "contract": "flow.test.VirtualPlug",
+    "implementationId": "vplug:*",
+    "types": [
+      "REGISTERED",
+      "UNREGISTERING"
+    ],
+    "x": 100,
+    "y": 300,
+    "wires": [
+      [
+        "23cc509db7585b89"
+      ]
+    ],
+    "g": "1d2f6c45bdebe2cd"
+  },
+  {
+    "id": "23cc509db7585b89",
+    "type": "function",
+    "z": "68040eb6f5f08dd3",
+    "name": "log",
+    "func": "node.log('FLOW REGISTRY ' + msg.payload.type + ' ' + msg.topic);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 300,
+    "wires": [
+      []
+    ],
+    "g": "1d2f6c45bdebe2cd"
+  }
+]

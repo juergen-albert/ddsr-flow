@@ -15,6 +15,7 @@ export type { ContractRef } from './ContractRef.js';
 export type { ImplementationSelector } from './ImplementationSelector.js';
 export type { DdsrServiceTask } from './DdsrServiceTask.js';
 export type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
+export type { DdsrRegistryEventDefinition } from './DdsrRegistryEventDefinition.js';
 export type { DdsrProvider } from './DdsrProvider.js';
 export type { DdsrOperationEventDefinition } from './DdsrOperationEventDefinition.js';
 export type { DdsrReplyEventDefinition } from './DdsrReplyEventDefinition.js';
@@ -25,9 +26,11 @@ export { ContractRefImpl } from './ContractRefImpl.js';
 export { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 export { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
 export { DdsrStateEventDefinitionImpl } from './DdsrStateEventDefinitionImpl.js';
+export { DdsrRegistryEventDefinitionImpl } from './DdsrRegistryEventDefinitionImpl.js';
 export { DdsrProviderImpl } from './DdsrProviderImpl.js';
 export { DdsrOperationEventDefinitionImpl } from './DdsrOperationEventDefinitionImpl.js';
 export { DdsrReplyEventDefinitionImpl } from './DdsrReplyEventDefinitionImpl.js';
 
 // Enums
 export { Transport, getTransport, getTransportByLiteral } from './Transport.js';
+export { RegistryEvents, getRegistryEvents, getRegistryEventsByLiteral } from './RegistryEvents.js';

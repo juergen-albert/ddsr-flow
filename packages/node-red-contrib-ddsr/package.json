@@ -2,7 +2,7 @@
   "name": "node-red-contrib-ddsr",
   "version": "0.0.0",
   "private": true,
-  "description": "Node-RED nodes for DDSR (generated from ddsr-flow models): broker config, operation call, state observer; OCL conditions, switches and scripts",
+  "description": "Node-RED nodes for DDSR (generated from ddsr-flow models): broker config, operation call (REST or messaging), state observer (push or poll), registry events; OCL conditions, switches and scripts",
   "license": "EPL-2.0",
   "keywords": [
     "node-red"
@@ -13,12 +13,14 @@
       "ddsr-broker": "nodes/ddsr-broker.js",
       "ddsr-call": "nodes/ddsr-call.js",
       "ddsr-in": "nodes/ddsr-in.js",
-      "flow-nodes": "nodes/flow-nodes.js"
+      "flow-nodes": "nodes/flow-nodes.js",
+      "ddsr-registry": "nodes/ddsr-registry.js"
     }
   },
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",
-    "@ddsr-flow/ocl": "workspace:*"
+    "@ddsr-flow/ocl": "workspace:*",
+    "@ddsr-flow/messaging": "workspace:*"
   },
   "devDependencies": {
     "node-red": "4.0.9",

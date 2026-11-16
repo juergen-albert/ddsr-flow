@@ -63,7 +63,7 @@ describe('flow server', () => {
     expect((await res.json()).nodes).toBe(17);
     expect(await done).toBe('FLOW DONE OK after=false');
     expect(switched).toEqual(['toggle', 'toggle']);
-  });
+  }, 20_000); // the flow itself waits 4.5 s
 
   it('deploys a second model next to the first, and again without restart', async () => {
     await put('hallway', golden('night-light.xmi'));
@@ -77,7 +77,7 @@ describe('flow server', () => {
     expect((await api('/api/flows/toggle/deploy', { method: 'POST' })).status).toBe(200);
     expect(await done).toBe('FLOW DONE OK after=false');
     expect(switched).toEqual(['toggle', 'toggle']);
-  });
+  }, 20_000); // the flow itself waits 4.5 s
 
   it('refuses an unknown operation with the reason and keeps the running flows', async () => {
     const bad = golden('toggle-twice.xmi').replace('operation="toggle"', 'operation="blink"');

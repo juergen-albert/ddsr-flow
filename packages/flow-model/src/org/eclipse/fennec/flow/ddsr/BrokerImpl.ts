@@ -8,6 +8,7 @@
 import type { EClass, EStructuralFeature } from '@emfts/core';
 import type { RootElement } from '../index.js';
 import { Transport } from './Transport.js';
+import { RegistryEvents } from './RegistryEvents.js';
 import { RootElementImpl } from '../index.js';
 import type { Broker } from './Broker.js';
 import { DdsrPackage } from './DdsrPackage.js';
@@ -22,12 +23,16 @@ export class BrokerImpl extends RootElementImpl implements Broker {
   static readonly URL: number = 3;
   static readonly CALL_BASE: number = 4;
   static readonly TRANSPORT: number = 5;
+  static readonly EVENTS: number = 6;
+  static readonly MQTT_URL: number = 7;
 
   // Private fields
   private _name?: string;
   private _url?: string;
   private _callBase?: string;
   private _transport: Transport = Transport.REST;
+  private _events: RegistryEvents = RegistryEvents.NONE;
+  private _mqttUrl?: string;
 
   /**
    * Returns the EClass of this object
@@ -133,6 +138,54 @@ export class BrokerImpl extends RootElementImpl implements Broker {
     }
   }
 
+  get events(): RegistryEvents {
+    return this._events!;
+  }
+
+  set events(value: RegistryEvents) {
+    const oldValue = this._events;
+    this._events = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(BrokerImpl.EVENTS),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => BrokerImpl.EVENTS,
+        merge: () => false
+      });
+    }
+  }
+
+  get mqttUrl(): string {
+    return this._mqttUrl!;
+  }
+
+  set mqttUrl(value: string) {
+    const oldValue = this._mqttUrl;
+    this._mqttUrl = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(BrokerImpl.MQTT_URL),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => BrokerImpl.MQTT_URL,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -149,6 +202,10 @@ export class BrokerImpl extends RootElementImpl implements Broker {
         return this.callBase;
       case BrokerImpl.TRANSPORT:
         return this.transport;
+      case BrokerImpl.EVENTS:
+        return this.events;
+      case BrokerImpl.MQTT_URL:
+        return this.mqttUrl;
       default:
         return super.eGet(feature);
     }
@@ -176,6 +233,14 @@ export class BrokerImpl extends RootElementImpl implements Broker {
         this.transport = newValue as Transport;
         super.eSet(feature, newValue);
         break;
+      case BrokerImpl.EVENTS:
+        this.events = newValue as RegistryEvents;
+        super.eSet(feature, newValue);
+        break;
+      case BrokerImpl.MQTT_URL:
+        this.mqttUrl = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -195,6 +260,10 @@ export class BrokerImpl extends RootElementImpl implements Broker {
         return this._callBase !== undefined;
       case BrokerImpl.TRANSPORT:
         return this._transport !== Transport.REST;
+      case BrokerImpl.EVENTS:
+        return this._events !== RegistryEvents.NONE;
+      case BrokerImpl.MQTT_URL:
+        return this._mqttUrl !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -217,6 +286,12 @@ export class BrokerImpl extends RootElementImpl implements Broker {
         return;
       case BrokerImpl.TRANSPORT:
         this._transport = Transport.REST;
+        return;
+      case BrokerImpl.EVENTS:
+        this._events = RegistryEvents.NONE;
+        return;
+      case BrokerImpl.MQTT_URL:
+        this._mqttUrl = undefined;
         return;
       default:
         super.eUnset(feature);

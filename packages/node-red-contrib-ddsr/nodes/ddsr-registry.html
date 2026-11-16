@@ -1,0 +1,19 @@
+<script type="text/javascript">
+  RED.nodes.registerType("ddsr-registry", {
+    category: "ddsr", color: "#9fd4c4", inputs: 0, outputs: 1, icon: "bridge.svg",
+    defaults: {
+      name: { value: "" }, broker: { value: "", type: "ddsr-broker" },
+      contract: { value: "" }, implementationId: { value: "" }, types: { value: ["REGISTERED", "UNREGISTERING"] }
+    },
+    label: function () { return this.name || ("registry " + (this.contract || "*")); }
+  });
+</script>
+<script type="text/html" data-template-name="ddsr-registry">
+  <div class="form-row"><label>Name</label><input type="text" id="node-input-name"></div>
+  <div class="form-row"><label>Broker</label><input type="text" id="node-input-broker"></div>
+  <div class="form-row"><label>Contract</label><input type="text" id="node-input-contract"></div>
+  <div class="form-row"><label>Implementation</label><input type="text" id="node-input-implementationId" placeholder="glob, e.g. matter:*/1"></div>
+</script>
+<script type="text/html" data-help-name="ddsr-registry">
+  <p>Fires when an implementation of the contract appears, changes or goes (DDSR registry events over SSE or MQTT).</p>
+</script>

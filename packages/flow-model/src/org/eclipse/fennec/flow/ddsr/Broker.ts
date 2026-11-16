@@ -8,6 +8,7 @@
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { RootElement } from '../index.js';
 import type { Transport } from './Transport.js';
+import type { RegistryEvents } from './RegistryEvents.js';
 
 /**
  * Broker
@@ -18,5 +19,7 @@ export interface Broker extends RootElement {
   url: string;
   callBase?: string;
   transport?: Transport;
+  events?: RegistryEvents;
+  mqttUrl?: string;
 
 }

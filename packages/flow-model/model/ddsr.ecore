@@ -16,7 +16,21 @@
         <details key="documentation" value="Optional relay prefix, e.g. http://pi:8096/runtime: a call to http://host:port/path goes to callBase/host:port/path (same meaning as in datasource-ddsr)."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transport" eType="#//Transport"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transport" eType="#//Transport">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Preferred when an implementation offers an operation over REST and over messaging. An implementation that offers it over one only is called over that one."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" eType="#//RegistryEvents">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Where registry events come from: NONE, SSE (GET url/events) or MQTT (mqttUrl, topic ddsr/events/#). Events drop the cached catalog, restart observers of new implementations and drive DdsrRegistryEventDefinition."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mqttUrl" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="MQTT broker of the registry events (events = MQTT), e.g. mqtt://localhost:1883. Calls over messaging use the brokers the implementation announces."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ContractRef">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -69,7 +83,33 @@
     <eStructuralFeatures xsi:type="ecore:EReference" name="selector" lowerBound="1" eType="#//ImplementationSelector" containment="true"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="pollInterval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="ISO-8601 duration for REST polling."/>
+        <details key="documentation" value="ISO-8601 duration for polling (when nothing is pushed)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A BROADCAST or STREAM operation (without required arguments) whose values are the changes: push instead of polling. Empty: the only such operation of the contract, if there is exactly one and every selected implementation offers it over messaging; else polling. Pushed: msg.payload is the value, msg.previous the value before; nothing is sent before the first change (broadcasts are not retained). New matching implementations (registry events) are subscribed too."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DdsrRegistryEventDefinition" eSuperTypes="flow.ecore#//EventDefinition">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="OBSERVER of the registry: fires when an implementation of the contract appears, changes or goes (becomes ddsr-registry). Needs Broker.events. msg.payload: type, implementationId, contracts, reason."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="contract" eType="#//ContractRef" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Only events of implementations of this contract; empty: all."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="selector" eType="#//ImplementationSelector" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Only events of matching implementations; empty: all."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="types" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Event types to fire on (REGISTERED, MODIFIED, UNREGISTERING, RETIRED, UPGRADE_AVAILABLE); empty: REGISTERED and UNREGISTERING."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -107,5 +147,10 @@
   <eClassifiers xsi:type="ecore:EEnum" name="Transport">
     <eLiterals name="REST"/>
     <eLiterals name="MESSAGING" value="1"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="RegistryEvents">
+    <eLiterals name="NONE"/>
+    <eLiterals name="SSE" value="1"/>
+    <eLiterals name="MQTT" value="2"/>
   </eClassifiers>
 </ecore:EPackage>

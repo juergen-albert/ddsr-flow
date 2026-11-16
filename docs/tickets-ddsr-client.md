@@ -24,23 +24,16 @@ check in an editor) cannot use the package.
 Expected: a browser-safe entry point (for example `@ddsr/client/browser`) or Web Crypto for the
 fingerprint and TLS only behind a separate export.
 
-## T3 – client: dynamic invoke by operation name
+## T3 – ~~client: dynamic invoke by operation name~~ (not needed)
 
-`serviceProxy` needs a typed interface. Generic tools (flow nodes, dashboards) know the
-contract only at run time.
+`FlavorPlugin.invoke(operation, params, flavor, operationFlavor)` is dynamic already;
+ddsr-flow calls `MqttFlavorPlugin` that way (`packages/messaging`). Drop.
 
-Expected: `invoke(implementation, operationName, args: Record<string, unknown>)` on the
-existing flavor plugins, nothing more (no catalog logic).
+## T4 – ~~messaging: status and gaps~~ (answered by the snapshot of 2026-11-15)
 
-## T4 – messaging: status and gaps (question first)
-
-Present: `@ddsr/transport-mqtt` (`MqttFlavorPlugin`, `MqttEventSource`, `MqttOperationServer`,
-MQTT RPC). Not present: a protocol-neutral messaging flavor (Gecko Messaging style, as named
-in the ddsr-flow concept). The Pi broker announces only `RestFlavor`s.
-
-Questions: Is MQTT the messaging path for DDSR, or does a `MessagingFlavor` come? Does the TS
-client receive broker events over MQTT with the same CloudEvent types as over SSE
-(`/events`)? What is needed so a TS consumer gets state changes pushed (not polled)?
+`MessagingFlavor` (MQTT, AMQP), registry events over MQTT with the same CloudEvents as over
+SSE, and `Delivery.STREAM`/`BROADCAST` give pushed state. ddsr-flow uses them (phase 5).
+Drop.
 
 ## T5 – broker (not client): serve the referenced EPackages
 
@@ -59,3 +52,7 @@ registries, `instanceof` fails). ddsr-flow therefore types `ContractRef.resolved
 `DdsrProvider.ownContract` as `EObject` and loads `services.ecore` at run time.
 
 Expected: `@ddsr/model` published (next tag) with `@emfts/core` as a peer dependency.
+
+Update 2026-11-16: ddsr-flow vendors `@ddsr/model`, `client`, `telemetry` and `transport-mqtt`
+as tarballs (`vendor/`) and forces `@emfts/core 0.3.0-next.6` with `pnpm.overrides`; this works.
+The ticket now asks only for publishing all four packages (with `@emfts/core` as a peer).

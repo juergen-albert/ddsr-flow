@@ -1,5 +1,5 @@
 import type {
-  BoundaryEvent, Broker, ConditionalEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
+  BoundaryEvent, Broker, ConditionalEventDefinition, DdsrRegistryEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
   ErrorEventDefinition, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
   ImplementationSelector, ContractRef, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition, Process, Rule, Activity,
@@ -55,7 +55,10 @@ export function toFlows(defs: Definitions): RedNode[] {
   return result;
 
   function broker(b: Broker): RedNode {
-    return { id: nid(b.id), type: 'ddsr-broker', name: b.name, url: b.url, callBase: b.callBase ?? '', transport: b.transport ?? 'REST' };
+    return {
+      id: nid(b.id), type: 'ddsr-broker', name: b.name, url: b.url, callBase: b.callBase ?? '', transport: b.transport ?? 'REST',
+      events: String(b.events ?? 'NONE'), mqttUrl: b.mqttUrl ?? '',
+    };
   }
 
   function redConfig(c: RedConfig): RedNode {
@@ -132,7 +135,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     const single = (nodes: RedNode[]): Fragment => {
       const last = nodes[nodes.length - 1];
       for (let i = 0; i < nodes.length - 1; i++) (nodes[i].wires as string[][])[0].push(nodes[i + 1].id);
-      return { nodes, input: nodes[0].type === 'inject' || nodes[0].type === 'ddsr-in' || nodes[0].type === 'catch' ? undefined : nodes[0].id, outputs: new Map([['0', { node: last.id, port: 0 }]]) };
+      return { nodes, input: nodes[0].type === 'inject' || nodes[0].type === 'ddsr-in' || nodes[0].type === 'ddsr-registry' || nodes[0].type === 'catch' ? undefined : nodes[0].id, outputs: new Map([['0', { node: last.id, port: 0 }]]) };
     };
     const defsOf = isA(n, 'Event') ? (n as Event).eventDefinitions.toArray() : [];
     const def = <T>(k: string) => defsOf.find((d) => kind(d) === k) as T | undefined;
@@ -143,10 +146,18 @@ export function toFlows(defs: Definitions): RedNode[] {
         const timer = def<TimerEventDefinition>('TimerEventDefinition');
         const state = def<DdsrStateEventDefinition>('DdsrStateEventDefinition');
         const condition = def<ConditionalEventDefinition>('ConditionalEventDefinition');
+        const registry = def<DdsrRegistryEventDefinition>('DdsrRegistryEventDefinition');
         if (state) {
           nodes.push(base('in', 'ddsr-in', 1, {
             broker: nid(state.broker.id), ...contractProps(state.contract, state.selector),
-            pollInterval: durationSeconds(state.pollInterval) ?? 5,
+            pollInterval: durationSeconds(state.pollInterval) ?? 5, operation: state.operation ?? '',
+          }));
+          if (condition) nodes.push(conditionNode(condition.condition, base, 'condition'));
+        } else if (registry) {
+          nodes.push(base('registry', 'ddsr-registry', 1, {
+            broker: nid(registry.broker.id), contract: registry.contract?.name ?? '',
+            implementationId: registry.selector?.implementationId ?? '',
+            types: registry.types.length ? registry.types.toArray() : ['REGISTERED', 'UNREGISTERING'],
           }));
           if (condition) nodes.push(conditionNode(condition.condition, base, 'condition'));
         } else if (timer?.timeCycle) {

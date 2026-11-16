@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadXmi, saveXmi, type Definitions } from '@ddsr-flow/model';
 import { toFlows, toFlowsJson, TransformError, validate } from '../src/index.js';
-import { nightLight, toggleTwice } from './fixtures.js';
+import { autoOff, nightLight, toggleTwice } from './fixtures.js';
 import { definitions, f, place, process as newProcess } from './builder.js';
 
 const golden = (name: string, text: string) => {
@@ -13,7 +13,7 @@ const golden = (name: string, text: string) => {
 };
 
 describe('model to flows.json', () => {
-  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight]] as const) {
+  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff]] as const) {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
@@ -27,7 +27,7 @@ describe('model to flows.json', () => {
   }
 
   it('wires every node only to nodes that exist', () => {
-    for (const defs of [toggleTwice(), nightLight()]) {
+    for (const defs of [toggleTwice(), nightLight(), autoOff()]) {
       const nodes = toFlows(defs);
       const ids = new Set(nodes.map((n) => n.id));
       for (const n of nodes) for (const out of (n.wires as string[][] | undefined) ?? []) for (const t of out) expect(ids.has(t)).toBe(true);
@@ -48,6 +48,24 @@ describe('model to flows.json', () => {
     const toggle1 = nodes.find((n) => n.type === 'ddsr-call' && n.name === 'toggle' && (n.x as number) === 550)!;
     const c = nodes.find((n) => n.type === 'catch')!;
     expect(c.scope).toEqual([toggle1.id]);
+  });
+
+  it('maps messaging: broker events, push operation, registry start event', () => {
+    const nodes = toFlows(autoOff());
+    expect(nodes.find((n) => n.type === 'ddsr-broker')).toMatchObject({ transport: 'MESSAGING', events: 'MQTT', mqttUrl: 'mqtt://localhost:18830' });
+    expect(nodes.find((n) => n.type === 'ddsr-in')).toMatchObject({ operation: 'changes', implementationId: 'vplug:accept' });
+    const reg = nodes.find((n) => n.type === 'ddsr-registry')!;
+    expect(reg).toMatchObject({ contract: 'flow.test.VirtualPlug', implementationId: 'vplug:*', types: ['REGISTERED', 'UNREGISTERING'] });
+    expect(nodes.some((n) => (n.wires as string[][] | undefined)?.some((w) => w.includes(reg.id)))).toBe(false);
+  });
+
+  it('reports registry events without a source and MQTT without a URL', () => {
+    const defs = autoOff();
+    const b = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'broker-local') as unknown as { events: string; mqttUrl?: string };
+    b.mqttUrl = undefined;
+    expect(validate(defs).map((x) => x.message)).toContain('registry events over MQTT need mqttUrl');
+    b.events = 'NONE';
+    expect(validate(defs).map((x) => x.message)).toContain('broker broker-local has no registry events (set events to SSE or MQTT)');
   });
 
   it('refuses an invalid model with the reasons', () => {
