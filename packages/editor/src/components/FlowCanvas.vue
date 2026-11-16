@@ -2,7 +2,7 @@
 // The canvas of one process (SVG). Pattern taken over from EMFTs emfts-flow-editor
 // (FlowCanvas.vue); ddsr-flow: BPMN shapes, rules as frames around their elements, sequence
 // flows, problems on the elements, everything read from and written to the model.
-import { computed, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
@@ -25,6 +25,9 @@ const svg = ref<SVGSVGElement | null>(null);
 const moving = shallowRef<{ node: FlowNode; x: number; y: number } | undefined>();
 const linking = shallowRef<{ node: FlowNode; ports: Ports } | undefined>();
 const mouse = ref({ x: 0, y: 0 });
+/** The view on the flow: model point p shows at p * k + (x, y). */
+const view = ref({ x: 0, y: 0, k: 1 });
+const panning = shallowRef<{ x: number; y: number; moved: boolean } | undefined>();
 
 interface Shape { node: FlowNode; box: Box; frame: boolean; depth: number }
 
@@ -136,7 +139,40 @@ function shapeClass(s: Shape): string[] {
 
 function point(e: { clientX: number; clientY: number }) {
   const r = svg.value?.getBoundingClientRect();
-  return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
+  const v = view.value;
+  return { x: (e.clientX - (r?.left ?? 0) - v.x) / v.k, y: (e.clientY - (r?.top ?? 0) - v.y) / v.k };
+}
+const clampK = (k: number) => Math.min(3, Math.max(0.2, k));
+/** Zoom by a factor, keeping the screen point (sx, sy) in place. */
+function zoomAt(factor: number, sx: number, sy: number) {
+  const v = view.value, k = clampK(v.k * factor);
+  view.value = { k, x: sx - ((sx - v.x) / v.k) * k, y: sy - ((sy - v.y) / v.k) * k };
+}
+function onWheel(e: WheelEvent) {
+  const r = svg.value!.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey || !e.shiftKey) zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  else view.value = { ...view.value, x: view.value.x - e.deltaY, y: view.value.y };
+}
+function zoomButton(factor: number) {
+  const r = svg.value!.getBoundingClientRect();
+  zoomAt(factor, r.width / 2, r.height / 2);
+}
+/** Everything in view (at most 100 %). */
+function fit() {
+  const r = svg.value?.getBoundingClientRect();
+  const all = shapes.value.map((s) => s.box);
+  if (!r || !all.length) { view.value = { x: 0, y: 0, k: 1 }; return; }
+  const x0 = Math.min(...all.map((b) => b.x)), y0 = Math.min(...all.map((b) => b.y));
+  const x1 = Math.max(...all.map((b) => b.x + b.w)), y1 = Math.max(...all.map((b) => b.y + b.h));
+  const k = clampK(Math.min(1, (r.width - 60) / (x1 - x0), (r.height - 60) / (y1 - y0)));
+  view.value = { k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: (r.height - (y1 - y0) * k) / 2 - y0 * k };
+}
+// a newly opened process shows everything (at most 100 %)
+watch(() => props.process, () => fit(), { flush: 'post' });
+onMounted(fit);
+function onBackgroundDown(e: MouseEvent) {
+  if (e.button !== 0 && e.button !== 1) return;
+  panning.value = { x: e.clientX, y: e.clientY, moved: false };
 }
 function onDrop(e: DragEvent) {
   const key = e.dataTransfer?.getData('application/x-ddsr-flow');
@@ -196,6 +232,13 @@ const fitClass = (row: InstanceRow) => {
 const inTitle = (row: InstanceRow) => `Eingang ${row.parameter ? 'Parameter ' + row.label.trim().slice(2) : row.name}: nimmt ${typeText(rowIn(row))}`;
 const wired = (n: FlowNode) => { void props.rev; return wiredPorts(n); };
 function onMove(e: MouseEvent) {
+  if (panning.value) {
+    const dx = e.clientX - panning.value.x, dy = e.clientY - panning.value.y;
+    if (!panning.value.moved && Math.hypot(dx, dy) < 3) return;
+    view.value = { ...view.value, x: view.value.x + dx, y: view.value.y + dy };
+    panning.value = { x: e.clientX, y: e.clientY, moved: true };
+    return;
+  }
   const p = point(e);
   if (moving.value) {
     moveBy(moving.value.node, p.x - moving.value.x, p.y - moving.value.y);
@@ -209,6 +252,8 @@ function onNodeUp(node: FlowNode) {
   linking.value = undefined;
 }
 function onUp() {
+  if (panning.value && !panning.value.moved) emit('select', undefined);
+  panning.value = undefined;
   moving.value = undefined;
   linking.value = undefined;
 }
@@ -218,16 +263,13 @@ const linkStart = computed(() => {
   const o = linking.value.ports.sourceElement ? portOffset(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out') : undefined;
   return { x: b.x + (o?.dx ?? b.w), y: b.y + (o?.dy ?? b.h / 2) };
 });
-const size = computed(() => {
-  const all = shapes.value.map((s) => s.box);
-  return { w: Math.max(1200, ...all.map((b) => b.x + b.w + 200)), h: Math.max(700, ...all.map((b) => b.y + b.h + 200)) };
-});
 </script>
 
 <template>
   <div class="scroller">
-    <svg ref="svg" class="canvas" :width="size.w" :height="size.h"
-         @dragover.prevent @drop.prevent="onDrop" @mousemove="onMove" @mouseup="onUp" @mousedown.self="emit('select', undefined)">
+    <svg ref="svg" class="canvas" :class="{ panning: panning?.moved }"
+         @dragover.prevent @drop.prevent="onDrop" @mousemove="onMove" @mouseup="onUp" @mouseleave="onUp"
+         @mousedown.self="onBackgroundDown" @wheel.prevent="onWheel">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" class="arrowhead" />
@@ -236,6 +278,7 @@ const size = computed(() => {
           <path d="M 0 0 L 10 5 L 0 10 z" :class="'fill-' + fam" />
         </marker>
       </defs>
+      <g :transform="`translate(${view.x},${view.y}) scale(${view.k})`">
 
       <g v-for="s in shapes.filter((x) => x.frame)" :key="'f' + s.node.id" class="frame" :class="shapeClass(s)">
         <rect :x="s.box.x" :y="s.box.y" :width="s.box.w" :height="s.box.h" rx="10" @mousedown.stop="onNodeDown(s.node, $event)" @mouseup="onNodeUp(s.node)">
@@ -302,7 +345,14 @@ const size = computed(() => {
           <title>Typ {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
         </g>
       </g>
+      </g>
     </svg>
+    <div class="zoom">
+      <button title="Vergrößern" @click="zoomButton(1.25)">+</button>
+      <button title="Verkleinern" @click="zoomButton(0.8)">−</button>
+      <button title="Alles zeigen" @click="fit">⤢</button>
+      <span>{{ Math.round(view.k * 100) }} %</span>
+    </div>
     <div v-if="families.length" class="legend">
       <span v-for="fam in families" :key="fam" :class="'t-' + fam"><i />{{ FAMILY_LABEL[fam] }}</span>
     </div>
@@ -310,7 +360,10 @@ const size = computed(() => {
 </template>
 
 <style scoped>
-.scroller { overflow: auto; height: 100%; background: var(--canvas); position: relative; }
+.scroller { overflow: hidden; height: 100%; min-height: 0; background: var(--canvas); position: relative; }
+.zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; align-items: center; padding: 3px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.zoom button { padding: 1px 7px; }
+.zoom span { min-width: 38px; text-align: right; padding-right: 4px; }
 /* type families: wire, arrowhead, ports, pill, legend */
 .t-boolean { --t: var(--t-boolean); } .t-string { --t: var(--t-string); } .t-number { --t: var(--t-number); }
 .t-object { --t: var(--t-object); } .t-exception { --t: var(--t-exception); } .t-any { --t: var(--edge); }
@@ -323,10 +376,11 @@ const size = computed(() => {
 .type-pill text { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t); text-anchor: middle; }
 .port.in, .port.out { stroke: var(--t, var(--accent)); }
 .port.wired { fill: var(--t, var(--accent)); }
-.legend { position: sticky; left: 8px; bottom: 8px; float: left; margin-top: -40px; display: flex; gap: 12px; padding: 4px 10px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.legend { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 12px; padding: 4px 10px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .legend i { display: inline-block; width: 16px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--t); border-radius: 2px; }
 .legend .t-exception i { background: repeating-linear-gradient(90deg, var(--t) 0 4px, transparent 4px 7px); }
-.canvas { display: block; user-select: none; }
+.canvas { display: block; width: 100%; height: 100%; user-select: none; cursor: default; }
+.canvas.panning { cursor: grabbing; }
 .frame rect { fill: var(--frame); stroke: var(--frame-line); stroke-dasharray: 6 4; stroke-width: 1.5; cursor: grab; }
 .frame.selected rect { stroke: var(--accent); stroke-width: 2.5; }
 .frame.error rect { stroke: var(--error); }
