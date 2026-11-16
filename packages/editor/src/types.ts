@@ -119,3 +119,18 @@ export function typeProblems(all: EObject[]): Array<{ severity: 'error'; element
     return problem ? [{ severity: 'error' as const, element: (o as unknown as { id?: string }).id ?? '?', message: `Typ: ${problem}` }] : [];
   });
 }
+
+/** The family a wire's colour shows (CSS class t-…): boolean, string, number, object (a class), exception, any. */
+export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'exception' | 'any';
+
+export function familyOf(t: WireType): TypeFamily {
+  if (t.kind === 'exception') return 'exception';
+  if (t.kind !== 'value') return 'any';
+  if (t.name === 'boolean' || t.name === 'string') return t.name;
+  if (t.name === 'integer' || t.name === 'number') return 'number';
+  return 'object';
+}
+
+export const FAMILY_LABEL: Record<TypeFamily, string> = {
+  boolean: 'boolean', string: 'string', number: 'Zahl', object: 'Klasse', exception: 'Exception', any: 'beliebig / Auslöser',
+};

@@ -10,7 +10,7 @@ import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
 import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isInstance, portKey, portOffset, targetOf, wiredPorts, type InstanceRow } from '../instance';
-import { fits, outputType, rowIn, text as typeText, wireType } from '../types';
+import { FAMILY_LABEL, familyOf, fits, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
 const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
 const emit = defineEmits<{
@@ -44,7 +44,7 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; label?: string; type?: string; exception: boolean; problem?: string; mx: number; my: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; label?: string; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
@@ -60,11 +60,16 @@ const edges = computed(() => {
       const d = back
         ? `M ${sx} ${sy} C ${sx + 40} ${sy}, ${sx + 40} ${low}, ${sx} ${low} L ${tx} ${low} C ${tx - 40} ${low}, ${tx - 40} ${ty}, ${tx} ${ty}`
         : `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
-      const wt = f.sourceElement || f.targetElement || isInstance(f.sourceRef) || isInstance(f.targetRef) ? wireType(f) : undefined;
+      // every wire has a type: from its output, through gateways and waits (scripts: any)
+      const wt = wireType(f);
+      const type = wt.type.kind !== 'any' ? typeText(wt.type) : undefined;
+      // the pill only where it fits between the nodes; else the colour (and the tooltip) tell the type
+      const room = back ? Infinity : tx - sx;
       out.push({
-        type: wt && wt.type.kind !== 'any' ? typeText(wt.type) : undefined, exception: wt?.type.kind === 'exception', problem: wt?.problem,
+        type, pill: !!type && room > 40, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
-        label: f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
+        // a condition only where it has room (it is in the tooltip anyway)
+        label: room > 90 ? f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined) : undefined, mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -166,6 +171,11 @@ function toggleAttributes(n: FlowNode, r: InstanceRow) {
   if (expanded.has(k)) expanded.delete(k); else expanded.add(k);
 }
 /** While a wire is drawn: the type it carries, so that inputs show whether they take it. */
+/** The type families on this canvas, for the legend. */
+const families = computed(() => [...new Set(edges.value.map((e) => e.family))].sort());
+const FAMILIES: TypeFamily[] = ['boolean', 'string', 'number', 'object', 'exception', 'any'];
+const outFamily = (n: FlowNode, r: InstanceRow) => familyOf(outputType(n, r.op, r.feature));
+const inFamily = (r: InstanceRow) => familyOf(rowIn(r));
 const linkType = computed(() => linking.value ? outputType(linking.value.node, linking.value.ports.sourceElement, linking.value.ports.sourceFeature) : undefined);
 const fitClass = (row: InstanceRow) => {
   if (!linkType.value) return '';
@@ -210,6 +220,9 @@ const size = computed(() => {
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" class="arrowhead" />
         </marker>
+        <marker v-for="fam in FAMILIES" :id="'arrow-' + fam" :key="fam" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" :class="'fill-' + fam" />
+        </marker>
       </defs>
 
       <g v-for="s in shapes.filter((x) => x.frame)" :key="'f' + s.node.id" class="frame" :class="shapeClass(s)">
@@ -220,11 +233,11 @@ const size = computed(() => {
       </g>
 
       <g class="edges">
-        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="{ selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <path :d="e.d" class="hit" />
-          <path :d="e.d" class="line" marker-end="url(#arrow)" />
-          <title v-if="e.problem">{{ e.problem }}</title>
-          <text v-if="e.label || e.type" :x="e.mx" :y="e.my" class="edge-label">{{ [e.type, e.label].filter(Boolean).join(' · ').slice(0, 34) }}</text>
+          <path :d="e.d" class="line" :marker-end="`url(#arrow-${e.family})`" />
+          <title>{{ e.problem ?? (e.type ? 'Typ ' + e.type : 'untypisiert') }}{{ e.flow.conditionExpression?.body ? ' · wenn ' + e.flow.conditionExpression.body : '' }}</title>
+          <text v-if="e.label" :x="e.mx" :y="e.my + (e.pill ? 14 : 0)" class="edge-label">{{ e.label.slice(0, 30) }}</text>
         </g>
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
       </g>
@@ -239,10 +252,10 @@ const size = computed(() => {
         <text class="sub" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name && s.node.name !== s.node.id ? s.node.name : 'Instanz').slice(0, 36) }}</text>
         <g v-for="r in rowsOf(s.node)" :key="r.key" class="row" :class="{ attr: r.feature && !r.exception, push: !r.input && !r.feature, exception: r.exception, param: r.parameter }">
           <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)" @click.stop="toggleAttributes(s.node, r)">{{ r.label.length > 36 ? r.label.slice(0, 35) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
-          <circle v-if="r.input" class="port in" :class="[fitClass(r), { wired: wired(s.node).in.has(r.key) }]" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
+          <circle v-if="r.input" class="port in" :class="['t-' + inFamily(r), fitClass(r), { wired: wired(s.node).in.has(r.key) }]" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
             <title>{{ inTitle(r) }}</title>
           </circle>
-          <circle v-if="!r.parameter" class="port out" :class="{ wired: wired(s.node).out.has(r.key), exception: r.exception }" :cx="INSTANCE_W" :cy="r.y" r="5" @mousedown.stop="onPortDown(s.node, r, $event)">
+          <circle v-if="!r.parameter" class="port out" :class="['t-' + outFamily(s.node, r), { wired: wired(s.node).out.has(r.key), exception: r.exception }]" :cx="INSTANCE_W" :cy="r.y" r="5" @mousedown.stop="onPortDown(s.node, r, $event)">
             <title>Ausgang {{ r.exception ? 'Exception ' + r.exception + ' von ' + r.name : r.feature ? 'Attribut ' + r.key.slice(3) : r.input ? 'Ergebnis von ' + r.name : 'Werte von ' + r.name + ' (' + r.delivery + ')' }}: {{ typeText(outputType(s.node, r.op, r.feature)) }}</title>
           </circle>
         </g>
@@ -260,12 +273,39 @@ const size = computed(() => {
           <title>ziehen zum Verbinden</title>
         </circle>
       </g>
+      <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
+      <g class="pills">
+        <g v-for="e in edges.filter((x) => x.pill)" :key="'p' + e.flow.id" class="type-pill" :class="'t-' + e.family"
+           :transform="`translate(${e.mx},${e.my - (e.label ? 9 : 0)})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+          <rect :x="-((e.type ?? '').length * 3.3 + 7)" y="-9" :width="(e.type ?? '').length * 6.6 + 14" height="16" rx="8" />
+          <text y="3">{{ e.type }}</text>
+          <title>Typ {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
+        </g>
+      </g>
     </svg>
+    <div v-if="families.length" class="legend">
+      <span v-for="fam in families" :key="fam" :class="'t-' + fam"><i />{{ FAMILY_LABEL[fam] }}</span>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.scroller { overflow: auto; height: 100%; background: var(--canvas); }
+.scroller { overflow: auto; height: 100%; background: var(--canvas); position: relative; }
+/* type families: wire, arrowhead, ports, pill, legend */
+.t-boolean { --t: var(--t-boolean); } .t-string { --t: var(--t-string); } .t-number { --t: var(--t-number); }
+.t-object { --t: var(--t-object); } .t-exception { --t: var(--t-exception); } .t-any { --t: var(--edge); }
+.fill-boolean { fill: var(--t-boolean); } .fill-string { fill: var(--t-string); } .fill-number { fill: var(--t-number); }
+.fill-object { fill: var(--t-object); } .fill-exception { fill: var(--t-exception); } .fill-any { fill: var(--edge); }
+.edge .line { stroke: var(--t, var(--edge)); }
+.edge:not(.t-any) .line { stroke-width: 2.2; }
+.type-pill { cursor: pointer; }
+.type-pill rect { fill: var(--canvas); stroke: var(--t); stroke-width: 1.3; }
+.type-pill text { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t); text-anchor: middle; }
+.port.in, .port.out { stroke: var(--t, var(--accent)); }
+.port.wired { fill: var(--t, var(--accent)); }
+.legend { position: sticky; left: 8px; bottom: 8px; float: left; margin-top: -40px; display: flex; gap: 12px; padding: 4px 10px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.legend i { display: inline-block; width: 16px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--t); border-radius: 2px; }
+.legend .t-exception i { background: repeating-linear-gradient(90deg, var(--t) 0 4px, transparent 4px 7px); }
 .canvas { display: block; user-select: none; }
 .frame rect { fill: var(--frame); stroke: var(--frame-line); stroke-dasharray: 6 4; stroke-width: 1.5; cursor: grab; }
 .frame.selected rect { stroke: var(--accent); stroke-width: 2.5; }
@@ -286,7 +326,7 @@ const size = computed(() => {
 .sub { font: 11px system-ui, sans-serif; fill: var(--muted); cursor: grab; }
 .handle { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; cursor: crosshair; opacity: 0.6; }
 .node:hover .handle { opacity: 1; }
-.edge .line { fill: none; stroke: var(--edge); stroke-width: 1.6; }
+.edge .line { fill: none; stroke-width: 1.6; }
 .edge .hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
 .edge.selected .line { stroke: var(--accent); stroke-width: 2.6; }
 .edge-label { font: 11px system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
@@ -297,16 +337,14 @@ const size = computed(() => {
 .row .op { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); cursor: grab; }
 .row.attr .op { fill: var(--muted); }
 .row.push .op { font-style: italic; }
-.port { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; cursor: crosshair; }
-.port.wired { fill: var(--accent); }
+.port { fill: var(--node); stroke-width: 1.8; cursor: crosshair; }
 .port:hover { stroke-width: 3; }
 .row.exception .op { fill: var(--error); }
 .row.param .op { fill: var(--muted); }
-.port.exception { stroke: var(--error); }
-.port.exception.wired { fill: var(--error); }
+
 .port.fit { stroke: var(--start); stroke-width: 3; }
 .port.nofit { opacity: 0.25; }
-.edge.exception .line { stroke: var(--error); stroke-dasharray: 6 4; }
+.edge.exception .line { stroke-dasharray: 6 4; }
 .edge.bad .line { stroke: var(--error); stroke-width: 2.6; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>
