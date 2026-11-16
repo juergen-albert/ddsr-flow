@@ -1,0 +1,101 @@
+// Forms from the metamodel. deriveForm is taken over from EMFTs emfts-flow-editor
+// (src/deriveForm.ts); ddsr-flow: attributes only (references and contained objects are drawn
+// by the inspector), text areas for scripts and expressions, many-valued attributes left to
+// the inspector.
+import { UimodelFactory, UimodelPackage, type FormView, type WidgetComponent } from '@emfts/uimodel-composer';
+import type { EClass, EObject, EReference, EStructuralFeature } from '@emfts/core';
+import { DdsrPackage, FlowPackage, RedPackage } from '@ddsr-flow/model';
+
+void UimodelPackage.eINSTANCE; // the composer's metamodel must exist before its factory is used
+const f = UimodelFactory.eINSTANCE;
+
+const LONG_TEXT = new Set(['script', 'body', 'documentation', 'ownContract']);
+/** Layout and bookkeeping, not edited in the form. */
+const HIDDEN = new Set(['x', 'y']);
+
+const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');
+
+export function attributesOf(c: EClass): EStructuralFeature[] {
+  return c.getEAllStructuralFeatures().toArray().filter((feat) =>
+    feat.eClass().getName() === 'EAttribute' && editable(feat));
+}
+
+export function referencesOf(c: EClass): EReference[] {
+  return c.getEAllStructuralFeatures().toArray().filter((feat) =>
+    feat.eClass().getName() === 'EReference' && editable(feat)) as EReference[];
+}
+
+const forms = new WeakMap<EClass, FormView>();
+
+/** The form of a class's single-valued attributes (cached per class). */
+export function deriveForm(c: EClass): FormView {
+  const cached = forms.get(c);
+  if (cached) return cached;
+  const form = f.createFormView();
+  form.name = `${c.getName() ?? 'Object'}Form`;
+  for (const feat of attributesOf(c)) if (!feat.isMany()) form.fields.push(widgetFor(feat));
+  forms.set(c, form);
+  return form;
+}
+
+function widgetFor(feat: EStructuralFeature): WidgetComponent {
+  const w = createWidget(feat);
+  w.name = feat.getName() ?? 'field';
+  w.feature = feat;
+  w.label = feat.getName() ?? undefined;
+  w.required = feat.getLowerBound() >= 1;
+  return w;
+}
+
+function createWidget(feat: EStructuralFeature): WidgetComponent {
+  const eType = feat.getEType();
+  if (eType?.eClass().getName() === 'EEnum') return f.createSelectWidget();
+  if (LONG_TEXT.has(feat.getName() ?? '')) return f.createTextAreaWidget();
+  switch (eType?.getName()) {
+    case 'EInt': case 'ELong': case 'EShort': case 'EDouble': case 'EFloat': case 'EBigDecimal':
+      return f.createNumberWidget();
+    case 'EBoolean':
+      return f.createCheckboxWidget();
+    case 'EDate':
+      return f.createDateWidget();
+    default:
+      return f.createInputWidget();
+  }
+}
+
+const PACKAGES = () => [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE];
+
+/** Concrete classes of the flow metamodels that can stand where type is expected. */
+export function concreteSubtypes(type: EClass): EClass[] {
+  if (type.getName() === 'EObject') return [];
+  const out: EClass[] = [];
+  for (const p of PACKAGES()) {
+    for (const c of p.getEClassifiers().toArray()) {
+      if (c.eClass().getName() !== 'EClass') continue;
+      const ec = c as EClass;
+      if (!ec.isAbstract() && !ec.isInterface() && (ec === type || type.isSuperTypeOf(ec))) out.push(ec);
+    }
+  }
+  return out;
+}
+
+/** A new instance of c, with an id when the class has one. */
+export function instantiate(c: EClass, newId: (prefix: string) => string): EObject {
+  const o = c.getEPackage()!.getEFactoryInstance()!.create(c);
+  const idFeature = c.getEStructuralFeature('id');
+  if (idFeature) o.eSet(idFeature, newId(c.getName()!.replace(/EventDefinition$/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()));
+  return o;
+}
+
+/** Objects of the document a reference may point to. */
+export function candidates(all: EObject[], ref: EReference): EObject[] {
+  const type = ref.getEType() as EClass;
+  return all.filter((o) => o.eClass() === type || type.isSuperTypeOf(o.eClass()));
+}
+
+export function labelOf(o: EObject | undefined): string {
+  if (!o) return '—';
+  const x = o as { name?: string; id?: string };
+  const id = x.id ?? '';
+  return x.name && x.name !== id ? `${x.name} (${id})` : id || o.eClass().getName() || '?';
+}

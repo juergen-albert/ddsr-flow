@@ -148,8 +148,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 0. ~~Klärung & Spike~~ – erledigt (`phase0-results.md`).
 1. ~~**Metamodell + M2T**~~ – erledigt 2026-11-16 (`phase1-results.md`).
 2. ~~**DDSR-Kern**~~ – erledigt 2026-11-16 (`phase2-results.md`).
-3. **Editor:** Canvas, Palette (Katalog + Node-RED-Typen), Formulare aus Composer,
-   Verdrahten mit Live-Validierung, Deploy-Knopf.
+3. ~~**Editor**~~ – erledigt 2026-11-16 (`phase3-results.md`).
 4. ~~**Anbieter-Seite**~~ – erledigt 2026-11-16 über MQTT (`phase4-results.md`); REST offen.
 5. ~~**Messaging/Push**~~ – erledigt 2026-11-16, vorgezogen und lokal (`phase5-results.md`).
 6. ~~Betrieb auf dem Pi~~ – entfällt vorerst: Node-RED läuft lokal (Entscheidung 7).

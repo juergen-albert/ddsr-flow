@@ -13,9 +13,11 @@
 //   GET    /api/palette                  node types of the runtime
 //   POST   /api/modules                  { module, version? } installs a Node-RED module
 //   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
+//   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
 import { Broker, get, implementationKey, all, servicesPackage } from '@ddsr-flow/catalog';
@@ -33,6 +35,18 @@ export interface ServerOptions {
   onLog?: RuntimeOptions['onLog'];
   /** Skip the catalog check (offline tests). */
   catalogCheck?: boolean;
+  /** Directory of the editor build; default the dist of @ddsr-flow/editor, false: no editor. */
+  editorDir?: string | false;
+}
+
+/** The editor build shipped with the workspace, if it was built. */
+function defaultEditorDir(): string | undefined {
+  try {
+    const dir = join(dirname(createRequire(import.meta.url).resolve('@ddsr-flow/editor/package.json')), 'dist');
+    return existsSync(join(dir, 'index.html')) ? dir : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -62,6 +76,8 @@ export class FlowServer {
     app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
     app.use(express.json({ limit: '1mb' }));
     this.routes(app);
+    const editor = this.options.editorDir === false ? undefined : this.options.editorDir ?? defaultEditorDir();
+    if (editor) app.use(express.static(editor));
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     if (existsSync(this.deployedFile)) {

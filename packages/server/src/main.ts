@@ -11,5 +11,5 @@ const server = new FlowServer({
   logLevel: process.env.DDSR_FLOW_LOG ?? 'info',
 });
 const { port } = await server.start();
-console.log(`ddsr-flow server on http://${process.env.DDSR_FLOW_HOST ?? '127.0.0.1'}:${port}/api`);
+console.log(`ddsr-flow server on http://${process.env.DDSR_FLOW_HOST ?? "127.0.0.1"}:${port}/ (editor), API under /api`);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.stop().then(() => process.exit(0)));

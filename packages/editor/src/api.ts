@@ -1,0 +1,51 @@
+// Client of the ddsr-flow server REST API (packages/server/src/server.ts).
+import type { Problem } from '@ddsr-flow/m2t';
+
+export interface StoredFlow { name: string; deployed: boolean }
+export interface NodeType { type: string; module: string; set: string; enabled: boolean }
+export interface CatalogView {
+  contracts: Array<{ name: string; version?: string; description?: string; operations: string[] }>;
+  implementations: Array<{ implementationId: string; name?: string; contracts: string[] }>;
+}
+
+export class Api {
+  constructor(private readonly base = '/api', private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
+
+  private async json<T>(path: string, init?: RequestInit): Promise<T> {
+    const r = await this.fetcher(`${this.base}${path}`, init);
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok && !(body && typeof body === 'object' && 'problems' in body)) {
+      throw new Error((body as { error?: string }).error ?? `${init?.method ?? 'GET'} ${path}: HTTP ${r.status}`);
+    }
+    return body as T;
+  }
+
+  flows(): Promise<StoredFlow[]> { return this.json('/flows'); }
+
+  async load(name: string): Promise<string> {
+    const r = await this.fetcher(`${this.base}/flows/${encodeURIComponent(name)}`);
+    if (!r.ok) throw new Error(`GET flow ${name}: HTTP ${r.status}`);
+    return r.text();
+  }
+
+  save(name: string, xmi: string): Promise<{ problems: Problem[] }> {
+    return this.json(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
+  }
+
+  deploy(name: string): Promise<{ problems: Problem[]; nodes?: number }> {
+    return this.json(`/flows/${encodeURIComponent(name)}/deploy`, { method: 'POST' });
+  }
+
+  undeploy(name: string): Promise<{ ok: boolean }> {
+    return this.json(`/flows/${encodeURIComponent(name)}/deploy`, { method: 'DELETE' });
+  }
+
+  preview(name: string): Promise<unknown[]> { return this.json(`/flows/${encodeURIComponent(name)}/preview`); }
+
+  palette(): Promise<NodeType[]> { return this.json('/palette'); }
+
+  catalog(url: string, callBase?: string): Promise<CatalogView> {
+    const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}) });
+    return this.json(`/catalog?${q}`);
+  }
+}

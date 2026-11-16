@@ -1,0 +1,130 @@
+// The open flow model. Every EMF notification anywhere in it bumps `rev`, so views recompute
+// through the model's own notifications (no second state next to the model). Validation runs
+// on demand (the view debounces it).
+import { ref, type Ref } from 'vue';
+import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
+import {
+  FlowFactory, loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
+} from '@ddsr-flow/model';
+import { servicesPackage } from '@ddsr-flow/catalog';
+import { validate, type Problem } from '@ddsr-flow/m2t';
+
+export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
+
+/** true when o's class is name or a subclass of it. */
+export function isA(o: EObject | undefined, name: string): boolean {
+  if (!o) return false;
+  const c = o.eClass();
+  return c.getName() === name || c.getEAllSuperTypes().some((s) => s.getName() === name);
+}
+
+type Adaptable = EObject & { eAdapters(): unknown[]; eAdapterAdd?(a: unknown): void; eAdapterRemove?(a: unknown): void };
+
+/** One adapter on every object of the model (as @emfts/uimodel-composer useModelTick does). */
+class Tick extends EContentAdapter {
+  constructor(private readonly bump: () => void, private readonly root: () => EObject) { super(); }
+  override notifyChanged(n: Notification): void {
+    try { super.notifyChanged(n); } catch { /* containment bookkeeping is redone below */ }
+    if (n.isTouch?.()) return;
+    this.attach(this.root());
+    this.bump();
+  }
+  attach(root: EObject): void {
+    for (const o of [root, ...root.eAllContents()] as Adaptable[]) {
+      if (o.eAdapters().includes(this)) continue;
+      if (o.eAdapterAdd) o.eAdapterAdd(this); else o.eAdapters().push(this);
+    }
+  }
+  detach(root: EObject): void {
+    for (const o of [root, ...root.eAllContents()] as Adaptable[]) {
+      if (o.eAdapterRemove) { o.eAdapterRemove(this); continue; }
+      const list = o.eAdapters();
+      const i = list.indexOf(this);
+      if (i >= 0) list.splice(i, 1);
+    }
+  }
+}
+
+export class FlowDocument {
+  /** Bumped on every change of the model. */
+  readonly rev: Ref<number> = ref(0);
+  private readonly tick = new Tick(() => { this.rev.value++; }, () => this.defs as unknown as EObject);
+
+  constructor(readonly defs: Definitions) {
+    this.tick.attach(defs as unknown as EObject);
+  }
+
+  static parse(xmi: string): FlowDocument {
+    servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
+    const [root] = loadXmi(xmi);
+    if (!root || kind(root) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
+    return new FlowDocument(root as unknown as Definitions);
+  }
+
+  /** A new model with one empty process. */
+  static create(id: string, name = id): FlowDocument {
+    const f = FlowFactory.eINSTANCE;
+    const defs = f.createDefinitions();
+    defs.id = id;
+    defs.name = name;
+    const p = f.createProcess();
+    p.id = `${id}-process`;
+    p.name = name;
+    p.isExecutable = true;
+    defs.rootElements.add(p);
+    return new FlowDocument(defs);
+  }
+
+  dispose(): void {
+    this.tick.detach(this.defs as unknown as EObject);
+  }
+
+  get name(): string { return this.defs.id ?? 'flow'; }
+
+  toXmi(): string {
+    // saveXmi moves the roots into its resource; the document keeps working with the same objects.
+    return saveXmi(this.defs as unknown as EObject);
+  }
+
+  problems(): Problem[] {
+    return validate(this.defs);
+  }
+
+  processes(): Process[] {
+    return this.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) === 'Process') as unknown as Process[];
+  }
+
+  rootsOf(name: string): EObject[] {
+    return this.defs.rootElements.toArray().filter((r) => isA(r as unknown as EObject, name)) as unknown as EObject[];
+  }
+
+  /** Every object of the model, the definitions included. */
+  all(): EObject[] {
+    const root = this.defs as unknown as EObject;
+    return [root, ...root.eAllContents()];
+  }
+
+  /** A fresh id of the form prefix-n. */
+  newId(prefix: string): string {
+    const used = new Set(this.all().map((o) => (o as { id?: string }).id).filter(Boolean));
+    for (let n = 1; ; n++) if (!used.has(`${prefix}-${n}`)) return `${prefix}-${n}`;
+  }
+
+  byId(id: string): EObject | undefined {
+    return this.all().find((o) => (o as { id?: string }).id === id);
+  }
+}
+
+export function nodesOf(c: FlowElementsContainer): FlowNode[] {
+  return c.flowElements.toArray().filter((e) => isA(e as unknown as EObject, 'FlowNode')) as unknown as FlowNode[];
+}
+
+export function flowsOf(c: FlowElementsContainer): SequenceFlow[] {
+  return c.flowElements.toArray().filter((e) => kind(e as unknown as EObject) === 'SequenceFlow') as unknown as SequenceFlow[];
+}
+
+/** The container (process or sub-process) that holds an element. */
+export function containerOf(o: EObject): FlowElementsContainer | undefined {
+  const c = o.eContainer();
+  return c && (isA(c, 'Process') || isA(c, 'SubProcess')) ? (c as unknown as FlowElementsContainer) : undefined;
+}
