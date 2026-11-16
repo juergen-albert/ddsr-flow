@@ -85,11 +85,16 @@ export class DdsrPackage extends BasicEPackage {
     DDSR_PROVIDER__OWN_CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__IMPLEMENTATION_ID: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__PROPERTIES: null as unknown as EAttribute | EReference,
+    DDSR_PROVIDER__MQTT_URL: null as unknown as EAttribute | EReference,
+    DDSR_PROVIDER__CHANNEL: null as unknown as EAttribute | EReference,
     DDSR_OPERATION_EVENT_DEFINITION: null as unknown as EClass,
     DDSR_OPERATION_EVENT_DEFINITION__PROVIDER: null as unknown as EAttribute | EReference,
     DDSR_OPERATION_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
     DDSR_REPLY_EVENT_DEFINITION: null as unknown as EClass,
     DDSR_REPLY_EVENT_DEFINITION__EXCEPTION: null as unknown as EAttribute | EReference,
+    DDSR_BROADCAST_EVENT_DEFINITION: null as unknown as EClass,
+    DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER: null as unknown as EAttribute | EReference,
+    DDSR_BROADCAST_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
     TRANSPORT: null as unknown as EEnum,
     REGISTRY_EVENTS: null as unknown as EEnum,
   };
@@ -437,6 +442,22 @@ export class DdsrPackage extends BasicEPackage {
     ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_properties);
     DdsrPackage.Literals.DDSR_PROVIDER__PROPERTIES = ddsrProvider_properties;
 
+    // Create mqttUrl feature
+    const ddsrProvider_mqttUrl = new BasicEAttribute();
+    ddsrProvider_mqttUrl.setName('mqttUrl');
+    ddsrProvider_mqttUrl.setLowerBound(0);
+    ddsrProvider_mqttUrl.setUpperBound(1);
+    ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_mqttUrl);
+    DdsrPackage.Literals.DDSR_PROVIDER__MQTT_URL = ddsrProvider_mqttUrl;
+
+    // Create channel feature
+    const ddsrProvider_channel = new BasicEAttribute();
+    ddsrProvider_channel.setName('channel');
+    ddsrProvider_channel.setLowerBound(0);
+    ddsrProvider_channel.setUpperBound(1);
+    ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_channel);
+    DdsrPackage.Literals.DDSR_PROVIDER__CHANNEL = ddsrProvider_channel;
+
     // Create DdsrOperationEventDefinition class
     const ddsrOperationEventDefinitionClass = new BasicEClass();
     ddsrOperationEventDefinitionClass.setName('DdsrOperationEventDefinition');
@@ -479,6 +500,32 @@ export class DdsrPackage extends BasicEPackage {
     ddsrReplyEventDefinition_exception.setUpperBound(1);
     ddsrReplyEventDefinitionClass.getEStructuralFeatures().push(ddsrReplyEventDefinition_exception);
     DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION = ddsrReplyEventDefinition_exception;
+
+    // Create DdsrBroadcastEventDefinition class
+    const ddsrBroadcastEventDefinitionClass = new BasicEClass();
+    ddsrBroadcastEventDefinitionClass.setName('DdsrBroadcastEventDefinition');
+    ddsrBroadcastEventDefinitionClass.setAbstract(false);
+    ddsrBroadcastEventDefinitionClass.setInterface(false);
+    this.getEClassifiers().push(ddsrBroadcastEventDefinitionClass);
+    ddsrBroadcastEventDefinitionClass.setEPackage(this);
+    DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION = ddsrBroadcastEventDefinitionClass;
+
+    // Create provider feature
+    const ddsrBroadcastEventDefinition_provider = new BasicEReference();
+    ddsrBroadcastEventDefinition_provider.setContainment(false);
+    ddsrBroadcastEventDefinition_provider.setName('provider');
+    ddsrBroadcastEventDefinition_provider.setLowerBound(1);
+    ddsrBroadcastEventDefinition_provider.setUpperBound(1);
+    ddsrBroadcastEventDefinitionClass.getEStructuralFeatures().push(ddsrBroadcastEventDefinition_provider);
+    DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER = ddsrBroadcastEventDefinition_provider;
+
+    // Create operation feature
+    const ddsrBroadcastEventDefinition_operation = new BasicEAttribute();
+    ddsrBroadcastEventDefinition_operation.setName('operation');
+    ddsrBroadcastEventDefinition_operation.setLowerBound(1);
+    ddsrBroadcastEventDefinition_operation.setUpperBound(1);
+    ddsrBroadcastEventDefinitionClass.getEStructuralFeatures().push(ddsrBroadcastEventDefinition_operation);
+    DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION = ddsrBroadcastEventDefinition_operation;
 
     // Create Transport enum
     const transportEnumType = new BasicEEnum();
@@ -553,6 +600,7 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_PROVIDER as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('RootElement')! as EClass);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
+    (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -590,9 +638,13 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_PROVIDER__OWN_CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__PROPERTIES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_PROVIDER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_PROVIDER__CHANNEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
+    (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

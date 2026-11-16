@@ -26,6 +26,8 @@ import type { DdsrOperationEventDefinition } from './DdsrOperationEventDefinitio
 import { DdsrOperationEventDefinitionImpl } from './DdsrOperationEventDefinitionImpl.js';
 import type { DdsrReplyEventDefinition } from './DdsrReplyEventDefinition.js';
 import { DdsrReplyEventDefinitionImpl } from './DdsrReplyEventDefinitionImpl.js';
+import type { DdsrBroadcastEventDefinition } from './DdsrBroadcastEventDefinition.js';
+import { DdsrBroadcastEventDefinitionImpl } from './DdsrBroadcastEventDefinitionImpl.js';
 
 /**
  * Factory for creating Ddsr model objects
@@ -111,6 +113,13 @@ export class DdsrFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new DdsrBroadcastEventDefinition instance
+   */
+  createDdsrBroadcastEventDefinition(): DdsrBroadcastEventDefinition {
+    return new DdsrBroadcastEventDefinitionImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -133,6 +142,8 @@ export class DdsrFactory extends BasicEFactory {
         return this.createDdsrOperationEventDefinition();
       case 'DdsrReplyEventDefinition':
         return this.createDdsrReplyEventDefinition();
+      case 'DdsrBroadcastEventDefinition':
+        return this.createDdsrBroadcastEventDefinition();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

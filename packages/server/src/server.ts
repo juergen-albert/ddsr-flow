@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
-import { Broker, get, implementationKey, all } from '@ddsr-flow/catalog';
+import { Broker, get, implementationKey, all, servicesPackage } from '@ddsr-flow/catalog';
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { checkAgainstCatalog } from './catalog-check.js';
@@ -80,6 +80,7 @@ export class FlowServer {
 
   /** The model of a stored flow. */
   model(name: string): EObject {
+    servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
     const [defs] = loadXmi(readFileSync(this.file(name), 'utf8'), `file://${this.file(name)}`);
     if (!defs || defs.eClass().getName() !== 'Definitions') throw new Error(`${name}.xmi holds no flow:Definitions`);
     return defs;
@@ -145,6 +146,7 @@ export class FlowServer {
     app.put('/api/flows/:name', named(async (name, req, res) => {
       if (typeof req.body !== 'string' || !req.body.trim()) return res.status(400).json({ error: 'body must be XMI (application/xml)' });
       try {
+        servicesPackage();
         const [defs] = loadXmi(req.body);
         if (!defs || defs.eClass().getName() !== 'Definitions') throw new Error('root must be flow:Definitions');
       } catch (err) {

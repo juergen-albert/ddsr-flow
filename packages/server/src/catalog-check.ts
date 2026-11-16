@@ -18,6 +18,10 @@ export async function checkAgainstCatalog(defs: EObject, brokers: (url: string, 
   const uses: Array<{ owner: EObject; element: string; broker: Named; contract: string; operation?: string; implementationId?: string }> = [];
   for (const o of defs.eAllContents()) {
     const k = kind(o);
+    if (k === 'DdsrProvider' && !get(o, 'ownContract') && get(get(o, 'contract'), 'name')) {
+      // A provider of a catalog contract: the contract must exist (an own one is entered on deploy).
+      uses.push({ owner: o, element: get(o, 'id') ?? k, broker: get(o, 'broker') as Named, contract: get(get(o, 'contract'), 'name') });
+    }
     if (k === 'DdsrServiceTask' || k === 'DdsrStateEventDefinition') {
       const owner = k === 'DdsrServiceTask' ? o : (o.eContainer() as EObject);
       uses.push({

@@ -1,5 +1,7 @@
 // Test models. Switches only matter:2/1 (node 5 has a TV attached; project rule).
-import type { BoundaryEvent, Definitions } from '@ddsr-flow/model';
+import { readFileSync } from 'node:fs';
+import { loadXmi, type BoundaryEvent, type Definitions, type ExclusiveGateway } from '@ddsr-flow/model';
+import { servicesPackage } from '@ddsr-flow/catalog';
 import { JS, bind, broker, call, d, definitions, expr, f, flow, place, process, r, timer } from './builder.js';
 
 const PLUG = 'matter:2/1';
@@ -183,5 +185,85 @@ export function autoOff(): Definitions {
   const done = place(seen, f.createEndEvent(), 'registry-done', 'done', 400, 300);
   flow(seen, 's1', appeared, note);
   flow(seen, 's2', note, done);
+  return defs;
+}
+
+/**
+ * Phase 4: the flow provides its own contract flow.test.Presence over MQTT (local stack):
+ * setPresent stores the value and broadcasts it, isPresent reads it, setMode answers or
+ * raises the declared UnknownMode.
+ */
+export function presence(): Definitions {
+  servicesPackage();
+  const own = loadXmi(readFileSync(new URL('../../messaging/fixtures/presence-contract.xmi', import.meta.url), 'utf8'))[0];
+  const defs = definitions('presence', 'presence');
+  const b = d.createBroker();
+  b.id = 'broker-local';
+  b.name = 'local';
+  b.url = 'http://localhost:18887/ddsr/rest';
+  b.events = 'SSE';
+  b.mqttUrl = 'mqtt://localhost:18830';
+  defs.rootElements.add(b);
+  const prov = d.createDdsrProvider();
+  prov.id = 'presence-provider';
+  prov.broker = b;
+  prov.ownContract = own;
+  prov.implementationId = 'flow:presence';
+  prov.properties.add('room=hall');
+  defs.rootElements.add(prov);
+  const p = process(defs, 'presence-process', 'presence');
+
+  const called = (c: Parameters<typeof place>[0], id: string, operation: string, y: number) => {
+    const start = place(c, f.createStartEvent(), id, operation, 100, y);
+    const def = d.createDdsrOperationEventDefinition();
+    def.id = `${id}-def`;
+    def.provider = prov;
+    def.operation = operation;
+    start.eventDefinitions.add(def);
+    return start;
+  };
+  const reply = (c: Parameters<typeof place>[0], id: string, x: number, y: number, exception?: string) => {
+    const end = place(c, f.createEndEvent(), id, exception ?? 'reply', x, y);
+    const def = d.createDdsrReplyEventDefinition();
+    def.id = `${id}-def`;
+    if (exception) def.exception = exception;
+    end.eventDefinitions.add(def);
+    return end;
+  };
+  const script = (c: Parameters<typeof place>[0], id: string, body: string, x: number, y: number) => {
+    const t = place(c, f.createScriptTask(), id, id, x, y);
+    t.scriptFormat = JS;
+    t.script = body;
+    return t;
+  };
+
+  const s1 = called(p, 'call-set', 'setPresent', 100);
+  const store = script(p, 'store', "flow.set('present', !!msg.payload.present);\nmsg.payload = flow.get('present');\nreturn msg;", 250, 100);
+  const cast = place(p, f.createIntermediateThrowEvent(), 'cast', 'changes', 400, 100);
+  const bd = d.createDdsrBroadcastEventDefinition();
+  bd.id = 'cast-def';
+  bd.provider = prov;
+  bd.operation = 'changes';
+  cast.eventDefinitions.add(bd);
+  const r1 = reply(p, 'reply-set', 550, 100);
+  flow(p, 'p1', s1, store);
+  flow(p, 'p2', store, cast);
+  flow(p, 'p3', cast, r1);
+
+  const s2 = called(p, 'call-is', 'isPresent', 200);
+  const read = script(p, 'read', "msg.payload = !!flow.get('present');\nreturn msg;", 250, 200);
+  const r2 = reply(p, 'reply-is', 400, 200);
+  flow(p, 'p4', s2, read);
+  flow(p, 'p5', read, r2);
+
+  const s3 = called(p, 'call-mode', 'setMode', 300);
+  const valid = place(p, f.createExclusiveGateway(), 'valid', 'known mode?', 250, 300) as ExclusiveGateway;
+  const keep = script(p, 'keep-mode', "flow.set('mode', msg.payload.mode);\nmsg.payload = msg.payload.mode;\nreturn msg;", 400, 260);
+  const r3 = reply(p, 'reply-mode', 550, 260);
+  const r4 = reply(p, 'unknown-mode', 400, 340, 'UnknownMode');
+  flow(p, 'p6', s3, valid);
+  flow(p, 'p7', valid, keep, expr("['away', 'home', 'holiday'].includes(msg.payload.mode)", JS));
+  valid.default = flow(p, 'p8', valid, r4);
+  flow(p, 'p9', keep, r3);
   return defs;
 }

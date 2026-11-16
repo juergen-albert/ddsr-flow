@@ -1,6 +1,7 @@
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, Broker, ConditionalEventDefinition, DataAssociation, DdsrRegistryEventDefinition, DdsrServiceTask,
+  BoundaryEvent, Broker, ConditionalEventDefinition, DataAssociation, DdsrBroadcastEventDefinition, DdsrOperationEventDefinition,
+  DdsrProvider, DdsrRegistryEventDefinition, DdsrServiceTask,
   DdsrStateEventDefinition,
   Definitions, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow,
   TimerEventDefinition, ImplementationSelector, ContractRef,
@@ -16,7 +17,7 @@ export interface Problem {
 
 /** Element kinds the transformation handles today; everything else is reported. */
 const SUPPORTED_NODES = new Set([
-  'StartEvent', 'IntermediateCatchEvent', 'EndEvent', 'BoundaryEvent',
+  'StartEvent', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'EndEvent', 'BoundaryEvent',
   'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'RedTask', 'SubProcess', 'Rule',
 ]);
 const REGISTRY_TYPES = new Set(['REGISTERED', 'MODIFIED', 'MODIFIED_ENDMATCH', 'UNREGISTERING', 'RETIRED', 'UPGRADE_AVAILABLE']);
@@ -70,6 +71,37 @@ export function validate(defs: Definitions): Problem[] {
     const b = r as unknown as Broker;
     if (eventsOf(b) === 'MQTT' && !b.mqttUrl) error(b as unknown as EObject, 'registry events over MQTT need mqttUrl');
     if (b.mqttUrl && !/^(mqtts?|tcp|ssl|wss?):\/\//.test(b.mqttUrl)) error(b as unknown as EObject, `"${b.mqttUrl}" is not an MQTT URL`);
+  }
+
+  // Providers: what they serve, and which operations the flow handles.
+  const handled = new Map<DdsrProvider, string[]>();
+  for (const o of defs.eAllContents()) {
+    if (kind(o) === 'DdsrOperationEventDefinition') {
+      const d = o as unknown as DdsrOperationEventDefinition;
+      if (d.provider) handled.set(d.provider, [...(handled.get(d.provider) ?? []), d.operation]);
+    }
+  }
+  for (const r of defs.rootElements) {
+    if (kind(r) !== 'DdsrProvider') continue;
+    const p = r as unknown as DdsrProvider;
+    const at = p as unknown as EObject;
+    if (!p.broker) error(at, 'broker is missing');
+    if (!p.implementationId) error(at, 'implementationId is missing');
+    const own = p.ownContract as EObject | undefined;
+    if (!own && !p.contract?.name) error(at, 'a provider needs a contract (from the catalog) or an ownContract');
+    if (!p.mqttUrl && !p.broker?.mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl on the provider or its broker');
+    const ops = handled.get(p) ?? [];
+    for (const op of new Set(ops)) if (ops.filter((x) => x === op).length > 1) error(at, `operation ${op} is handled by more than one start event`);
+    if (own) {
+      const get = (o: EObject, f: string): any => { const sf = o.eClass().getEStructuralFeature(f); return sf ? o.eGet(sf) : undefined; };
+      const list = (o: EObject, f: string): EObject[] => { const v = get(o, f); return v?.toArray ? v.toArray() : v ? [...v] : []; };
+      const names = list(own, 'operations').map((o) => ({ name: get(o, 'name') as string, broadcast: String(get(get(o, 'returnValue') ?? own, 'delivery') ?? '') === 'BROADCAST' }));
+      for (const op of ops) if (!names.some((n) => n.name === op)) error(at, `the own contract has no operation ${op}`);
+      for (const n of names) if (!n.broadcast && !ops.includes(n.name)) warn(at, `operation ${n.name} is not handled by the flow (callers get an error)`);
+      for (const e of list(own, 'exceptions')) {
+        if (!list(e, 'properties').some((pr) => get(pr, 'name') === 'code')) warn(at, `exception ${get(e, 'name')} has no code property; over MQTT it arrives as a plain error`);
+      }
+    }
   }
 
   for (const c of containers(defs)) {
@@ -169,6 +201,24 @@ export function validate(defs: Definitions): Problem[] {
           for (const t of r.types.toArray()) if (!REGISTRY_TYPES.has(t)) error(ev, `"${t}" is not a registry event type (${[...REGISTRY_TYPES].join(', ')})`);
           break;
         }
+        case 'DdsrOperationEventDefinition': {
+          const o = d as DdsrOperationEventDefinition;
+          if (kind(ev) !== 'StartEvent') error(ev, 'a call of an operation starts a flow (start event only)');
+          if (!o.provider) error(ev, 'provider is missing');
+          if (!o.operation) error(ev, 'operation is missing');
+          if (kinds.length > 1) error(ev, 'a call start event has no other event definitions');
+          break;
+        }
+        case 'DdsrReplyEventDefinition':
+          if (kind(ev) !== 'EndEvent') error(ev, 'a reply ends a flow (end event only)');
+          break;
+        case 'DdsrBroadcastEventDefinition': {
+          const b = d as DdsrBroadcastEventDefinition;
+          if (kind(ev) !== 'IntermediateThrowEvent' && kind(ev) !== 'EndEvent') error(ev, 'a broadcast is thrown (intermediate throw or end event)');
+          if (!b.provider) error(ev, 'provider is missing');
+          if (!b.operation) error(ev, 'operation is missing');
+          break;
+        }
         case 'ErrorEventDefinition':
           if (kind(ev) !== 'BoundaryEvent') error(ev, 'error definitions are supported on boundary events only');
           break;
@@ -182,7 +232,12 @@ export function validate(defs: Definitions): Problem[] {
     if (kind(ev) === 'BoundaryEvent' && !(kinds.length === 1 && kinds[0] === 'ErrorEventDefinition')) {
       error(ev, 'a boundary event supports exactly one error definition');
     }
-    if (kind(ev) === 'EndEvent' && kinds.length) error(ev, 'end event definitions are not supported yet');
+    if (kind(ev) === 'EndEvent' && kinds.some((k) => k !== 'DdsrReplyEventDefinition' && k !== 'DdsrBroadcastEventDefinition')) {
+      error(ev, 'an end event supports only a DDSR reply and a broadcast');
+    }
+    if (kind(ev) === 'IntermediateThrowEvent' && !(kinds.length === 1 && kinds[0] === 'DdsrBroadcastEventDefinition')) {
+      error(ev, 'an intermediate throw event supports exactly one broadcast');
+    }
   }
 
   return problems;

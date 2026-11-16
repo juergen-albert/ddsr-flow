@@ -68,7 +68,7 @@ export class FlowClient {
       const offer = this.messaging.offers(impl, contract, operation);
       const id = impl.implementationId;
       if (offer.messaging && (!offer.rest || this.options.transport === 'MESSAGING')) {
-        out.push(...(await this.messaging.invoke(contract, operation, id, args)));
+        out.push(...(await this.messaging.invoke(contract, operation, id, args).catch(declaredAsName)));
       } else {
         // REST, also for an operation the implementation does not offer: Broker says why not.
         out.push(...(await this.rest.invoke(contract, operation, id, args)));
@@ -198,4 +198,19 @@ export class FlowClient {
     if (!ok && wanted) throw new Error(`${contract}.${wanted} is not a stream without arguments offered over messaging by every match of "${implementationId}"`);
     return ok ? candidates[0] : undefined;
   }
+}
+
+/**
+ * A declared exception over messaging (DdsrServiceError with the ServiceException) as over REST
+ * (CallError): err.exception is the exception's name, so one error boundary event fits both.
+ */
+function declaredAsName(err: unknown): never {
+  const e = err as Error & { exception?: { name?: string; type?: string } };
+  if (e?.name === 'DdsrServiceError' && e.exception && typeof e.exception === 'object') {
+    const out = new Error(e.message) as Error & { exception?: string; exceptionType?: string };
+    out.exception = e.exception.name;
+    out.exceptionType = e.exception.type;
+    throw out;
+  }
+  throw err;
 }

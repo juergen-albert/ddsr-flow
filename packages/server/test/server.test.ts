@@ -92,7 +92,7 @@ describe('flow server', () => {
 
   it('lists the DDSR and flow node types in the palette', async () => {
     const types = (await (await api('/api/palette')).json()).map((t: { type: string }) => t.type);
-    expect(types).toEqual(expect.arrayContaining(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'flow-condition', 'flow-switch', 'flow-script', 'inject', 'function']));
+    expect(types).toEqual(expect.arrayContaining(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'ddsr-registry', 'ddsr-provider', 'ddsr-provide', 'ddsr-reply', 'ddsr-broadcast', 'flow-condition', 'flow-switch', 'flow-script', 'inject', 'function']));
   });
 
   it('undeploys and removes models', async () => {

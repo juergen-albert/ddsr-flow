@@ -1,10 +1,12 @@
 import type {
-  BoundaryEvent, Broker, ConditionalEventDefinition, DdsrRegistryEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
+  BoundaryEvent, Broker, ConditionalEventDefinition, DdsrBroadcastEventDefinition, DdsrOperationEventDefinition, DdsrProvider,
+  DdsrRegistryEventDefinition, DdsrReplyEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
   ErrorEventDefinition, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
   ImplementationSelector, ContractRef, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition, Process, Rule, Activity,
 } from '@ddsr-flow/model';
-import type { EObject } from '@emfts/core';
+import { EcoreUtil, type EObject } from '@emfts/core';
+import { saveXmi } from '@ddsr-flow/model';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf, redId } from './util.js';
 import { validate, type Problem } from './validate.js';
 
@@ -44,6 +46,7 @@ export function toFlows(defs: Definitions): RedNode[] {
   for (const r of defs.rootElements) {
     if (kind(r) === 'Broker') result.push(broker(r as Broker));
     if (kind(r) === 'RedConfig') result.push(redConfig(r as RedConfig));
+    if (kind(r) === 'DdsrProvider') result.push(provider(r as DdsrProvider));
   }
   for (const r of defs.rootElements) {
     if (kind(r) !== 'Process') continue;
@@ -58,6 +61,17 @@ export function toFlows(defs: Definitions): RedNode[] {
     return {
       id: nid(b.id), type: 'ddsr-broker', name: b.name, url: b.url, callBase: b.callBase ?? '', transport: b.transport ?? 'REST',
       events: String(b.events ?? 'NONE'), mqttUrl: b.mqttUrl ?? '',
+    };
+  }
+
+  function provider(p: DdsrProvider): RedNode {
+    const own = p.ownContract as EObject | undefined;
+    const ownName = own ? own.eGet(own.eClass().getEStructuralFeature('name')!) as string : undefined;
+    return {
+      id: nid(p.id), type: 'ddsr-provider', name: p.implementationId, broker: nid(p.broker.id),
+      contract: ownName ?? p.contract?.name ?? '', ownContract: own ? saveXmi(EcoreUtil.copy(own)) : '',
+      implementationId: p.implementationId, properties: p.properties.toArray(),
+      mqttUrl: p.mqttUrl || p.broker.mqttUrl || '', channel: p.channel ?? '',
     };
   }
 
@@ -135,7 +149,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     const single = (nodes: RedNode[]): Fragment => {
       const last = nodes[nodes.length - 1];
       for (let i = 0; i < nodes.length - 1; i++) (nodes[i].wires as string[][])[0].push(nodes[i + 1].id);
-      return { nodes, input: nodes[0].type === 'inject' || nodes[0].type === 'ddsr-in' || nodes[0].type === 'ddsr-registry' || nodes[0].type === 'catch' ? undefined : nodes[0].id, outputs: new Map([['0', { node: last.id, port: 0 }]]) };
+      return { nodes, input: ['inject', 'ddsr-in', 'ddsr-registry', 'ddsr-provide', 'catch'].includes(nodes[0].type) ? undefined : nodes[0].id, outputs: new Map([['0', { node: last.id, port: 0 }]]) };
     };
     const defsOf = isA(n, 'Event') ? (n as Event).eventDefinitions.toArray() : [];
     const def = <T>(k: string) => defsOf.find((d) => kind(d) === k) as T | undefined;
@@ -147,7 +161,10 @@ export function toFlows(defs: Definitions): RedNode[] {
         const state = def<DdsrStateEventDefinition>('DdsrStateEventDefinition');
         const condition = def<ConditionalEventDefinition>('ConditionalEventDefinition');
         const registry = def<DdsrRegistryEventDefinition>('DdsrRegistryEventDefinition');
-        if (state) {
+        const called = def<DdsrOperationEventDefinition>('DdsrOperationEventDefinition');
+        if (called) {
+          nodes.push(base('provide', 'ddsr-provide', 1, { provider: nid(called.provider.id), operation: called.operation }));
+        } else if (state) {
           nodes.push(base('in', 'ddsr-in', 1, {
             broker: nid(state.broker.id), ...contractProps(state.contract, state.selector),
             pollInterval: durationSeconds(state.pollInterval) ?? 5, operation: state.operation ?? '',
@@ -174,8 +191,18 @@ export function toFlows(defs: Definitions): RedNode[] {
         const timer = def<TimerEventDefinition>('TimerEventDefinition')!;
         return single([base('timer', 'delay', 1, { pauseType: 'delay', timeout: String(durationSeconds(timer.timeDuration)), timeoutUnits: 'seconds', rate: '1', nbRateUnits: '1', rateUnits: 'second', drop: false, outputs: 1 })]);
       }
-      case 'EndEvent':
-        return { nodes: [], outputs: new Map() };
+      case 'IntermediateThrowEvent':
+      case 'EndEvent': {
+        const nodes: RedNode[] = [];
+        const cast = def<DdsrBroadcastEventDefinition>('DdsrBroadcastEventDefinition');
+        if (cast) nodes.push(base('broadcast', 'ddsr-broadcast', 1, { provider: nid(cast.provider.id), operation: cast.operation }));
+        const reply = def<DdsrReplyEventDefinition>('DdsrReplyEventDefinition');
+        if (reply) nodes.push(base('reply', 'ddsr-reply', 0, { exception: reply.exception ?? '' }, cast ? 60 : 0));
+        if (!nodes.length) return { nodes: [], outputs: new Map() };
+        const f = single(nodes);
+        if (kind(n) === 'EndEvent') f.outputs = new Map();
+        return f;
+      }
       case 'BoundaryEvent': {
         const code = def<ErrorEventDefinition>('ErrorEventDefinition')?.errorCode;
         const nodes = [base('catch', 'catch', 1, { scope: [], uncaught: false })];

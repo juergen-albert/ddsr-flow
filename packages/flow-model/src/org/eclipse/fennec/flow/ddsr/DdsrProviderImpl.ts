@@ -25,6 +25,8 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   static readonly OWN_CONTRACT: number = 4;
   static readonly IMPLEMENTATION_ID: number = 5;
   static readonly PROPERTIES: number = 6;
+  static readonly MQTT_URL: number = 7;
+  static readonly CHANNEL: number = 8;
 
   // Private fields
   private _broker?: Broker;
@@ -32,6 +34,8 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   private _ownContract?: EObject;
   private _implementationId?: string;
   private _properties!: EList<string>;
+  private _mqttUrl?: string;
+  private _channel?: string;
 
   /**
    * Returns the EClass of this object
@@ -164,6 +168,54 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
     return this._properties;
   }
 
+  get mqttUrl(): string {
+    return this._mqttUrl!;
+  }
+
+  set mqttUrl(value: string) {
+    const oldValue = this._mqttUrl;
+    this._mqttUrl = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(DdsrProviderImpl.MQTT_URL),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => DdsrProviderImpl.MQTT_URL,
+        merge: () => false
+      });
+    }
+  }
+
+  get channel(): string {
+    return this._channel!;
+  }
+
+  set channel(value: string) {
+    const oldValue = this._channel;
+    this._channel = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(DdsrProviderImpl.CHANNEL),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => DdsrProviderImpl.CHANNEL,
+        merge: () => false
+      });
+    }
+  }
+
   /**
    * Remove a value from its previous container before it is contained here,
    * like Java EMF's eInverseRemove on the old container (#61)
@@ -206,6 +258,10 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         return this.implementationId;
       case DdsrProviderImpl.PROPERTIES:
         return this.properties;
+      case DdsrProviderImpl.MQTT_URL:
+        return this.mqttUrl;
+      case DdsrProviderImpl.CHANNEL:
+        return this.channel;
       default:
         return super.eGet(feature);
     }
@@ -238,6 +294,14 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         this.properties.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
+      case DdsrProviderImpl.MQTT_URL:
+        this.mqttUrl = newValue as string;
+        super.eSet(feature, newValue);
+        break;
+      case DdsrProviderImpl.CHANNEL:
+        this.channel = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -259,6 +323,10 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         return this._implementationId !== undefined;
       case DdsrProviderImpl.PROPERTIES:
         return this._properties !== undefined && !this._properties.isEmpty();
+      case DdsrProviderImpl.MQTT_URL:
+        return this._mqttUrl !== undefined;
+      case DdsrProviderImpl.CHANNEL:
+        return this._channel !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -286,6 +354,12 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         return;
       case DdsrProviderImpl.PROPERTIES:
         if (this._properties) this._properties.clear();
+        return;
+      case DdsrProviderImpl.MQTT_URL:
+        this._mqttUrl = undefined;
+        return;
+      case DdsrProviderImpl.CHANNEL:
+        this._channel = undefined;
         return;
       default:
         super.eUnset(feature);

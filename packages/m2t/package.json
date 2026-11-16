@@ -7,14 +7,22 @@
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "scripts": { "build": "tsc" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
   "dependencies": {
     "@ddsr-flow/model": "workspace:*",
     "@emfts/core": "0.3.0-next.6"
   },
   "devDependencies": {
     "typescript": "~5.8.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "@ddsr-flow/catalog": "workspace:*"
   }
 }

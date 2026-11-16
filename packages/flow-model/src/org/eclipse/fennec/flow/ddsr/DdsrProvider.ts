@@ -20,5 +20,7 @@ export interface DdsrProvider extends RootElement {
   ownContract?: EObject;
   implementationId: string;
   properties: EList<string>;
+  mqttUrl?: string;
+  channel?: string;
 
 }

@@ -1,0 +1,25 @@
+<script type="text/javascript">
+  RED.nodes.registerType("ddsr-provider", {
+    category: "config",
+    defaults: {
+      name: { value: "" }, broker: { value: "", type: "ddsr-broker" }, contract: { value: "" }, ownContract: { value: "" },
+      implementationId: { value: "", required: true }, properties: { value: [] }, mqttUrl: { value: "" }, channel: { value: "" }
+    },
+    label: function () { return this.name || this.implementationId; }
+  });
+  RED.nodes.registerType("ddsr-provide", {
+    category: "ddsr", color: "#c4d49f", inputs: 0, outputs: 1, icon: "bridge.svg",
+    defaults: { name: { value: "" }, provider: { value: "", type: "ddsr-provider" }, operation: { value: "", required: true } },
+    label: function () { return this.name || ("provide " + this.operation); }
+  });
+  RED.nodes.registerType("ddsr-reply", {
+    category: "ddsr", color: "#c4d49f", inputs: 1, outputs: 0, icon: "bridge.svg", align: "right",
+    defaults: { name: { value: "" }, exception: { value: "" } },
+    label: function () { return this.name || (this.exception ? "raise " + this.exception : "reply"); }
+  });
+  RED.nodes.registerType("ddsr-broadcast", {
+    category: "ddsr", color: "#c4d49f", inputs: 1, outputs: 1, icon: "bridge.svg",
+    defaults: { name: { value: "" }, provider: { value: "", type: "ddsr-provider" }, operation: { value: "", required: true } },
+    label: function () { return this.name || ("broadcast " + this.operation); }
+  });
+</script>

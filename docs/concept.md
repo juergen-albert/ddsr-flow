@@ -150,8 +150,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 2. ~~**DDSR-Kern**~~ – erledigt 2026-11-16 (`phase2-results.md`).
 3. **Editor:** Canvas, Palette (Katalog + Node-RED-Typen), Formulare aus Composer,
    Verdrahten mit Live-Validierung, Deploy-Knopf.
-4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply` mit `restDispatcher` + Provider-Publish aus
-   `@ddsr/client`; Zurückziehen beim Undeploy.
+4. ~~**Anbieter-Seite**~~ – erledigt 2026-11-16 über MQTT (`phase4-results.md`); REST offen.
 5. ~~**Messaging/Push**~~ – erledigt 2026-11-16, vorgezogen und lokal (`phase5-results.md`).
 6. ~~Betrieb auf dem Pi~~ – entfällt vorerst: Node-RED läuft lokal (Entscheidung 7).
 

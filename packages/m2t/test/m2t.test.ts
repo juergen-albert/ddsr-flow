@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadXmi, saveXmi, type Definitions } from '@ddsr-flow/model';
 import { toFlows, toFlowsJson, TransformError, validate } from '../src/index.js';
-import { autoOff, nightLight, toggleTwice } from './fixtures.js';
+import { autoOff, nightLight, presence, toggleTwice } from './fixtures.js';
 import { definitions, f, place, process as newProcess } from './builder.js';
 
 const golden = (name: string, text: string) => {
@@ -13,7 +13,7 @@ const golden = (name: string, text: string) => {
 };
 
 describe('model to flows.json', () => {
-  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff]] as const) {
+  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff], ['presence', presence]] as const) {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
@@ -27,7 +27,7 @@ describe('model to flows.json', () => {
   }
 
   it('wires every node only to nodes that exist', () => {
-    for (const defs of [toggleTwice(), nightLight(), autoOff()]) {
+    for (const defs of [toggleTwice(), nightLight(), autoOff(), presence()]) {
       const nodes = toFlows(defs);
       const ids = new Set(nodes.map((n) => n.id));
       for (const n of nodes) for (const out of (n.wires as string[][] | undefined) ?? []) for (const t of out) expect(ids.has(t)).toBe(true);
@@ -66,6 +66,26 @@ describe('model to flows.json', () => {
     expect(validate(defs).map((x) => x.message)).toContain('registry events over MQTT need mqttUrl');
     b.events = 'NONE';
     expect(validate(defs).map((x) => x.message)).toContain('broker broker-local has no registry events (set events to SSE or MQTT)');
+  });
+
+  it('maps the provider side: config with its own contract, calls, broadcast, replies', () => {
+    const nodes = toFlows(presence());
+    const prov = nodes.find((n) => n.type === 'ddsr-provider')!;
+    expect(prov).toMatchObject({ contract: 'flow.test.Presence', implementationId: 'flow:presence', properties: ['room=hall'], mqttUrl: 'mqtt://localhost:18830' });
+    expect(prov.ownContract).toContain('name="flow.test.Presence"');
+    expect(nodes.filter((n) => n.type === 'ddsr-provide').map((n) => n.operation)).toEqual(['setPresent', 'isPresent', 'setMode']);
+    expect(nodes.filter((n) => n.type === 'ddsr-reply').map((n) => n.exception)).toEqual(['', '', '', 'UnknownMode']);
+    const cast = nodes.find((n) => n.type === 'ddsr-broadcast')!;
+    expect(cast).toMatchObject({ provider: prov.id, operation: 'changes' });
+    expect(validate(presence()).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('reports provider mistakes', () => {
+    const defs = presence();
+    const prov = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'presence-provider') as unknown as { mqttUrl?: string; broker: { mqttUrl?: string } };
+    prov.broker.mqttUrl = undefined;
+    const messages = validate(defs).map((x) => x.message);
+    expect(messages).toContain('a provider is served over MQTT: set mqttUrl on the provider or its broker');
   });
 
   it('refuses an invalid model with the reasons', () => {

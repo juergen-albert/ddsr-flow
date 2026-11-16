@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ddsr-flow test contract that a flow brings along (ownContract) and provides itself. -->
+<services:ServiceInterface xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:services="http://eclipse.org/fennec/services/1.0"
+    name="flow.test.Presence" version="1.0.0" description="Whether somebody is at home (provided by a flow).">
+  <operations name="setPresent" description="Sets the presence. Returns the new value.">
+    <parameters name="present" type="boolean"/>
+    <returnValue name="result" type="boolean"/>
+  </operations>
+  <operations name="isPresent">
+    <returnValue name="result" type="boolean"/>
+  </operations>
+  <operations name="setMode" description="away, home or holiday." exceptions="//@exceptions.0">
+    <parameters name="mode" type="string"/>
+    <returnValue name="result" type="string"/>
+  </operations>
+  <operations name="changes" description="Every new presence.">
+    <returnValue name="result" type="boolean" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+  </operations>
+  <exceptions name="UnknownMode" type="flow.test.UnknownMode" description="The mode is not one of away, home, holiday.">
+    <!-- Over messaging a declared error travels as this code. -->
+    <properties xsi:type="services:IntProperty" name="code" value="409"/>
+  </exceptions>
+</services:ServiceInterface>

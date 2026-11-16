@@ -1,0 +1,216 @@
+[
+  {
+    "id": "df2c87db20533d06",
+    "type": "ddsr-broker",
+    "name": "local",
+    "url": "http://localhost:18887/ddsr/rest",
+    "callBase": "",
+    "transport": "REST",
+    "events": "SSE",
+    "mqttUrl": "mqtt://localhost:18830"
+  },
+  {
+    "id": "3273b2aefea95d96",
+    "type": "ddsr-provider",
+    "name": "flow:presence",
+    "broker": "df2c87db20533d06",
+    "contract": "flow.test.Presence",
+    "ownContract": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<services:ServiceInterface xmlns:xmi=\"http://www.omg.org/XMI\" xmi:version=\"2.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:services=\"http://eclipse.org/fennec/services/1.0\" name=\"flow.test.Presence\" version=\"1.0.0\" description=\"Whether somebody is at home (provided by a flow).\" status=\"ACTIVE\" updatePolicy=\"UNSPECIFIED\" tags=\"\">\n  <operations name=\"setPresent\" description=\"Sets the presence. Returns the new value.\">\n    <parameters name=\"present\" index=\"0\" type=\"boolean\" lowerBound=\"1\" upperBound=\"1\" optional=\"false\" delivery=\"VALUE\" overflow=\"FAIL\"/>\n    <returnValue name=\"result\" index=\"0\" type=\"boolean\" lowerBound=\"1\" upperBound=\"1\" optional=\"false\" delivery=\"VALUE\" overflow=\"FAIL\"/>\n  </operations>\n  <operations name=\"isPresent\">\n    <returnValue name=\"result\" index=\"0\" type=\"boolean\" lowerBound=\"1\" upperBound=\"1\" optional=\"false\" delivery=\"VALUE\" overflow=\"FAIL\"/>\n  </operations>\n  <operations name=\"setMode\" description=\"away, home or holiday.\" exceptions=\"//@exceptions.0\">\n    <parameters name=\"mode\" index=\"0\" type=\"string\" lowerBound=\"1\" upperBound=\"1\" optional=\"false\" delivery=\"VALUE\" overflow=\"FAIL\"/>\n    <returnValue name=\"result\" index=\"0\" type=\"string\" lowerBound=\"1\" upperBound=\"1\" optional=\"false\" delivery=\"VALUE\" overflow=\"FAIL\"/>\n  </operations>\n  <operations name=\"changes\" description=\"Every new presence.\">\n    <returnValue name=\"result\" index=\"0\" type=\"boolean\" lowerBound=\"1\" upperBound=\"-1\" optional=\"false\" delivery=\"BROADCAST\" overflow=\"DISCARD_OLDEST\"/>\n  </operations>\n  <exceptions name=\"UnknownMode\" description=\"The mode is not one of away, home, holiday.\" type=\"flow.test.UnknownMode\">\n    <properties xsi:type=\"services:IntProperty\" name=\"code\" value=\"409\"/>\n  </exceptions>\n</services:ServiceInterface>\n",
+    "implementationId": "flow:presence",
+    "properties": [
+      "room=hall"
+    ],
+    "mqttUrl": "mqtt://localhost:18830",
+    "channel": ""
+  },
+  {
+    "id": "72ffe6b1f8c585f4",
+    "type": "tab",
+    "label": "presence",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "496bcf165a1ec846",
+    "type": "ddsr-provide",
+    "z": "72ffe6b1f8c585f4",
+    "name": "setPresent",
+    "provider": "3273b2aefea95d96",
+    "operation": "setPresent",
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "461a33afd2c7e4c8"
+      ]
+    ]
+  },
+  {
+    "id": "461a33afd2c7e4c8",
+    "type": "function",
+    "z": "72ffe6b1f8c585f4",
+    "name": "store",
+    "func": "flow.set('present', !!msg.payload.present);\nmsg.payload = flow.get('present');\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 100,
+    "wires": [
+      [
+        "38dfbdeefbe21806"
+      ]
+    ]
+  },
+  {
+    "id": "38dfbdeefbe21806",
+    "type": "ddsr-broadcast",
+    "z": "72ffe6b1f8c585f4",
+    "name": "changes",
+    "provider": "3273b2aefea95d96",
+    "operation": "changes",
+    "x": 400,
+    "y": 100,
+    "wires": [
+      [
+        "859bd62f2730baf1"
+      ]
+    ]
+  },
+  {
+    "id": "859bd62f2730baf1",
+    "type": "ddsr-reply",
+    "z": "72ffe6b1f8c585f4",
+    "name": "reply",
+    "exception": "",
+    "x": 550,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "229a80b42601a52e",
+    "type": "ddsr-provide",
+    "z": "72ffe6b1f8c585f4",
+    "name": "isPresent",
+    "provider": "3273b2aefea95d96",
+    "operation": "isPresent",
+    "x": 100,
+    "y": 200,
+    "wires": [
+      [
+        "5745621288fbf391"
+      ]
+    ]
+  },
+  {
+    "id": "5745621288fbf391",
+    "type": "function",
+    "z": "72ffe6b1f8c585f4",
+    "name": "read",
+    "func": "msg.payload = !!flow.get('present');\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 200,
+    "wires": [
+      [
+        "0126a2286547533d"
+      ]
+    ]
+  },
+  {
+    "id": "0126a2286547533d",
+    "type": "ddsr-reply",
+    "z": "72ffe6b1f8c585f4",
+    "name": "reply",
+    "exception": "",
+    "x": 400,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "86dc9b219d1f52c1",
+    "type": "ddsr-provide",
+    "z": "72ffe6b1f8c585f4",
+    "name": "setMode",
+    "provider": "3273b2aefea95d96",
+    "operation": "setMode",
+    "x": 100,
+    "y": 300,
+    "wires": [
+      [
+        "1debfc15b4724d48"
+      ]
+    ]
+  },
+  {
+    "id": "1debfc15b4724d48",
+    "type": "function",
+    "z": "72ffe6b1f8c585f4",
+    "name": "known mode?",
+    "func": "const out = new Array(2).fill(null);\nif (['away', 'home', 'holiday'].includes(msg.payload.mode)) { out[0] = msg; return out; }\nout[1] = msg;\nreturn out;",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 300,
+    "wires": [
+      [
+        "e041a64a1958320e"
+      ],
+      [
+        "5b14c2425c80aab0"
+      ]
+    ]
+  },
+  {
+    "id": "e041a64a1958320e",
+    "type": "function",
+    "z": "72ffe6b1f8c585f4",
+    "name": "keep-mode",
+    "func": "flow.set('mode', msg.payload.mode);\nmsg.payload = msg.payload.mode;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 260,
+    "wires": [
+      [
+        "cbf59ec16dd6ef2e"
+      ]
+    ]
+  },
+  {
+    "id": "cbf59ec16dd6ef2e",
+    "type": "ddsr-reply",
+    "z": "72ffe6b1f8c585f4",
+    "name": "reply",
+    "exception": "",
+    "x": 550,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "id": "5b14c2425c80aab0",
+    "type": "ddsr-reply",
+    "z": "72ffe6b1f8c585f4",
+    "name": "UnknownMode",
+    "exception": "UnknownMode",
+    "x": 400,
+    "y": 340,
+    "wires": []
+  }
+]

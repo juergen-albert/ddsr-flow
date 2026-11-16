@@ -47,7 +47,8 @@ eine einfache Transformation.
 | `ddsr:DdsrServiceTask` | `invoke(cluster, command)` | `ddsr-call` |
 | `ddsr:DdsrStateEventDefinition` | Live-Modell-Änderung | `ddsr-in` (Push über `BROADCAST`/`STREAM`, sonst Abfrage) |
 | `ddsr:DdsrRegistryEventDefinition` | Dienst erscheint/verschwindet (Registry-Ereignis) | `ddsr-registry` |
-| `ddsr:DdsrProvider` + `DdsrOperationEventDefinition` / `DdsrReplyEventDefinition` | – | `ddsr-provide` / `ddsr-reply` |
+| `ddsr:DdsrProvider` + `DdsrOperationEventDefinition` / `DdsrReplyEventDefinition` | – | `ddsr-provider` (Konfig) + `ddsr-provide` / `ddsr-reply` |
+| `IntermediateThrowEvent`/`EndEvent` + `ddsr:DdsrBroadcastEventDefinition` | – | `ddsr-broadcast` |
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
 | `red:RedTask` | – | beliebiger Knoten |
 
