@@ -71,8 +71,12 @@ dar: Broker, Vertrag (Verweis), Selektor. Ein- und Ausgänge sind die Operatione
   `BROADCAST`/`STREAM` die Werte, sobald sie kommen; mit `sourceFeature` (ein `EAttribute`
   der Ergebnisklasse) nur dieses Attribut.
 - Dazwischen stehen die gewohnten Knoten (Weiche, Warten, Skript), wie in Node-RED.
-- Im Editor öffnet ein Doppelklick den Vertrag als Klassendiagramm, die verdrahteten
-  Operationen markiert; im Inspector lassen sich die Operationen von Hand auslösen.
+- Im Editor ist das **eine** Fläche: die Palette ist nach Verträgen (Klassen) gegliedert, darunter
+  ihre Instanzen; ein Doppelklick auf eine Instanz oder ⓘ am Vertrag legt das Klassendiagramm
+  über die Fläche (die verdrahteten Operationen markiert, Esc schließt); im Inspector lassen
+  sich die Operationen von Hand auslösen. Die früheren Einzelbausteine je Operation
+  (`DdsrServiceTask`, „Zustand ändert sich“) bietet die Palette nicht mehr an; Modelle mit ihnen
+  laufen weiter.
 
 **Drähte sind typisiert.** Der Typ folgt aus dem Ausgang: Rückgabetyp der Operation (bei
 `BROADCAST`/`STREAM` ein einzelner Wert), Typ des Attributs, oder eine deklarierte Exception;

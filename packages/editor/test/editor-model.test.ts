@@ -7,7 +7,7 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
-import { basicItems, catalogItems, instanceItems, providerItems, redItems } from '../src/palette.js';
+import { basicItems, instanceItems, providerItems, redItems } from '../src/palette.js';
 import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
 import { outputType, rowIn, text, wireType } from '../src/types.js';
 
@@ -76,7 +76,7 @@ describe('DDSR instances', () => {
   it('come from the catalog palette with broker, contract and implementation', () => {
     const doc = FlowDocument.create('demo');
     doc.useCatalog(localCatalog);
-    const items = instanceItems({ contracts: [], implementations: [{ implementationId: 'vplug:accept', contracts: ['flow.test.VirtualPlug'] }] });
+    const items = instanceItems({ contracts: [{ name: 'flow.test.VirtualPlug', operations: [] }], implementations: [{ implementationId: 'vplug:accept', contracts: ['flow.test.VirtualPlug'] }] });
     const n = place(doc.processes()[0] as unknown as FlowElementsContainer, items[0].create(doc), 100, 100);
     expect(instanceTitle(n)).toBe('vplug:accept : VirtualPlug');
     expect(isResolved(resolveRef(n as unknown as EObject, (n as unknown as { contract: EObject }).contract))).toBe(true);
@@ -197,32 +197,28 @@ describe('editing', () => {
     expect(doc.byId('failed')).toBeUndefined();
   });
 
-  it('creates DDSR elements from the catalog and from the runtime', () => {
+  it('creates instances from the catalog (grouped by contract) and nodes from the runtime', () => {
     const doc = FlowDocument.create('demo');
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
-    const items = catalogItems({
-      contracts: [{ name: 'flow.test.VirtualPlug', operations: ['isOn', 'setOn'] }],
+    const items = instanceItems({
+      contracts: [{ name: 'BrokerLookup', operations: [] }, { name: 'flow.test.VirtualPlug', operations: ['isOn', 'setOn'] }, { name: 'flow.test.Presence', operations: [] }],
       implementations: [{ implementationId: 'vplug:a', contracts: ['flow.test.VirtualPlug'] }],
     });
-    expect(items.map((i) => i.key)).toEqual(['call:flow.test.VirtualPlug:isOn', 'call:flow.test.VirtualPlug:setOn', 'observe:flow.test.VirtualPlug', 'registry:flow.test.VirtualPlug']);
-    const call = place(p, items[1].create(doc), 300, 100) as unknown as { operation: EObject; contract: EObject; selector: { implementationId: string }; broker: { url: string } };
-    expect(call).toMatchObject({ selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
-    // no catalog in the document: references by name
-    expect(refName(call.operation)).toEqual({ contract: 'flow.test.VirtualPlug', operation: 'setOn' });
-    expect(isResolved(call.operation)).toBe(false);
-    const observe = place(p, items[2].create(doc), 100, 100);
-    connect(doc, observe, call as unknown as FlowNode);
-    expect(doc.problems().filter((x) => x.severity === 'error')).toEqual([]);
-    expect(doc.rootsOf('Broker')).toHaveLength(1);
-
-    // with the catalog: the same references resolve to its objects
+    // contracts of the broker last; a contract without implementation is shown, not draggable
+    expect(items.map((i) => `${i.group}: ${i.label}${i.disabled ? ' (-)' : ''}`)).toEqual([
+      'flow.test.Presence: keine Instanz registriert (-)', 'flow.test.VirtualPlug: vplug:a', 'BrokerLookup: keine Instanz registriert (-)',
+    ]);
+    const plug = place(p, items[1].create(doc), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string }; broker: { url: string } };
+    expect(plug).toMatchObject({ selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
+    // no catalog in the document: a reference by name; with the catalog it resolves
+    expect(refName(plug.contract)).toEqual({ contract: 'flow.test.VirtualPlug', version: undefined });
     doc.useCatalog(localCatalog);
-    const op = resolveRef(call as unknown as EObject, call.operation);
-    expect(isResolved(op)).toBe(true);
-    expect(operationLabel(op)).toBe('setOn(on: boolean): boolean');
+    expect(isResolved(resolveRef(plug as unknown as EObject, plug.contract))).toBe(true);
+    expect(doc.rootsOf('Broker')).toHaveLength(1);
 
     const red = redItems([{ type: 'debug', module: 'node-red', set: 'node-red/debug', enabled: true }, { type: 'ddsr-call', module: 'x', set: 'x', enabled: true }]);
     expect(red.map((i) => i.key)).toEqual(['red:debug']);
     expect(kind(place(p, red[0].create(doc), 500, 100) as unknown as EObject)).toBe('RedTask');
   });
+
 });

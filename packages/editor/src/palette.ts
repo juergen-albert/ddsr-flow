@@ -19,6 +19,10 @@ export interface PaletteItem {
   group: string;
   label: string;
   hint?: string;
+  /** Entries of a contract group: the contract (the group shows it as a class diagram). */
+  contract?: string;
+  /** Shown, not draggable. */
+  disabled?: boolean;
   /** Creates the element (without position and container). */
   create(doc: FlowDocument): FlowNode;
 }
@@ -105,76 +109,37 @@ export function basicItems(): PaletteItem[] {
   ];
 }
 
-export function catalogItems(catalog: CatalogView | undefined): PaletteItem[] {
-  if (!catalog) return [];
-  const items: PaletteItem[] = [];
-  for (const c of catalog.contracts) {
-    const impls = catalog.implementations.filter((i) => i.contracts.includes(c.name)).map((i) => i.implementationId);
-    const selector = impls.length === 1 ? impls[0] : '';
-    // References into the catalog: its objects when the document has the catalog, else by name.
-    const contract = (doc: FlowDocument) => doc.contracts.contract(c.name, c.version) ?? contractRef(c.name, c.version);
-    const operation = (doc: FlowDocument, op: string) =>
-      doc.contracts.getEObject(fragmentOf({ contract: c.name, version: c.version, operation: op })) ?? operationRef(c.name, op, c.version);
-    const sel = () => { const s = d.createImplementationSelector(); if (selector) s.implementationId = selector; return s; };
-    for (const op of c.operations) {
-      items.push({
-        key: `call:${c.name}:${op}`, group: c.name, label: op, hint: 'aufrufen', create: (doc) => {
-          const t = withId(doc, d.createDdsrServiceTask(), 'call', op);
-          t.broker = brokerOf(doc);
-          t.contract = contract(doc);
-          t.selector = sel();
-          t.operation = operation(doc, op);
-          return t;
-        },
-      });
-    }
-    items.push({
-      key: `observe:${c.name}`, group: c.name, label: 'Zustand ändert sich', hint: 'Start: Push oder Abfrage', create: (doc) => {
-        const s = withId(doc, f.createStartEvent(), 'changed', `${c.name} ändert sich`);
-        const st = defId(doc, d.createDdsrStateEventDefinition(), 'state');
-        st.broker = brokerOf(doc);
-        st.contract = contract(doc);
-        st.selector = sel();
-        s.eventDefinitions.add(st);
-        const cond = defId(doc, f.createConditionalEventDefinition(), 'condition');
-        cond.condition = expr('true', OCL);
-        s.eventDefinitions.add(cond);
-        s.parallelMultiple = true;
-        return s;
-      },
-    });
-    items.push({
-      key: `registry:${c.name}`, group: c.name, label: 'Dienst erscheint/geht', hint: 'Start: Registry-Ereignis', create: (doc) => {
-        const s = withId(doc, f.createStartEvent(), 'registry', `${c.name} erscheint/geht`);
-        const reg = defId(doc, d.createDdsrRegistryEventDefinition(), 'registry-def');
-        const b = brokerOf(doc);
-        if (!b.events || String(b.events) === 'NONE') b.events = 'SSE';
-        reg.broker = b;
-        reg.contract = contract(doc);
-        s.eventDefinitions.add(reg);
-        return s;
-      },
-    });
-  }
-  return items;
-}
-
-/** The implementations of the catalog as instances: one node with the contract's operations as inputs and outputs. */
+/**
+ * The contracts of the catalog as classes, their implementations as instances: one group per
+ * contract (newest version), one entry per implementation; dragging it places an instance with
+ * the contract's operations as inputs and outputs. Contracts of the broker itself come last.
+ */
 export function instanceItems(catalog: CatalogView | undefined): PaletteItem[] {
   if (!catalog) return [];
-  return catalog.implementations.flatMap((impl) => impl.contracts.map((name) => ({
-    key: `instance:${impl.implementationId}:${name}`, group: 'Instanzen', label: impl.implementationId, hint: name.split('.').pop(),
-    create: (doc: FlowDocument) => {
-      const n = withId(doc, d.createDdsrInstance(), 'instance', impl.implementationId);
-      n.broker = brokerOf(doc);
-      n.contract = doc.contracts.contract(name) ?? contractRef(name);
-      const s = d.createImplementationSelector();
-      s.implementationId = impl.implementationId;
-      n.selector = s;
-      return n;
-    },
-  })));
+  const names = [...new Set(catalog.contracts.map((c) => c.name))]
+    .sort((a, b) => Number(isBrokerOwn(a)) - Number(isBrokerOwn(b)) || a.localeCompare(b));
+  return names.flatMap((name) => {
+    const impls = catalog.implementations.filter((i) => i.contracts.includes(name));
+    const group = name;
+    if (!impls.length) {
+      return [{ key: `class:${name}`, group, contract: name, label: 'keine Instanz registriert', hint: 'Vertrag ohne Implementierung', disabled: true, create: () => { throw new Error('no instance'); } }];
+    }
+    return impls.map((impl) => ({
+      key: `instance:${impl.implementationId}:${name}`, group, contract: name, label: impl.implementationId, hint: 'Instanz',
+      create: (doc: FlowDocument) => {
+        const n = withId(doc, d.createDdsrInstance(), 'instance', impl.implementationId);
+        n.broker = brokerOf(doc);
+        n.contract = doc.contracts.contract(name) ?? contractRef(name);
+        const s = d.createImplementationSelector();
+        s.implementationId = impl.implementationId;
+        n.selector = s;
+        return n;
+      },
+    }));
+  });
 }
+
+const isBrokerOwn = (name: string) => /^Broker[A-Z]/.test(name) || name === 'Tags';
 
 export function providerItems(): PaletteItem[] {
   return [

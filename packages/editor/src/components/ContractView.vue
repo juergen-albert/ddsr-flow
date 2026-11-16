@@ -18,6 +18,8 @@ const props = defineProps<{
   highlight?: string;
   /** contractKey|operation -> mark (the wires of an opened instance: ein, aus). */
   marks?: Record<string, string>;
+  /** Detail of one contract over the canvas: no contract list, options in a corner. */
+  compact?: boolean;
 }>();
 const emit = defineEmits<{ refresh: []; operation: [string] }>();
 
@@ -84,7 +86,7 @@ watch([() => props.model, selected, types, usedTypes, implementations], async ()
 
 <template>
   <div class="contracts">
-    <aside class="side">
+    <aside v-if="!compact" class="side">
       <div class="side-head">
         <input v-model="filter" placeholder="Verträge suchen …" />
         <button title="Katalog neu vom Broker lesen" @click="emit('refresh')">⟳</button>
@@ -106,6 +108,11 @@ watch([() => props.model, selected, types, usedTypes, implementations], async ()
       </label>
     </aside>
     <div class="diagram">
+      <div v-if="compact" class="corner">
+        <label><input v-model="usedTypes" type="checkbox" /> Datentypen</label>
+        <label><input v-model="implementations" type="checkbox" /> Implementierungen</label>
+        <button v-if="types.size" @click="types = new Set()">Typen schließen</button>
+      </div>
       <VueFlow id="contracts" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :nodes-connectable="false" :edges-updatable="false"
                :min-zoom="0.2" :max-zoom="2" class="flow">
         <Background :gap="18" />
@@ -129,6 +136,8 @@ watch([() => props.model, selected, types, usedTypes, implementations], async ()
 .muted { color: var(--muted); font-size: 12px; }
 .diagram { flex: 1; position: relative; min-width: 0; background: var(--canvas); }
 .flow { width: 100%; height: 100%; }
+.corner { position: absolute; top: 8px; right: 10px; z-index: 4; display: flex; gap: 10px; align-items: center; padding: 3px 8px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.corner button { font-size: 11px; padding: 1px 6px; }
 .hint { position: absolute; top: 40%; width: 100%; text-align: center; color: var(--muted); }
 </style>
 

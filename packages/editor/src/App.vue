@@ -9,7 +9,7 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove, type Ports } from './ops';
-import { basicItems, catalogItems, instanceItems, providerItems, redItems } from './palette';
+import { basicItems, instanceItems, providerItems, redItems } from './palette';
 import { instanceTitle, isInstance, portKey, wiredPorts } from './instance';
 import { labelOfRef } from './catalog-refs';
 import InstancePanel from './components/InstancePanel.vue';
@@ -31,9 +31,8 @@ const selected = shallowRef<EObject | undefined>();
 const catalog = shallowRef<CatalogView | undefined>();
 const contracts = shallowRef<CatalogModel | undefined>();
 const contractsError = ref('');
-/** -1: the contract view instead of a process. */
-const CONTRACTS = -1;
-const highlight = ref<string | undefined>();
+/** The class diagram laid over the canvas (a contract, maybe seen from one instance), or nothing. */
+const overlay = ref<{ key: string; title: string; highlight?: string; marks: Record<string, string> } | undefined>();
 const nodeTypes = shallowRef<NodeType[]>([]);
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
@@ -41,7 +40,8 @@ const busy = ref(false);
 const rev = computed(() => doc.value?.rev.value ?? 0);
 
 const process = computed<Process | undefined>(() => { void rev.value; return doc.value?.processes()[processIndex.value]; });
-const items = computed(() => [...basicItems(), ...instanceItems(catalog.value), ...providerItems(), ...catalogItems(catalog.value), ...redItems(nodeTypes.value)]);
+// one way to talk to DDSR: instances (classes = contracts, from the catalog); then the flow's own building blocks
+const items = computed(() => [...instanceItems(catalog.value), ...basicItems(), ...providerItems(), ...redItems(nodeTypes.value)]);
 const deployed = computed(() => !!flows.value.find((f) => f.name === storedName.value)?.deployed);
 const roots = computed(() => { void rev.value; return doc.value ? doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process') as unknown as EObject[] : []; });
 
@@ -152,13 +152,6 @@ function usesOf(o: EObject): ContractUse[] {
   const defs = (o as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
   return [...own, ...defs.flatMap(usesOf)];
 }
-const usedContracts = computed(() => {
-  void rev.value;
-  const m = contracts.value;
-  if (!m || !doc.value) return [];
-  const keys = doc.value.all().flatMap(usesOf).map((u) => contractNamed(m, u.name, u.version)).filter((c) => !!c).map((c) => contractKey(m, c!));
-  return [...new Set(keys)];
-});
 /** The contract (and operation) of the selected element, as the catalog states it. */
 const selectedContract = computed(() => {
   void rev.value;
@@ -185,8 +178,7 @@ const wireEnds = computed(() => {
   return { from: end(f.sourceRef, f.sourceElement, f.sourceFeature), to: end(f.targetRef, f.targetElement) };
 });
 
-/** Which operations of the shown contract are wired at the opened instance (in: called, out: values flow on). */
-const marks = ref<Record<string, string>>({});
+/** Opens the class diagram of an instance's contract, its wired operations marked (ein: called, aus: values flow on). */
 function openInstance(n: FlowNode) {
   const u = usesOf(n as unknown as EObject)[0];
   const m = contracts.value;
@@ -202,19 +194,20 @@ function openInstance(n: FlowNode) {
   };
   for (const port of w.in) add(port, 'ein');
   for (const port of w.out) add(port, 'aus');
-  showContract(key);
-  marks.value = out;
-  status.value = `${(n as unknown as { selector?: { implementationId?: string } }).selector?.implementationId ?? ''}: Vertrag ${c.name} – markiert sind die verdrahteten Operationen`;
+  overlay.value = { key, title: `${instanceTitle(n)} – Vertrag ${c.name}${c.version ? ` ${c.version}` : ''}`, marks: out };
 }
 function showContract(key: string | undefined, operation?: string) {
-  if (!key) return;
-  marks.value = {};
-  highlight.value = operation ? `${key}|${operation}` : undefined;
-  focusContracts.value = [key];
-  processIndex.value = CONTRACTS;
+  const m = contracts.value;
+  const c = key && m ? m.contracts[Number(key.split(':')[1])] : undefined;
+  if (!key || !c) return;
+  overlay.value = { key, title: `Vertrag ${c.name}${c.version ? ` ${c.version}` : ''}`, highlight: operation ? `${key}|${operation}` : undefined, marks: {} };
 }
-const focusContracts = ref<string[]>([]);
-const contractFocus = computed(() => focusContracts.value.length ? focusContracts.value : usedContracts.value);
+/** ⓘ at a contract in the palette. */
+function showContractNamed(name: string) {
+  const m = contracts.value;
+  const c = m ? contractNamed(m, name) : undefined;
+  if (c && m) showContract(contractKey(m, c)); else status.value = `Vertrag ${name} nicht im Katalog`;
+}
 
 function addProcess() {
   if (!doc.value) return;
@@ -244,6 +237,7 @@ function onKey(e: KeyboardEvent) {
     selected.value = undefined;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void save(); }
+  if (e.key === 'Escape' && overlay.value) overlay.value = undefined;
 }
 
 onMounted(async () => {
@@ -256,7 +250,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="app" :class="{ 'contracts-mode': processIndex === CONTRACTS }">
+  <div class="app">
     <header class="toolbar">
       <strong class="brand">ddsr-flow</strong>
       <select :value="storedName" @change="openStored(($event.target as HTMLSelectElement).value)">
@@ -272,20 +266,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <span class="status">{{ status }}</span>
     </header>
 
-    <PalettePanel v-if="processIndex !== CONTRACTS" :items="items" />
+    <PalettePanel :items="items" @info="showContractNamed" />
 
     <main class="center">
       <nav v-if="doc" class="tabs">
         <button v-for="(p, i) in doc.processes()" :key="p.id" :class="{ active: i === processIndex }" @click="processIndex = i">{{ p.name || p.id }}</button>
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
-        <button class="contracts-tab" :class="{ active: processIndex === CONTRACTS }" title="Verträge des Brokers als Klassendiagramm"
-                @click="focusContracts = []; highlight = undefined; marks = {}; processIndex = CONTRACTS">Verträge</button>
       </nav>
-      <ContractView v-if="doc && processIndex === CONTRACTS" :model="contracts" :error="contractsError" :initial="contractFocus" :highlight="highlight" :marks="marks"
-                    @refresh="loadCatalog(true)" />
-      <FlowCanvas v-else-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
+      <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
+      <!-- the class diagram as detail, over the canvas (Esc closes it) -->
+      <div v-if="overlay" class="overlay">
+        <div class="overlay-head">
+          <b>{{ overlay.title }}</b>
+          <button @click="overlay = undefined">Schließen (Esc)</button>
+        </div>
+        <ContractView compact :model="contracts" :error="contractsError" :initial="[overlay.key]" :highlight="overlay.highlight" :marks="overlay.marks"
+                      @refresh="loadCatalog(true)" />
+      </div>
     </main>
 
     <aside class="inspector">
