@@ -5,7 +5,7 @@
  * @generated
  */
 
-import type { EClass, EStructuralFeature } from '@emfts/core';
+import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { FlowElement } from './FlowElement.js';
 import type { FlowNode } from './FlowNode.js';
 import type { FormalExpression } from './FormalExpression.js';
@@ -22,12 +22,18 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
   static readonly SOURCE_REF: number = 3;
   static readonly TARGET_REF: number = 4;
   static readonly SOURCE_PORT: number = 5;
-  static readonly CONDITION_EXPRESSION: number = 6;
+  static readonly SOURCE_ELEMENT: number = 6;
+  static readonly SOURCE_FEATURE: number = 7;
+  static readonly TARGET_ELEMENT: number = 8;
+  static readonly CONDITION_EXPRESSION: number = 9;
 
   // Private fields
   private _sourceRef?: FlowNode;
   private _targetRef?: FlowNode;
   private _sourcePort?: string;
+  private _sourceElement?: EObject;
+  private _sourceFeature?: EObject;
+  private _targetElement?: EObject;
   private _conditionExpression?: FormalExpression;
 
   /**
@@ -110,6 +116,78 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
     }
   }
 
+  get sourceElement(): EObject {
+    return this._sourceElement!;
+  }
+
+  set sourceElement(value: EObject) {
+    const oldValue = this._sourceElement;
+    this._sourceElement = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SequenceFlowImpl.SOURCE_ELEMENT),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SequenceFlowImpl.SOURCE_ELEMENT,
+        merge: () => false
+      });
+    }
+  }
+
+  get sourceFeature(): EObject {
+    return this._sourceFeature!;
+  }
+
+  set sourceFeature(value: EObject) {
+    const oldValue = this._sourceFeature;
+    this._sourceFeature = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SequenceFlowImpl.SOURCE_FEATURE),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SequenceFlowImpl.SOURCE_FEATURE,
+        merge: () => false
+      });
+    }
+  }
+
+  get targetElement(): EObject {
+    return this._targetElement!;
+  }
+
+  set targetElement(value: EObject) {
+    const oldValue = this._targetElement;
+    this._targetElement = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SequenceFlowImpl.TARGET_ELEMENT),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SequenceFlowImpl.TARGET_ELEMENT,
+        merge: () => false
+      });
+    }
+  }
+
   get conditionExpression(): FormalExpression {
     return this._conditionExpression!;
   }
@@ -182,6 +260,12 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         return this.targetRef;
       case SequenceFlowImpl.SOURCE_PORT:
         return this.sourcePort;
+      case SequenceFlowImpl.SOURCE_ELEMENT:
+        return this.sourceElement;
+      case SequenceFlowImpl.SOURCE_FEATURE:
+        return this.sourceFeature;
+      case SequenceFlowImpl.TARGET_ELEMENT:
+        return this.targetElement;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         return this.conditionExpression;
       default:
@@ -207,6 +291,18 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         this.sourcePort = newValue as string;
         super.eSet(feature, newValue);
         break;
+      case SequenceFlowImpl.SOURCE_ELEMENT:
+        this.sourceElement = newValue as EObject;
+        super.eSet(feature, newValue);
+        break;
+      case SequenceFlowImpl.SOURCE_FEATURE:
+        this.sourceFeature = newValue as EObject;
+        super.eSet(feature, newValue);
+        break;
+      case SequenceFlowImpl.TARGET_ELEMENT:
+        this.targetElement = newValue as EObject;
+        super.eSet(feature, newValue);
+        break;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         this.conditionExpression = newValue as FormalExpression;
         super.eSet(feature, newValue);
@@ -228,6 +324,12 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         return this._targetRef !== undefined;
       case SequenceFlowImpl.SOURCE_PORT:
         return this._sourcePort !== undefined;
+      case SequenceFlowImpl.SOURCE_ELEMENT:
+        return this._sourceElement !== undefined;
+      case SequenceFlowImpl.SOURCE_FEATURE:
+        return this._sourceFeature !== undefined;
+      case SequenceFlowImpl.TARGET_ELEMENT:
+        return this._targetElement !== undefined;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         return this._conditionExpression !== undefined;
       default:
@@ -249,6 +351,15 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         return;
       case SequenceFlowImpl.SOURCE_PORT:
         this._sourcePort = undefined;
+        return;
+      case SequenceFlowImpl.SOURCE_ELEMENT:
+        this._sourceElement = undefined;
+        return;
+      case SequenceFlowImpl.SOURCE_FEATURE:
+        this._sourceFeature = undefined;
+        return;
+      case SequenceFlowImpl.TARGET_ELEMENT:
+        this._targetElement = undefined;
         return;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         if (this._conditionExpression) (this._conditionExpression as any).eSetContainer?.(null, null);

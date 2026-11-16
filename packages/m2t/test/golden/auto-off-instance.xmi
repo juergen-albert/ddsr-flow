@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="auto-off-instance" name="auto off (instance)">
+  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
+  <rootElements xsi:type="flow:Process" id="plug-process" name="virtual plug">
+    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug" x="100" y="100" broker="broker-local">
+      <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
+      <selector implementationId="vplug:accept"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="is on?" x="350" y="100"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="500" y="100">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="650" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = false;
+return msg;"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="plug" targetRef="is-on">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="is-on" targetRef="wait">
+      <conditionExpression language="http://ecma-international.org/ecma-262" body="msg.payload === true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="wait" targetRef="off"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w4" sourceRef="off" targetRef="plug">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+    </flowElements>
+  </rootElements>
+</flow:Definitions>

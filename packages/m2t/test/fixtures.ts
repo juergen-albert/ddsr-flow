@@ -268,3 +268,40 @@ export function presence(): Definitions {
   flow(p, 'p9', keep, r3);
   return defs;
 }
+
+/**
+ * auto-off drawn with a DDSR instance, as in the editor: the values of plug.changes run through
+ * "is on?" and one second to plug.setOn, whose argument is the arriving payload (false).
+ */
+export function autoOffInstance(): Definitions {
+  const defs = definitions('auto-off-instance', 'auto off (instance)');
+  const b = d.createBroker();
+  b.id = 'broker-local';
+  b.name = 'local';
+  b.url = 'http://localhost:18887/ddsr/rest';
+  b.transport = 'MESSAGING';
+  b.events = 'MQTT';
+  b.mqttUrl = 'mqtt://localhost:18830';
+  defs.rootElements.add(b);
+  const p = process(defs, 'plug-process', 'virtual plug');
+  const plug = d.createDdsrInstance();
+  plug.broker = b;
+  plug.contract = contractRef('flow.test.VirtualPlug');
+  const sel = d.createImplementationSelector();
+  sel.implementationId = 'vplug:accept';
+  plug.selector = sel;
+  place(p, plug, 'plug', 'plug', 100);
+  const isOn = place(p, f.createExclusiveGateway(), 'is-on', 'is on?', 350);
+  const wait = place(p, f.createIntermediateCatchEvent(), 'wait', '1 s', 500);
+  wait.eventDefinitions.add(timer('wait-timer', { duration: 'PT1S' }));
+  const off = place(p, f.createScriptTask(), 'off', 'off', 650);
+  off.scriptFormat = JS;
+  off.script = 'msg.payload = false;\nreturn msg;';
+  const changes = flow(p, 'w1', plug, isOn);
+  changes.sourceElement = operationRef('flow.test.VirtualPlug', 'changes');
+  flow(p, 'w2', isOn, wait, expr('msg.payload === true', JS));
+  flow(p, 'w3', wait, off);
+  const setOn = flow(p, 'w4', off, plug);
+  setOn.targetElement = operationRef('flow.test.VirtualPlug', 'setOn');
+  return defs;
+}

@@ -84,6 +84,21 @@
         <details key="documentation" value="Extension to BPMN: output name or index for nodes with several outputs (Node-RED). Empty: the single output."/>
       </eAnnotations>
     </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="sourceElement" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Extension to BPMN: the part of the source node the flow leaves from, for nodes with typed outputs (a DDSR instance: the operation whose result or broadcast flows on). Empty: the node as a whole."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="sourceFeature" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Extension to BPMN: with sourceElement, an attribute of its result (an EAttribute of the result class) that flows on instead of the whole result."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="targetElement" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Extension to BPMN: the part of the target node the flow arrives at, for nodes with typed inputs (a DDSR instance: the operation the arriving value calls). Empty: the node as a whole."/>
+      </eAnnotations>
+    </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="conditionExpression" eType="#//FormalExpression" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="BPMN: guard of the flow (after an exclusive gateway)."/>

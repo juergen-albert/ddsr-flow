@@ -27,6 +27,7 @@ export function catalogReferences(): Map<EStructuralFeature, CatalogType> {
     [L.DDSR_PROVIDER__CONTRACT, 'ServiceInterface'],
     [L.DDSR_OPERATION_EVENT_DEFINITION__OPERATION, 'ServiceOperation'],
     [L.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION, 'ServiceOperation'],
+    [L.DDSR_INSTANCE__CONTRACT, 'ServiceInterface'],
   ] as Array<[EStructuralFeature, CatalogType]>);
   return table;
 }

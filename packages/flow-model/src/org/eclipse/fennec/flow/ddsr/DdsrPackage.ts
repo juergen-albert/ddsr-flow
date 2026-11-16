@@ -63,6 +63,11 @@ export class DdsrPackage extends BasicEPackage {
     DDSR_SERVICE_TASK__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK__SELECTOR: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK__OPERATION: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE: null as unknown as EClass,
+    DDSR_INSTANCE__BROKER: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE__CONTRACT: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE__SELECTOR: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE__POLL_INTERVAL: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION: null as unknown as EClass,
     DDSR_STATE_EVENT_DEFINITION__BROKER: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION__CONTRACT: null as unknown as EAttribute | EReference,
@@ -246,6 +251,50 @@ export class DdsrPackage extends BasicEPackage {
     ddsrServiceTask_operation.setUpperBound(1);
     ddsrServiceTaskClass.getEStructuralFeatures().push(ddsrServiceTask_operation);
     DdsrPackage.Literals.DDSR_SERVICE_TASK__OPERATION = ddsrServiceTask_operation;
+
+    // Create DdsrInstance class
+    const ddsrInstanceClass = new BasicEClass();
+    ddsrInstanceClass.setName('DdsrInstance');
+    ddsrInstanceClass.setAbstract(false);
+    ddsrInstanceClass.setInterface(false);
+    this.getEClassifiers().push(ddsrInstanceClass);
+    ddsrInstanceClass.setEPackage(this);
+    DdsrPackage.Literals.DDSR_INSTANCE = ddsrInstanceClass;
+
+    // Create broker feature
+    const ddsrInstance_broker = new BasicEReference();
+    ddsrInstance_broker.setContainment(false);
+    ddsrInstance_broker.setName('broker');
+    ddsrInstance_broker.setLowerBound(1);
+    ddsrInstance_broker.setUpperBound(1);
+    ddsrInstanceClass.getEStructuralFeatures().push(ddsrInstance_broker);
+    DdsrPackage.Literals.DDSR_INSTANCE__BROKER = ddsrInstance_broker;
+
+    // Create contract feature
+    const ddsrInstance_contract = new BasicEReference();
+    ddsrInstance_contract.setContainment(false);
+    ddsrInstance_contract.setName('contract');
+    ddsrInstance_contract.setLowerBound(1);
+    ddsrInstance_contract.setUpperBound(1);
+    ddsrInstanceClass.getEStructuralFeatures().push(ddsrInstance_contract);
+    DdsrPackage.Literals.DDSR_INSTANCE__CONTRACT = ddsrInstance_contract;
+
+    // Create selector feature
+    const ddsrInstance_selector = new BasicEReference();
+    ddsrInstance_selector.setContainment(true);
+    ddsrInstance_selector.setName('selector');
+    ddsrInstance_selector.setLowerBound(1);
+    ddsrInstance_selector.setUpperBound(1);
+    ddsrInstanceClass.getEStructuralFeatures().push(ddsrInstance_selector);
+    DdsrPackage.Literals.DDSR_INSTANCE__SELECTOR = ddsrInstance_selector;
+
+    // Create pollInterval feature
+    const ddsrInstance_pollInterval = new BasicEAttribute();
+    ddsrInstance_pollInterval.setName('pollInterval');
+    ddsrInstance_pollInterval.setLowerBound(0);
+    ddsrInstance_pollInterval.setUpperBound(1);
+    ddsrInstanceClass.getEStructuralFeatures().push(ddsrInstance_pollInterval);
+    DdsrPackage.Literals.DDSR_INSTANCE__POLL_INTERVAL = ddsrInstance_pollInterval;
 
     // Create DdsrStateEventDefinition class
     const ddsrStateEventDefinitionClass = new BasicEClass();
@@ -551,6 +600,7 @@ export class DdsrPackage extends BasicEPackage {
     // ============================================
     (DdsrPackage.Literals.BROKER as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('RootElement')! as EClass);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('ServiceTask')! as EClass);
+    (DdsrPackage.Literals.DDSR_INSTANCE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FlowNode')! as EClass);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_PROVIDER as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('RootElement')! as EClass);
@@ -576,6 +626,10 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (DdsrPackage.Literals.DDSR_INSTANCE__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
+    (DdsrPackage.Literals.DDSR_INSTANCE__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (DdsrPackage.Literals.DDSR_INSTANCE__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
+    (DdsrPackage.Literals.DDSR_INSTANCE__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);

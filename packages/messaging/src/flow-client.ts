@@ -1,7 +1,7 @@
 // What a flow needs from one DDSR broker: calls that go over REST or messaging, whichever the
 // implementation offers; observation of state that is pushed where a contract broadcasts and
 // polled where not; registry events. Used by the Node-RED nodes (one per ddsr-broker).
-import { Broker, idMatcher } from '@ddsr-flow/catalog';
+import { Broker, all, contractNamed, get, idMatcher } from '@ddsr-flow/catalog';
 import { Messaging, type EventTransport, type RegistryEvent } from './messaging.js';
 
 export interface FlowClientOptions {
@@ -57,6 +57,29 @@ export class FlowClient {
   }
 
   /** Calls contract.operation on every matching implementation, each over what it offers. */
+  /** Parameter names of an operation, in order (from the catalog). */
+  async parameters(contract: string, operation: string): Promise<string[]> {
+    const c = contractNamed(await this.rest.catalog(), contract);
+    const op = all(c, 'operations').find((o) => get(o, 'name') === operation);
+    if (!op) throw new Error(`contract ${contract} has no operation ${operation}`);
+    return all(op, 'parameters').map((p) => get(p, 'name') as string);
+  }
+
+  /**
+   * The arguments of an operation from one value (an input of a DDSR instance): no parameter,
+   * nothing; one parameter, the value itself; several, the value is an object by parameter name.
+   */
+  async argumentsOf(contract: string, operation: string, value: unknown): Promise<Record<string, unknown>> {
+    const names = await this.parameters(contract, operation);
+    if (!names.length) return {};
+    if (names.length === 1) return { [names[0]]: value };
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`${operation} takes ${names.join(', ')}: msg.payload must be an object with these names`);
+    }
+    const v = value as Record<string, unknown>;
+    return Object.fromEntries(names.filter((n) => n in v).map((n) => [n, v[n]]));
+  }
+
   async invoke(contract: string, operation: string, implementationId: string, args: Record<string, unknown>, multiple = false): Promise<Result> {
     const impls = await this.messaging.implementations(contract, implementationId);
     if (!impls.length) throw new Error(`no implementation of ${contract} matches "${implementationId}"`);

@@ -14,6 +14,8 @@ import type { ImplementationSelector } from './ImplementationSelector.js';
 import { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 import type { DdsrServiceTask } from './DdsrServiceTask.js';
 import { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
+import type { DdsrInstance } from './DdsrInstance.js';
+import { DdsrInstanceImpl } from './DdsrInstanceImpl.js';
 import type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
 import { DdsrStateEventDefinitionImpl } from './DdsrStateEventDefinitionImpl.js';
 import type { DdsrRegistryEventDefinition } from './DdsrRegistryEventDefinition.js';
@@ -69,6 +71,13 @@ export class DdsrFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new DdsrInstance instance
+   */
+  createDdsrInstance(): DdsrInstance {
+    return new DdsrInstanceImpl();
+  }
+
+  /**
    * Create a new DdsrStateEventDefinition instance
    */
   createDdsrStateEventDefinition(): DdsrStateEventDefinition {
@@ -121,6 +130,8 @@ export class DdsrFactory extends BasicEFactory {
         return this.createImplementationSelector();
       case 'DdsrServiceTask':
         return this.createDdsrServiceTask();
+      case 'DdsrInstance':
+        return this.createDdsrInstance();
       case 'DdsrStateEventDefinition':
         return this.createDdsrStateEventDefinition();
       case 'DdsrRegistryEventDefinition':

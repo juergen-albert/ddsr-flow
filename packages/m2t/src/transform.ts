@@ -1,6 +1,6 @@
 import type {
   BoundaryEvent, Broker, ConditionalEventDefinition, DdsrBroadcastEventDefinition, DdsrOperationEventDefinition, DdsrProvider,
-  DdsrRegistryEventDefinition, DdsrReplyEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
+  DdsrInstance, DdsrRegistryEventDefinition, DdsrReplyEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
   ErrorEventDefinition, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
   ImplementationSelector, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition, Process, Rule, Activity,
@@ -28,7 +28,9 @@ export class TransformError extends Error {
 interface Fragment {
   nodes: RedNode[];
   input?: string;
-  /** key: '0' for the single output, a sequence flow id for a gateway, the port for a RedTask */
+  /** Inputs of a node with typed inputs (a DDSR instance), by port key (portKey). */
+  inputs?: Map<string, string>;
+  /** key: '0' for the single output, a sequence flow id for a gateway, the port for a RedTask, portKey for a DDSR instance */
   outputs: Map<string, { node: string; port: number }>;
 }
 
@@ -101,7 +103,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     for (const e of elements) {
       if (!isA(e, 'FlowNode') || isA(e, 'SubProcess')) continue;
       const n = e as FlowNode;
-      const f = node(n, z);
+      const f = kind(n) === 'DdsrInstance' ? instance(n as unknown as DdsrInstance, z, elements) : node(n, z);
       for (const rn of f.nodes) if (g) rn.g = g;
       fragments.set(n, f);
       result.push(...f.nodes);
@@ -115,8 +117,11 @@ export function toFlows(defs: Definitions): RedNode[] {
     for (const e of elements) {
       if (kind(e) !== 'SequenceFlow') continue;
       const sf = e as SequenceFlow;
-      const from = fragments.get(sf.sourceRef)?.outputs.get(kind(sf.sourceRef) === 'ExclusiveGateway' ? sf.id! : (sf.sourcePort ?? '0'));
-      const to = fragments.get(sf.targetRef)?.input;
+      const fromKey = sf.sourceElement ? portKey(sf.sourceElement, sf.sourceFeature)
+        : kind(sf.sourceRef) === 'ExclusiveGateway' ? sf.id! : (sf.sourcePort ?? '0');
+      const from = fragments.get(sf.sourceRef)?.outputs.get(fromKey);
+      const target = fragments.get(sf.targetRef);
+      const to = sf.targetElement ? target?.inputs?.get(portKey(sf.targetElement)) : target?.input;
       if (!from || !to) continue;
       const src = result.find((x) => x.id === from.node)!;
       (src.wires as string[][])[from.port].push(to);
@@ -139,6 +144,51 @@ export function toFlows(defs: Definitions): RedNode[] {
       result.push({ id: gid, type: 'group', z, name: sp.name ?? sp.id, style: { label: true }, nodes: [], disabled: isA(sp, 'Rule') && sp.enabled === false });
       container(sp as unknown as FlowElementsContainer, z, gid);
     }
+  }
+
+  /**
+   * A DDSR instance: one ddsr-call per operation a flow calls (the arriving payload is the
+   * argument), one ddsr-in per operation whose values flow on without being called (a
+   * BROADCAST/STREAM, pushed; else polled), one change node per attribute read from a result.
+   */
+  function instance(n: DdsrInstance, z: string, elements: unknown[]): Fragment {
+    const flows = elements.filter((e) => kind(e as EObject) === 'SequenceFlow') as SequenceFlow[];
+    const called = [...new Set(flows.filter((f) => f.targetRef === (n as unknown) && f.targetElement).map((f) => opName(f.targetElement)))];
+    const outs = flows.filter((f) => f.sourceRef === (n as unknown) && f.sourceElement);
+    const at = (suffix: string, type: string, extra: Record<string, unknown>, row: number, dx = 0): RedNode => ({
+      id: nid(n.id, suffix), type, z, name: `${n.name || n.id} ${suffix.replace(/^[a-z]+-/, '')}`, ...extra,
+      x: (n.x ?? 0) + dx, y: (n.y ?? 0) + row * 40, wires: [[]],
+    });
+    const props = { broker: nid(n.broker.id), ...contractProps(n.contract, n.selector) };
+    const nodes: RedNode[] = [];
+    const inputs = new Map<string, string>();
+    const outputs = new Map<string, { node: string; port: number }>();
+    let row = 0;
+    for (const op of called) {
+      const rn = at(`call-${op}`, 'ddsr-call', { ...props, operation: op, inputs: [], payloadArgs: true }, row++);
+      nodes.push(rn);
+      inputs.set(`op:${op}`, rn.id);
+      outputs.set(`op:${op}`, { node: rn.id, port: 0 });
+    }
+    for (const f of outs) {
+      const op = opName(f.sourceElement);
+      if (!outputs.has(`op:${op}`)) {
+        const rn = at(`in-${op}`, 'ddsr-in', { ...props, operation: op, pollInterval: durationSeconds(n.pollInterval) ?? 5 }, row++);
+        nodes.push(rn);
+        outputs.set(`op:${op}`, { node: rn.id, port: 0 });
+      }
+      if (f.sourceFeature && !outputs.has(portKey(f.sourceElement!, f.sourceFeature))) {
+        const attr = featureName(f.sourceFeature);
+        const source = outputs.get(`op:${op}`)!;
+        const rn = at(`attr-${op}-${attr}`, 'change', {
+          rules: [{ t: 'set', p: 'payload', pt: 'msg', to: `payload.${attr}`, tot: 'msg' }], action: '', property: '', from: '', to: '', reg: false,
+        }, row++, 160);
+        (result.concat(nodes).find((x) => x.id === source.node)!.wires as string[][])[source.port].push(rn.id);
+        nodes.push(rn);
+        outputs.set(portKey(f.sourceElement!, f.sourceFeature), { node: rn.id, port: 0 });
+      }
+    }
+    return { nodes, inputs, outputs };
   }
 
   function node(n: FlowNode, z: string): Fragment {
@@ -279,6 +329,19 @@ export function toFlows(defs: Definitions): RedNode[] {
     if (!t) return '';
     const c = t as unknown as { getName(): string; getEPackage(): { getNsURI(): string } | null };
     return `${c.getEPackage()?.getNsURI() ?? ''}#//${c.getName()}`;
+  }
+
+  /** Port of a DDSR instance: op:<operation> or op:<operation>/<attribute>. */
+  function portKey(element: EObject, feature?: EObject): string {
+    return `op:${opName(element)}${feature ? `/${featureName(feature)}` : ''}`;
+  }
+
+  /** Name of an attribute (an EAttribute, resolved or a proxy #//Class/attribute). */
+  function featureName(f: EObject): string {
+    const named = (f as unknown as { getName?(): string | null }).getName?.();
+    if (named) return named;
+    const uri = String((f as unknown as { eProxyURI?(): unknown }).eProxyURI?.() ?? '');
+    return uri.slice(uri.lastIndexOf('/') + 1);
   }
 
   /** Contracts and operations are references (into the catalog or the own contract); Node-RED gets their names. */

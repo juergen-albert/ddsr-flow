@@ -63,6 +63,9 @@ export class FlowPackage extends BasicEPackage {
     SEQUENCE_FLOW__SOURCE_REF: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__TARGET_REF: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__SOURCE_PORT: null as unknown as EAttribute | EReference,
+    SEQUENCE_FLOW__SOURCE_ELEMENT: null as unknown as EAttribute | EReference,
+    SEQUENCE_FLOW__SOURCE_FEATURE: null as unknown as EAttribute | EReference,
+    SEQUENCE_FLOW__TARGET_ELEMENT: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__CONDITION_EXPRESSION: null as unknown as EAttribute | EReference,
     EXPRESSION: null as unknown as EClass,
     FORMAL_EXPRESSION: null as unknown as EClass,
@@ -413,6 +416,33 @@ export class FlowPackage extends BasicEPackage {
     sequenceFlow_sourcePort.setUpperBound(1);
     sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_sourcePort);
     FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_PORT = sequenceFlow_sourcePort;
+
+    // Create sourceElement feature
+    const sequenceFlow_sourceElement = new BasicEReference();
+    sequenceFlow_sourceElement.setContainment(false);
+    sequenceFlow_sourceElement.setName('sourceElement');
+    sequenceFlow_sourceElement.setLowerBound(0);
+    sequenceFlow_sourceElement.setUpperBound(1);
+    sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_sourceElement);
+    FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_ELEMENT = sequenceFlow_sourceElement;
+
+    // Create sourceFeature feature
+    const sequenceFlow_sourceFeature = new BasicEReference();
+    sequenceFlow_sourceFeature.setContainment(false);
+    sequenceFlow_sourceFeature.setName('sourceFeature');
+    sequenceFlow_sourceFeature.setLowerBound(0);
+    sequenceFlow_sourceFeature.setUpperBound(1);
+    sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_sourceFeature);
+    FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_FEATURE = sequenceFlow_sourceFeature;
+
+    // Create targetElement feature
+    const sequenceFlow_targetElement = new BasicEReference();
+    sequenceFlow_targetElement.setContainment(false);
+    sequenceFlow_targetElement.setName('targetElement');
+    sequenceFlow_targetElement.setLowerBound(0);
+    sequenceFlow_targetElement.setUpperBound(1);
+    sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_targetElement);
+    FlowPackage.Literals.SEQUENCE_FLOW__TARGET_ELEMENT = sequenceFlow_targetElement;
 
     // Create conditionExpression feature
     const sequenceFlow_conditionExpression = new BasicEReference();
@@ -1305,6 +1335,9 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_REF as BasicEReference).setEType(FlowPackage.Literals.FLOW_NODE);
     (FlowPackage.Literals.SEQUENCE_FLOW__TARGET_REF as BasicEReference).setEType(FlowPackage.Literals.FLOW_NODE);
     (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_PORT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_ELEMENT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.SEQUENCE_FLOW__TARGET_ELEMENT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.SEQUENCE_FLOW__CONDITION_EXPRESSION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.FORMAL_EXPRESSION__LANGUAGE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.FORMAL_EXPRESSION__BODY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

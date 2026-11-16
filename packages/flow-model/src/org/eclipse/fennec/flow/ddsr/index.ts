@@ -13,6 +13,7 @@ export { DdsrFactory } from './DdsrFactory.js';
 export type { Broker } from './Broker.js';
 export type { ImplementationSelector } from './ImplementationSelector.js';
 export type { DdsrServiceTask } from './DdsrServiceTask.js';
+export type { DdsrInstance } from './DdsrInstance.js';
 export type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
 export type { DdsrRegistryEventDefinition } from './DdsrRegistryEventDefinition.js';
 export type { DdsrProvider } from './DdsrProvider.js';
@@ -24,6 +25,7 @@ export type { DdsrBroadcastEventDefinition } from './DdsrBroadcastEventDefinitio
 export { BrokerImpl } from './BrokerImpl.js';
 export { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 export { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
+export { DdsrInstanceImpl } from './DdsrInstanceImpl.js';
 export { DdsrStateEventDefinitionImpl } from './DdsrStateEventDefinitionImpl.js';
 export { DdsrRegistryEventDefinitionImpl } from './DdsrRegistryEventDefinitionImpl.js';
 export { DdsrProviderImpl } from './DdsrProviderImpl.js';

@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadXmi, saveXmi, type Definitions } from '@ddsr-flow/model';
-import { toFlows, toFlowsJson, TransformError, validate } from '../src/index.js';
-import { autoOff, nightLight, presence, toggleTwice } from './fixtures.js';
-import { definitions, f, place, process as newProcess } from './builder.js';
+import { loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { BasicEAttribute, URI, type EObject } from '@emfts/core';
+import { operationRef } from '@ddsr-flow/catalog';
+import { toFlows, toFlowsJson, TransformError, validate, type RedNode } from '../src/index.js';
+import { autoOff, autoOffInstance, nightLight, presence, toggleTwice } from './fixtures.js';
+import { JS, definitions, f, flow, place, process as newProcess } from './builder.js';
 
 const golden = (name: string, text: string) => {
   const file = fileURLToPath(new URL(`./golden/${name}`, import.meta.url));
@@ -13,7 +15,7 @@ const golden = (name: string, text: string) => {
 };
 
 describe('model to flows.json', () => {
-  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff], ['presence', presence]] as const) {
+  for (const [name, build] of [['toggle-twice', toggleTwice], ['night-light', nightLight], ['auto-off', autoOff], ['presence', presence], ['auto-off-instance', autoOffInstance]] as const) {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
@@ -27,7 +29,7 @@ describe('model to flows.json', () => {
   }
 
   it('wires every node only to nodes that exist', () => {
-    for (const defs of [toggleTwice(), nightLight(), autoOff(), presence()]) {
+    for (const defs of [toggleTwice(), nightLight(), autoOff(), presence(), autoOffInstance()]) {
       const nodes = toFlows(defs);
       const ids = new Set(nodes.map((n) => n.id));
       for (const n of nodes) for (const out of (n.wires as string[][] | undefined) ?? []) for (const t of out) expect(ids.has(t)).toBe(true);
@@ -57,6 +59,48 @@ describe('model to flows.json', () => {
     const reg = nodes.find((n) => n.type === 'ddsr-registry')!;
     expect(reg).toMatchObject({ contract: 'flow.test.VirtualPlug', implementationId: 'vplug:*', types: ['REGISTERED', 'UNREGISTERING'] });
     expect(nodes.some((n) => (n.wires as string[][] | undefined)?.some((w) => w.includes(reg.id)))).toBe(false);
+  });
+
+  it('maps a DDSR instance: a call per called operation, a push input per observed one, wires at the ports', () => {
+    const nodes = toFlows(autoOffInstance());
+    const call = nodes.find((n) => n.type === 'ddsr-call')!;
+    expect(call).toMatchObject({ operation: 'setOn', implementationId: 'vplug:accept', contract: 'flow.test.VirtualPlug', payloadArgs: true, inputs: [] });
+    const observe = nodes.find((n) => n.type === 'ddsr-in')!;
+    expect(observe).toMatchObject({ operation: 'changes', implementationId: 'vplug:accept' });
+    const byId = (id: string) => nodes.find((n) => n.id === id)!;
+    const next = (n: RedNode) => byId((n.wires as string[][])[0][0]);
+    expect([observe, next(observe), next(next(observe)), next(next(next(observe)))].map((n) => n.type)).toEqual(['ddsr-in', 'function', 'delay', 'function']); // a JS gateway condition is a function
+    expect((next(next(next(observe))).wires as string[][])[0]).toEqual([call.id]);
+    expect(call.wires).toEqual([[]]);
+  });
+
+  it('reads an attribute of a result through its own output', () => {
+    const defs = autoOffInstance();
+    const p = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'plug-process') as unknown as FlowElementsContainer;
+    const plug = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 'plug') as unknown as FlowNode;
+    const log = place(p, f.createScriptTask(), 'log', 'log', 900);
+    log.scriptFormat = JS;
+    log.script = 'return msg;';
+    const w = flow(p, 'w5', plug, log);
+    w.sourceElement = operationRef('flow.test.VirtualPlug', 'setOn');
+    const attr = new BasicEAttribute();
+    (attr as unknown as { eSetProxyURI(u: URI): void }).eSetProxyURI(URI.createURI('urn:x#//State/onOff'));
+    w.sourceFeature = attr as unknown as EObject;
+    const nodes = toFlows(defs);
+    const change = nodes.find((n) => n.type === 'change')!;
+    expect(change.rules).toEqual([{ t: 'set', p: 'payload', pt: 'msg', to: 'payload.onOff', tot: 'msg' }]);
+    expect((nodes.find((n) => n.type === 'ddsr-call')!.wires as string[][])[0]).toEqual([change.id]);
+    expect((change.wires as string[][])[0]).toEqual([nodes.find((n) => n.type === 'function' && n.name === 'log')!.id]);
+  });
+
+  it('wants the operation at both ends of a wire at an instance', () => {
+    const defs = autoOffInstance();
+    const p = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'plug-process') as unknown as FlowElementsContainer;
+    const w4 = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 'w4') as unknown as SequenceFlow;
+    w4.targetElement = operationRef('flow.test.Presence', 'setPresent');
+    expect(validate(defs).map((x) => x.message)).toContain('operation setPresent belongs to flow.test.Presence, not to the contract flow.test.VirtualPlug');
+    w4.targetElement = undefined as unknown as EObject;
+    expect(validate(defs).map((x) => x.message)).toContain('a flow to a DDSR instance names its operation (targetElement)');
   });
 
   it('reports registry events without a source and MQTT without a URL', () => {

@@ -1,7 +1,7 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, ConditionalEventDefinition, DataAssociation, DdsrBroadcastEventDefinition, DdsrOperationEventDefinition,
-  DdsrProvider, DdsrRegistryEventDefinition, DdsrServiceTask,
+  DdsrInstance, DdsrProvider, DdsrRegistryEventDefinition, DdsrServiceTask,
   DdsrStateEventDefinition,
   Definitions, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow,
   TimerEventDefinition, ImplementationSelector,
@@ -19,7 +19,7 @@ export interface Problem {
 /** Element kinds the transformation handles today; everything else is reported. */
 const SUPPORTED_NODES = new Set([
   'StartEvent', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'EndEvent', 'BoundaryEvent',
-  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'RedTask', 'SubProcess', 'Rule',
+  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'DdsrInstance', 'RedTask', 'SubProcess', 'Rule',
 ]);
 const REGISTRY_TYPES = new Set(['REGISTERED', 'MODIFIED', 'MODIFIED_ENDMATCH', 'UNREGISTERING', 'RETIRED', 'UPGRADE_AVAILABLE']);
 const eventsOf = (b: Broker) => String(b.events ?? 'NONE');
@@ -138,6 +138,7 @@ export function validate(defs: Definitions): Problem[] {
       if (!nodes.includes(f.sourceRef) || !nodes.includes(f.targetRef)) {
         error(f, 'source and target must be in the same container as the flow');
       }
+      ports(f);
       if (f.conditionExpression) {
         if (kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'a condition is allowed only after an exclusive gateway');
         else expression(f, f.conditionExpression, 'condition');
@@ -172,6 +173,18 @@ export function validate(defs: Definitions): Problem[] {
         contract(t, t.contract, t.selector);
         operationRef(t, t.operation, t.contract, true);
       }
+      if (k === 'DdsrInstance') {
+        const i = n as unknown as DdsrInstance;
+        if (!i.broker) error(n, 'broker is missing');
+        contract(n, i.contract, i.selector);
+        if (i.pollInterval && durationSeconds(i.pollInterval) === undefined) error(n, `"${i.pollInterval}" is not an ISO-8601 duration`);
+        const outs = outgoing(n).filter((f) => f.sourceElement);
+        const called = new Set(incoming(n).filter((f) => f.targetElement).map((f) => opName(f.targetElement)));
+        for (const f of outs) {
+          const op = opName(f.sourceElement);
+          if (!called.has(op) && f.sourceFeature) warn(f, `${op} is not called by the flow: its values come only if it is a BROADCAST or STREAM`);
+        }
+      }
       if (isA(n, 'Activity')) {
         for (const a of (n as unknown as { dataInputAssociations: { toArray(): DataAssociation[] } }).dataInputAssociations.toArray()) {
           if (!a.target) error(n, 'input binding without target');
@@ -181,6 +194,25 @@ export function validate(defs: Definitions): Problem[] {
       if (k === 'ScriptTask' && languageOf((n as { scriptFormat?: string }).scriptFormat) === 'unknown') {
         error(n, `unknown script format "${(n as { scriptFormat?: string }).scriptFormat}"`);
       }
+    }
+  }
+
+  /** Where a flow attaches to a node with typed inputs and outputs (a DDSR instance). */
+  function ports(f: SequenceFlow) {
+    const at = (node: FlowNode, element: EObject | undefined, side: 'source' | 'target') => {
+      const instance = kind(node) === 'DdsrInstance';
+      if (!instance) {
+        if (element) error(f, `${side}Element is only for DDSR instances`);
+        return;
+      }
+      if (!element) return error(f, `a flow ${side === 'source' ? 'from' : 'to'} a DDSR instance names its operation (${side}Element)`);
+      operationRef(f, element, (node as unknown as DdsrInstance).contract, true);
+    };
+    at(f.sourceRef, f.sourceElement, 'source');
+    at(f.targetRef, f.targetElement, 'target');
+    if (f.sourceFeature) {
+      if (!f.sourceElement) error(f, 'sourceFeature needs sourceElement (the operation whose result it reads)');
+      if (f.sourceFeature.eClass().getName() !== 'EAttribute') error(f, `sourceFeature refers to a ${f.sourceFeature.eClass().getName()}, not to an attribute`);
     }
   }
 

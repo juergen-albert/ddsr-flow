@@ -75,6 +75,30 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DdsrInstance" eSuperTypes="flow.ecore#//FlowNode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="An instance in DDSR terms: an implementation that fulfils a contract (vplug:accept : flow.test.VirtualPlug), as one node. Its inputs are the operations (a flow whose targetElement is an operation calls it; the arriving msg.payload is the argument, or an object of the arguments by name when there are several), its outputs the results of operations, the values of BROADCAST/STREAM operations and attributes of results (a flow's sourceElement and sourceFeature). Becomes ddsr-call per called operation and ddsr-in per observed operation."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="contract" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The contract the instance fulfils (see DdsrServiceTask.contract)."/>
+      </eAnnotations>
+      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
+        <details key="type" value="ServiceInterface"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="selector" lowerBound="1" eType="#//ImplementationSelector" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Which implementation: its id (vplug:accept); a pattern with multiple set addresses several at once."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="pollInterval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="ISO-8601 duration for an observed operation that is not pushed (default 5 s)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="DdsrStateEventDefinition" eSuperTypes="flow.ecore#//EventDefinition">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="OBSERVER: fires when the state (readings) of the selected implementation(s) changes; self in a conditional definition next to it is the new state. REST: polling; messaging: push."/>

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "f08ee754cf681f0c",
+    "type": "ddsr-broker",
+    "name": "local",
+    "url": "http://localhost:18887/ddsr/rest",
+    "callBase": "",
+    "transport": "MESSAGING",
+    "events": "MQTT",
+    "mqttUrl": "mqtt://localhost:18830"
+  },
+  {
+    "id": "835534a28f07d3df",
+    "type": "tab",
+    "label": "virtual plug",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "3a2382fd88886c1c",
+    "type": "ddsr-call",
+    "z": "835534a28f07d3df",
+    "name": "plug setOn",
+    "broker": "f08ee754cf681f0c",
+    "contract": "flow.test.VirtualPlug",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "vplug:accept",
+    "filter": "",
+    "multiple": false,
+    "operation": "setOn",
+    "inputs": [],
+    "payloadArgs": true,
+    "x": 100,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b0a3ad55d460cf97",
+    "type": "ddsr-in",
+    "z": "835534a28f07d3df",
+    "name": "plug changes",
+    "broker": "f08ee754cf681f0c",
+    "contract": "flow.test.VirtualPlug",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "vplug:accept",
+    "filter": "",
+    "multiple": false,
+    "operation": "changes",
+    "pollInterval": 5,
+    "x": 100,
+    "y": 140,
+    "wires": [
+      [
+        "5cf9e8795fa17346"
+      ]
+    ]
+  },
+  {
+    "id": "5cf9e8795fa17346",
+    "type": "function",
+    "z": "835534a28f07d3df",
+    "name": "is on?",
+    "func": "const out = new Array(1).fill(null);\nif (msg.payload === true) { out[0] = msg; return out; }\nreturn out;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 350,
+    "y": 100,
+    "wires": [
+      [
+        "e1d62bf453a0a0f4"
+      ]
+    ]
+  },
+  {
+    "id": "e1d62bf453a0a0f4",
+    "type": "delay",
+    "z": "835534a28f07d3df",
+    "name": "1 s",
+    "pauseType": "delay",
+    "timeout": "1",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "drop": false,
+    "outputs": 1,
+    "x": 500,
+    "y": 100,
+    "wires": [
+      [
+        "e571dee05a8ed1a2"
+      ]
+    ]
+  },
+  {
+    "id": "e571dee05a8ed1a2",
+    "type": "function",
+    "z": "835534a28f07d3df",
+    "name": "off",
+    "func": "msg.payload = false;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 650,
+    "y": 100,
+    "wires": [
+      [
+        "3a2382fd88886c1c"
+      ]
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 // Calls one operation of one DDSR contract (generated from ddsr:DdsrServiceTask).
-// Arguments come from the bindings (inputs: target, language, expression); without bindings
-// from msg.args. The answer goes to msg.payload; with multiple, one message per implementation.
+// Arguments come from the bindings (inputs: target, language, expression); with payloadArgs
+// (an operation input of a DDSR instance) from msg.payload by the signature; else from msg.args. The answer goes to msg.payload; with multiple, one message per implementation.
 // A declared exception is set as msg.ddsrException before the error is raised, so an error
 // boundary event (catch + switch) can filter on it.
 "use strict";
@@ -25,9 +25,11 @@ module.exports = function (RED) {
       try {
         if (!broker) throw new Error("no broker configured");
         if (config.filter) throw new Error("selector filters (LDAP) are not supported yet");
-        const args = inputs.length ? {} : { ...(msg.args || {}) };
-        for (const i of inputs) args[i.target] = await i.value(msg);
         const client = await broker.client;
+        const args = inputs.length ? {}
+          : config.payloadArgs ? await client.argumentsOf(config.contract, config.operation, msg.payload)
+          : { ...(msg.args || {}) };
+        for (const i of inputs) args[i.target] = await i.value(msg);
         const results = await client.invoke(config.contract, config.operation, config.implementationId, args, !!config.multiple);
         for (const r of results) {
           const out = results.length > 1 ? RED.util.cloneMessage(msg) : msg;

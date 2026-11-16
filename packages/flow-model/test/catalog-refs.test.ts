@@ -16,6 +16,6 @@ describe('catalog references', () => {
     }
     const fromCode = [...catalogReferences()].map(([f, t]) => `${(f as unknown as { getEContainingClass(): { getName(): string } }).getEContainingClass().getName()}.${f.getName()}=${t}`);
     expect(fromCode.sort()).toEqual(fromEcore.sort());
-    expect(fromEcore).toHaveLength(8);
+    expect(fromEcore).toHaveLength(9);
   });
 });
