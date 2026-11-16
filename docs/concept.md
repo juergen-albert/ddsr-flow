@@ -188,5 +188,5 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
   Agenten in ASD-STE100.
 - Eigene Images: offizielles Basisimage + eingebackene Abhängigkeiten.
 - Keine Router-Änderungen; auf dem Pi keine fremden Container anfassen; Schalttests nur an
-  Matter-Node 5 (Zustand wiederherstellen).
+  Matter-Node 5 und Matter-Node 2 (`matter:2/1`, seit 2026-11-16 freigegeben; Zustand wiederherstellen).
 - Sparsam: ein Arbeitsstrang parallel, Berichte max. zehn Zeilen.
