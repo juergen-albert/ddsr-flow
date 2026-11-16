@@ -7,7 +7,8 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
-import { basicItems, catalogItems, providerItems, redItems } from '../src/palette.js';
+import { basicItems, catalogItems, instanceItems, providerItems, redItems } from '../src/palette.js';
+import { instanceRows, instanceTitle, wiredPorts } from '../src/instance.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
 const item = (key: string, items = [...basicItems(), ...providerItems()]) => items.find((i) => i.key === key)!;
@@ -34,6 +35,51 @@ describe('references into the catalog', () => {
     setCatalogRef(task, ref('contract'), presence);
     expect(task.eGet(ref('operation'))).toBeFalsy();
     expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'operation is missing' }));
+  });
+});
+
+describe('DDSR instances', () => {
+  it('have a row per operation, inputs for calls, outputs for results and broadcasts', () => {
+    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'));
+    const plug = doc.byId('plug') as unknown as FlowNode;
+    // without catalog: the rows the wires name
+    expect(instanceRows(plug).map((r) => `${r.key}${r.input ? ' in' : ''}`)).toEqual(['op:changes', 'op:setOn in']);
+    doc.useCatalog(localCatalog);
+    const rows = instanceRows(plug);
+    expect(rows.map((r) => `${r.label}${r.input ? ' ▷' : ''}`)).toEqual([
+      'isOn(): boolean ▷', 'setOn(on: boolean): boolean ▷', 'toggle(): boolean ▷', 'changes(): boolean[*]',
+    ]);
+    expect(instanceTitle(plug)).toBe('vplug:accept : VirtualPlug');
+    expect(boxOf(plug).h).toBe(40 + 4 * 20 + 6);
+    expect(wiredPorts(plug)).toEqual({ in: new Set(['op:setOn']), out: new Set(['op:changes']) });
+  });
+
+  it('are wired at their ports only', () => {
+    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'));
+    doc.useCatalog(localCatalog);
+    const plug = doc.byId('plug') as unknown as FlowNode;
+    const off = doc.byId('off') as unknown as FlowNode;
+    const toggle = instanceRows(plug).find((r) => r.name === 'toggle')!;
+    expect(connect(doc, off, plug)).toBe('an einer Instanz an einem Eingang (links an der Operation) ablegen');
+    expect(connect(doc, plug, off)).toBe('an einer Instanz an einem Ausgang (rechts an der Operation) beginnen');
+    const w = connect(doc, off, plug, { targetElement: toggle.op });
+    expect(typeof w).not.toBe('string');
+    expect(doc.toXmi()).toContain('<targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/toggle"/>');
+    // an instance may feed itself: the result of isOn into setOn
+    const isOn = instanceRows(plug).find((r) => r.name === 'isOn')!;
+    const setOn = instanceRows(plug).find((r) => r.name === 'setOn')!;
+    expect(typeof connect(doc, plug, plug, { sourceElement: isOn.op, targetElement: setOn.op })).not.toBe('string');
+    expect(doc.problems().filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('come from the catalog palette with broker, contract and implementation', () => {
+    const doc = FlowDocument.create('demo');
+    doc.useCatalog(localCatalog);
+    const items = instanceItems({ contracts: [], implementations: [{ implementationId: 'vplug:accept', contracts: ['flow.test.VirtualPlug'] }] });
+    const n = place(doc.processes()[0] as unknown as FlowElementsContainer, items[0].create(doc), 100, 100);
+    expect(instanceTitle(n)).toBe('vplug:accept : VirtualPlug');
+    expect(isResolved(resolveRef(n as unknown as EObject, (n as unknown as { contract: EObject }).contract))).toBe(true);
+    expect(instanceRows(n)).toHaveLength(4);
   });
 });
 

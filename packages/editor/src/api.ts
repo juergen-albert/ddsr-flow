@@ -50,6 +50,13 @@ export class Api {
     return this.json(`/catalog?${q}`);
   }
 
+  /** Calls one operation of one implementation (an instance triggered by hand). */
+  async invoke(req: { broker: { url: string; callBase?: string; transport?: string; mqttUrl?: string }; contract: string; operation: string; implementationId: string; args: Record<string, unknown> }):
+    Promise<{ results?: Array<{ implementationId: string; result: unknown }>; error?: string; exception?: string }> {
+    const r = await this.fetcher(`${this.base}/invoke`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
+    return r.json();
+  }
+
   /** The catalog document of the broker (XMI): references to contracts and operations resolve against it. */
   async catalogXmi(url: string, callBase?: string, refresh = false): Promise<string> {
     const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });

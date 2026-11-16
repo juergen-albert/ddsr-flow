@@ -7,7 +7,7 @@ import { Handle, Position } from '@vue-flow/core';
 import type { Row, UmlData } from '../contracts';
 
 defineProps<{ id: string; data: UmlData }>();
-const ui = inject<{ openType(ref: string): void; selectOperation(key: string): void; highlighted(): string | undefined }>('uml')!;
+const ui = inject<{ openType(ref: string): void; selectOperation(key: string): void; highlighted(): string | undefined; mark(key: string): string | undefined }>('uml')!;
 
 function click(row: Row) {
   if (row.operation) ui.selectOperation(row.operation);
@@ -28,7 +28,7 @@ function click(row: Row) {
       <div v-for="(r, j) in s.rows" :key="j" class="row"
            :class="{ link: r.ref || r.operation, hl: r.operation && r.operation === ui.highlighted() }"
            :title="r.title" @click.stop="click(r)">
-        <span class="text">{{ r.text }}</span><span v-if="r.note" class="note">{{ r.note }}</span>
+        <span class="text"><b v-if="r.operation && ui.mark(r.operation)" class="mark">{{ ui.mark(r.operation) }}</b>{{ r.text }}</span><span v-if="r.note" class="note">{{ r.note }}</span>
       </div>
     </div>
     <Handle type="source" :position="Position.Right" class="port" />
@@ -53,6 +53,7 @@ function click(row: Row) {
 .row.link { cursor: pointer; }
 .row.link:hover { background: var(--frame); }
 .row.hl { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; }
+.mark { display: inline-block; margin-right: 6px; padding: 0 4px; border-radius: 3px; background: var(--accent); color: #fff; font: 600 9.5px system-ui, sans-serif; vertical-align: 1px; }
 .note { color: var(--muted); font-size: 10px; }
 .port { opacity: 0; width: 4px; height: 4px; min-width: 0; min-height: 0; border: none; }
 </style>

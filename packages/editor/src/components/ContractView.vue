@@ -16,6 +16,8 @@ const props = defineProps<{
   initial: string[];
   /** contractKey|operation to highlight. */
   highlight?: string;
+  /** contractKey|operation -> mark (the wires of an opened instance: ein, aus). */
+  marks?: Record<string, string>;
 }>();
 const emit = defineEmits<{ refresh: []; operation: [string] }>();
 
@@ -34,6 +36,7 @@ provide('uml', {
   openType: (key: string) => { types.value = new Set([...types.value, key]); },
   selectOperation: (key: string) => { marked.value = key; emit('operation', key); },
   highlighted: () => marked.value,
+  mark: (key: string) => props.marks?.[key],
 });
 
 watch(() => [props.model, props.initial.join(',')] as const, () => {

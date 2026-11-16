@@ -3,16 +3,19 @@
 // inspector, problems (live from the model, plus the server's catalog check after saving).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { Broker, FlowElementsContainer, FlowNode, Process } from '@ddsr-flow/model';
+import type { Broker, FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
-import { connect, place, remove } from './ops';
-import { basicItems, catalogItems, providerItems, redItems } from './palette';
+import { connect, place, remove, type Ports } from './ops';
+import { basicItems, catalogItems, instanceItems, providerItems, redItems } from './palette';
+import { instanceTitle, isInstance, portKey, wiredPorts } from './instance';
+import { labelOfRef } from './catalog-refs';
+import InstancePanel from './components/InstancePanel.vue';
 import { labelOf } from './forms';
 import { contractKey, contractNamed, signature } from './contracts';
-import { refName } from '@ddsr-flow/catalog';
+import { refName, resolveRef } from '@ddsr-flow/catalog';
 import FlowCanvas from './components/FlowCanvas.vue';
 import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
@@ -38,7 +41,7 @@ const busy = ref(false);
 const rev = computed(() => doc.value?.rev.value ?? 0);
 
 const process = computed<Process | undefined>(() => { void rev.value; return doc.value?.processes()[processIndex.value]; });
-const items = computed(() => [...basicItems(), ...providerItems(), ...catalogItems(catalog.value), ...redItems(nodeTypes.value)]);
+const items = computed(() => [...basicItems(), ...instanceItems(catalog.value), ...providerItems(), ...catalogItems(catalog.value), ...redItems(nodeTypes.value)]);
 const deployed = computed(() => !!flows.value.find((f) => f.name === storedName.value)?.deployed);
 const roots = computed(() => { void rev.value; return doc.value ? doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process') as unknown as EObject[] : []; });
 
@@ -135,9 +138,9 @@ function onDrop({ key, container, x, y }: { key: string; container: FlowElements
   const n = place(container, item.create(doc.value), x, y);
   selected.value = n as unknown as EObject;
 }
-function onConnect({ from, to }: { from: FlowNode; to: FlowNode }) {
+function onConnect({ from, to, ports }: { from: FlowNode; to: FlowNode; ports: Ports }) {
   if (!doc.value) return;
-  const r = connect(doc.value, from, to);
+  const r = connect(doc.value, from, to, ports);
   if (typeof r === 'string') status.value = r; else selected.value = r as unknown as EObject;
 }
 /** Contracts the model refers to (name, version, operation), on an element or in its event definitions. */
@@ -167,8 +170,45 @@ const selectedContract = computed(() => {
     return { use: u, contract: c, key: c && m ? contractKey(m, c) : undefined, op };
   });
 });
+/** A wire at an instance: from which output to which input, readable. */
+const wireEnds = computed(() => {
+  void rev.value;
+  const f = selected.value as unknown as SequenceFlow | undefined;
+  if (!f || kind(selected.value) !== 'SequenceFlow' || (!f.sourceElement && !f.targetElement)) return undefined;
+  const end = (n: FlowNode | undefined, op: EObject | undefined, feature?: EObject) => {
+    const name = (n as unknown as { name?: string; id?: string } | undefined);
+    const who = isInstance(n) ? instanceTitle(n!) : name?.name || name?.id || '?';
+    if (!op) return who;
+    const attr = feature ? portKey(op, feature).split('/')[1] : undefined;
+    return `${who} · ${labelOfRef(resolveRef(f as unknown as EObject, op))}${attr ? ` → .${attr}` : ''}`;
+  };
+  return { from: end(f.sourceRef, f.sourceElement, f.sourceFeature), to: end(f.targetRef, f.targetElement) };
+});
+
+/** Which operations of the shown contract are wired at the opened instance (in: called, out: values flow on). */
+const marks = ref<Record<string, string>>({});
+function openInstance(n: FlowNode) {
+  const u = usesOf(n as unknown as EObject)[0];
+  const m = contracts.value;
+  const c = u && m ? contractNamed(m, u.name, u.version) : undefined;
+  if (!c || !m) { status.value = 'Vertrag der Instanz nicht im Katalog – „Katalog laden“'; return; }
+  const key = contractKey(m, c);
+  const w = wiredPorts(n);
+  const out: Record<string, string> = {};
+  const add = (port: string, mark: string) => {
+    const op = port.slice(3).split('/')[0];
+    const k = `${key}|${op}`;
+    out[k] = out[k] && out[k] !== mark ? 'ein · aus' : mark;
+  };
+  for (const port of w.in) add(port, 'ein');
+  for (const port of w.out) add(port, 'aus');
+  showContract(key);
+  marks.value = out;
+  status.value = `${(n as unknown as { selector?: { implementationId?: string } }).selector?.implementationId ?? ''}: Vertrag ${c.name} – markiert sind die verdrahteten Operationen`;
+}
 function showContract(key: string | undefined, operation?: string) {
   if (!key) return;
+  marks.value = {};
   highlight.value = operation ? `${key}|${operation}` : undefined;
   focusContracts.value = [key];
   processIndex.value = CONTRACTS;
@@ -239,12 +279,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <button v-for="(p, i) in doc.processes()" :key="p.id" :class="{ active: i === processIndex }" @click="processIndex = i">{{ p.name || p.id }}</button>
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
         <button class="contracts-tab" :class="{ active: processIndex === CONTRACTS }" title="Verträge des Brokers als Klassendiagramm"
-                @click="focusContracts = []; highlight = undefined; processIndex = CONTRACTS">Verträge</button>
+                @click="focusContracts = []; highlight = undefined; marks = {}; processIndex = CONTRACTS">Verträge</button>
       </nav>
-      <ContractView v-if="doc && processIndex === CONTRACTS" :model="contracts" :error="contractsError" :initial="contractFocus" :highlight="highlight"
+      <ContractView v-if="doc && processIndex === CONTRACTS" :model="contracts" :error="contractsError" :initial="contractFocus" :highlight="highlight" :marks="marks"
                     @refresh="loadCatalog(true)" />
       <FlowCanvas v-else-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
-                  @select="selected = $event" @drop="onDrop" @connect="onConnect" />
+                  @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
     </main>
 
@@ -269,6 +309,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             </template>
             <p v-else-if="contracts" class="bad">Vertrag nicht im Katalog des Brokers.</p>
           </div>
+          <div v-if="wireEnds" class="contract-card">
+            <div><small>von</small> <b>{{ wireEnds.from }}</b></div>
+            <div><small>nach</small> <b>{{ wireEnds.to }}</b></div>
+          </div>
+          <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>
         </template>

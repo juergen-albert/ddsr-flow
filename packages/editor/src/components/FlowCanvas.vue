@@ -8,18 +8,20 @@ import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@dd
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
-import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box } from '../ops';
+import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
+import { INSTANCE_W, instanceRows, instanceTitle, isInstance, portKey, portOffset, wiredPorts, type InstanceRow } from '../instance';
 
 const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
 const emit = defineEmits<{
   select: [EObject | undefined];
   drop: [{ key: string; container: FlowElementsContainer; x: number; y: number }];
-  connect: [{ from: FlowNode; to: FlowNode }];
+  connect: [{ from: FlowNode; to: FlowNode; ports: Ports }];
+  open: [FlowNode];
 }>();
 
 const svg = ref<SVGSVGElement | null>(null);
 const moving = shallowRef<{ node: FlowNode; x: number; y: number } | undefined>();
-const linking = shallowRef<FlowNode | undefined>();
+const linking = shallowRef<{ node: FlowNode; ports: Ports } | undefined>();
 const mouse = ref({ x: 0, y: 0 });
 
 interface Shape { node: FlowNode; box: Box; frame: boolean; depth: number }
@@ -47,11 +49,19 @@ const edges = computed(() => {
       if (!f.sourceRef || !f.targetRef) continue;
       const s = boxOf(f.sourceRef);
       const t = boxOf(f.targetRef);
-      const sx = s.x + s.w, sy = s.y + s.h / 2, tx = t.x, ty = t.y + t.h / 2;
+      const so = f.sourceElement ? portOffset(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out') : undefined;
+      const to = f.targetElement ? portOffset(f.targetRef, portKey(f.targetElement), 'in') : undefined;
+      const sx = s.x + (so?.dx ?? s.w), sy = s.y + (so?.dy ?? s.h / 2), tx = t.x + (to?.dx ?? 0), ty = t.y + (to?.dy ?? t.h / 2);
       const dx = Math.max(30, Math.abs(tx - sx) / 2);
+      // backwards (or to the same node): around below both nodes instead of through them
+      const back = tx < sx + 20;
+      const low = Math.max(s.y + s.h, t.y + t.h) + 28;
+      const d = back
+        ? `M ${sx} ${sy} C ${sx + 40} ${sy}, ${sx + 40} ${low}, ${sx} ${low} L ${tx} ${low} C ${tx - 40} ${low}, ${tx - 40} ${ty}, ${tx} ${ty}`
+        : `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
       out.push({
-        flow: f, d: `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`,
-        label: f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined), mx: (sx + tx) / 2, my: (sy + ty) / 2 - 6,
+        flow: f, d,
+        label: f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -132,9 +142,21 @@ function onNodeDown(node: FlowNode, e: MouseEvent) {
   moving.value = { node, x: p.x, y: p.y };
 }
 function onHandleDown(node: FlowNode, e: MouseEvent) {
-  linking.value = node;
+  linking.value = { node, ports: {} };
   mouse.value = point(e);
 }
+/** Starts a wire at an output of an instance: the result of an operation or an attribute of it. */
+function onPortDown(node: FlowNode, row: InstanceRow, e: MouseEvent) {
+  linking.value = { node, ports: { sourceElement: row.op, sourceFeature: row.feature } };
+  mouse.value = point(e);
+}
+/** Ends a wire at an input of an instance: the operation the arriving value calls. */
+function onPortUp(node: FlowNode, row: InstanceRow) {
+  if (linking.value) emit('connect', { from: linking.value.node, to: node, ports: { ...linking.value.ports, targetElement: row.op } });
+  linking.value = undefined;
+}
+const rowsOf = (n: FlowNode) => { void props.rev; return instanceRows(n); };
+const wired = (n: FlowNode) => { void props.rev; return wiredPorts(n); };
 function onMove(e: MouseEvent) {
   const p = point(e);
   if (moving.value) {
@@ -145,7 +167,7 @@ function onMove(e: MouseEvent) {
   }
 }
 function onNodeUp(node: FlowNode) {
-  if (linking.value && linking.value !== node) emit('connect', { from: linking.value, to: node });
+  if (linking.value && (linking.value.node !== node || isInstance(node))) emit('connect', { from: linking.value.node, to: node, ports: linking.value.ports });
   linking.value = undefined;
 }
 function onUp() {
@@ -154,8 +176,9 @@ function onUp() {
 }
 const linkStart = computed(() => {
   if (!linking.value) return undefined;
-  const b = boxOf(linking.value);
-  return { x: b.x + b.w, y: b.y + b.h / 2 };
+  const b = boxOf(linking.value.node);
+  const o = linking.value.ports.sourceElement ? portOffset(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out') : undefined;
+  return { x: b.x + (o?.dx ?? b.w), y: b.y + (o?.dy ?? b.h / 2) };
 });
 const size = computed(() => {
   const all = shapes.value.map((s) => s.box);
@@ -189,7 +212,26 @@ const size = computed(() => {
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
       </g>
 
-      <g v-for="s in shapes.filter((x) => !x.frame)" :key="s.node.id" class="node" :class="shapeClass(s)"
+      <g v-for="s in shapes.filter((x) => isInstance(x.node))" :key="s.node.id" class="node instance" :class="shapeClass(s)"
+         :transform="`translate(${s.box.x},${s.box.y})`" @mouseup="onNodeUp(s.node)" @dblclick.stop="emit('open', s.node)">
+        <rect class="body" :width="s.box.w" :height="s.box.h" rx="6" @mousedown.stop="onNodeDown(s.node, $event)">
+          <title>{{ tooltip(s.node) || 'Doppelklick: Vertrag als Klassendiagramm' }}</title>
+        </rect>
+        <rect class="head" :width="s.box.w" height="34" rx="6" @mousedown.stop="onNodeDown(s.node, $event)" />
+        <text class="name" x="10" y="15" @mousedown.stop="onNodeDown(s.node, $event)">{{ instanceTitle(s.node).slice(0, 34) }}</text>
+        <text class="sub" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name && s.node.name !== s.node.id ? s.node.name : 'Instanz').slice(0, 36) }}</text>
+        <g v-for="r in rowsOf(s.node)" :key="r.key" class="row" :class="{ attr: r.feature, push: !r.input && !r.feature }">
+          <text class="op" x="12" :y="r.y + 4" @mousedown.stop="onNodeDown(s.node, $event)">{{ r.label.length > 36 ? r.label.slice(0, 35) + '…' : r.label }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
+          <circle v-if="r.input" class="port in" :class="{ wired: wired(s.node).in.has(r.key) }" cx="0" :cy="r.y" r="5" @mouseup.stop="onPortUp(s.node, r)">
+            <title>Eingang: ruft {{ r.name }} auf (msg.payload = Argument)</title>
+          </circle>
+          <circle class="port out" :class="{ wired: wired(s.node).out.has(r.key) }" :cx="INSTANCE_W" :cy="r.y" r="5" @mousedown.stop="onPortDown(s.node, r, $event)">
+            <title>Ausgang: {{ r.feature ? 'Attribut ' + r.key.slice(3) : r.input ? 'Ergebnis von ' + r.name : 'Werte von ' + r.name + ' (' + r.delivery + ')' }}</title>
+          </circle>
+        </g>
+      </g>
+
+      <g v-for="s in shapes.filter((x) => !x.frame && !isInstance(x.node))" :key="s.node.id" class="node" :class="shapeClass(s)"
          :transform="`translate(${s.box.x},${s.box.y})`" @mouseup="onNodeUp(s.node)">
         <rect class="body" :width="s.box.w" :height="s.box.h" :rx="isA(s.node as any, 'Event') ? s.box.h / 2 : 8" @mousedown.stop="onNodeDown(s.node, $event)">
           <title>{{ tooltip(s.node) || s.node.id }}</title>
@@ -232,5 +274,14 @@ const size = computed(() => {
 .edge.selected .line { stroke: var(--accent); stroke-width: 2.6; }
 .edge-label { font: 11px system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
 .arrowhead { fill: var(--edge); }
+.node.instance .body { fill: var(--node); stroke: var(--accent); }
+.node.instance .head { fill: var(--ddsr); stroke: none; pointer-events: all; cursor: grab; }
+.node.instance.selected .body { stroke-width: 3; }
+.row .op { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); cursor: grab; }
+.row.attr .op { fill: var(--muted); }
+.row.push .op { font-style: italic; }
+.port { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; cursor: crosshair; }
+.port.wired { fill: var(--accent); }
+.port:hover { stroke-width: 3; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

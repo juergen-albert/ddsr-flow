@@ -159,6 +159,23 @@ export function catalogItems(catalog: CatalogView | undefined): PaletteItem[] {
   return items;
 }
 
+/** The implementations of the catalog as instances: one node with the contract's operations as inputs and outputs. */
+export function instanceItems(catalog: CatalogView | undefined): PaletteItem[] {
+  if (!catalog) return [];
+  return catalog.implementations.flatMap((impl) => impl.contracts.map((name) => ({
+    key: `instance:${impl.implementationId}:${name}`, group: 'Instanzen', label: impl.implementationId, hint: name.split('.').pop(),
+    create: (doc: FlowDocument) => {
+      const n = withId(doc, d.createDdsrInstance(), 'instance', impl.implementationId);
+      n.broker = brokerOf(doc);
+      n.contract = doc.contracts.contract(name) ?? contractRef(name);
+      const s = d.createImplementationSelector();
+      s.implementationId = impl.implementationId;
+      n.selector = s;
+      return n;
+    },
+  })));
+}
+
 export function providerItems(): PaletteItem[] {
   return [
     {

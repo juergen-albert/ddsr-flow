@@ -3,6 +3,7 @@
 import type { EObject } from '@emfts/core';
 import { FlowFactory, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
+import { INSTANCE_W, instanceHeight, isInstance, portKey } from './instance.js';
 
 export const NODE_W = 124;
 export const NODE_H = 46;
@@ -14,6 +15,7 @@ export interface Box { x: number; y: number; w: number; h: number }
 export function boxOf(n: FlowNode): Box {
   const x0 = n.x ?? 0;
   const y0 = n.y ?? 0;
+  if (isInstance(n)) return { x: x0, y: y0, w: INSTANCE_W, h: instanceHeight(n) };
   if (!isA(n as unknown as EObject, 'SubProcess')) return { x: x0, y: y0, w: NODE_W, h: NODE_H };
   const inner = nodesOf(n as unknown as FlowElementsContainer).map(boxOf);
   if (!inner.length) return { x: x0, y: y0, w: NODE_W * 2, h: NODE_H * 2 };
@@ -48,18 +50,29 @@ export function moveBy(n: FlowNode, dx: number, dy: number): void {
   if (isA(n as unknown as EObject, 'SubProcess')) for (const inner of nodesOf(n as unknown as FlowElementsContainer)) moveBy(inner, dx, dy);
 }
 
+/** Where a wire attaches at a DDSR instance: the operation (and attribute of its result). */
+export interface Ports { sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject }
+
 /** A sequence flow between two nodes of the same container, or the reason why not. */
-export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode): SequenceFlow | string {
-  if (from === to) return 'ein Element kann nicht mit sich selbst verbunden werden';
+export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports = {}): SequenceFlow | string {
+  const instanceSelf = isInstance(from) && from === to && ports.sourceElement && ports.targetElement;
+  if (from === to && !instanceSelf) return 'ein Element kann nicht mit sich selbst verbunden werden';
+  if (isInstance(from) && !ports.sourceElement) return 'an einer Instanz an einem Ausgang (rechts an der Operation) beginnen';
+  if (isInstance(to) && !ports.targetElement) return 'an einer Instanz an einem Eingang (links an der Operation) ablegen';
   const c = containerOf(from as unknown as EObject);
   if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
   if (isA(to as unknown as EObject, 'StartEvent')) return 'ein Start-Ereignis hat keinen Eingang';
   if (isA(from as unknown as EObject, 'EndEvent')) return 'ein End-Ereignis hat keinen Ausgang';
-  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to)) return 'diese Verbindung gibt es schon';
+  const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
+  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to
+    && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();
   s.id = doc.newId('flow');
   s.sourceRef = from;
   s.targetRef = to;
+  if (ports.sourceElement) s.sourceElement = ports.sourceElement;
+  if (ports.sourceFeature) s.sourceFeature = ports.sourceFeature;
+  if (ports.targetElement) s.targetElement = ports.targetElement;
   c.flowElements.add(s);
   return s;
 }

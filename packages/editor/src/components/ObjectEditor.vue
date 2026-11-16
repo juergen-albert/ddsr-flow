@@ -14,7 +14,8 @@ defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
 const emit = defineEmits<{ remove: [] }>();
 
-const SKIP = new Set(['flowElements', 'rootElements']);
+// sourceElement/sourceFeature/targetElement: where a wire attaches to an instance, set by drawing it (shown by the inspector as text)
+const SKIP = new Set(['flowElements', 'rootElements', 'sourceElement', 'sourceFeature', 'targetElement']);
 const cls = computed(() => props.obj.eClass());
 const form = computed(() => deriveForm(cls.value));
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));

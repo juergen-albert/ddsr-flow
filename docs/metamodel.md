@@ -44,6 +44,7 @@ eine einfache Transformation.
 | `EndEvent` + `ChangeEventDefinition` | `emit change` | ChangeSet-Ausgang |
 | `JavaServiceTask` | `call java` | – (nur Java-Engine) |
 | `BusinessRuleTask` → `Rule` (`mode = DECISION`) | Entscheidungsmodus | Unterflow-Aufruf |
+| `ddsr:DdsrInstance` (eine Implementierung als Knoten) + `SequenceFlow.sourceElement/sourceFeature/targetElement` | Instanz im Modell, `invoke` auf ihr | `ddsr-call` je aufgerufener Operation (`msg.payload` = Argument), `ddsr-in` je beobachteter Operation, `change` je ausgelesenem Attribut |
 | `ddsr:DdsrServiceTask` | `invoke(cluster, command)` | `ddsr-call` |
 | `ddsr:DdsrStateEventDefinition` | Live-Modell-Änderung | `ddsr-in` (Push über `BROADCAST`/`STREAM`, sonst Abfrage) |
 | `ddsr:DdsrRegistryEventDefinition` | Dienst erscheint/verschwindet (Registry-Ereignis) | `ddsr-registry` |
@@ -57,6 +58,28 @@ Grundsätze aus Spike und Entwurf 1, die bleiben:
 - Parameter über `dataInputAssociations` (Ziel = Parametername, `FormalExpression`).
 - `language`-URIs: OCL `http://www.omg.org/spec/OCL` (Vorgabe), JavaScript, JSONata (optional).
 - `SequenceFlow.sourcePort` als einzige Erweiterung für Node-RED-Knoten mit mehreren Ausgängen.
+
+## Instanzen
+
+Eine **Instanz** ist eine DDSR-Implementierung, also eine Entität, die einen Vertrag erfüllt
+(`vplug:accept : flow.test.VirtualPlug`). `ddsr:DdsrInstance` stellt sie als **einen** Knoten
+dar: Broker, Vertrag (Verweis), Selektor. Ein- und Ausgänge sind die Operationen des Vertrags:
+
+- Ein Draht **in** eine Operation (`SequenceFlow.targetElement`) ruft sie auf; die ankommende
+  Nachricht ist das Argument (ein Parameter: `msg.payload`; mehrere: ein Objekt nach Namen).
+- Ein Draht **aus** einer Operation (`sourceElement`) führt ihr Ergebnis weiter, bei
+  `BROADCAST`/`STREAM` die Werte, sobald sie kommen; mit `sourceFeature` (ein `EAttribute`
+  der Ergebnisklasse) nur dieses Attribut.
+- Dazwischen stehen die gewohnten Knoten (Weiche, Warten, Skript), wie in Node-RED.
+- Im Editor öffnet ein Doppelklick den Vertrag als Klassendiagramm, die verdrahteten
+  Operationen markiert; im Inspector lassen sich die Operationen von Hand auslösen.
+
+`sourceElement`, `sourceFeature` und `targetElement` sind Erweiterungen von BPMN in
+`flow.ecore` (2026-11-16, mit Markus abgestimmt), neben `sourcePort` für Node-RED.
+
+Attribut-Ausgänge gibt es nur für Ergebnisklassen, deren Paket bekannt ist. Die Gerätemodelle
+(Matter, Zigbee, …) nennt der Katalog nur per `href`; der Broker liefert die Pakete bisher nicht
+aus (Kandidat für ein Ticket).
 
 ## Verweise auf Verträge und Operationen
 
