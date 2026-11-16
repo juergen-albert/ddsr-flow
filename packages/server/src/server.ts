@@ -15,6 +15,7 @@
 //   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
 //   GET    /api/contracts?url=&callBase= the same in full: signatures, exceptions, offers, data types
 //   GET    /api/catalog/xmi?url=&callBase= the catalog document itself (the editor resolves references with it)
+//   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,7 @@ import type { EObject } from '@emfts/core';
 import { Broker, catalogModel, get, implementationKey, all, servicesPackage } from '@ddsr-flow/catalog';
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
+import { FlowClient } from '@ddsr-flow/messaging';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 
@@ -56,6 +58,8 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export class FlowServer {
   readonly runtime = new NodeRedRuntime();
   private readonly brokers = new Map<string, Broker>();
+  /** Clients for calls from the editor (REST or MQTT, per broker settings). */
+  private readonly clients = new Map<string, FlowClient>();
   private readonly deployed = new Set<string>();
   private http?: http.Server;
 
@@ -70,6 +74,18 @@ export class FlowServer {
     let b = this.brokers.get(key);
     if (!b) this.brokers.set(key, (b = new Broker({ url, callBase })));
     return b;
+  }
+
+  /** A client for calls from the editor; one per broker and its settings. */
+  client(b: { url: string; callBase?: string; transport?: string; mqttUrl?: string }): FlowClient {
+    const transport = b.transport === 'MESSAGING' ? 'MESSAGING' : 'REST';
+    const key = [b.url, b.callBase ?? '', transport, b.mqttUrl ?? ''].join('|');
+    let c = this.clients.get(key);
+    if (!c) {
+      c = new FlowClient({ url: b.url, callBase: b.callBase || undefined, transport, mqttUrl: b.mqttUrl || undefined, events: 'none', originLabel: 'ddsr-flow-editor' });
+      this.clients.set(key, c);
+    }
+    return c;
   }
 
   async start(): Promise<{ port: number }> {
@@ -92,6 +108,8 @@ export class FlowServer {
   }
 
   async stop(): Promise<void> {
+    for (const c of this.clients.values()) await c.close().catch(() => undefined);
+    this.clients.clear();
     await this.runtime.stop();
     await new Promise<void>((r) => (this.http ? this.http.close(() => r()) : r()));
   }
@@ -224,6 +242,23 @@ export class FlowServer {
         });
       } catch (err) {
         res.status(502).json({ error: (err as Error).message });
+      }
+    });
+    // A call of one operation of one implementation, from the editor (an instance triggered by hand).
+    app.post('/api/invoke', async (req, res) => {
+      const { broker, contract, operation, implementationId, args } = (req.body ?? {}) as {
+        broker?: { url?: string; callBase?: string; transport?: string; mqttUrl?: string };
+        contract?: string; operation?: string; implementationId?: string; args?: Record<string, unknown>;
+      };
+      if (!broker?.url || !/^https?:\/\//.test(broker.url)) return res.status(400).json({ error: 'broker.url must be an http(s) broker URL' });
+      if (!contract || !operation || !implementationId) return res.status(400).json({ error: 'contract, operation and implementationId are needed' });
+      if (/[*,]/.test(implementationId)) return res.status(400).json({ error: 'one implementation only (no pattern)' });
+      try {
+        const results = await this.client(broker as { url: string }).invoke(contract, operation, implementationId, args ?? {});
+        res.json({ results });
+      } catch (err) {
+        const e = err as Error & { exception?: string; exceptionType?: string };
+        res.status(e.exception ? 409 : 502).json({ error: e.message, exception: e.exception, exceptionType: e.exceptionType });
       }
     });
     app.get('/api/catalog/xmi', async (req, res) => {

@@ -217,6 +217,9 @@ importers:
       '@ddsr-flow/m2t':
         specifier: workspace:*
         version: link:../m2t
+      '@ddsr-flow/messaging':
+        specifier: workspace:^
+        version: link:../messaging
       '@ddsr-flow/model':
         specifier: workspace:*
         version: link:../flow-model
