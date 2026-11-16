@@ -64,7 +64,8 @@ Node-RED-Editors.
 Die Ports eines `ServiceNode` werden **aus dem Vertrag abgeleitet**, nicht gespeichert
 (abgeleitete Features); ändert sich der Vertrag, zeigt die Validierung die Abweichung.
 
-**Entwurf:** `docs/model/flow.ecore`. Änderungen gegenüber der Skizze:
+**Ersetzt durch Entwurf 2 (BPMN-orientiert): `metamodel.md`, `model/flow.ecore`, `model/ddsr.ecore`,
+`model/red.ecore`.** Entwurf 1 zur Nachvollziehbarkeit:
 - Rolle `OBSERVER` zusätzlich zu `CONSUMER`/`PROVIDER` (wird `ddsr-in`: Readings abfragen per
   `pollInterval`, später Push).
 - `Broker` (url, callBase, transport) als eigenes Objekt im Flow; jeder `ServiceNode` verweist
@@ -172,8 +173,9 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
    Zusätzlich **JavaScript** (wie Node-RED-`function`). **JSONata** optional.
 4. **Neue Verträge in den Katalog:** **ja**, ein Flow darf eigene Verträge veröffentlichen
    (`POST /catalog/`, Phase 4 mit der Anbieter-Seite). Hintergrund siehe unten.
-5. **Marks Regelsprache:** muss im Editor abbildbar sein, ggf. als eigene Knoten. Entwurf:
-   `rules-in-flow.md`.
+5. **Marks Regelsprache:** muss im Editor abbildbar sein. Solange Mark nichts festlegt, bauen wir
+   ein **eigenes Metamodell, orientiert an BPMN**; Mark bekommt es zur Ansicht und übernimmt es
+   oder wir bauen um. Regeln = Event-Sub-Prozesse in `flow.ecore` (`metamodel.md`).
 6. **Messaging:** so früh wie möglich. Der Pi-Broker kennt heute nur `RestFlavor`; dafür braucht
    es das Broker-Update auf dem Pi (Container dort fassen wir nicht an).
 7. **Laufort:** Node-RED läuft **lokal**, nicht auf dem Pi (dort keine weitere Node-RED-Last).

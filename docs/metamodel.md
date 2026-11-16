@@ -1,0 +1,98 @@
+# Metamodell ddsr-flow (Entwurf 2, BPMN-orientiert)
+
+Stand 2026-11-16. Entscheidung Markus: eigenes Metamodell, bis Mark sich festlegt; Gestaltung
+**an BPMN orientiert**; wenn Mark es mag, übernimmt er es, sonst wird umgebaut.
+
+Dateien (`docs/model/`):
+
+| Paket | nsURI | Inhalt |
+|---|---|---|
+| `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks, Ausdrücke, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
+| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Broker, Vertrag, Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite |
+| `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
+
+Entwurf 1 (eigenes `ServiceNode`/`Wire`/`Port`-Modell) ist damit ersetzt.
+
+## Warum nicht das BPMN-Ecore aus `common.models` direkt?
+
+`org.omg.bpmn.model/model/bpmn.ecore` ist aus dem XSD erzeugt (`TStartEvent`, Feature-Maps,
+Mixed Content, 276 KB). Für EMFTs-Codegen, generierte Formulare und einen schlanken Editor ist
+das zu schwer. Wir übernehmen **Namen und Struktur** (gleiche Klassennamen ohne `T`, gleiche
+Feature-Namen wo möglich), lassen aus, was ein Flow nicht braucht (Lanes, Collaboration,
+Choreography, Ressourcen, Kompensation), und markieren Erweiterungen in der Doku als
+„Extension to BPMN“. Damit bleibt ein späterer Export nach BPMN-XML (z. B. für Flowable)
+eine einfache Transformation.
+
+## Zuordnung
+
+| `flow.ecore` (BPMN) | Regelsprache (Mark) | Node-RED (M2T) |
+|---|---|---|
+| `Definitions` + `Import` | `rules X(inout m : M)`, `modeltype … uses` | Datei mit Tabs |
+| `Process` | Regel-Set (Rahmen) | ein Tab |
+| `Rule` (= Event-`SubProcess`) | `rule X::r()` | Knotengruppe |
+| `StartEvent` + `ConditionalEventDefinition` | `when { guard }`, `on change(…)` (`watch`), `for d` (`holdFor`) | ddsr-in → OCL-Filter |
+| `StartEvent` + `TimerEventDefinition` | `every`, `at` | `inject` |
+| `StartEvent` + `MessageEventDefinition` | `on event(type)` | CloudEvent-Eingang |
+| `StartEvent` + `LifecycleEventDefinition` | `on create/delete(T)` | Katalog-Ereignis (SSE) |
+| `IntermediateCatchEvent` + Timer | `after d` (abbrechbar: `cancelOnFalse`) | `trigger`/`delay` |
+| `CatchEvent.throttle` | `throttle d` | `delay` (rate) |
+| `Property` mit `value` | virtueller Sensor `property x = …` | Flow-Kontext + OCL |
+| `FormalExpression` (`language`) | OCL-Ausdruck | OCL-Engine / `function` |
+| `ExclusiveGateway` + `conditionExpression` | `if` im Rumpf | `switch` |
+| `ScriptTask` | ImperativeOCL-Rumpf | `function` (JS) / OCL |
+| `SendTask`, `EndEvent` + Message | `emit cloudevent` | CloudEvent-Ausgang |
+| `EndEvent` + `ChangeEventDefinition` | `emit change` | ChangeSet-Ausgang |
+| `JavaServiceTask` | `call java` | – (nur Java-Engine) |
+| `BusinessRuleTask` → `Rule` (`mode = DECISION`) | Entscheidungsmodus | Unterflow-Aufruf |
+| `ddsr:DdsrServiceTask` | `invoke(cluster, command)` | `ddsr-call` |
+| `ddsr:DdsrStateEventDefinition` | Live-Modell-Änderung | `ddsr-in` |
+| `ddsr:DdsrProvider` + `DdsrOperationEventDefinition` / `DdsrReplyEventDefinition` | – | `ddsr-provide` / `ddsr-reply` |
+| `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
+| `red:RedTask` | – | beliebiger Knoten |
+
+Grundsätze aus Spike und Entwurf 1, die bleiben:
+- **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
+- Parameter über `dataInputAssociations` (Ziel = Parametername, `FormalExpression`).
+- `language`-URIs: OCL `http://www.omg.org/spec/OCL` (Vorgabe), JavaScript, JSONata (optional).
+- `SequenceFlow.sourcePort` als einzige Erweiterung für Node-RED-Knoten mit mehreren Ausgängen.
+
+## Beispiel 1: Marks Nachtlicht-Regel
+
+```
+Definitions "hallway"  imports: https://iwoms.org/emf/matter/1.6.1/clusters
+└ Process "hallway"
+  └ Rule "nightLight"  contextType = OccupancySensingCluster, mode = REACTIVE
+    ├ StartEvent "occupied at night"
+    │   ddsr:DdsrStateEventDefinition  contract matter.OccupancySensing, selector matter:*/2
+    │   ConditionalEventDefinition     condition (OCL):
+    │       self.occupancy.occupied and (now().hour >= 22 or now().hour < 6)
+    │   parallelMultiple = true
+    ├ ddsr:DdsrServiceTask "light on"  contract matter.OnOff, operation on, selector matter:2/1
+    └ SequenceFlow  start → "light on"
+  └ Rule "lightOff"
+    ├ StartEvent  ddsr:DdsrStateEventDefinition + Conditional "not self.occupancy.occupied"
+    ├ IntermediateCatchEvent  Timer timeDuration PT5M (cancelOnFalse = true)
+    └ ddsr:DdsrServiceTask "light off"  operation off
+```
+
+## Beispiel 2: der Spike-Flow
+
+```
+Process "spike"
+├ StartEvent  Timer timeDate = <deploy>
+├ ddsr:DdsrServiceTask "read"    matter.OnOff.getState, matter:2/1
+├ ddsr:DdsrServiceTask "toggle"  matter.OnOff.toggle,   matter:2/1
+├ IntermediateCatchEvent  Timer PT2S
+├ ddsr:DdsrServiceTask "read again"  getState
+├ ExclusiveGateway  → "on" if original, else "off" (conditionExpression in OCL)
+└ BoundaryEvent (Error) an jedem Task → ScriptTask "log"
+```
+
+## Offen im Entwurf
+
+- Layout steht noch in `FlowNode.x/y`; BPMN trennt das (BPMNDI). Vorschlag: so lassen, bis
+  der Editor steht.
+- `Property`-Gültigkeit (Rule, Process, global) und Zustand über Neustarts (Marks offene Frage).
+- `DdsrStateEventDefinition` neben `ConditionalEventDefinition` braucht `parallelMultiple = true`
+  – prüfen, ob eine eigene, kombinierte Form im Editor leichter ist.
+- Laden in EMFTs und Codegen sind noch nicht geprüft (Beginn Phase 1).

@@ -1,6 +1,9 @@
 # Marks Regelsprache im Flow-Editor (Entwurf zur Diskussion)
 
-Stand 2026-11-16. Vorgabe von Markus: Die Regelsprache aus `emf.matter/docs/rule-language.md`
+Stand 2026-11-16. **Entschieden:** eigenes, BPMN-orientiertes Metamodell (`metamodel.md`); Mark
+bekommt es zur Ansicht. Der Abschnitt „gemeinsames Metamodell“ unten ist damit erledigt.
+
+Vorgabe von Markus: Die Regelsprache aus `emf.matter/docs/rule-language.md`
 muss im Editor abbildbar sein, gegebenenfalls als eigene Knoten.
 
 ## Ausgangslage
