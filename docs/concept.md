@@ -170,7 +170,8 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
    `@emfts/uimodel-diagram` (modellgetriebene Diagramme, ELK-Layout) – auf Bearbeiten prüfen.
 3. **Ausdrücke:** **OCL ist gesetzt** (`@emfts/ocl.engine`, `ocl.langium`, `ocl.lsp.worker`).
    Zusätzlich **JavaScript** (wie Node-RED-`function`). **JSONata** optional.
-4. **Neue Verträge in den Katalog:** offen, Frage war unklar – siehe Erläuterung unten.
+4. **Neue Verträge in den Katalog:** **ja**, ein Flow darf eigene Verträge veröffentlichen
+   (`POST /catalog/`, Phase 4 mit der Anbieter-Seite). Hintergrund siehe unten.
 5. **Marks Regelsprache:** muss im Editor abbildbar sein, ggf. als eigene Knoten. Entwurf:
    `rules-in-flow.md`.
 6. **Messaging:** so früh wie möglich. Der Pi-Broker kennt heute nur `RestFlavor`; dafür braucht
@@ -181,9 +182,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 **Zu Frage 4, ausführlicher:** Ein Flow kann selbst einen Dienst anbieten (Rolle `PROVIDER`),
 z. B. „Abwesenheit“ mit `activate()`/`deactivate()`, den dann Board oder andere Flows aufrufen.
 Dazu braucht der Broker einen Vertrag (`ServiceInterface`). Gibt es ihn noch nicht, müsste der
-Flow ihn **neu in den Katalog eintragen** (`POST /catalog/`). Frage: Darf ddsr-flow das (z. B.
-per ausdrücklicher Aktion „Vertrag veröffentlichen“), oder kommen Verträge nur von
-Runtimes/Entwicklern und ein Flow darf nur bestehende umsetzen?
+Flow ihn **neu in den Katalog eintragen** (`POST /catalog/`). Entschieden: ddsr-flow darf das.
 
 ## 7. Regeln für die Umsetzung
 
