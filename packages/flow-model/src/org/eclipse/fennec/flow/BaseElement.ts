@@ -12,7 +12,7 @@ import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/c
  * @generated
  */
 export interface BaseElement extends EObject {
-  id: string;
+  id?: string;
   documentation?: string;
 
 }

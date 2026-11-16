@@ -1,2 +1,2 @@
 { "name": "node-red-contrib-ddsr-spike", "version": "0.0.0", "private": true,
-  "node-red": { "nodes": { "ddsr-call": "ddsr-call.js" } } }
+  "node-red": { "nodes": { "ddsr-broker": "ddsr-broker.js", "ddsr-call": "ddsr-call.js" } } }

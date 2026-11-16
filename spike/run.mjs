@@ -26,7 +26,7 @@ RED.init(server, {
   editorTheme: { projects: { enabled: false } },
   logging: {
     console: { level: "info" },
-    spike: { level: "info", handler: () => (m) => { if (String(m.msg).includes("DONE")) finish(String(m.msg)); } },
+    spike: { level: "info", handler: () => (m) => { if (String(m.msg).includes("DONE")) finish(String(m.msg)); else if (/^(SPIKE|FLOW)/.test(String(m.msg))) console.log("  > " + m.msg); } },
   },
 });
 // RED.start() resolves before the initial flows run; a deploy before that is lost.
@@ -34,7 +34,7 @@ const flowsStarted = new Promise((r) => RED.events.once("flows:started", r));
 await RED.start();
 await flowsStarted;
 const t0 = Date.now();
-await RED.runtime.flows.setFlows({ flows: { flows: JSON.parse(readFileSync(join(here, "flows.json"), "utf8")) }, deploymentType: "full" });
+await RED.runtime.flows.setFlows({ flows: { flows: JSON.parse(readFileSync(process.argv[2] ?? join(here, "../packages/m2t/test/golden/toggle-twice.flows.json"), "utf8")) }, deploymentType: "full" });
 const result = await Promise.race([finished, new Promise((r) => setTimeout(() => r("TIMEOUT"), 30000))]);
 console.log(`\nRESULT ${result} (${Date.now() - t0} ms), rss=${Math.round(process.memoryUsage().rss / 1e6)} MB`);
 await RED.stop();

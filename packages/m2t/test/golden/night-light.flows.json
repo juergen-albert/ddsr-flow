@@ -1,0 +1,135 @@
+[
+  {
+    "id": "9b41f209ca172140",
+    "type": "ddsr-broker",
+    "name": "pi",
+    "url": "http://192.168.60.106:8096/broker",
+    "callBase": "http://192.168.60.106:8096",
+    "transport": "REST"
+  },
+  {
+    "id": "48ff82f1538b10d1",
+    "type": "tab",
+    "label": "hallway",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "97a2d79479494455",
+    "type": "debug",
+    "z": "48ff82f1538b10d1",
+    "name": "debug",
+    "active": true,
+    "x": 100,
+    "y": 300,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "5cd4a7a657eeba30",
+    "type": "group",
+    "z": "48ff82f1538b10d1",
+    "name": "nightLight",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "bb137427cf381204",
+      "9d972c7c08713948",
+      "d1a09876d3ca9897",
+      "89c94361b35fe9f8"
+    ],
+    "disabled": false,
+    "x": 20,
+    "y": 60,
+    "w": 360,
+    "h": 80
+  },
+  {
+    "id": "bb137427cf381204",
+    "type": "ddsr-in",
+    "z": "48ff82f1538b10d1",
+    "name": "occupied at night",
+    "broker": "9b41f209ca172140",
+    "contract": "matter.OccupancySensing",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:*/2",
+    "filter": "",
+    "multiple": true,
+    "pollInterval": 5,
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "9d972c7c08713948"
+      ]
+    ],
+    "g": "5cd4a7a657eeba30"
+  },
+  {
+    "id": "9d972c7c08713948",
+    "type": "flow-condition",
+    "z": "48ff82f1538b10d1",
+    "name": "occupied at night",
+    "language": "ocl",
+    "expression": "self.occupancy.occupied and (now().hour >= 22 or now().hour < 6)",
+    "contextType": "",
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "d1a09876d3ca9897"
+      ]
+    ],
+    "g": "5cd4a7a657eeba30"
+  },
+  {
+    "id": "d1a09876d3ca9897",
+    "type": "delay",
+    "z": "48ff82f1538b10d1",
+    "name": "occupied at night",
+    "pauseType": "rate",
+    "rate": "1",
+    "nbRateUnits": "60",
+    "rateUnits": "second",
+    "drop": true,
+    "outputs": 1,
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "89c94361b35fe9f8"
+      ]
+    ],
+    "g": "5cd4a7a657eeba30"
+  },
+  {
+    "id": "89c94361b35fe9f8",
+    "type": "ddsr-call",
+    "z": "48ff82f1538b10d1",
+    "name": "on",
+    "broker": "9b41f209ca172140",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "on",
+    "inputs": [
+      {
+        "target": "request",
+        "language": "js",
+        "expression": "{}"
+      }
+    ],
+    "x": 300,
+    "y": 100,
+    "wires": [
+      []
+    ],
+    "g": "5cd4a7a657eeba30"
+  }
+]

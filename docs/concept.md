@@ -146,9 +146,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 ## 5. Phasen (Vorschlag)
 
 0. ~~Klärung & Spike~~ – erledigt (`phase0-results.md`).
-1. **Metamodell + M2T:** `flow.ecore` final (Ausdrücke OCL + JavaScript), EMFTs-Codegen, Validierung, `flows.json`-Erzeugung
-   mit Golden-File-Tests; der Spike-Flow als erster Testfall (aus dem Modell erzeugt statt
-   handgeschrieben). EMFTs-Version mit dem Board angleichen.
+1. ~~**Metamodell + M2T**~~ – erledigt 2026-11-16 (`phase1-results.md`).
 2. **DDSR-Kern:** `@ddsr/catalog` aus datasource-ddsr herauslösen; `node-red-contrib-ddsr` mit
    `ddsr-broker`, `ddsr-call`, `ddsr-in` (Abfrage); Server mit eingebettetem Node-RED,
    Deploy ohne Neustart, Paketinstallation. Abnahme: Flow aus Modell schaltet `matter:2/1` über Relay.

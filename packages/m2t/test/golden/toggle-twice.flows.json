@@ -1,0 +1,329 @@
+[
+  {
+    "id": "59dc44d763ded144",
+    "type": "ddsr-broker",
+    "name": "pi",
+    "url": "http://192.168.60.106:8096/broker",
+    "callBase": "http://192.168.60.106:8096",
+    "transport": "REST"
+  },
+  {
+    "id": "44cf0c07165d74a4",
+    "type": "tab",
+    "label": "toggle matter:2/1 twice",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "b5271d628eca9fe5",
+    "type": "inject",
+    "z": "44cf0c07165d74a4",
+    "name": "on deploy",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 0.5,
+    "topic": "",
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "23d3e24ec7ce5204"
+      ]
+    ]
+  },
+  {
+    "id": "23d3e24ec7ce5204",
+    "type": "ddsr-call",
+    "z": "44cf0c07165d74a4",
+    "name": "getState",
+    "broker": "59dc44d763ded144",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "getState",
+    "inputs": [],
+    "x": 250,
+    "y": 100,
+    "wires": [
+      [
+        "71806d933dea928e"
+      ]
+    ]
+  },
+  {
+    "id": "71806d933dea928e",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "remember",
+    "func": "msg.before = msg.payload.onOff;\nnode.log('FLOW before=' + msg.before);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 100,
+    "wires": [
+      [
+        "15f7bfd6e96d2751"
+      ]
+    ]
+  },
+  {
+    "id": "15f7bfd6e96d2751",
+    "type": "ddsr-call",
+    "z": "44cf0c07165d74a4",
+    "name": "toggle",
+    "broker": "59dc44d763ded144",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "toggle",
+    "inputs": [],
+    "x": 550,
+    "y": 100,
+    "wires": [
+      [
+        "05523d3d5f48bdb9"
+      ]
+    ]
+  },
+  {
+    "id": "05523d3d5f48bdb9",
+    "type": "delay",
+    "z": "44cf0c07165d74a4",
+    "name": "2 s",
+    "pauseType": "delay",
+    "timeout": "2",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "drop": false,
+    "outputs": 1,
+    "x": 700,
+    "y": 100,
+    "wires": [
+      [
+        "e79cb7067ad560d1"
+      ]
+    ]
+  },
+  {
+    "id": "e79cb7067ad560d1",
+    "type": "ddsr-call",
+    "z": "44cf0c07165d74a4",
+    "name": "getState",
+    "broker": "59dc44d763ded144",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "getState",
+    "inputs": [],
+    "x": 850,
+    "y": 100,
+    "wires": [
+      [
+        "2610ff1d1328555a"
+      ]
+    ]
+  },
+  {
+    "id": "2610ff1d1328555a",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "toggled?",
+    "func": "const out = new Array(2).fill(null);\nif (msg.payload.onOff !== msg.before) { out[0] = msg; return out; }\nout[1] = msg;\nreturn out;",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1000,
+    "y": 100,
+    "wires": [
+      [
+        "a56c5f46755ccad3"
+      ],
+      [
+        "cc21c50711415d63"
+      ]
+    ]
+  },
+  {
+    "id": "a56c5f46755ccad3",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "toggled",
+    "func": "msg.toggled = true;\nnode.log('FLOW toggled onOff=' + msg.payload.onOff);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1150,
+    "y": 60,
+    "wires": [
+      [
+        "a064d8afc00f7fd6"
+      ]
+    ]
+  },
+  {
+    "id": "cc21c50711415d63",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "not toggled",
+    "func": "msg.toggled = false;\nnode.warn('FLOW not toggled');\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1150,
+    "y": 140,
+    "wires": [
+      [
+        "a064d8afc00f7fd6"
+      ]
+    ]
+  },
+  {
+    "id": "a064d8afc00f7fd6",
+    "type": "ddsr-call",
+    "z": "44cf0c07165d74a4",
+    "name": "toggle",
+    "broker": "59dc44d763ded144",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "toggle",
+    "inputs": [],
+    "x": 1300,
+    "y": 100,
+    "wires": [
+      [
+        "37b2ae2ce696d104"
+      ]
+    ]
+  },
+  {
+    "id": "37b2ae2ce696d104",
+    "type": "delay",
+    "z": "44cf0c07165d74a4",
+    "name": "2 s",
+    "pauseType": "delay",
+    "timeout": "2",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "drop": false,
+    "outputs": 1,
+    "x": 1450,
+    "y": 100,
+    "wires": [
+      [
+        "7209cfdf5177b956"
+      ]
+    ]
+  },
+  {
+    "id": "7209cfdf5177b956",
+    "type": "ddsr-call",
+    "z": "44cf0c07165d74a4",
+    "name": "getState",
+    "broker": "59dc44d763ded144",
+    "contract": "matter.OnOff",
+    "version": "",
+    "fingerprint": "",
+    "implementationId": "matter:2/1",
+    "filter": "",
+    "multiple": false,
+    "operation": "getState",
+    "inputs": [],
+    "x": 1600,
+    "y": 100,
+    "wires": [
+      [
+        "53b11a9d57a83a83"
+      ]
+    ]
+  },
+  {
+    "id": "53b11a9d57a83a83",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "report",
+    "func": "const ok = msg.toggled && msg.payload.onOff === msg.before;\nnode.log('FLOW DONE ' + (ok ? 'OK' : 'FAIL') + ' after=' + msg.payload.onOff);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1750,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "021115044f5daf84",
+    "type": "catch",
+    "z": "44cf0c07165d74a4",
+    "name": "call failed",
+    "scope": [
+      "15f7bfd6e96d2751"
+    ],
+    "uncaught": false,
+    "x": 550,
+    "y": 220,
+    "wires": [
+      [
+        "6121c7e9f61e6ccc"
+      ]
+    ]
+  },
+  {
+    "id": "6121c7e9f61e6ccc",
+    "type": "function",
+    "z": "44cf0c07165d74a4",
+    "name": "log error",
+    "func": "node.log('FLOW ERROR ' + JSON.stringify(msg.error));\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 220,
+    "wires": [
+      []
+    ]
+  }
+]

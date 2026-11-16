@@ -1,19 +1,21 @@
-// Generic DDSR consumer node. One input; the operation comes from the config or msg.operation.
+// Generic DDSR consumer node: one operation of one contract (generated from ddsr:DdsrServiceTask).
+// Spike version: request body {} (bindings come in Phase 2). A declared exception would be set
+// as msg.ddsrException before the error is raised (boundary events filter on it).
 const { call } = require("./catalog");
 
 module.exports = function (RED) {
   function DdsrCall(config) {
     RED.nodes.createNode(this, config);
     const node = this;
+    const broker = RED.nodes.getNode(config.broker);
     node.on("input", async (msg, send, done) => {
-      // Configured operation wins; msg.operation is used only by a generic node (no operation set).
-      const operation = config.operation ? `${config.contract}.${config.operation}` : msg.operation;
-      const impl = msg.implementationId || config.implementationId;
-      node.status({ fill: "blue", shape: "dot", text: operation });
+      const operation = `${config.contract}.${config.operation}`;
+      node.status({ fill: "blue", shape: "dot", text: config.operation });
       try {
-        msg.payload = await call(config.broker, config.callBase || null, impl, operation, msg.request);
-        msg.ddsr = { implementationId: impl, operation };
-        node.status({ fill: "green", shape: "dot", text: operation });
+        if (!broker) throw new Error("no broker configured");
+        msg.payload = await call(broker.url, broker.callBase, config.implementationId, operation, {});
+        msg.ddsr = { implementationId: config.implementationId, operation };
+        node.status({ fill: "green", shape: "dot", text: config.operation });
         send(msg);
         done();
       } catch (err) {

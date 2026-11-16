@@ -184,7 +184,7 @@ export class FlowPackage extends BasicEPackage {
     // Create id feature
     const baseElement_id = new BasicEAttribute();
     baseElement_id.setName('id');
-    baseElement_id.setLowerBound(1);
+    baseElement_id.setLowerBound(0);
     baseElement_id.setUpperBound(1);
     baseElement_id.setID(true);
     baseElementClass.getEStructuralFeatures().push(baseElement_id);
