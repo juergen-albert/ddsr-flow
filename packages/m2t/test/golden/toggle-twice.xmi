@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="toggle-twice" name="toggle twice">
+  <rootElements xsi:type="ddsr:Broker" id="broker-pi" name="pi" url="http://192.168.60.106:8096/broker" callBase="http://192.168.60.106:8096/runtime"/>
+  <rootElements xsi:type="flow:Process" id="main" name="toggle matter:2/1 twice">
+    <flowElements xsi:type="flow:StartEvent" id="start" name="on deploy" x="100" y="100">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="start-timer" timeDuration="PT0.5S"/>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read0" name="getState" x="250" y="100" broker="broker-pi" operation="getState">
+      <contract name="matter.OnOff"/>
+      <selector implementationId="matter:2/1"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="keep" name="remember" x="400" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="msg.before = msg.payload.onOff;
+node.log(&apos;FLOW before=&apos; + msg.before);
+return msg;"/>
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle1" name="toggle" x="550" y="100" broker="broker-pi" operation="toggle">
+      <contract name="matter.OnOff"/>
+      <selector implementationId="matter:2/1"/>
+    </flowElements>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait1" name="2 s" x="700" y="100">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait1-timer" timeDuration="PT2S"/>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read1" name="getState" x="850" y="100" broker="broker-pi" operation="getState">
+      <contract name="matter.OnOff"/>
+      <selector implementationId="matter:2/1"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="check" name="toggled?" x="1000" y="100" default="f8"/>
+    <flowElements xsi:type="flow:ScriptTask" id="toggled" name="toggled" x="1150" y="60" scriptFormat="http://ecma-international.org/ecma-262" script="msg.toggled = true;
+node.log(&apos;FLOW toggled onOff=&apos; + msg.payload.onOff);
+return msg;"/>
+    <flowElements xsi:type="flow:ScriptTask" id="not-toggled" name="not toggled" x="1150" y="140" scriptFormat="http://ecma-international.org/ecma-262" script="msg.toggled = false;
+node.warn(&apos;FLOW not toggled&apos;);
+return msg;"/>
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle2" name="toggle" x="1300" y="100" broker="broker-pi" operation="toggle">
+      <contract name="matter.OnOff"/>
+      <selector implementationId="matter:2/1"/>
+    </flowElements>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait2" name="2 s" x="1450" y="100">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait2-timer" timeDuration="PT2S"/>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read2" name="getState" x="1600" y="100" broker="broker-pi" operation="getState">
+      <contract name="matter.OnOff"/>
+      <selector implementationId="matter:2/1"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="report" name="report" x="1750" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="const ok = msg.toggled &amp;&amp; msg.payload.onOff === msg.before;
+node.log(&apos;FLOW DONE &apos; + (ok ? &apos;OK&apos; : &apos;FAIL&apos;) + &apos; after=&apos; + msg.payload.onOff);
+return msg;"/>
+    <flowElements xsi:type="flow:EndEvent" id="end" name="end" x="1900" y="100"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="failed" name="call failed" x="550" y="220" attachedToRef="toggle1">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="failed-error"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="log-error" name="log error" x="700" y="220" scriptFormat="http://ecma-international.org/ecma-262" script="node.log(&apos;FLOW ERROR &apos; + JSON.stringify(msg.error));
+return null;"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="start" targetRef="read0"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="read0" targetRef="keep"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="keep" targetRef="toggle1"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="toggle1" targetRef="wait1"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f5" sourceRef="wait1" targetRef="read1"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f6" sourceRef="read1" targetRef="check"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f7" sourceRef="check" targetRef="toggled">
+      <conditionExpression language="http://ecma-international.org/ecma-262" body="msg.payload.onOff !== msg.before"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f8" sourceRef="check" targetRef="not-toggled"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f9" sourceRef="toggled" targetRef="toggle2"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f10" sourceRef="not-toggled" targetRef="toggle2"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f11" sourceRef="toggle2" targetRef="wait2"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f12" sourceRef="wait2" targetRef="read2"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f13" sourceRef="read2" targetRef="report"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f14" sourceRef="report" targetRef="end"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f15" sourceRef="failed" targetRef="log-error"/>
+  </rootElements>
+</flow:Definitions>

@@ -38,7 +38,7 @@ export function toFlows(defs: Definitions): RedNode[] {
   if (errors.length) throw new TransformError(errors);
 
   const ns = defs.id;
-  const nid = (...p: string[]) => redId(ns, ...p);
+  const nid = (...p: Array<string | undefined>) => redId(ns, ...p);
   const result: RedNode[] = [];
 
   for (const r of defs.rootElements) {
@@ -97,7 +97,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     for (const e of elements) {
       if (kind(e) !== 'SequenceFlow') continue;
       const sf = e as SequenceFlow;
-      const from = fragments.get(sf.sourceRef)?.outputs.get(kind(sf.sourceRef) === 'ExclusiveGateway' ? sf.id : (sf.sourcePort ?? '0'));
+      const from = fragments.get(sf.sourceRef)?.outputs.get(kind(sf.sourceRef) === 'ExclusiveGateway' ? sf.id! : (sf.sourcePort ?? '0'));
       const to = fragments.get(sf.targetRef)?.input;
       if (!from || !to) continue;
       const src = result.find((x) => x.id === from.node)!;
@@ -225,7 +225,7 @@ export function toFlows(defs: Definitions): RedNode[] {
         language: lang, conditions: conditional.map((f) => f.conditionExpression!.body), otherwise: !!g.default, outputs: ordered.length,
       });
     }
-    return { nodes: [rn], input: rn.id, outputs: new Map(ordered.map((f, i) => [f.id, { node: rn.id, port: i }])) };
+    return { nodes: [rn], input: rn.id, outputs: new Map(ordered.map((f, i) => [f.id!, { node: rn.id, port: i }])) };
   }
 
   function conditionNode(e: FormalExpression, base: (s: string, t: string, o: number, x: Record<string, unknown>, dx?: number) => RedNode, suffix: string): RedNode {

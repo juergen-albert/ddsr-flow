@@ -1,0 +1,210 @@
+// ddsr-flow server: model store, validation, transformation and deploy into the embedded Node-RED.
+//
+// REST (JSON unless noted):
+//   GET    /api/health
+//   GET    /api/flows                    stored models and whether they are deployed
+//   PUT    /api/flows/:name              body: XMI (application/xml) -> { problems }
+//   GET    /api/flows/:name              XMI
+//   DELETE /api/flows/:name              removes the model (undeploys it first)
+//   GET    /api/flows/:name/problems     validation + catalog check
+//   GET    /api/flows/:name/preview      the generated flows.json
+//   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
+//   DELETE /api/flows/:name/deploy       undeploys
+//   GET    /api/palette                  node types of the runtime
+//   POST   /api/modules                  { module, version? } installs a Node-RED module
+//   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
+import http from 'node:http';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import express, { type Request, type Response } from 'express';
+import type { EObject } from '@emfts/core';
+import { Broker, get, implementationKey, all } from '@ddsr-flow/catalog';
+import { loadXmi } from '@ddsr-flow/model';
+import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
+import { checkAgainstCatalog } from './catalog-check.js';
+import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
+
+export interface ServerOptions {
+  /** Directory for models (flows/*.xmi), the deployed set and the Node-RED user directory. */
+  dataDir: string;
+  port?: number;
+  host?: string;
+  logLevel?: string;
+  onLog?: RuntimeOptions['onLog'];
+  /** Skip the catalog check (offline tests). */
+  catalogCheck?: boolean;
+}
+
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+export class FlowServer {
+  readonly runtime = new NodeRedRuntime();
+  private readonly brokers = new Map<string, Broker>();
+  private readonly deployed = new Set<string>();
+  private http?: http.Server;
+
+  constructor(readonly options: ServerOptions) {}
+
+  private get flowsDir() { return join(this.options.dataDir, 'flows'); }
+  private get deployedFile() { return join(this.options.dataDir, 'deployed.json'); }
+  private file(name: string) { return join(this.flowsDir, `${name}.xmi`); }
+
+  broker(url: string, callBase?: string): Broker {
+    const key = `${url}|${callBase ?? ''}`;
+    let b = this.brokers.get(key);
+    if (!b) this.brokers.set(key, (b = new Broker({ url, callBase })));
+    return b;
+  }
+
+  async start(): Promise<{ port: number }> {
+    mkdirSync(this.flowsDir, { recursive: true });
+    const app = express();
+    app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
+    app.use(express.json({ limit: '1mb' }));
+    this.routes(app);
+    this.http = http.createServer(app);
+    await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
+    if (existsSync(this.deployedFile)) {
+      for (const n of JSON.parse(readFileSync(this.deployedFile, 'utf8')) as string[]) if (existsSync(this.file(n))) this.deployed.add(n);
+      await this.redeploy();
+    }
+    await new Promise<void>((r) => this.http!.listen(this.options.port ?? 1890, this.options.host ?? '127.0.0.1', r));
+    const address = this.http.address();
+    return { port: typeof address === 'object' && address ? address.port : 0 };
+  }
+
+  async stop(): Promise<void> {
+    await this.runtime.stop();
+    await new Promise<void>((r) => (this.http ? this.http.close(() => r()) : r()));
+  }
+
+  /** The model of a stored flow. */
+  model(name: string): EObject {
+    const [defs] = loadXmi(readFileSync(this.file(name), 'utf8'), `file://${this.file(name)}`);
+    if (!defs || defs.eClass().getName() !== 'Definitions') throw new Error(`${name}.xmi holds no flow:Definitions`);
+    return defs;
+  }
+
+  async problems(name: string): Promise<Problem[]> {
+    const defs = this.model(name);
+    const own = validate(defs as never);
+    if (own.some((p) => p.severity === 'error') || this.options.catalogCheck === false) return own;
+    return [...own, ...(await checkAgainstCatalog(defs, (u, c) => this.broker(u, c)))];
+  }
+
+  /** Flows of all deployed models, in one Node-RED configuration. */
+  private flows(): RedNode[] {
+    return [...this.deployed].sort().flatMap((n) => toFlows(this.model(n) as never));
+  }
+
+  private async redeploy(): Promise<number> {
+    const flows = this.flows();
+    await this.runtime.deploy(flows);
+    writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
+    return flows.length;
+  }
+
+  async deploy(name: string): Promise<{ problems: Problem[]; nodes?: number }> {
+    const problems = await this.problems(name);
+    if (problems.some((p) => p.severity === 'error')) return { problems };
+    this.deployed.add(name);
+    try {
+      return { problems, nodes: await this.redeploy() };
+    } catch (err) {
+      this.deployed.delete(name);
+      throw err;
+    }
+  }
+
+  async undeploy(name: string): Promise<void> {
+    if (this.deployed.delete(name)) await this.redeploy();
+  }
+
+  private routes(app: express.Express) {
+    const named = (fn: (name: string, req: Request, res: Response) => Promise<unknown> | unknown) =>
+      async (req: Request, res: Response) => {
+        const name = String(req.params.name);
+        if (!NAME.test(name)) return res.status(400).json({ error: 'invalid flow name' });
+        try {
+          await fn(name, req, res);
+        } catch (err) {
+          if (!res.headersSent) res.status(500).json({ error: (err as Error).message });
+        }
+      };
+    const exists = (name: string, res: Response) => {
+      if (existsSync(this.file(name))) return true;
+      res.status(404).json({ error: `no flow ${name}` });
+      return false;
+    };
+
+    app.get('/api/health', (_req, res) => { res.json({ ok: true }); });
+    app.get('/api/flows', (_req, res) => {
+      const names = readdirSync(this.flowsDir).filter((f) => f.endsWith('.xmi')).map((f) => f.slice(0, -4)).sort();
+      res.json(names.map((name) => ({ name, deployed: this.deployed.has(name) })));
+    });
+    app.put('/api/flows/:name', named(async (name, req, res) => {
+      if (typeof req.body !== 'string' || !req.body.trim()) return res.status(400).json({ error: 'body must be XMI (application/xml)' });
+      try {
+        const [defs] = loadXmi(req.body);
+        if (!defs || defs.eClass().getName() !== 'Definitions') throw new Error('root must be flow:Definitions');
+      } catch (err) {
+        return res.status(400).json({ error: `not a flow model: ${(err as Error).message}` });
+      }
+      writeFileSync(this.file(name), req.body);
+      res.json({ problems: await this.problems(name) });
+    }));
+    app.get('/api/flows/:name', named((name, _req, res) => {
+      if (exists(name, res)) res.type('application/xml').send(readFileSync(this.file(name), 'utf8'));
+    }));
+    app.delete('/api/flows/:name', named(async (name, _req, res) => {
+      if (!exists(name, res)) return;
+      await this.undeploy(name);
+      rmSync(this.file(name));
+      res.json({ ok: true });
+    }));
+    app.get('/api/flows/:name/problems', named(async (name, _req, res) => {
+      if (exists(name, res)) res.json(await this.problems(name));
+    }));
+    app.get('/api/flows/:name/preview', named((name, _req, res) => {
+      if (exists(name, res)) res.json(toFlows(this.model(name) as never));
+    }));
+    app.post('/api/flows/:name/deploy', named(async (name, _req, res) => {
+      if (!exists(name, res)) return;
+      const result = await this.deploy(name);
+      res.status(result.nodes === undefined ? 422 : 200).json(result);
+    }));
+    app.delete('/api/flows/:name/deploy', named(async (name, _req, res) => {
+      await this.undeploy(name);
+      res.json({ ok: true });
+    }));
+    app.get('/api/palette', async (_req, res) => { res.json(await this.runtime.nodeTypes()); });
+    app.post('/api/modules', async (req, res) => {
+      const { module, version } = (req.body ?? {}) as { module?: string; version?: string };
+      if (!module || !/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/.test(module)) return res.status(400).json({ error: 'invalid module name' });
+      try {
+        res.json(await this.runtime.install(module, version));
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+    app.get('/api/catalog', async (req, res) => {
+      const url = String(req.query.url ?? '');
+      if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });
+      try {
+        const catalog = await this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined).catalog();
+        res.json({
+          contracts: catalog.contracts.map((c) => ({
+            name: get(c, 'name'), version: get(c, 'version'), description: get(c, 'description'),
+            operations: all(c, 'operations').map((o) => get(o, 'name')),
+          })),
+          implementations: catalog.implementations.map((i) => ({
+            implementationId: implementationKey(i), name: get(i, 'name'),
+            contracts: all(i, 'serviceInterfaces').map((c) => get(c, 'name')),
+          })),
+        });
+      } catch (err) {
+        res.status(502).json({ error: (err as Error).message });
+      }
+    });
+  }
+}

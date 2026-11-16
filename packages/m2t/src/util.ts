@@ -17,9 +17,9 @@ export function isA(o: EObject, name: string): boolean {
  * Node-RED id from a model id: 16 hex digits (FNV-1a, 64 bit). Never derived from names, so a
  * property value cannot collide with an id (Phase 0 finding). Browser-safe, no node:crypto.
  */
-export function redId(...parts: string[]): string {
+export function redId(...parts: Array<string | undefined>): string {
   let h = 0xcbf29ce484222325n;
-  for (const ch of new TextEncoder().encode(parts.join('/'))) {
+  for (const ch of new TextEncoder().encode(parts.map((p) => p ?? "").join("/"))) {
     h ^= BigInt(ch);
     h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
   }

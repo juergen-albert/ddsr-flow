@@ -17,6 +17,7 @@ describe('model to flows.json', () => {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
+      golden(`${name}.xmi`, saveXmi(build()));
     });
 
     it(`${name}: the same after an XMI round trip`, () => {

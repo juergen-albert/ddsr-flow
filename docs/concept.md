@@ -147,9 +147,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
 
 0. ~~Klärung & Spike~~ – erledigt (`phase0-results.md`).
 1. ~~**Metamodell + M2T**~~ – erledigt 2026-11-16 (`phase1-results.md`).
-2. **DDSR-Kern:** `@ddsr/catalog` aus datasource-ddsr herauslösen; `node-red-contrib-ddsr` mit
-   `ddsr-broker`, `ddsr-call`, `ddsr-in` (Abfrage); Server mit eingebettetem Node-RED,
-   Deploy ohne Neustart, Paketinstallation. Abnahme: Flow aus Modell schaltet `matter:2/1` über Relay.
+2. ~~**DDSR-Kern**~~ – erledigt 2026-11-16 (`phase2-results.md`).
 3. **Editor:** Canvas, Palette (Katalog + Node-RED-Typen), Formulare aus Composer,
    Verdrahten mit Live-Validierung, Deploy-Knopf.
 4. **Anbieter-Seite:** `ddsr-provide`/`ddsr-reply` mit `restDispatcher` + Provider-Publish aus
