@@ -15,6 +15,6 @@ import type { DdsrProvider } from './DdsrProvider.js';
  */
 export interface DdsrBroadcastEventDefinition extends EventDefinition {
   provider: DdsrProvider;
-  operation: string;
+  operation: EObject;
 
 }

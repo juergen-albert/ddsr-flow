@@ -7,6 +7,7 @@ import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
+import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box } from '../ops';
 
 const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
@@ -75,11 +76,15 @@ const severity = (n: FlowNode) => {
 };
 const tooltip = (n: FlowNode) => (problemsById.value.get(n.id ?? '') ?? []).map((p) => `${p.severity}: ${p.message}`).join('\n');
 
+/** Last segment of a contract name (flow.test.VirtualPlug -> VirtualPlug). */
+const short = (o: EObject | undefined) => refName(o)?.contract?.split('.').pop();
+const opOf = (o: EObject | undefined) => refName(o)?.operation;
+
 /** Short description under the name: what the element does. */
 function subtitle(n: FlowNode): string {
   const o = n as unknown as Record<string, any>;
   const k = kind(n as unknown as EObject);
-  if (k === 'DdsrServiceTask') return `${o.contract?.name ?? '?'} · ${o.selector?.implementationId ?? ''}`;
+  if (k === 'DdsrServiceTask') return `${short(o.contract) ?? '?'}.${opOf(o.operation) ?? '?'}()`;
   if (k === 'ScriptTask') return 'Skript';
   if (k === 'RedTask') return `Node-RED ${o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
@@ -89,11 +94,11 @@ function subtitle(n: FlowNode): string {
     switch (kind(d)) {
       case 'TimerEventDefinition': return `⏱ ${x.timeDuration ?? x.timeCycle ?? x.timeDate ?? ''}`;
       case 'ConditionalEventDefinition': return `wenn ${x.condition?.body ?? ''}`;
-      case 'DdsrStateEventDefinition': return `${x.contract?.name ?? '?'} ändert sich`;
-      case 'DdsrRegistryEventDefinition': return `Registry ${x.contract?.name ?? '*'}`;
-      case 'DdsrOperationEventDefinition': return `Aufruf ${x.operation ?? ''}`;
+      case 'DdsrStateEventDefinition': return `${short(x.contract) ?? '?'} ändert sich`;
+      case 'DdsrRegistryEventDefinition': return `Registry ${short(x.contract) ?? '*'}`;
+      case 'DdsrOperationEventDefinition': return `Aufruf ${opOf(x.operation) ?? ''}`;
       case 'DdsrReplyEventDefinition': return x.exception ? `Fehler ${x.exception}` : 'Antwort';
-      case 'DdsrBroadcastEventDefinition': return `Broadcast ${x.operation ?? ''}`;
+      case 'DdsrBroadcastEventDefinition': return `Broadcast ${opOf(x.operation) ?? ''}`;
       case 'ErrorEventDefinition': return `Fehler ${x.errorCode ?? ''}`;
       default: return kind(d);
     }

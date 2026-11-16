@@ -14,6 +14,7 @@
 //   POST   /api/modules                  { module, version? } installs a Node-RED module
 //   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
 //   GET    /api/contracts?url=&callBase= the same in full: signatures, exceptions, offers, data types
+//   GET    /api/catalog/xmi?url=&callBase= the catalog document itself (the editor resolves references with it)
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -221,6 +222,17 @@ export class FlowServer {
             contracts: all(i, 'serviceInterfaces').map((c) => get(c, 'name')),
           })),
         });
+      } catch (err) {
+        res.status(502).json({ error: (err as Error).message });
+      }
+    });
+    app.get('/api/catalog/xmi', async (req, res) => {
+      const url = String(req.query.url ?? '');
+      if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });
+      try {
+        const broker = this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined);
+        if (req.query.refresh) broker.invalidate();
+        res.type('application/xml').send(await broker.document());
       } catch (err) {
         res.status(502).json({ error: (err as Error).message });
       }

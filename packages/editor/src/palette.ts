@@ -6,6 +6,7 @@ import {
   DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrProvider, type FlowNode, type FormalExpression,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
+import { contractRef, fragmentOf, operationRef } from '@ddsr-flow/catalog';
 import type { CatalogView, NodeType } from './api.js';
 import type { FlowDocument } from './document.js';
 
@@ -110,16 +111,19 @@ export function catalogItems(catalog: CatalogView | undefined): PaletteItem[] {
   for (const c of catalog.contracts) {
     const impls = catalog.implementations.filter((i) => i.contracts.includes(c.name)).map((i) => i.implementationId);
     const selector = impls.length === 1 ? impls[0] : '';
-    const contractRef = () => { const ref = d.createContractRef(); ref.name = c.name; if (c.version) ref.version = c.version; return ref; };
+    // References into the catalog: its objects when the document has the catalog, else by name.
+    const contract = (doc: FlowDocument) => doc.contracts.contract(c.name, c.version) ?? contractRef(c.name, c.version);
+    const operation = (doc: FlowDocument, op: string) =>
+      doc.contracts.getEObject(fragmentOf({ contract: c.name, version: c.version, operation: op })) ?? operationRef(c.name, op, c.version);
     const sel = () => { const s = d.createImplementationSelector(); if (selector) s.implementationId = selector; return s; };
     for (const op of c.operations) {
       items.push({
         key: `call:${c.name}:${op}`, group: c.name, label: op, hint: 'aufrufen', create: (doc) => {
           const t = withId(doc, d.createDdsrServiceTask(), 'call', op);
           t.broker = brokerOf(doc);
-          t.contract = contractRef();
+          t.contract = contract(doc);
           t.selector = sel();
-          t.operation = op;
+          t.operation = operation(doc, op);
           return t;
         },
       });
@@ -129,7 +133,7 @@ export function catalogItems(catalog: CatalogView | undefined): PaletteItem[] {
         const s = withId(doc, f.createStartEvent(), 'changed', `${c.name} ändert sich`);
         const st = defId(doc, d.createDdsrStateEventDefinition(), 'state');
         st.broker = brokerOf(doc);
-        st.contract = contractRef();
+        st.contract = contract(doc);
         st.selector = sel();
         s.eventDefinitions.add(st);
         const cond = defId(doc, f.createConditionalEventDefinition(), 'condition');
@@ -146,7 +150,7 @@ export function catalogItems(catalog: CatalogView | undefined): PaletteItem[] {
         const b = brokerOf(doc);
         if (!b.events || String(b.events) === 'NONE') b.events = 'SSE';
         reg.broker = b;
-        reg.contract = contractRef();
+        reg.contract = contract(doc);
         s.eventDefinitions.add(reg);
         return s;
       },
@@ -162,7 +166,6 @@ export function providerItems(): PaletteItem[] {
         const s = withId(doc, f.createStartEvent(), 'called', 'Aufruf');
         const def = defId(doc, d.createDdsrOperationEventDefinition(), 'operation');
         def.provider = providerOf(doc);
-        def.operation = '';
         s.eventDefinitions.add(def);
         return s;
       },
@@ -179,7 +182,6 @@ export function providerItems(): PaletteItem[] {
         const e = withId(doc, f.createIntermediateThrowEvent(), 'broadcast', 'Broadcast');
         const def = defId(doc, d.createDdsrBroadcastEventDefinition(), 'broadcast-def');
         def.provider = providerOf(doc);
-        def.operation = '';
         e.eventDefinitions.add(def);
         return e;
       },

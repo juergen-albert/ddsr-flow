@@ -50,6 +50,14 @@ export class Api {
     return this.json(`/catalog?${q}`);
   }
 
+  /** The catalog document of the broker (XMI): references to contracts and operations resolve against it. */
+  async catalogXmi(url: string, callBase?: string, refresh = false): Promise<string> {
+    const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });
+    const r = await this.fetcher(`${this.base}/catalog/xmi?${q}`);
+    if (!r.ok) throw new Error(`GET catalog: HTTP ${r.status}`);
+    return r.text();
+  }
+
   /** The broker's contracts in full (signatures, exceptions, offers, data types). */
   contracts(url: string, callBase?: string, refresh = false): Promise<CatalogModel> {
     const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });

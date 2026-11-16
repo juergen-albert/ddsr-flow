@@ -5,10 +5,9 @@
  * @generated
  */
 
-import type { EClass, EStructuralFeature } from '@emfts/core';
+import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { ServiceTask } from '../index.js';
 import type { Broker } from './Broker.js';
-import type { ContractRef } from './ContractRef.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { ServiceTaskImpl } from '../index.js';
 import type { DdsrServiceTask } from './DdsrServiceTask.js';
@@ -27,9 +26,9 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
 
   // Private fields
   private _broker?: Broker;
-  private _contract?: ContractRef;
+  private _contract?: EObject;
   private _selector?: ImplementationSelector;
-  private _operation?: string;
+  private _operation?: EObject;
 
   /**
    * Returns the EClass of this object
@@ -63,22 +62,12 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
     }
   }
 
-  get contract(): ContractRef {
+  get contract(): EObject {
     return this._contract!;
   }
 
-  set contract(value: ContractRef) {
+  set contract(value: EObject) {
     const oldValue = this._contract;
-    if (oldValue !== value) {
-      // containment: the owner becomes the container of the value (#61)
-      if (oldValue) {
-        (oldValue as any).eSetContainer?.(null, null);
-      }
-      if (value) {
-        this.removeFromPreviousContainer(value);
-        (value as any).eSetContainer?.(this, this.eClass().getEStructuralFeature('contract'));
-      }
-    }
     this._contract = value;
     if (this.eDeliver()) {
       this.eNotify({
@@ -131,11 +120,11 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
     }
   }
 
-  get operation(): string {
+  get operation(): EObject {
     return this._operation!;
   }
 
-  set operation(value: string) {
+  set operation(value: EObject) {
     const oldValue = this._operation;
     this._operation = value;
     if (this.eDeliver()) {
@@ -211,7 +200,7 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
         super.eSet(feature, newValue);
         break;
       case DdsrServiceTaskImpl.CONTRACT:
-        this.contract = newValue as ContractRef;
+        this.contract = newValue as EObject;
         super.eSet(feature, newValue);
         break;
       case DdsrServiceTaskImpl.SELECTOR:
@@ -219,7 +208,7 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
         super.eSet(feature, newValue);
         break;
       case DdsrServiceTaskImpl.OPERATION:
-        this.operation = newValue as string;
+        this.operation = newValue as EObject;
         super.eSet(feature, newValue);
         break;
       default:
@@ -256,7 +245,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
         this._broker = undefined;
         return;
       case DdsrServiceTaskImpl.CONTRACT:
-        if (this._contract) (this._contract as any).eSetContainer?.(null, null);
         this._contract = undefined;
         return;
       case DdsrServiceTaskImpl.SELECTOR:

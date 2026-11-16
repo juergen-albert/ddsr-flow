@@ -54,11 +54,6 @@ export class DdsrPackage extends BasicEPackage {
     BROKER__TRANSPORT: null as unknown as EAttribute | EReference,
     BROKER__EVENTS: null as unknown as EAttribute | EReference,
     BROKER__MQTT_URL: null as unknown as EAttribute | EReference,
-    CONTRACT_REF: null as unknown as EClass,
-    CONTRACT_REF__NAME: null as unknown as EAttribute | EReference,
-    CONTRACT_REF__VERSION: null as unknown as EAttribute | EReference,
-    CONTRACT_REF__FINGERPRINT: null as unknown as EAttribute | EReference,
-    CONTRACT_REF__RESOLVED: null as unknown as EAttribute | EReference,
     IMPLEMENTATION_SELECTOR: null as unknown as EClass,
     IMPLEMENTATION_SELECTOR__IMPLEMENTATION_ID: null as unknown as EAttribute | EReference,
     IMPLEMENTATION_SELECTOR__FILTER: null as unknown as EAttribute | EReference,
@@ -174,49 +169,6 @@ export class DdsrPackage extends BasicEPackage {
     brokerClass.getEStructuralFeatures().push(broker_mqttUrl);
     DdsrPackage.Literals.BROKER__MQTT_URL = broker_mqttUrl;
 
-    // Create ContractRef class
-    const contractRefClass = new BasicEClass();
-    contractRefClass.setName('ContractRef');
-    contractRefClass.setAbstract(false);
-    contractRefClass.setInterface(false);
-    this.getEClassifiers().push(contractRefClass);
-    contractRefClass.setEPackage(this);
-    DdsrPackage.Literals.CONTRACT_REF = contractRefClass;
-
-    // Create name feature
-    const contractRef_name = new BasicEAttribute();
-    contractRef_name.setName('name');
-    contractRef_name.setLowerBound(1);
-    contractRef_name.setUpperBound(1);
-    contractRefClass.getEStructuralFeatures().push(contractRef_name);
-    DdsrPackage.Literals.CONTRACT_REF__NAME = contractRef_name;
-
-    // Create version feature
-    const contractRef_version = new BasicEAttribute();
-    contractRef_version.setName('version');
-    contractRef_version.setLowerBound(0);
-    contractRef_version.setUpperBound(1);
-    contractRefClass.getEStructuralFeatures().push(contractRef_version);
-    DdsrPackage.Literals.CONTRACT_REF__VERSION = contractRef_version;
-
-    // Create fingerprint feature
-    const contractRef_fingerprint = new BasicEAttribute();
-    contractRef_fingerprint.setName('fingerprint');
-    contractRef_fingerprint.setLowerBound(0);
-    contractRef_fingerprint.setUpperBound(1);
-    contractRefClass.getEStructuralFeatures().push(contractRef_fingerprint);
-    DdsrPackage.Literals.CONTRACT_REF__FINGERPRINT = contractRef_fingerprint;
-
-    // Create resolved feature
-    const contractRef_resolved = new BasicEReference();
-    contractRef_resolved.setContainment(false);
-    contractRef_resolved.setName('resolved');
-    contractRef_resolved.setLowerBound(0);
-    contractRef_resolved.setUpperBound(1);
-    contractRef_resolved.setTransient(true);
-    contractRefClass.getEStructuralFeatures().push(contractRef_resolved);
-    DdsrPackage.Literals.CONTRACT_REF__RESOLVED = contractRef_resolved;
-
     // Create ImplementationSelector class
     const implementationSelectorClass = new BasicEClass();
     implementationSelectorClass.setName('ImplementationSelector');
@@ -270,7 +222,7 @@ export class DdsrPackage extends BasicEPackage {
 
     // Create contract feature
     const ddsrServiceTask_contract = new BasicEReference();
-    ddsrServiceTask_contract.setContainment(true);
+    ddsrServiceTask_contract.setContainment(false);
     ddsrServiceTask_contract.setName('contract');
     ddsrServiceTask_contract.setLowerBound(1);
     ddsrServiceTask_contract.setUpperBound(1);
@@ -287,7 +239,8 @@ export class DdsrPackage extends BasicEPackage {
     DdsrPackage.Literals.DDSR_SERVICE_TASK__SELECTOR = ddsrServiceTask_selector;
 
     // Create operation feature
-    const ddsrServiceTask_operation = new BasicEAttribute();
+    const ddsrServiceTask_operation = new BasicEReference();
+    ddsrServiceTask_operation.setContainment(false);
     ddsrServiceTask_operation.setName('operation');
     ddsrServiceTask_operation.setLowerBound(1);
     ddsrServiceTask_operation.setUpperBound(1);
@@ -314,7 +267,7 @@ export class DdsrPackage extends BasicEPackage {
 
     // Create contract feature
     const ddsrStateEventDefinition_contract = new BasicEReference();
-    ddsrStateEventDefinition_contract.setContainment(true);
+    ddsrStateEventDefinition_contract.setContainment(false);
     ddsrStateEventDefinition_contract.setName('contract');
     ddsrStateEventDefinition_contract.setLowerBound(1);
     ddsrStateEventDefinition_contract.setUpperBound(1);
@@ -339,7 +292,8 @@ export class DdsrPackage extends BasicEPackage {
     DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__POLL_INTERVAL = ddsrStateEventDefinition_pollInterval;
 
     // Create operation feature
-    const ddsrStateEventDefinition_operation = new BasicEAttribute();
+    const ddsrStateEventDefinition_operation = new BasicEReference();
+    ddsrStateEventDefinition_operation.setContainment(false);
     ddsrStateEventDefinition_operation.setName('operation');
     ddsrStateEventDefinition_operation.setLowerBound(0);
     ddsrStateEventDefinition_operation.setUpperBound(1);
@@ -366,7 +320,7 @@ export class DdsrPackage extends BasicEPackage {
 
     // Create contract feature
     const ddsrRegistryEventDefinition_contract = new BasicEReference();
-    ddsrRegistryEventDefinition_contract.setContainment(true);
+    ddsrRegistryEventDefinition_contract.setContainment(false);
     ddsrRegistryEventDefinition_contract.setName('contract');
     ddsrRegistryEventDefinition_contract.setLowerBound(0);
     ddsrRegistryEventDefinition_contract.setUpperBound(1);
@@ -410,9 +364,9 @@ export class DdsrPackage extends BasicEPackage {
 
     // Create contract feature
     const ddsrProvider_contract = new BasicEReference();
-    ddsrProvider_contract.setContainment(true);
+    ddsrProvider_contract.setContainment(false);
     ddsrProvider_contract.setName('contract');
-    ddsrProvider_contract.setLowerBound(1);
+    ddsrProvider_contract.setLowerBound(0);
     ddsrProvider_contract.setUpperBound(1);
     ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_contract);
     DdsrPackage.Literals.DDSR_PROVIDER__CONTRACT = ddsrProvider_contract;
@@ -477,7 +431,8 @@ export class DdsrPackage extends BasicEPackage {
     DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__PROVIDER = ddsrOperationEventDefinition_provider;
 
     // Create operation feature
-    const ddsrOperationEventDefinition_operation = new BasicEAttribute();
+    const ddsrOperationEventDefinition_operation = new BasicEReference();
+    ddsrOperationEventDefinition_operation.setContainment(false);
     ddsrOperationEventDefinition_operation.setName('operation');
     ddsrOperationEventDefinition_operation.setLowerBound(1);
     ddsrOperationEventDefinition_operation.setUpperBound(1);
@@ -520,7 +475,8 @@ export class DdsrPackage extends BasicEPackage {
     DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER = ddsrBroadcastEventDefinition_provider;
 
     // Create operation feature
-    const ddsrBroadcastEventDefinition_operation = new BasicEAttribute();
+    const ddsrBroadcastEventDefinition_operation = new BasicEReference();
+    ddsrBroadcastEventDefinition_operation.setContainment(false);
     ddsrBroadcastEventDefinition_operation.setName('operation');
     ddsrBroadcastEventDefinition_operation.setLowerBound(1);
     ddsrBroadcastEventDefinition_operation.setUpperBound(1);
@@ -613,38 +569,34 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.BROKER__TRANSPORT as BasicEAttribute).setEType(DdsrPackage.Literals.TRANSPORT);
     (DdsrPackage.Literals.BROKER__EVENTS as BasicEAttribute).setEType(DdsrPackage.Literals.REGISTRY_EVENTS);
     (DdsrPackage.Literals.BROKER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.CONTRACT_REF__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.CONTRACT_REF__VERSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.CONTRACT_REF__FINGERPRINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.CONTRACT_REF__RESOLVED as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__FILTER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__MULTIPLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
-    (DdsrPackage.Literals.DDSR_SERVICE_TASK__CONTRACT as BasicEReference).setEType(DdsrPackage.Literals.CONTRACT_REF);
+    (DdsrPackage.Literals.DDSR_SERVICE_TASK__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
-    (DdsrPackage.Literals.DDSR_SERVICE_TASK__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_SERVICE_TASK__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
-    (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(DdsrPackage.Literals.CONTRACT_REF);
+    (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
-    (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(DdsrPackage.Literals.CONTRACT_REF);
+    (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__TYPES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
-    (DdsrPackage.Literals.DDSR_PROVIDER__CONTRACT as BasicEReference).setEType(DdsrPackage.Literals.CONTRACT_REF);
+    (DdsrPackage.Literals.DDSR_PROVIDER__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__OWN_CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__PROPERTIES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__CHANNEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
-    (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
-    (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

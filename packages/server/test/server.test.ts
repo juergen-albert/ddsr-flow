@@ -80,7 +80,7 @@ describe('flow server', () => {
   }, 20_000); // the flow itself waits 4.5 s
 
   it('refuses an unknown operation with the reason and keeps the running flows', async () => {
-    const bad = golden('toggle-twice.xmi').replace('operation="toggle"', 'operation="blink"');
+    const bad = golden('toggle-twice.xmi').replace('#matter.OnOff/toggle"', '#matter.OnOff/blink"');
     expect((await (await put('bad', bad)).json()).problems).toEqual([
       expect.objectContaining({ severity: 'error', element: 'toggle1', message: 'contract matter.OnOff has no operation blink' }),
     ]);

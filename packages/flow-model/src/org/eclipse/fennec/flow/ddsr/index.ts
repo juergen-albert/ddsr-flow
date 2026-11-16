@@ -11,7 +11,6 @@ export { DdsrFactory } from './DdsrFactory.js';
 
 // Interfaces
 export type { Broker } from './Broker.js';
-export type { ContractRef } from './ContractRef.js';
 export type { ImplementationSelector } from './ImplementationSelector.js';
 export type { DdsrServiceTask } from './DdsrServiceTask.js';
 export type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
@@ -23,7 +22,6 @@ export type { DdsrBroadcastEventDefinition } from './DdsrBroadcastEventDefinitio
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { BrokerImpl } from './BrokerImpl.js';
-export { ContractRefImpl } from './ContractRefImpl.js';
 export { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 export { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
 export { DdsrStateEventDefinitionImpl } from './DdsrStateEventDefinitionImpl.js';

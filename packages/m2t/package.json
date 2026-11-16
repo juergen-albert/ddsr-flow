@@ -17,12 +17,12 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
     "@emfts/core": "0.3.0-next.6"
   },
   "devDependencies": {
     "typescript": "~5.8.0",
-    "vitest": "^4.1.11",
-    "@ddsr-flow/catalog": "workspace:*"
+    "vitest": "^4.1.11"
   }
 }

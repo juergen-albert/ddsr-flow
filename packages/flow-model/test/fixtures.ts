@@ -2,6 +2,7 @@
 import {
   FlowFactory, DdsrFactory, type Definitions, type FlowNode, type Process,
 } from '../src/index.js';
+import { contractRef, operationRef } from '@ddsr-flow/catalog';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -34,10 +35,8 @@ export function spikeDefinitions(): Definitions {
   const call = (id: string, name: string, operation: string, x: number) => {
     const task = d.createDdsrServiceTask();
     task.broker = broker;
-    task.operation = operation;
-    const contract = d.createContractRef();
-    contract.name = 'matter.OnOff';
-    task.contract = contract;
+    task.contract = contractRef('matter.OnOff');
+    task.operation = operationRef('matter.OnOff', operation);
     const selector = d.createImplementationSelector();
     selector.implementationId = 'matter:2/1';
     task.selector = selector;

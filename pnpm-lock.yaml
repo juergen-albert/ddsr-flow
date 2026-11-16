@@ -95,6 +95,9 @@ importers:
 
   packages/flow-model:
     dependencies:
+      '@ddsr-flow/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@emfts/core':
         specifier: 0.3.0-next.6
         version: 0.3.0-next.6(sax@1.6.1)
@@ -111,6 +114,9 @@ importers:
 
   packages/m2t:
     dependencies:
+      '@ddsr-flow/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@ddsr-flow/model':
         specifier: workspace:*
         version: link:../flow-model
@@ -118,9 +124,6 @@ importers:
         specifier: 0.3.0-next.6
         version: 0.3.0-next.6(sax@1.6.1)
     devDependencies:
-      '@ddsr-flow/catalog':
-        specifier: workspace:*
-        version: link:../catalog
       typescript:
         specifier: ~5.8.0
         version: 5.8.3

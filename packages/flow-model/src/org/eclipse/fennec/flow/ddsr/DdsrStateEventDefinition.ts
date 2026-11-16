@@ -8,7 +8,6 @@
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { EventDefinition } from '../index.js';
 import type { Broker } from './Broker.js';
-import type { ContractRef } from './ContractRef.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 
 /**
@@ -17,9 +16,9 @@ import type { ImplementationSelector } from './ImplementationSelector.js';
  */
 export interface DdsrStateEventDefinition extends EventDefinition {
   broker: Broker;
-  contract: ContractRef;
+  contract: EObject;
   selector: ImplementationSelector;
   pollInterval?: string;
-  operation?: string;
+  operation?: EObject;
 
 }

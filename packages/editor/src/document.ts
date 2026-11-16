@@ -4,9 +4,9 @@
 import { ref, type Ref } from 'vue';
 import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
 import {
-  FlowFactory, loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
+  FlowFactory, attach, loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
 } from '@ddsr-flow/model';
-import { servicesPackage } from '@ddsr-flow/catalog';
+import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
@@ -50,15 +50,16 @@ export class FlowDocument {
   readonly rev: Ref<number> = ref(0);
   private readonly tick = new Tick(() => { this.rev.value++; }, () => this.defs as unknown as EObject);
 
-  constructor(readonly defs: Definitions) {
+  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource()) {
     this.tick.attach(defs as unknown as EObject);
   }
 
   static parse(xmi: string): FlowDocument {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
-    const [root] = loadXmi(xmi);
+    const contracts = new ContractsResource();
+    const [root] = loadXmi(xmi, { contracts });
     if (!root || kind(root) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
-    return new FlowDocument(root as unknown as Definitions);
+    return new FlowDocument(root as unknown as Definitions, contracts);
   }
 
   /** A new model with one empty process. */
@@ -72,7 +73,18 @@ export class FlowDocument {
     p.name = name;
     p.isExecutable = true;
     defs.rootElements.add(p);
-    return new FlowDocument(defs);
+    const contracts = new ContractsResource();
+    attach(defs as unknown as EObject, contracts);
+    return new FlowDocument(defs, contracts);
+  }
+
+  /**
+   * The catalog(s) of the model's brokers: references to contracts and operations resolve
+   * against them from now on (they stay references by name when saved).
+   */
+  useCatalog(...documents: string[]): void {
+    this.contracts.fill(...documents);
+    this.rev.value++;
   }
 
   dispose(): void {
@@ -82,8 +94,9 @@ export class FlowDocument {
   get name(): string { return this.defs.id ?? 'flow'; }
 
   toXmi(): string {
-    // saveXmi moves the roots into its resource; the document keeps working with the same objects.
-    return saveXmi(this.defs as unknown as EObject);
+    // Saved from its own resource: its resource set holds the contracts, so references stay resolvable.
+    const resource = (this.defs as unknown as EObject).eResource() as unknown as { saveToString?(): string } | null;
+    return resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
   }
 
   problems(): Problem[] {

@@ -7,6 +7,8 @@ import { FormViewComposer } from '@emfts/uimodel-composer';
 import type { EClass, EObject, EReference, EStructuralFeature } from '@emfts/core';
 import type { FlowDocument } from '../document';
 import { attributesOf, candidates, concreteSubtypes, deriveForm, instantiate, labelOf, referencesOf } from '../forms';
+import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-refs';
+import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -17,7 +19,9 @@ const cls = computed(() => props.obj.eClass());
 const form = computed(() => deriveForm(cls.value));
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')));
-const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany()));
+const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
+/** References into contracts and operations (catalog or own contract): chosen from the catalog. */
+const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));
 const contained = computed(() => refs.value.filter((r) => r.isContainment()));
 
 const get = (feat: EStructuralFeature): any => { void props.rev; return props.obj.eGet(feat); };
@@ -42,6 +46,31 @@ function setRef(r: EReference, index: string) {
   props.obj.eSet(r, index === '' ? undefined : all[Number(index)]);
 }
 const options = (r: EReference) => { void props.rev; const all = props.doc.all(); return candidates(all, r).map((o) => ({ value: String(all.indexOf(o)), label: labelOf(o) })); };
+
+function catalogCurrent(r: EReference): EObject | undefined {
+  void props.rev;
+  return resolveRef(props.obj, props.obj.eGet(r) as EObject | undefined);
+}
+function catalogOptions(r: EReference) {
+  void props.rev;
+  const list = choices(props.doc, props.obj, r).map((o, i) => ({ value: String(i), label: labelOfRef(o), obj: o }));
+  // several contracts may share name and version (different fingerprints): number them
+  const labels = list.map((o) => o.label);
+  return list.map((o, i) => {
+    const same = labels.filter((l) => l === o.label).length;
+    return same > 1 ? { ...o, label: `${o.label} (Fassung ${labels.slice(0, i + 1).filter((l) => l === o.label).length}/${same})` } : o;
+  });
+}
+function catalogValue(r: EReference): string {
+  const cur = catalogCurrent(r);
+  if (!cur) return '';
+  const i = catalogOptions(r).findIndex((o) => o.obj === cur);
+  return i >= 0 ? String(i) : 'current';
+}
+function setCatalog(r: EReference, value: string) {
+  if (value === 'current') return;
+  setCatalogRef(props.obj, r, value === '' ? undefined : catalogOptions(r)[Number(value)]?.obj);
+}
 
 const typesFor = (r: EReference): EClass[] => concreteSubtypes(r.getEType() as EClass);
 function add(r: EReference, c: EClass) {
@@ -76,6 +105,16 @@ const title = (o: EObject) => o.eClass().getName();
       <select :value="refValue(r)" @change="setRef(r, ($event.target as HTMLSelectElement).value)">
         <option value="">—</option>
         <option v-for="o in options(r)" :key="o.value" :value="o.value">{{ o.label }}</option>
+      </select>
+    </div>
+
+    <div v-for="r in catalogRefs" :key="r.getName() ?? ''" class="field">
+      <label>{{ r.getName() }}<span v-if="r.getLowerBound() > 0"> *</span>
+        <small v-if="catalogCurrent(r) && !isResolved(catalogCurrent(r))" class="unresolved"> – nicht im geladenen Katalog</small></label>
+      <select :value="catalogValue(r)" @change="setCatalog(r, ($event.target as HTMLSelectElement).value)">
+        <option value="">—</option>
+        <option v-if="catalogValue(r) === 'current'" value="current">{{ labelOfRef(catalogCurrent(r)) }}</option>
+        <option v-for="o in catalogOptions(r)" :key="o.value" :value="o.value">{{ o.label }}</option>
       </select>
     </div>
 
@@ -114,5 +153,6 @@ const title = (o: EObject) => o.eClass().getName();
 .add { font-size: 11px; padding: 1px 6px; }
 .child { border-left: 3px solid var(--line); padding-left: 8px; margin: 6px 0; }
 .child-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.unresolved { color: var(--warning); }
 .remove { border: none; background: none; color: var(--muted); cursor: pointer; }
 </style>

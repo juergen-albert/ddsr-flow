@@ -4,8 +4,9 @@ import type {
   DdsrProvider, DdsrRegistryEventDefinition, DdsrServiceTask,
   DdsrStateEventDefinition,
   Definitions, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow,
-  TimerEventDefinition, ImplementationSelector, ContractRef,
+  TimerEventDefinition, ImplementationSelector,
 } from '@ddsr-flow/model';
+import { refName } from '@ddsr-flow/catalog';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf } from './util.js';
 
 export interface Problem {
@@ -61,8 +62,27 @@ export function validate(defs: Definitions): Problem[] {
     if (!e.body?.trim()) error(owner, `${what} has an empty body`);
     if (languageOf(e.language) === 'unknown') error(owner, `${what}: unknown language "${e.language}"`);
   };
-  const contract = (owner: EObject, c: ContractRef | undefined, s: ImplementationSelector | undefined) => {
-    if (!c?.name) error(owner, 'contract name is missing');
+  // Contracts and operations are references (services:ServiceInterface / ServiceOperation, into
+  // the catalog or the own contract of a provider); their names are known even unresolved.
+  const isClass = (o: EObject | undefined, name: string) => !o || o.eClass().getName() === name;
+  const contractRef = (owner: EObject, c: EObject | undefined, required: boolean) => {
+    if (!isClass(c, 'ServiceInterface')) error(owner, `contract refers to a ${c!.eClass().getName()}, not to a contract`);
+    else if (c && !refName(c)?.contract) error(owner, 'contract reference has no contract name');
+    else if (!c && required) error(owner, 'contract is missing');
+  };
+  const operationRef = (owner: EObject, op: EObject | undefined, c: EObject | undefined, required: boolean) => {
+    if (!isClass(op, 'ServiceOperation')) return error(owner, `operation refers to a ${op!.eClass().getName()}, not to an operation`);
+    if (!op) return required ? error(owner, 'operation is missing') : undefined;
+    const o = refName(op);
+    if (!o?.operation) return error(owner, 'operation reference has no operation name');
+    const k = refName(c);
+    if (k && (o.contract !== k.contract || (o.version && k.version && o.version !== k.version))) {
+      error(owner, `operation ${o.operation} belongs to ${o.contract}${o.version ? ` ${o.version}` : ''}, not to the contract ${k.contract}${k.version ? ` ${k.version}` : ''}`);
+    }
+  };
+  const opName = (op: EObject | undefined) => refName(op)?.operation ?? '';
+  const contract = (owner: EObject, c: EObject | undefined, s: ImplementationSelector | undefined) => {
+    contractRef(owner, c, true);
     if (!s || (!s.implementationId && !s.filter)) error(owner, 'selector needs an implementationId or a filter');
   };
 
@@ -78,7 +98,7 @@ export function validate(defs: Definitions): Problem[] {
   for (const o of defs.eAllContents()) {
     if (kind(o) === 'DdsrOperationEventDefinition') {
       const d = o as unknown as DdsrOperationEventDefinition;
-      if (d.provider) handled.set(d.provider, [...(handled.get(d.provider) ?? []), d.operation]);
+      if (d.provider && d.operation) handled.set(d.provider, [...(handled.get(d.provider) ?? []), opName(d.operation)]);
     }
   }
   for (const r of defs.rootElements) {
@@ -88,7 +108,9 @@ export function validate(defs: Definitions): Problem[] {
     if (!p.broker) error(at, 'broker is missing');
     if (!p.implementationId) error(at, 'implementationId is missing');
     const own = p.ownContract as EObject | undefined;
-    if (!own && !p.contract?.name) error(at, 'a provider needs a contract (from the catalog) or an ownContract');
+    if (!own && !p.contract) error(at, 'a provider needs a contract (from the catalog) or an ownContract');
+    if (own && p.contract) error(at, 'a provider has either a contract from the catalog or an ownContract, not both');
+    contractRef(at, p.contract, false);
     if (!p.mqttUrl && !p.broker?.mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl on the provider or its broker');
     const ops = handled.get(p) ?? [];
     for (const op of new Set(ops)) if (ops.filter((x) => x === op).length > 1) error(at, `operation ${op} is handled by more than one start event`);
@@ -147,8 +169,8 @@ export function validate(defs: Definitions): Problem[] {
       if (k === 'DdsrServiceTask') {
         const t = n as DdsrServiceTask;
         if (!t.broker) error(t, 'broker is missing');
-        if (!t.operation) error(t, 'operation is missing');
         contract(t, t.contract, t.selector);
+        operationRef(t, t.operation, t.contract, true);
       }
       if (isA(n, 'Activity')) {
         for (const a of (n as unknown as { dataInputAssociations: { toArray(): DataAssociation[] } }).dataInputAssociations.toArray()) {
@@ -160,6 +182,11 @@ export function validate(defs: Definitions): Problem[] {
         error(n, `unknown script format "${(n as { scriptFormat?: string }).scriptFormat}"`);
       }
     }
+  }
+
+  /** The contract a provider serves: its own, else the one from the catalog. */
+  function providerContract(p: DdsrProvider | undefined): EObject | undefined {
+    return (p?.ownContract as EObject | undefined) ?? p?.contract;
   }
 
   function eventDefinitions(ev: Event) {
@@ -189,6 +216,7 @@ export function validate(defs: Definitions): Problem[] {
           const s = d as DdsrStateEventDefinition;
           if (!s.broker) error(ev, 'broker is missing');
           contract(ev, s.contract, s.selector);
+          operationRef(ev, s.operation, s.contract, false);
           if (s.pollInterval && durationSeconds(s.pollInterval) === undefined) error(ev, `"${s.pollInterval}" is not an ISO-8601 duration`);
           break;
         }
@@ -197,7 +225,7 @@ export function validate(defs: Definitions): Problem[] {
           if (kind(ev) !== 'StartEvent') error(ev, 'a registry event starts a flow (start event only)');
           if (!r.broker) error(ev, 'broker is missing');
           else if (eventsOf(r.broker) === 'NONE') error(ev, `broker ${r.broker.id} has no registry events (set events to SSE or MQTT)`);
-          if (r.contract && !r.contract.name) error(ev, 'contract name is missing');
+          contractRef(ev, r.contract, false);
           for (const t of r.types.toArray()) if (!REGISTRY_TYPES.has(t)) error(ev, `"${t}" is not a registry event type (${[...REGISTRY_TYPES].join(', ')})`);
           break;
         }
@@ -205,7 +233,7 @@ export function validate(defs: Definitions): Problem[] {
           const o = d as DdsrOperationEventDefinition;
           if (kind(ev) !== 'StartEvent') error(ev, 'a call of an operation starts a flow (start event only)');
           if (!o.provider) error(ev, 'provider is missing');
-          if (!o.operation) error(ev, 'operation is missing');
+          operationRef(ev, o.operation, providerContract(o.provider), true);
           if (kinds.length > 1) error(ev, 'a call start event has no other event definitions');
           break;
         }
@@ -216,7 +244,7 @@ export function validate(defs: Definitions): Problem[] {
           const b = d as DdsrBroadcastEventDefinition;
           if (kind(ev) !== 'IntermediateThrowEvent' && kind(ev) !== 'EndEvent') error(ev, 'a broadcast is thrown (intermediate throw or end event)');
           if (!b.provider) error(ev, 'provider is missing');
-          if (!b.operation) error(ev, 'operation is missing');
+          operationRef(ev, b.operation, providerContract(b.provider), true);
           break;
         }
         case 'ErrorEventDefinition':

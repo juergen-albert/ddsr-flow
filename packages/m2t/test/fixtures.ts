@@ -1,7 +1,8 @@
 // Test models. Switches only matter:2/1 (node 5 has a TV attached; project rule).
 import { readFileSync } from 'node:fs';
 import { loadXmi, type BoundaryEvent, type Definitions, type ExclusiveGateway } from '@ddsr-flow/model';
-import { servicesPackage } from '@ddsr-flow/catalog';
+import { all, contractRef, get, operationRef, servicesPackage } from '@ddsr-flow/catalog';
+import type { EObject } from '@emfts/core';
 import { JS, bind, broker, call, d, definitions, expr, f, flow, place, process, r, timer } from './builder.js';
 
 const PLUG = 'matter:2/1';
@@ -84,9 +85,7 @@ export function nightLight(): Definitions {
   const state = d.createDdsrStateEventDefinition();
   state.id = 'occupancy-state';
   state.broker = b;
-  const cr = d.createContractRef();
-  cr.name = 'matter.OccupancySensing';
-  state.contract = cr;
+  state.contract = contractRef('matter.OccupancySensing');
   const sel = d.createImplementationSelector();
   sel.implementationId = 'matter:*/2';
   sel.multiple = true;
@@ -134,7 +133,7 @@ export function autoOff(): Definitions {
   defs.rootElements.add(b);
   const p = process(defs, 'plug', 'virtual plug');
   const sel = (id: string) => { const s = d.createImplementationSelector(); s.implementationId = id; return s; };
-  const contract = () => { const c = d.createContractRef(); c.name = 'flow.test.VirtualPlug'; return c; };
+  const contract = () => contractRef('flow.test.VirtualPlug');
 
   const off = f.createRule();
   off.id = 'auto-off-rule';
@@ -147,7 +146,7 @@ export function autoOff(): Definitions {
   state.broker = b;
   state.contract = contract();
   state.selector = sel('vplug:accept');
-  state.operation = 'changes';
+  state.operation = operationRef('flow.test.VirtualPlug', 'changes');
   switchedOn.eventDefinitions.add(state);
   const cond = f.createConditionalEventDefinition();
   cond.id = 'is-on';
@@ -210,6 +209,8 @@ export function presence(): Definitions {
   prov.ownContract = own;
   prov.implementationId = 'flow:presence';
   prov.properties.add('room=hall');
+  // operations of the own contract: references within the document
+  const ownOp = (name: string) => all(own as EObject, 'operations').find((o) => get(o, 'name') === name)!;
   defs.rootElements.add(prov);
   const p = process(defs, 'presence-process', 'presence');
 
@@ -218,7 +219,7 @@ export function presence(): Definitions {
     const def = d.createDdsrOperationEventDefinition();
     def.id = `${id}-def`;
     def.provider = prov;
-    def.operation = operation;
+    def.operation = ownOp(operation);
     start.eventDefinitions.add(def);
     return start;
   };
@@ -243,7 +244,7 @@ export function presence(): Definitions {
   const bd = d.createDdsrBroadcastEventDefinition();
   bd.id = 'cast-def';
   bd.provider = prov;
-  bd.operation = 'changes';
+  bd.operation = ownOp('changes');
   cast.eventDefinitions.add(bd);
   const r1 = reply(p, 'reply-set', 550, 100);
   flow(p, 'p1', s1, store);

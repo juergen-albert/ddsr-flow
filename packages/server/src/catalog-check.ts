@@ -1,8 +1,9 @@
 // Checks a flow model against the DDSR catalogs of its brokers: the contract exists, has the
 // operation, and the selector matches at least one implementation. Needs the network, so it is
-// not part of @ddsr-flow/m2t validate().
+// not part of @ddsr-flow/m2t validate(). Contracts and operations are references by name
+// (ddsr://contracts#name[@version][/operation]); their names are checked against the catalog.
 import type { EObject } from '@emfts/core';
-import { Broker, contractNamed, implementationsOf, operationsOf } from '@ddsr-flow/catalog';
+import { Broker, contractNamed, implementationsOf, operationsOf, refName } from '@ddsr-flow/catalog';
 import type { Problem } from '@ddsr-flow/m2t';
 
 type Named = { id?: string; url?: string; callBase?: string };
@@ -15,18 +16,20 @@ const get = (o: EObject | undefined, name: string): any => {
 
 export async function checkAgainstCatalog(defs: EObject, brokers: (url: string, callBase?: string) => Broker): Promise<Problem[]> {
   const problems: Problem[] = [];
-  const uses: Array<{ owner: EObject; element: string; broker: Named; contract: string; operation?: string; implementationId?: string }> = [];
+  const uses: Array<{ owner: EObject; element: string; broker: Named; contract: string; version?: string; operation?: string; implementationId?: string }> = [];
   for (const o of defs.eAllContents()) {
     const k = kind(o);
-    if (k === 'DdsrProvider' && !get(o, 'ownContract') && get(get(o, 'contract'), 'name')) {
+    if (k === 'DdsrProvider' && !get(o, 'ownContract') && refName(get(o, 'contract'))) {
       // A provider of a catalog contract: the contract must exist (an own one is entered on deploy).
-      uses.push({ owner: o, element: get(o, 'id') ?? k, broker: get(o, 'broker') as Named, contract: get(get(o, 'contract'), 'name') });
+      const c = refName(get(o, 'contract'))!;
+      uses.push({ owner: o, element: get(o, 'id') ?? k, broker: get(o, 'broker') as Named, contract: c.contract, version: c.version });
     }
     if (k === 'DdsrServiceTask' || k === 'DdsrStateEventDefinition') {
       const owner = k === 'DdsrServiceTask' ? o : (o.eContainer() as EObject);
       uses.push({
         owner, element: get(owner, 'id') ?? k, broker: get(o, 'broker') as Named,
-        contract: get(get(o, 'contract'), 'name'), operation: k === 'DdsrServiceTask' ? get(o, 'operation') : undefined,
+        contract: refName(get(o, 'contract'))?.contract ?? '', version: refName(get(o, 'contract'))?.version,
+        operation: refName(get(o, 'operation'))?.operation,
         implementationId: get(get(o, 'selector'), 'implementationId'),
       });
     }
@@ -40,9 +43,9 @@ export async function checkAgainstCatalog(defs: EObject, brokers: (url: string, 
       problems.push({ severity: 'warning', element: u.element, message: `catalog of ${u.broker.url} not readable: ${(err as Error).message}` });
       continue;
     }
-    const contract = contractNamed(catalog, u.contract);
+    const contract = contractNamed(catalog, u.contract, u.version);
     if (!contract) {
-      problems.push({ severity: 'error', element: u.element, message: `contract ${u.contract} is not in the catalog of ${u.broker.url}` });
+      problems.push({ severity: 'error', element: u.element, message: `contract ${u.contract}${u.version ? ` ${u.version}` : ''} is not in the catalog of ${u.broker.url}` });
       continue;
     }
     if (u.operation && !operationsOf(contract).includes(u.operation)) {

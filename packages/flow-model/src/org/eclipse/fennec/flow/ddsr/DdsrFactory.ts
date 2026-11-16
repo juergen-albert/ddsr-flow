@@ -10,8 +10,6 @@ import type { EClass, EObject } from '@emfts/core';
 import { DdsrPackage } from './DdsrPackage.js';
 import type { Broker } from './Broker.js';
 import { BrokerImpl } from './BrokerImpl.js';
-import type { ContractRef } from './ContractRef.js';
-import { ContractRefImpl } from './ContractRefImpl.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 import type { DdsrServiceTask } from './DdsrServiceTask.js';
@@ -54,13 +52,6 @@ export class DdsrFactory extends BasicEFactory {
    */
   createBroker(): Broker {
     return new BrokerImpl();
-  }
-
-  /**
-   * Create a new ContractRef instance
-   */
-  createContractRef(): ContractRef {
-    return new ContractRefImpl();
   }
 
   /**
@@ -126,8 +117,6 @@ export class DdsrFactory extends BasicEFactory {
     switch (eClass.getName()) {
       case 'Broker':
         return this.createBroker();
-      case 'ContractRef':
-        return this.createContractRef();
       case 'ImplementationSelector':
         return this.createImplementationSelector();
       case 'DdsrServiceTask':

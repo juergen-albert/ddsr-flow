@@ -6,10 +6,9 @@
  */
 
 import { createBasicEList } from '@emfts/core';
-import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
 import type { EventDefinition } from '../index.js';
 import type { Broker } from './Broker.js';
-import type { ContractRef } from './ContractRef.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { EventDefinitionImpl } from '../index.js';
 import type { DdsrRegistryEventDefinition } from './DdsrRegistryEventDefinition.js';
@@ -28,7 +27,7 @@ export class DdsrRegistryEventDefinitionImpl extends EventDefinitionImpl impleme
 
   // Private fields
   private _broker?: Broker;
-  private _contract?: ContractRef;
+  private _contract?: EObject;
   private _selector?: ImplementationSelector;
   private _types!: EList<string>;
 
@@ -64,22 +63,12 @@ export class DdsrRegistryEventDefinitionImpl extends EventDefinitionImpl impleme
     }
   }
 
-  get contract(): ContractRef {
+  get contract(): EObject {
     return this._contract!;
   }
 
-  set contract(value: ContractRef) {
+  set contract(value: EObject) {
     const oldValue = this._contract;
-    if (oldValue !== value) {
-      // containment: the owner becomes the container of the value (#61)
-      if (oldValue) {
-        (oldValue as any).eSetContainer?.(null, null);
-      }
-      if (value) {
-        this.removeFromPreviousContainer(value);
-        (value as any).eSetContainer?.(this, this.eClass().getEStructuralFeature('contract'));
-      }
-    }
     this._contract = value;
     if (this.eDeliver()) {
       this.eNotify({
@@ -195,7 +184,7 @@ export class DdsrRegistryEventDefinitionImpl extends EventDefinitionImpl impleme
         super.eSet(feature, newValue);
         break;
       case DdsrRegistryEventDefinitionImpl.CONTRACT:
-        this.contract = newValue as ContractRef;
+        this.contract = newValue as EObject;
         super.eSet(feature, newValue);
         break;
       case DdsrRegistryEventDefinitionImpl.SELECTOR:
@@ -241,7 +230,6 @@ export class DdsrRegistryEventDefinitionImpl extends EventDefinitionImpl impleme
         this._broker = undefined;
         return;
       case DdsrRegistryEventDefinitionImpl.CONTRACT:
-        if (this._contract) (this._contract as any).eSetContainer?.(null, null);
         this._contract = undefined;
         return;
       case DdsrRegistryEventDefinitionImpl.SELECTOR:

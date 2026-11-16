@@ -17,3 +17,6 @@ export {
   type CatalogModel, type ContractInfo, type OperationInfo, type ParameterInfo, type ExceptionInfo, type ImplementationInfo,
   type TypeInfo, type TypeUse, type FeatureInfo, type Delivery, type TransportKind,
 } from './contracts.js';
+export {
+  CONTRACTS_URI, ContractsResource, contractRef, operationRef, refName, resolveRef, isResolved, fragmentOf, parseFragment, type RefName,
+} from './refs.js';

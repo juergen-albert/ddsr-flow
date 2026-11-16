@@ -2,11 +2,12 @@ import type {
   BoundaryEvent, Broker, ConditionalEventDefinition, DdsrBroadcastEventDefinition, DdsrOperationEventDefinition, DdsrProvider,
   DdsrRegistryEventDefinition, DdsrReplyEventDefinition, DdsrServiceTask, DdsrStateEventDefinition, Definitions,
   ErrorEventDefinition, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
-  ImplementationSelector, ContractRef, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
+  ImplementationSelector, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition, Process, Rule, Activity,
 } from '@ddsr-flow/model';
 import { EcoreUtil, type EObject } from '@emfts/core';
 import { saveXmi } from '@ddsr-flow/model';
+import { refName } from '@ddsr-flow/catalog';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf, redId } from './util.js';
 import { validate, type Problem } from './validate.js';
 
@@ -69,7 +70,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     const ownName = own ? own.eGet(own.eClass().getEStructuralFeature('name')!) as string : undefined;
     return {
       id: nid(p.id), type: 'ddsr-provider', name: p.implementationId, broker: nid(p.broker.id),
-      contract: ownName ?? p.contract?.name ?? '', ownContract: own ? saveXmi(EcoreUtil.copy(own)) : '',
+      contract: ownName ?? refName(p.contract)?.contract ?? '', ownContract: own ? saveXmi(EcoreUtil.copy(own)) : '',
       implementationId: p.implementationId, properties: p.properties.toArray(),
       mqttUrl: p.mqttUrl || p.broker.mqttUrl || '', channel: p.channel ?? '',
     };
@@ -163,16 +164,16 @@ export function toFlows(defs: Definitions): RedNode[] {
         const registry = def<DdsrRegistryEventDefinition>('DdsrRegistryEventDefinition');
         const called = def<DdsrOperationEventDefinition>('DdsrOperationEventDefinition');
         if (called) {
-          nodes.push(base('provide', 'ddsr-provide', 1, { provider: nid(called.provider.id), operation: called.operation }));
+          nodes.push(base('provide', 'ddsr-provide', 1, { provider: nid(called.provider.id), operation: opName(called.operation) }));
         } else if (state) {
           nodes.push(base('in', 'ddsr-in', 1, {
             broker: nid(state.broker.id), ...contractProps(state.contract, state.selector),
-            pollInterval: durationSeconds(state.pollInterval) ?? 5, operation: state.operation ?? '',
+            pollInterval: durationSeconds(state.pollInterval) ?? 5, operation: opName(state.operation),
           }));
           if (condition) nodes.push(conditionNode(condition.condition, base, 'condition'));
         } else if (registry) {
           nodes.push(base('registry', 'ddsr-registry', 1, {
-            broker: nid(registry.broker.id), contract: registry.contract?.name ?? '',
+            broker: nid(registry.broker.id), contract: refName(registry.contract)?.contract ?? '',
             implementationId: registry.selector?.implementationId ?? '',
             types: registry.types.length ? registry.types.toArray() : ['REGISTERED', 'UNREGISTERING'],
           }));
@@ -195,7 +196,7 @@ export function toFlows(defs: Definitions): RedNode[] {
       case 'EndEvent': {
         const nodes: RedNode[] = [];
         const cast = def<DdsrBroadcastEventDefinition>('DdsrBroadcastEventDefinition');
-        if (cast) nodes.push(base('broadcast', 'ddsr-broadcast', 1, { provider: nid(cast.provider.id), operation: cast.operation }));
+        if (cast) nodes.push(base('broadcast', 'ddsr-broadcast', 1, { provider: nid(cast.provider.id), operation: opName(cast.operation) }));
         const reply = def<DdsrReplyEventDefinition>('DdsrReplyEventDefinition');
         if (reply) nodes.push(base('reply', 'ddsr-reply', 0, { exception: reply.exception ?? '' }, cast ? 60 : 0));
         if (!nodes.length) return { nodes: [], outputs: new Map() };
@@ -214,7 +215,7 @@ export function toFlows(defs: Definitions): RedNode[] {
       case 'DdsrServiceTask': {
         const t = n as DdsrServiceTask;
         return single([base('call', 'ddsr-call', 1, {
-          broker: nid(t.broker.id), ...contractProps(t.contract, t.selector), operation: t.operation,
+          broker: nid(t.broker.id), ...contractProps(t.contract, t.selector), operation: opName(t.operation),
           inputs: bindings(t as unknown as Activity),
         })]);
       }
@@ -280,9 +281,15 @@ export function toFlows(defs: Definitions): RedNode[] {
     return `${c.getEPackage()?.getNsURI() ?? ''}#//${c.getName()}`;
   }
 
-  function contractProps(c: ContractRef, s: ImplementationSelector): Record<string, unknown> {
+  /** Contracts and operations are references (into the catalog or the own contract); Node-RED gets their names. */
+  function opName(o: EObject | undefined): string {
+    return refName(o)?.operation ?? '';
+  }
+
+  function contractProps(c: EObject, s: ImplementationSelector): Record<string, unknown> {
+    const r = refName(c);
     return {
-      contract: c.name, version: c.version ?? '', fingerprint: c.fingerprint ?? '',
+      contract: r?.contract ?? '', version: r?.version ?? '', fingerprint: '',
       implementationId: s.implementationId ?? '', filter: s.filter ?? '', multiple: !!s.multiple,
     };
   }

@@ -16,8 +16,8 @@ export interface BrokerOptions {
 }
 
 export class Broker {
-  private cached?: { at: number; catalog: Catalog };
-  private loading?: Promise<Catalog>;
+  private cached?: { at: number; catalog: Catalog; document: string };
+  private loading?: Promise<{ catalog: Catalog; document: string }>;
   private readonly fetcher: typeof fetch;
 
   constructor(readonly options: BrokerOptions) {
@@ -25,16 +25,26 @@ export class Broker {
   }
 
   async catalog(force = false): Promise<Catalog> {
+    return (await this.load(force)).catalog;
+  }
+
+  /** ddsr-flow: the catalog document as the broker sent it (XMI), e.g. for a ContractsResource. */
+  async document(force = false): Promise<string> {
+    return (await this.load(force)).document;
+  }
+
+  private async load(force: boolean): Promise<{ catalog: Catalog; document: string }> {
     const ttl = this.options.catalogTtlMs ?? 30_000;
-    if (!force && this.cached && Date.now() - this.cached.at < ttl) return this.cached.catalog;
+    if (!force && this.cached && Date.now() - this.cached.at < ttl) return this.cached;
     this.loading ??= (async () => {
       try {
         const url = `${this.options.url.replace(/\/+$/, '')}${CATALOG_PATH}`;
         const response = await this.fetcher(url, { headers: { accept: 'application/xml' } });
         if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
-        const catalog = readCatalog(await response.text());
-        this.cached = { at: Date.now(), catalog };
-        return catalog;
+        const document = await response.text();
+        const catalog = readCatalog(document);
+        this.cached = { at: Date.now(), catalog, document };
+        return this.cached;
       } finally {
         this.loading = undefined;
       }

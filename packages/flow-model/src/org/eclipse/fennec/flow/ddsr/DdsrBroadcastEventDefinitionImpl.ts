@@ -5,7 +5,7 @@
  * @generated
  */
 
-import type { EClass, EStructuralFeature } from '@emfts/core';
+import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { EventDefinition } from '../index.js';
 import type { DdsrProvider } from './DdsrProvider.js';
 import { EventDefinitionImpl } from '../index.js';
@@ -23,7 +23,7 @@ export class DdsrBroadcastEventDefinitionImpl extends EventDefinitionImpl implem
 
   // Private fields
   private _provider?: DdsrProvider;
-  private _operation?: string;
+  private _operation?: EObject;
 
   /**
    * Returns the EClass of this object
@@ -57,11 +57,11 @@ export class DdsrBroadcastEventDefinitionImpl extends EventDefinitionImpl implem
     }
   }
 
-  get operation(): string {
+  get operation(): EObject {
     return this._operation!;
   }
 
-  set operation(value: string) {
+  set operation(value: EObject) {
     const oldValue = this._operation;
     this._operation = value;
     if (this.eDeliver()) {
@@ -109,7 +109,7 @@ export class DdsrBroadcastEventDefinitionImpl extends EventDefinitionImpl implem
         super.eSet(feature, newValue);
         break;
       case DdsrBroadcastEventDefinitionImpl.OPERATION:
-        this.operation = newValue as string;
+        this.operation = newValue as EObject;
         super.eSet(feature, newValue);
         break;
       default:

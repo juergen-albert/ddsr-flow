@@ -12,6 +12,7 @@ import { connect, place, remove } from './ops';
 import { basicItems, catalogItems, providerItems, redItems } from './palette';
 import { labelOf } from './forms';
 import { contractKey, contractNamed, signature } from './contracts';
+import { refName } from '@ddsr-flow/catalog';
 import FlowCanvas from './components/FlowCanvas.vue';
 import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
@@ -62,6 +63,9 @@ async function loadCatalog(refresh = false) {
   const b = doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined;
   if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
   contractsError.value = '';
+  const forDoc = doc.value!;
+  void api.catalogXmi(b.url, b.callBase || undefined, refresh).then((x) => { if (doc.value === forDoc) forDoc.useCatalog(x); })
+    .catch((err) => { status.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
   void api.contracts(b.url, b.callBase || undefined, refresh).then((m) => { contracts.value = m; })
     .catch((err) => { contracts.value = undefined; contractsError.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
   try {
@@ -139,9 +143,11 @@ function onConnect({ from, to }: { from: FlowNode; to: FlowNode }) {
 /** Contracts the model refers to (name, version, operation), on an element or in its event definitions. */
 interface ContractUse { name: string; version?: string; operation?: string }
 function usesOf(o: EObject): ContractUse[] {
-  const x = o as unknown as { contract?: { name?: string; version?: string }; operation?: string; eventDefinitions?: { toArray(): EObject[] } };
-  const own = x.contract?.name ? [{ name: x.contract.name, version: x.contract.version || undefined, operation: x.operation || undefined }] : [];
-  return [...own, ...(x.eventDefinitions?.toArray() ?? []).flatMap(usesOf)];
+  const ref = (name: string) => { const f = o.eClass().getEStructuralFeature(name); return f ? refName(o.eGet(f) as EObject | undefined) : undefined; };
+  const c = ref('contract'), op = ref('operation');
+  const own = c ?? op ? [{ name: (c ?? op)!.contract, version: (c ?? op)!.version, operation: op?.operation }] : [];
+  const defs = (o as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
+  return [...own, ...defs.flatMap(usesOf)];
 }
 const usedContracts = computed(() => {
   void rev.value;

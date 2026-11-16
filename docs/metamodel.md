@@ -8,7 +8,7 @@ Dateien (`packages/flow-model/model/`):
 | Paket | nsURI | Inhalt |
 |---|---|---|
 | `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks, Ausdrücke, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
-| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Broker, Vertrag, Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite |
+| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Broker, Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
 
 Entwurf 1 (eigenes `ServiceNode`/`Wire`/`Port`-Modell) ist damit ersetzt.
@@ -58,6 +58,38 @@ Grundsätze aus Spike und Entwurf 1, die bleiben:
 - `language`-URIs: OCL `http://www.omg.org/spec/OCL` (Vorgabe), JavaScript, JSONata (optional).
 - `SequenceFlow.sourcePort` als einzige Erweiterung für Node-RED-Knoten mit mehreren Ausgängen.
 
+## Verweise auf Verträge und Operationen
+
+Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
+(`services:ServiceInterface`, `services:ServiceOperation`), keine Strings mehr (2026-11-16).
+`ContractRef` ist entfallen.
+
+| Merkmal | zeigt auf |
+|---|---|
+| `DdsrServiceTask.contract`, `DdsrStateEventDefinition.contract`, `DdsrRegistryEventDefinition.contract`, `DdsrProvider.contract` | `ServiceInterface` |
+| `DdsrServiceTask.operation`, `DdsrStateEventDefinition.operation` (Push) | `ServiceOperation` des Vertrags |
+| `DdsrOperationEventDefinition.operation`, `DdsrBroadcastEventDefinition.operation` | `ServiceOperation` des Anbieter-Vertrags (eigener oder aus dem Katalog) |
+
+```xml
+<contract  xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+<operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+```
+
+- Fragment `Vertrag[@Version][/Operation]`, ohne Version: der neueste Vertrag dieses Namens.
+  Wer im Editor einen Vertrag aus dem Katalog wählt, bekommt die Version mitgeschrieben.
+- `ddsr://contracts` ist eine Ressource (`ContractsResource`, `@ddsr-flow/catalog`), in die
+  Editor und Server die Kataloge der Broker laden. Ohne Katalog bleibt der Verweis ein Proxy
+  mit seiner URI: Laden und Speichern verlieren nichts, und die Namen sind lesbar (`refName`).
+  Die Transformation nach Node-RED braucht deshalb keinen Katalog.
+- Operationen eines **eigenen** Vertrags (`DdsrProvider.ownContract`) sind Verweise innerhalb
+  des Dokuments.
+- Typ im Metamodell ist `EObject`, weil das services-Paket zur Laufzeit geladen wird; die
+  gemeinte Klasse steht in der Annotation `http://eclipse.org/fennec/flow/catalog` (`type`).
+  `@emfts/codegen` übernimmt Annotationen nicht ins generierte Paket, daher steht dieselbe
+  Liste in `flow-model/src/catalog-refs.ts`; ein Test hält beide gleich.
+- Die Validierung prüft die Klasse und dass eine Operation zum Vertrag des Elements gehört;
+  die Katalogprüfung des Servers, dass es Vertrag und Operation im Katalog gibt.
+
 ## Beispiel 1: Marks Nachtlicht-Regel
 
 ```
@@ -98,3 +130,9 @@ Process "spike"
 - `DdsrStateEventDefinition` neben `ConditionalEventDefinition` braucht `parallelMultiple = true`
   – prüfen, ob eine eigene, kombinierte Form im Editor leichter ist.
 - Laden in EMFTs und Codegen sind noch nicht geprüft (Beginn Phase 1).
+- Parameter eines Aufrufs (`dataInputAssociations.target`) sind noch Namen; als Verweis auf
+  `services:Parameter` wären sie im Editor genauso wählbar wie die Operation.
+- Zwei Verträge mit gleichem Namen und gleicher Version (verschiedener Fingerprint, z. B.
+  `flow.test.Presence` im lokalen Katalog) unterscheidet der Verweis nicht: er trifft den neueren.
+  Abhilfe wäre der Fingerprint im Fragment.
+- `@emfts/codegen` lässt `eAnnotations` weg (auch die Dokumentation): Kandidat für ein EMFTs-Ticket.

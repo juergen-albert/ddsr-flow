@@ -1,14 +1,41 @@
 // The editor's model operations, without a browser.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { EObject } from '@emfts/core';
+import type { EObject, EReference } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, Process } from '@ddsr-flow/model';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
+import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
+import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
 import { basicItems, catalogItems, providerItems, redItems } from '../src/palette.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
 const item = (key: string, items = [...basicItems(), ...providerItems()]) => items.find((i) => i.key === key)!;
+
+const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
+
+describe('references into the catalog', () => {
+  it('offers the catalog contracts and the operations of the chosen contract, and saves them by name', () => {
+    const doc = FlowDocument.parse(golden('auto-off.xmi'));
+    doc.useCatalog(localCatalog);
+    const task = doc.byId('set-off')!;
+    const ref = (n: string) => task.eClass().getEStructuralFeature(n) as unknown as EReference;
+    expect(catalogTypeOf(ref('contract'))).toBe('ServiceInterface');
+    expect(catalogTypeOf(ref('operation'))).toBe('ServiceOperation');
+    expect(choices(doc, task, ref('contract')).map((c) => refName(c)!.contract)).toContain('flow.test.Presence');
+    const ops = choices(doc, task, ref('operation'));
+    expect(ops.map(operationLabel)).toEqual(['isOn(): boolean', 'setOn(on: boolean): boolean', 'toggle(): boolean', 'changes(): boolean[*]']);
+
+    // another operation of the same contract: kept contract, saved by name
+    setCatalogRef(task, ref('operation'), ops[2]);
+    expect(doc.toXmi()).toContain('href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/toggle"');
+    // another contract: the operation that does not belong to it is dropped
+    const presence = choices(doc, task, ref('contract')).find((c) => refName(c)!.contract === 'flow.test.Presence')!;
+    setCatalogRef(task, ref('contract'), presence);
+    expect(task.eGet(ref('operation'))).toBeFalsy();
+    expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'operation is missing' }));
+  });
+});
 
 describe('FlowDocument', () => {
   it('reads a stored model, follows its notifications and writes it back unchanged', () => {
@@ -82,12 +109,21 @@ describe('editing', () => {
       implementations: [{ implementationId: 'vplug:a', contracts: ['flow.test.VirtualPlug'] }],
     });
     expect(items.map((i) => i.key)).toEqual(['call:flow.test.VirtualPlug:isOn', 'call:flow.test.VirtualPlug:setOn', 'observe:flow.test.VirtualPlug', 'registry:flow.test.VirtualPlug']);
-    const call = place(p, items[1].create(doc), 300, 100) as unknown as { operation: string; selector: { implementationId: string }; broker: { url: string } };
-    expect(call).toMatchObject({ operation: 'setOn', selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
+    const call = place(p, items[1].create(doc), 300, 100) as unknown as { operation: EObject; contract: EObject; selector: { implementationId: string }; broker: { url: string } };
+    expect(call).toMatchObject({ selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
+    // no catalog in the document: references by name
+    expect(refName(call.operation)).toEqual({ contract: 'flow.test.VirtualPlug', operation: 'setOn' });
+    expect(isResolved(call.operation)).toBe(false);
     const observe = place(p, items[2].create(doc), 100, 100);
     connect(doc, observe, call as unknown as FlowNode);
     expect(doc.problems().filter((x) => x.severity === 'error')).toEqual([]);
     expect(doc.rootsOf('Broker')).toHaveLength(1);
+
+    // with the catalog: the same references resolve to its objects
+    doc.useCatalog(localCatalog);
+    const op = resolveRef(call as unknown as EObject, call.operation);
+    expect(isResolved(op)).toBe(true);
+    expect(operationLabel(op)).toBe('setOn(on: boolean): boolean');
 
     const red = redItems([{ type: 'debug', module: 'node-red', set: 'node-red/debug', enabled: true }, { type: 'ddsr-call', module: 'x', set: 'x', enabled: true }]);
     expect(red.map((i) => i.key)).toEqual(['red:debug']);

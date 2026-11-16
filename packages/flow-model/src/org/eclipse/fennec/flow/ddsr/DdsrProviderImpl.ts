@@ -9,7 +9,6 @@ import { createBasicEList } from '@emfts/core';
 import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
 import type { RootElement } from '../index.js';
 import type { Broker } from './Broker.js';
-import type { ContractRef } from './ContractRef.js';
 import { RootElementImpl } from '../index.js';
 import type { DdsrProvider } from './DdsrProvider.js';
 import { DdsrPackage } from './DdsrPackage.js';
@@ -30,7 +29,7 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
 
   // Private fields
   private _broker?: Broker;
-  private _contract?: ContractRef;
+  private _contract?: EObject;
   private _ownContract?: EObject;
   private _implementationId?: string;
   private _properties!: EList<string>;
@@ -69,22 +68,12 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
     }
   }
 
-  get contract(): ContractRef {
+  get contract(): EObject {
     return this._contract!;
   }
 
-  set contract(value: ContractRef) {
+  set contract(value: EObject) {
     const oldValue = this._contract;
-    if (oldValue !== value) {
-      // containment: the owner becomes the container of the value (#61)
-      if (oldValue) {
-        (oldValue as any).eSetContainer?.(null, null);
-      }
-      if (value) {
-        this.removeFromPreviousContainer(value);
-        (value as any).eSetContainer?.(this, this.eClass().getEStructuralFeature('contract'));
-      }
-    }
     this._contract = value;
     if (this.eDeliver()) {
       this.eNotify({
@@ -278,7 +267,7 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         super.eSet(feature, newValue);
         break;
       case DdsrProviderImpl.CONTRACT:
-        this.contract = newValue as ContractRef;
+        this.contract = newValue as EObject;
         super.eSet(feature, newValue);
         break;
       case DdsrProviderImpl.OWN_CONTRACT:
@@ -342,7 +331,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
         this._broker = undefined;
         return;
       case DdsrProviderImpl.CONTRACT:
-        if (this._contract) (this._contract as any).eSetContainer?.(null, null);
         this._contract = undefined;
         return;
       case DdsrProviderImpl.OWN_CONTRACT:

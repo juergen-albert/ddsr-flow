@@ -3,6 +3,7 @@ import {
   FlowFactory, DdsrFactory, RedFactory, type Broker, type Definitions, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type Process, type SequenceFlow, type DdsrServiceTask, type Activity,
 } from '@ddsr-flow/model';
+import { contractRef, operationRef } from '@ddsr-flow/catalog';
 
 export const f = FlowFactory.eINSTANCE;
 export const d = DdsrFactory.eINSTANCE;
@@ -63,10 +64,8 @@ export function flow(c: FlowElementsContainer, id: string, from: FlowNode, to: F
 export function call(c: FlowElementsContainer, b: Broker, id: string, contract: string, operation: string, impl: string, x: number, y = 100): DdsrServiceTask {
   const t = d.createDdsrServiceTask();
   t.broker = b;
-  t.operation = operation;
-  const cr = d.createContractRef();
-  cr.name = contract;
-  t.contract = cr;
+  t.contract = contractRef(contract);
+  t.operation = operationRef(contract, operation);
   const s = d.createImplementationSelector();
   s.implementationId = impl;
   t.selector = s;
