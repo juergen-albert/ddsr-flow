@@ -10,6 +10,7 @@ import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/co
 import { FlowFactory } from './FlowFactory.js';
 import { LifecycleKind } from './LifecycleKind.js';
 import { LogLevel } from './LogLevel.js';
+import { CodecFormat } from './CodecFormat.js';
 import { RuleMode } from './RuleMode.js';
 
 /**
@@ -152,6 +153,12 @@ export class FlowPackage extends BasicEPackage {
     LOG_TASK__MESSAGE: null as unknown as EAttribute | EReference,
     FILTER_TASK: null as unknown as EClass,
     FILTER_TASK__CONDITION: null as unknown as EAttribute | EReference,
+    SERIALIZE_TASK: null as unknown as EClass,
+    SERIALIZE_TASK__FORMAT: null as unknown as EAttribute | EReference,
+    CAST_TASK: null as unknown as EClass,
+    CAST_TASK__TYPE: null as unknown as EAttribute | EReference,
+    CAST_TASK__CLASSIFIER: null as unknown as EAttribute | EReference,
+    CAST_TASK__FORMAT: null as unknown as EAttribute | EReference,
     SEND_TASK: null as unknown as EClass,
     SEND_TASK__MESSAGE_REF: null as unknown as EAttribute | EReference,
     BUSINESS_RULE_TASK: null as unknown as EClass,
@@ -177,6 +184,7 @@ export class FlowPackage extends BasicEPackage {
     INSTANCE_PORT__FEATURE: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
     LOG_LEVEL: null as unknown as EEnum,
+    CODEC_FORMAT: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
   };
 
@@ -1212,6 +1220,59 @@ export class FlowPackage extends BasicEPackage {
     filterTaskClass.getEStructuralFeatures().push(filterTask_condition);
     FlowPackage.Literals.FILTER_TASK__CONDITION = filterTask_condition;
 
+    // Create SerializeTask class
+    const serializeTaskClass = new BasicEClass();
+    serializeTaskClass.setName('SerializeTask');
+    serializeTaskClass.setAbstract(false);
+    serializeTaskClass.setInterface(false);
+    this.getEClassifiers().push(serializeTaskClass);
+    serializeTaskClass.setEPackage(this);
+    FlowPackage.Literals.SERIALIZE_TASK = serializeTaskClass;
+
+    // Create format feature
+    const serializeTask_format = new BasicEAttribute();
+    serializeTask_format.setName('format');
+    serializeTask_format.setLowerBound(0);
+    serializeTask_format.setUpperBound(1);
+    serializeTask_format.setDefaultValueLiteral("JSON");
+    serializeTaskClass.getEStructuralFeatures().push(serializeTask_format);
+    FlowPackage.Literals.SERIALIZE_TASK__FORMAT = serializeTask_format;
+
+    // Create CastTask class
+    const castTaskClass = new BasicEClass();
+    castTaskClass.setName('CastTask');
+    castTaskClass.setAbstract(false);
+    castTaskClass.setInterface(false);
+    this.getEClassifiers().push(castTaskClass);
+    castTaskClass.setEPackage(this);
+    FlowPackage.Literals.CAST_TASK = castTaskClass;
+
+    // Create type feature
+    const castTask_type = new BasicEAttribute();
+    castTask_type.setName('type');
+    castTask_type.setLowerBound(0);
+    castTask_type.setUpperBound(1);
+    castTaskClass.getEStructuralFeatures().push(castTask_type);
+    FlowPackage.Literals.CAST_TASK__TYPE = castTask_type;
+
+    // Create classifier feature
+    const castTask_classifier = new BasicEReference();
+    castTask_classifier.setContainment(false);
+    castTask_classifier.setName('classifier');
+    castTask_classifier.setLowerBound(0);
+    castTask_classifier.setUpperBound(1);
+    castTaskClass.getEStructuralFeatures().push(castTask_classifier);
+    FlowPackage.Literals.CAST_TASK__CLASSIFIER = castTask_classifier;
+
+    // Create format feature
+    const castTask_format = new BasicEAttribute();
+    castTask_format.setName('format');
+    castTask_format.setLowerBound(0);
+    castTask_format.setUpperBound(1);
+    castTask_format.setDefaultValueLiteral("AUTO");
+    castTaskClass.getEStructuralFeatures().push(castTask_format);
+    FlowPackage.Literals.CAST_TASK__FORMAT = castTask_format;
+
     // Create SendTask class
     const sendTaskClass = new BasicEClass();
     sendTaskClass.setName('SendTask');
@@ -1492,6 +1553,48 @@ export class FlowPackage extends BasicEPackage {
     FlowPackage.Literals.LOG_LEVEL = logLevelEnumType;
     this.getEClassifiers().push(logLevelEnumType);
 
+    // Create CodecFormat enum
+    const codecFormatEnumType = new BasicEEnum();
+    codecFormatEnumType.setName('CodecFormat');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("JSON");
+      literal.setValue(0);
+      literal.setLiteral("JSON");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(CodecFormat.JSON);
+      codecFormatEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("XMI");
+      literal.setValue(1);
+      literal.setLiteral("XMI");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(CodecFormat.XMI);
+      codecFormatEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("AUTO");
+      literal.setValue(2);
+      literal.setLiteral("AUTO");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(CodecFormat.AUTO);
+      codecFormatEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "The text format of a serializer or cast: JSON (EMF JSON for objects with a known EClass), XMI, or AUTO (cast: by the text).");
+      codecFormatEnumType.getEAnnotations().push(annotation);
+    }
+    FlowPackage.Literals.CODEC_FORMAT = codecFormatEnumType;
+    this.getEClassifiers().push(codecFormatEnumType);
+
     // Create RuleMode enum
     const ruleModeEnumType = new BasicEEnum();
     ruleModeEnumType.setName('RuleMode');
@@ -1569,6 +1672,8 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SCRIPT_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.FILTER_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
+    (FlowPackage.Literals.SERIALIZE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
+    (FlowPackage.Literals.CAST_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SEND_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.BUSINESS_RULE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
@@ -1655,6 +1760,10 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.LOG_TASK__LEVEL as BasicEAttribute).setEType(FlowPackage.Literals.LOG_LEVEL);
     (FlowPackage.Literals.LOG_TASK__MESSAGE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.FILTER_TASK__CONDITION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.SERIALIZE_TASK__FORMAT as BasicEAttribute).setEType(FlowPackage.Literals.CODEC_FORMAT);
+    (FlowPackage.Literals.CAST_TASK__TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.CAST_TASK__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.CAST_TASK__FORMAT as BasicEAttribute).setEType(FlowPackage.Literals.CODEC_FORMAT);
     (FlowPackage.Literals.SEND_TASK__MESSAGE_REF as BasicEReference).setEType(FlowPackage.Literals.MESSAGE);
     (FlowPackage.Literals.BUSINESS_RULE_TASK__RULE_REF as BasicEReference).setEType(FlowPackage.Literals.RULE);
     (FlowPackage.Literals.SUB_PROCESS__TRIGGERED_BY_EVENT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);

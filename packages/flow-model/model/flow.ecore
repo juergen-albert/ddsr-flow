@@ -393,6 +393,36 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SerializeTask" eSuperTypes="#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17, decision 5 of models-and-instances.md section 7): a visible serializer. It turns the value of the token into text with one of our codecs and passes the text on (its output has the type string): an object with a known EClass as EMF JSON (emfjson, with eClass) or XMI; a plain JSON object (a DDSR result) as JSON as it is; a primitive value as its JSON text. The only way an object goes into the untyped world (Node-RED). Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="format" eType="#//CodecFormat" defaultValueLiteral="JSON">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="JSON or XMI (AUTO is JSON). XMI needs an object whose EClass is known."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CastTask" eSuperTypes="#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17, decision 5 of models-and-instances.md section 7): a visible cast or deserializer. It takes an untyped value (from Node-RED) or a text and gives a value of its target type, or fails: primitives are parsed and checked (&quot;42&quot; is 42 for int, &quot;true&quot; and true are true for boolean, anything else fails), a class is read from JSON or XMI and checked against its EClass when its package is known (else it must be an object). A failed cast is an exception of kind cast: it goes to the exception output of the box the token came out of last; without a box the token ends with an engine event cast-failed. Its output has the target type. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="type" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The target type when it is primitive: boolean, string, int, long or double. Not set when classifier is set."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The target type when it is a class: a class of a model source or of the DDSR catalog (href=&quot;nsURI#//Name&quot;). Not set when type is set. Typed EObject because the class is loaded at run time."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="format" eType="#//CodecFormat" defaultValueLiteral="AUTO">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="How a class is read from a text: JSON, XMI or AUTO (XMI when the text starts with &lt;, else JSON). A value that is already an object is taken as it is. Not used for primitive targets."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SendTask" eSuperTypes="#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: SendTask. Emits a CloudEvent."/>
@@ -441,6 +471,14 @@
     <eLiterals name="INFO" value="1"/>
     <eLiterals name="WARN" value="2"/>
     <eLiterals name="ERROR" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="CodecFormat">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The text format of a serializer or cast: JSON (EMF JSON for objects with a known EClass), XMI, or AUTO (cast: by the text)."/>
+    </eAnnotations>
+    <eLiterals name="JSON"/>
+    <eLiterals name="XMI" value="1"/>
+    <eLiterals name="AUTO" value="2"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="RuleMode">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
