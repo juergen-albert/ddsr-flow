@@ -18,6 +18,24 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="moduleVersion" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="outputs" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt" defaultValueLiteral="1"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="properties" upperBound="-1" eType="#//RedProperty" containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="delivery" eType="#//RedDelivery" defaultValueLiteral="ONCE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Engine: how the node answers a call (ONCE: the first message of an output, with timeout; STREAM: all messages until the token ends; NONE: send, no answer)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Engine: ISO-8601 duration a ONCE call waits for its answer. Empty: the default of the engine (10 s)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="RedDelivery">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Delivery of a call into Node-RED (models-and-instances.md section 7, decision 3)."/>
+    </eAnnotations>
+    <eLiterals name="ONCE"/>
+    <eLiterals name="STREAM" value="1"/>
+    <eLiterals name="NONE" value="2"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="RedConfig" eSuperTypes="flow.ecore#//RootElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

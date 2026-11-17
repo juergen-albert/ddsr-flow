@@ -20,3 +20,4 @@ export { RedConfigImpl } from './RedConfigImpl.js';
 export { RedPropertyImpl } from './RedPropertyImpl.js';
 
 // Enums
+export { RedDelivery, getRedDelivery, getRedDeliveryByLiteral } from './RedDelivery.js';

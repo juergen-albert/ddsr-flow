@@ -8,6 +8,7 @@
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { Task } from '../index.js';
 import type { RedProperty } from './RedProperty.js';
+import type { RedDelivery } from './RedDelivery.js';
 
 /**
  * RedTask
@@ -19,5 +20,7 @@ export interface RedTask extends Task {
   moduleVersion?: string;
   outputs?: number;
   properties: EList<RedProperty>;
+  delivery?: RedDelivery;
+  timeout?: string;
 
 }

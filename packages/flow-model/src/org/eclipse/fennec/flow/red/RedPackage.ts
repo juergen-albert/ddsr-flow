@@ -5,9 +5,10 @@
  * @generated
  */
 
-import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage } from '@emfts/core';
+import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage, BasicEEnum, BasicEEnumLiteral, BasicEAnnotation } from '@emfts/core';
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { RedFactory } from './RedFactory.js';
+import { RedDelivery } from './RedDelivery.js';
 
 /**
  * Resolve a dependency package from the registry, failing with an actionable
@@ -51,6 +52,8 @@ export class RedPackage extends BasicEPackage {
     RED_TASK__MODULE_VERSION: null as unknown as EAttribute | EReference,
     RED_TASK__OUTPUTS: null as unknown as EAttribute | EReference,
     RED_TASK__PROPERTIES: null as unknown as EAttribute | EReference,
+    RED_TASK__DELIVERY: null as unknown as EAttribute | EReference,
+    RED_TASK__TIMEOUT: null as unknown as EAttribute | EReference,
     RED_CONFIG: null as unknown as EClass,
     RED_CONFIG__TYPE: null as unknown as EAttribute | EReference,
     RED_CONFIG__MODULE: null as unknown as EAttribute | EReference,
@@ -60,6 +63,7 @@ export class RedPackage extends BasicEPackage {
     RED_PROPERTY__VALUE: null as unknown as EAttribute | EReference,
     RED_PROPERTY__CONFIG: null as unknown as EAttribute | EReference,
     RED_PROPERTY__CREDENTIAL: null as unknown as EAttribute | EReference,
+    RED_DELIVERY: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -130,6 +134,23 @@ export class RedPackage extends BasicEPackage {
     redTask_properties.setUpperBound(-1);
     redTaskClass.getEStructuralFeatures().push(redTask_properties);
     RedPackage.Literals.RED_TASK__PROPERTIES = redTask_properties;
+
+    // Create delivery feature
+    const redTask_delivery = new BasicEAttribute();
+    redTask_delivery.setName('delivery');
+    redTask_delivery.setLowerBound(0);
+    redTask_delivery.setUpperBound(1);
+    redTask_delivery.setDefaultValueLiteral("ONCE");
+    redTaskClass.getEStructuralFeatures().push(redTask_delivery);
+    RedPackage.Literals.RED_TASK__DELIVERY = redTask_delivery;
+
+    // Create timeout feature
+    const redTask_timeout = new BasicEAttribute();
+    redTask_timeout.setName('timeout');
+    redTask_timeout.setLowerBound(0);
+    redTask_timeout.setUpperBound(1);
+    redTaskClass.getEStructuralFeatures().push(redTask_timeout);
+    RedPackage.Literals.RED_TASK__TIMEOUT = redTask_timeout;
 
     // Create RedConfig class
     const redConfigClass = new BasicEClass();
@@ -207,6 +228,48 @@ export class RedPackage extends BasicEPackage {
     redPropertyClass.getEStructuralFeatures().push(redProperty_credential);
     RedPackage.Literals.RED_PROPERTY__CREDENTIAL = redProperty_credential;
 
+    // Create RedDelivery enum
+    const redDeliveryEnumType = new BasicEEnum();
+    redDeliveryEnumType.setName('RedDelivery');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ONCE");
+      literal.setValue(0);
+      literal.setLiteral("ONCE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(RedDelivery.ONCE);
+      redDeliveryEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("STREAM");
+      literal.setValue(1);
+      literal.setLiteral("STREAM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(RedDelivery.STREAM);
+      redDeliveryEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NONE");
+      literal.setValue(2);
+      literal.setLiteral("NONE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(RedDelivery.NONE);
+      redDeliveryEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Delivery of a call into Node-RED (models-and-instances.md section 7, decision 3).");
+      redDeliveryEnumType.getEAnnotations().push(annotation);
+    }
+    RedPackage.Literals.RED_DELIVERY = redDeliveryEnumType;
+    this.getEClassifiers().push(redDeliveryEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -224,6 +287,8 @@ export class RedPackage extends BasicEPackage {
     (RedPackage.Literals.RED_TASK__MODULE_VERSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (RedPackage.Literals.RED_TASK__OUTPUTS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (RedPackage.Literals.RED_TASK__PROPERTIES as BasicEReference).setEType(RedPackage.Literals.RED_PROPERTY);
+    (RedPackage.Literals.RED_TASK__DELIVERY as BasicEAttribute).setEType(RedPackage.Literals.RED_DELIVERY);
+    (RedPackage.Literals.RED_TASK__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (RedPackage.Literals.RED_CONFIG__TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (RedPackage.Literals.RED_CONFIG__MODULE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (RedPackage.Literals.RED_CONFIG__PROPERTIES as BasicEReference).setEType(RedPackage.Literals.RED_PROPERTY);

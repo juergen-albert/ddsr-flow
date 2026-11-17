@@ -9,6 +9,7 @@ import { createContainmentEList } from '@emfts/core';
 import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
 import type { Task } from '../index.js';
 import type { RedProperty } from './RedProperty.js';
+import { RedDelivery } from './RedDelivery.js';
 import { TaskImpl } from '../index.js';
 import type { RedTask } from './RedTask.js';
 import { RedPackage } from './RedPackage.js';
@@ -24,6 +25,8 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
   static readonly MODULE_VERSION: number = 9;
   static readonly OUTPUTS: number = 10;
   static readonly PROPERTIES: number = 11;
+  static readonly DELIVERY: number = 12;
+  static readonly TIMEOUT: number = 13;
 
   // Private fields
   private _type?: string;
@@ -31,6 +34,8 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
   private _moduleVersion?: string;
   private _outputs: number = 1;
   private _properties!: EList<RedProperty>;
+  private _delivery: RedDelivery = RedDelivery.ONCE;
+  private _timeout?: string;
 
   /**
    * Returns the EClass of this object
@@ -143,6 +148,54 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
     return this._properties;
   }
 
+  get delivery(): RedDelivery {
+    return this._delivery!;
+  }
+
+  set delivery(value: RedDelivery) {
+    const oldValue = this._delivery;
+    this._delivery = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(RedTaskImpl.DELIVERY),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => RedTaskImpl.DELIVERY,
+        merge: () => false
+      });
+    }
+  }
+
+  get timeout(): string {
+    return this._timeout!;
+  }
+
+  set timeout(value: string) {
+    const oldValue = this._timeout;
+    this._timeout = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(RedTaskImpl.TIMEOUT),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => RedTaskImpl.TIMEOUT,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -161,6 +214,10 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
         return this.outputs;
       case RedTaskImpl.PROPERTIES:
         return this.properties;
+      case RedTaskImpl.DELIVERY:
+        return this.delivery;
+      case RedTaskImpl.TIMEOUT:
+        return this.timeout;
       default:
         return super.eGet(feature);
     }
@@ -193,6 +250,14 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
         this.properties.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
+      case RedTaskImpl.DELIVERY:
+        this.delivery = newValue as RedDelivery;
+        super.eSet(feature, newValue);
+        break;
+      case RedTaskImpl.TIMEOUT:
+        this.timeout = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -214,6 +279,10 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
         return this._outputs !== 1;
       case RedTaskImpl.PROPERTIES:
         return this._properties !== undefined && !this._properties.isEmpty();
+      case RedTaskImpl.DELIVERY:
+        return this._delivery !== RedDelivery.ONCE;
+      case RedTaskImpl.TIMEOUT:
+        return this._timeout !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -239,6 +308,12 @@ export class RedTaskImpl extends TaskImpl implements RedTask {
         return;
       case RedTaskImpl.PROPERTIES:
         if (this._properties) this._properties.clear();
+        return;
+      case RedTaskImpl.DELIVERY:
+        this._delivery = RedDelivery.ONCE;
+        return;
+      case RedTaskImpl.TIMEOUT:
+        this._timeout = undefined;
         return;
       default:
         super.eUnset(feature);
