@@ -34,6 +34,8 @@ import type { EndEvent } from './EndEvent.js';
 import { EndEventImpl } from './EndEventImpl.js';
 import type { TimerEventDefinition } from './TimerEventDefinition.js';
 import { TimerEventDefinitionImpl } from './TimerEventDefinitionImpl.js';
+import type { ManualEventDefinition } from './ManualEventDefinition.js';
+import { ManualEventDefinitionImpl } from './ManualEventDefinitionImpl.js';
 import type { ConditionalEventDefinition } from './ConditionalEventDefinition.js';
 import { ConditionalEventDefinitionImpl } from './ConditionalEventDefinitionImpl.js';
 import type { MessageEventDefinition } from './MessageEventDefinition.js';
@@ -184,6 +186,13 @@ export class FlowFactory extends BasicEFactory {
    */
   createTimerEventDefinition(): TimerEventDefinition {
     return new TimerEventDefinitionImpl();
+  }
+
+  /**
+   * Create a new ManualEventDefinition instance
+   */
+  createManualEventDefinition(): ManualEventDefinition {
+    return new ManualEventDefinitionImpl();
   }
 
   /**
@@ -357,6 +366,8 @@ export class FlowFactory extends BasicEFactory {
         return this.createEndEvent();
       case 'TimerEventDefinition':
         return this.createTimerEventDefinition();
+      case 'ManualEventDefinition':
+        return this.createManualEventDefinition();
       case 'ConditionalEventDefinition':
         return this.createConditionalEventDefinition();
       case 'MessageEventDefinition':

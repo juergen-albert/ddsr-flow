@@ -101,6 +101,11 @@ export class FlowPackage extends BasicEPackage {
     TIMER_EVENT_DEFINITION__TIME_DATE: null as unknown as EAttribute | EReference,
     TIMER_EVENT_DEFINITION__TIME_DURATION: null as unknown as EAttribute | EReference,
     TIMER_EVENT_DEFINITION__TIME_CYCLE: null as unknown as EAttribute | EReference,
+    MANUAL_EVENT_DEFINITION: null as unknown as EClass,
+    MANUAL_EVENT_DEFINITION__VALUE: null as unknown as EAttribute | EReference,
+    MANUAL_EVENT_DEFINITION__TYPE: null as unknown as EAttribute | EReference,
+    MANUAL_EVENT_DEFINITION__CLASSIFIER: null as unknown as EAttribute | EReference,
+    MANUAL_EVENT_DEFINITION__TIME_CYCLE: null as unknown as EAttribute | EReference,
     CONDITIONAL_EVENT_DEFINITION: null as unknown as EClass,
     CONDITIONAL_EVENT_DEFINITION__CONDITION: null as unknown as EAttribute | EReference,
     CONDITIONAL_EVENT_DEFINITION__WATCH: null as unknown as EAttribute | EReference,
@@ -757,6 +762,49 @@ export class FlowPackage extends BasicEPackage {
     timerEventDefinition_timeCycle.setUpperBound(1);
     timerEventDefinitionClass.getEStructuralFeatures().push(timerEventDefinition_timeCycle);
     FlowPackage.Literals.TIMER_EVENT_DEFINITION__TIME_CYCLE = timerEventDefinition_timeCycle;
+
+    // Create ManualEventDefinition class
+    const manualEventDefinitionClass = new BasicEClass();
+    manualEventDefinitionClass.setName('ManualEventDefinition');
+    manualEventDefinitionClass.setAbstract(false);
+    manualEventDefinitionClass.setInterface(false);
+    this.getEClassifiers().push(manualEventDefinitionClass);
+    manualEventDefinitionClass.setEPackage(this);
+    FlowPackage.Literals.MANUAL_EVENT_DEFINITION = manualEventDefinitionClass;
+
+    // Create value feature
+    const manualEventDefinition_value = new BasicEReference();
+    manualEventDefinition_value.setContainment(true);
+    manualEventDefinition_value.setName('value');
+    manualEventDefinition_value.setLowerBound(0);
+    manualEventDefinition_value.setUpperBound(1);
+    manualEventDefinitionClass.getEStructuralFeatures().push(manualEventDefinition_value);
+    FlowPackage.Literals.MANUAL_EVENT_DEFINITION__VALUE = manualEventDefinition_value;
+
+    // Create type feature
+    const manualEventDefinition_type = new BasicEAttribute();
+    manualEventDefinition_type.setName('type');
+    manualEventDefinition_type.setLowerBound(0);
+    manualEventDefinition_type.setUpperBound(1);
+    manualEventDefinitionClass.getEStructuralFeatures().push(manualEventDefinition_type);
+    FlowPackage.Literals.MANUAL_EVENT_DEFINITION__TYPE = manualEventDefinition_type;
+
+    // Create classifier feature
+    const manualEventDefinition_classifier = new BasicEReference();
+    manualEventDefinition_classifier.setContainment(false);
+    manualEventDefinition_classifier.setName('classifier');
+    manualEventDefinition_classifier.setLowerBound(0);
+    manualEventDefinition_classifier.setUpperBound(1);
+    manualEventDefinitionClass.getEStructuralFeatures().push(manualEventDefinition_classifier);
+    FlowPackage.Literals.MANUAL_EVENT_DEFINITION__CLASSIFIER = manualEventDefinition_classifier;
+
+    // Create timeCycle feature
+    const manualEventDefinition_timeCycle = new BasicEAttribute();
+    manualEventDefinition_timeCycle.setName('timeCycle');
+    manualEventDefinition_timeCycle.setLowerBound(0);
+    manualEventDefinition_timeCycle.setUpperBound(1);
+    manualEventDefinitionClass.getEStructuralFeatures().push(manualEventDefinition_timeCycle);
+    FlowPackage.Literals.MANUAL_EVENT_DEFINITION__TIME_CYCLE = manualEventDefinition_timeCycle;
 
     // Create ConditionalEventDefinition class
     const conditionalEventDefinitionClass = new BasicEClass();
@@ -1481,6 +1529,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.END_EVENT as BasicEClass).getESuperTypes().push(FlowPackage.Literals.THROW_EVENT);
     (FlowPackage.Literals.EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.BASE_ELEMENT);
     (FlowPackage.Literals.TIMER_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.EVENT_DEFINITION);
+    (FlowPackage.Literals.MANUAL_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.EVENT_DEFINITION);
     (FlowPackage.Literals.CONDITIONAL_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.EVENT_DEFINITION);
     (FlowPackage.Literals.MESSAGE_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.EVENT_DEFINITION);
     (FlowPackage.Literals.SIGNAL_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(FlowPackage.Literals.EVENT_DEFINITION);
@@ -1554,6 +1603,10 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.TIMER_EVENT_DEFINITION__TIME_DATE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.TIMER_EVENT_DEFINITION__TIME_DURATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.TIMER_EVENT_DEFINITION__TIME_CYCLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.MANUAL_EVENT_DEFINITION__VALUE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.MANUAL_EVENT_DEFINITION__TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.MANUAL_EVENT_DEFINITION__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.MANUAL_EVENT_DEFINITION__TIME_CYCLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.CONDITIONAL_EVENT_DEFINITION__CONDITION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.CONDITIONAL_EVENT_DEFINITION__WATCH as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.CONDITIONAL_EVENT_DEFINITION__HOLD_FOR as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

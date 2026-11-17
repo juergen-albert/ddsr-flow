@@ -210,6 +210,31 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeDuration" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeCycle" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ManualEventDefinition" eSuperTypes="#//EventDefinition">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17): a manual start. BPMN has no event definition for it (a None start event is started by an API call in the engines). A start event with this definition starts one token each time it is triggered from outside (the button on the node in the editor, POST /api/engine/:deployment/trigger/:element) and, with timeCycle, also repeatedly like a timer start. The token carries the value with the declared type (strict types: the output of the start has this type). It comes from outside, so at an input of an instance box it calls every instance the selector selects. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="value" eType="#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The value of the token: a literal (language http://eclipse.org/fennec/flow/literal: true/false, a number, the text itself for string, JSON for a class), OCL or JavaScript (evaluated at each trigger). The value must have the declared type."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="type" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The declared type of the value when it is primitive: boolean, string, int, long or double. Not set when classifier is set."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The declared type of the value when it is an object: a class of a model source (href=&quot;nsURI#//Name&quot;). Not set when type is set. Typed EObject because the class is loaded at run time."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeCycle" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional repeat: an ISO-8601 repeating interval R[n]/&lt;duration&gt; (as TimerEventDefinition.timeCycle). Absent: only by hand."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ConditionalEventDefinition" eSuperTypes="#//EventDefinition">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: ConditionalEventDefinition. Fires when the condition becomes true. Rule language: when { guard }, on change(...), for d."/>
