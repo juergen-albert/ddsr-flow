@@ -1,6 +1,8 @@
-// What can be put on the canvas: BPMN elements, DDSR elements (from the catalog of the
-// model's broker) and Node-RED node types (from the runtime). Each entry creates the element
-// with its definitions filled in as far as the entry knows them.
+// What can be put on the canvas: BPMN elements, the DDSR instance source, provider elements and
+// Node-RED node types (from the runtime). Each entry creates the element with its definitions
+// filled in as far as the entry knows them. Instances are not in the palette (decision Markus,
+// 2026-11-17): a class from the view "Modelle" becomes an instance box, and the live list of an
+// instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
   DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
@@ -8,8 +10,8 @@ import {
   RegistryEvents, Transport,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
-import { contractRef, fragmentOf, operationRef } from '@ddsr-flow/catalog';
-import type { CatalogView, NodeType } from './api.js';
+import { contractRef } from '@ddsr-flow/catalog';
+import type { NodeType } from './api.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
 import { connect, SOURCE_W } from './ops.js';
@@ -125,37 +127,6 @@ export function basicItems(): PaletteItem[] {
   ];
 }
 
-/**
- * The contracts of the catalog as classes, their implementations as instances: one group per
- * contract (newest version), one entry per implementation; dragging it places an instance with
- * the contract's operations as inputs and outputs. Contracts of the broker itself come last.
- */
-export function instanceItems(catalog: CatalogView | undefined): PaletteItem[] {
-  if (!catalog) return [];
-  const names = [...new Set(catalog.contracts.map((c) => c.name))]
-    .sort((a, b) => Number(isBrokerOwn(a)) - Number(isBrokerOwn(b)) || a.localeCompare(b));
-  return names.flatMap((name) => {
-    const impls = catalog.implementations.filter((i) => i.contracts.includes(name));
-    const group = name;
-    if (!impls.length) {
-      return [{ key: `class:${name}`, group, contract: name, label: 'keine Instanz registriert', hint: 'Vertrag ohne Implementierung', disabled: true, create: () => { throw new Error('no instance'); } }];
-    }
-    return impls.map((impl) => ({
-      key: `instance:${impl.implementationId}:${name}`, group, contract: name, label: impl.implementationId, hint: 'Instanz',
-      create: (doc: FlowDocument) => {
-        const n = withId(doc, d.createDdsrInstance(), 'instance', impl.implementationId);
-        n.broker = brokerOf(doc);
-        n.contract = doc.contracts.contract(name) ?? contractRef(name);
-        const s = d.createImplementationSelector();
-        s.implementationId = impl.implementationId;
-        n.selector = s;
-        return n;
-      },
-    }));
-  });
-}
-
-const isBrokerOwn = (name: string) => /^Broker[A-Z]/.test(name) || name === 'Tags';
 
 export function providerItems(): PaletteItem[] {
   return [
@@ -204,8 +175,9 @@ export const CLASS_KEY = 'class:';
 
 /**
  * Drop of a class (a DDSR contract) on the canvas: an instance box for that class (selector empty:
- * all instances) at (x, y) in the process. The box gets its instances from the DDSR instance
- * source of the model's broker for that class; when there is none, one is created left of the box.
+ * all instances; ports: only "Instanzen" and "Exception", more with ⚙) at (x, y) in the process.
+ * The box gets its instances from the DDSR instance source of the model's broker for that class;
+ * when there is none, one is created left of the box.
  */
 export function dropClass(doc: FlowDocument, process: FlowElementsContainer, contract: string, x: number, y: number):
   { box: InstanceBox; source: DdsrInstanceSource; wire?: SequenceFlow } {
@@ -223,7 +195,7 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
     source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
     source.broker = broker;
     source.classifier = ref();
-    source.x = Math.round(x) - SOURCE_W - 200;
+    source.x = Math.round(x) - SOURCE_W - 120;
     source.y = Math.round(y) + 20;
     process.flowElements.add(source);
   }

@@ -2,33 +2,42 @@
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="vplug-off" name="virtual plugs off after 1 s">
   <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
   <rootElements xsi:type="flow:Process" id="process" name="virtual plugs">
-    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="plugs" name="virtual plugs" x="60" y="100" broker="broker-local">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="plugs" name="virtual plugs" x="40" y="100" broker="broker-local">
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
     </flowElements>
-    <flowElements xsi:type="flow:InstanceBox" id="box" name="VirtualPlug" x="300" y="60" callTimeout="PT5S">
-      <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="on?" x="420" y="100"/>
-      <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="540" y="100">
-        <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
-      </flowElements>
-      <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="660" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>
-      <flowElements xsi:type="flow:SequenceFlow" id="b1" sourceRef="box" targetRef="is-on">
-        <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
-      </flowElements>
-      <flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="wait">
-        <conditionExpression body="self = true"/>
-      </flowElements>
-      <flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>
-      <flowElements xsi:type="flow:SequenceFlow" id="b4" sourceRef="off" targetRef="box">
-        <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
-      </flowElements>
+    <flowElements xsi:type="flow:InstanceBox" id="box" name="VirtualPlug" x="330" y="80" callTimeout="PT5S">
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
       <selector body="name.startsWith('vplug')"/>
+      <inputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+      </inputs>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
+      </outputs>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+      </outputs>
     </flowElements>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="880" y="80">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="1040" y="80" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="plugs" targetRef="box"/>
-    <flowElements xsi:type="flow:BoundaryEvent" id="box-error" name="exception" x="300" y="200" attachedToRef="box" cancelActivity="false">
+    <flowElements xsi:type="flow:SequenceFlow" id="b1" sourceRef="box" targetRef="is-on">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="wait">
+      <conditionExpression body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="b4" sourceRef="off" targetRef="box">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-error" name="exception" x="358" y="250" attachedToRef="box" cancelActivity="false">
       <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-error-def"/>
     </flowElements>
-    <flowElements xsi:type="flow:EndEvent" id="logged" name="logged" x="460" y="200"/>
+    <flowElements xsi:type="flow:EndEvent" id="logged" name="logged" x="480" y="300"/>
     <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="box-error" targetRef="logged"/>
   </rootElements>
 </flow:Definitions>

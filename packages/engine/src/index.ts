@@ -3,4 +3,4 @@ export { Engine, EngineValidationError, usesEngine, ddsrConnector, type EngineOp
 export { validate, oracleFromCatalog, type TypeOracle, type OperationTypes } from './validate.js';
 export { DdsrConnector, deliveryOf, instanceOf, type DdsrConnectorOptions } from './ddsr.js';
 export { Cancelled, isCancelled, once, sleep } from './calls.js';
-export { OCL, JAVASCRIPT, GLOB, compileSelector, compileValue, durationMs, type Msg } from './expressions.js';
+export { OCL, JAVASCRIPT, GLOB, compileSelector, compileValue, cycleOf, durationMs, type Msg } from './expressions.js';

@@ -407,9 +407,9 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="InstanceBox" eSuperTypes="#//SubProcess">
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceBox" eSuperTypes="#//Activity">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (models and instances, 2026-11-17): a multi-instance sub-process (isSequential = false) for one class. Its content runs once per selected instance (an activation): it starts when a matching instance is added (or changes so that it matches) and ends when the instance is removed (or stops matching); the end cancels the activation's timers, subscriptions and open calls. Inside, flows whose sourceRef or targetRef is the box itself attach to the operations of the class (sourceElement/targetElement, as at ddsr:DdsrInstance): into an operation calls it, out of it come its results or its stream values. A start event without definitions inside fires once per activation (the value is the instance). Exception output: an error boundary event attached to the box receives failed calls, timeouts, rejected promises, script errors and declared exceptions of the activations. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
+      <details key="documentation" value="Extension to BPMN (models and instances, draft 2, 2026-11-17): a component for one class and the instances its selector selects. It contains no logic: gateways, waits and scripts are outside and wired to its ports. Inputs (left border): the input &quot;Instanzen&quot; (a sequence flow from an InstanceSource without targetElement) and the chosen calls (inputs; a flow with targetElement = operation or one of its parameters calls it). Outputs (right border): the chosen outputs (a flow with sourceElement = operation: its results, or its values when it is pushed, BROADCAST/STREAM). Exception output (bottom border): an error boundary event attached to the box. Routing (by the engine, not modelled): a value from outside goes to all instances the selector selects now; a flow that an instance of the box started (its results and values) runs for that instance, and when it comes back into the same box it calls only that instance; when the instance goes or stops matching, its running flows stop without an error. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -421,12 +421,40 @@
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="selector" eType="#//FormalExpression" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Which instances of the class the box takes: OCL or JavaScript over the instance (self; true selects it), or a glob pattern on its identity (language http://eclipse.org/fennec/flow/glob, e.g. vplug:*). Empty: every instance of the class. Evaluated when an instance is added and when it changes."/>
+        <details key="documentation" value="Which instances of the class belong to the box (alone; there are no rules at the inputs): OCL or JavaScript over the instance (self; true selects it), or a glob pattern on its identity (language http://eclipse.org/fennec/flow/glob, e.g. vplug:*). Empty: every instance of the class. Evaluated when an instance is added and when it changes."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="callTimeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="ISO-8601 duration: the time a call with one result (delivery ONCE) may take before it fails with a timeout (default 10 s)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="inputs" upperBound="-1" eType="#//InstancePort" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The chosen inputs (left border, below &quot;Instanzen&quot;): calls of operations of the class. A new box has none. Only a chosen operation may be the targetElement of a flow into the box."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="outputs" upperBound="-1" eType="#//InstancePort" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The chosen outputs (right border): the results of an operation (delivery VALUE/PROMISE), or its pushed values (BROADCAST/STREAM, opened per instance when the box does not call it); later attributes (feature). A new box has none. Only a chosen output may be the sourceElement (and sourceFeature) of a flow out of the box."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstancePort">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN: a chosen port of an InstanceBox. The operation of the class it stands for; whether it is a result or pushed values follows from the delivery of the operation."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="operation" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The operation of the class (services:ServiceOperation, href=&quot;ddsr://contracts#Contract[@version]/operation&quot;)."/>
+      </eAnnotations>
+      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
+        <details key="type" value="ServiceOperation"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="feature" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Outputs only, later: an attribute of the result (an EAttribute of the result class) instead of the whole result. Empty: the result or the values of the operation."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>

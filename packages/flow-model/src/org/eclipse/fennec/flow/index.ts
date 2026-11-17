@@ -56,6 +56,7 @@ export type { SubProcess } from './SubProcess.js';
 export type { Rule } from './Rule.js';
 export type { InstanceSource } from './InstanceSource.js';
 export type { InstanceBox } from './InstanceBox.js';
+export type { InstancePort } from './InstancePort.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { BaseElementImpl } from './BaseElementImpl.js';
@@ -104,6 +105,7 @@ export { SubProcessImpl } from './SubProcessImpl.js';
 export { RuleImpl } from './RuleImpl.js';
 export { InstanceSourceImpl } from './InstanceSourceImpl.js';
 export { InstanceBoxImpl } from './InstanceBoxImpl.js';
+export { InstancePortImpl } from './InstancePortImpl.js';
 
 // Enums
 export { LifecycleKind, getLifecycleKind, getLifecycleKindByLiteral } from './LifecycleKind.js';

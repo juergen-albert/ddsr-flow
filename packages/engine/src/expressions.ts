@@ -31,14 +31,22 @@ export function durationMs(iso: string | undefined | null): number | undefined {
   return Math.round((d * 86400 + h * 3600 + min * 60 + s) * 1000);
 }
 
+/** An ISO-8601 repeating interval R[n]/<duration> (timeCycle): the period and the count (undefined: forever). */
+export function cycleOf(iso: string | undefined | null): { ms: number; repeat?: number } | undefined {
+  const m = /^R(\d*)\/(P.+)$/.exec(iso?.trim() ?? '');
+  const ms = m ? durationMs(m[2]) : undefined;
+  if (!m || !ms) return undefined;
+  return { ms, repeat: m[1] ? Number(m[1]) : undefined };
+}
+
 /** The message a token carries through an activation. */
 export interface Msg {
   payload: unknown;
   /** The value before, for pushed values that know it. */
   previous?: unknown;
-  /** The instance of the activation (its data), absent at process level. */
+  /** The instance the token came out of last (its data); absent for a token from outside. */
   instance?: Record<string, unknown>;
-  /** The id of the instance. */
+  /** The id of that instance. */
   instanceId?: string;
   [key: string]: unknown;
 }

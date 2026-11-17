@@ -70,6 +70,8 @@ import type { Rule } from './Rule.js';
 import { RuleImpl } from './RuleImpl.js';
 import type { InstanceBox } from './InstanceBox.js';
 import { InstanceBoxImpl } from './InstanceBoxImpl.js';
+import type { InstancePort } from './InstancePort.js';
+import { InstancePortImpl } from './InstancePortImpl.js';
 
 /**
  * Factory for creating Flow model objects
@@ -309,6 +311,13 @@ export class FlowFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new InstancePort instance
+   */
+  createInstancePort(): InstancePort {
+    return new InstancePortImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -375,6 +384,8 @@ export class FlowFactory extends BasicEFactory {
         return this.createRule();
       case 'InstanceBox':
         return this.createInstanceBox();
+      case 'InstancePort':
+        return this.createInstancePort();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

@@ -1,12 +1,16 @@
 <script setup lang="ts">
 // Inspector part of an instance box: the selector (language and expression; empty = all
-// instances of the class) and, while the engine runs the model, the active instances.
+// instances of the class), the chosen ports (⚙: class diagram) and, while the engine runs the
+// model, the active instances.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
-import { OCL, SELECTOR_LANGUAGES, setSelector } from '../boxes';
+import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '../boxes';
 import { shortClass } from '../instance';
 
 const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number }>();
+const emit = defineEmits<{ ports: [] }>();
+const inputs = computed(() => { void props.rev; return [...chosen(props.node, 'inputs')]; });
+const outputs = computed(() => { void props.rev; return [...chosen(props.node, 'outputs')]; });
 const input = ref<HTMLInputElement | null>(null);
 const box = computed(() => { void props.rev; return props.node as unknown as InstanceBox; });
 const body = computed(() => box.value.selector?.body ?? '');
@@ -41,6 +45,11 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
                @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
       </div>
     </label>
+    <div class="ports">
+      <div><small>Eingänge</small> Instanzen<span v-for="i in inputs" :key="i">, {{ i }}</span></div>
+      <div><small>Ausgänge</small> <span v-if="!outputs.length" class="muted">keine</span>{{ outputs.join(', ') }}</div>
+      <button title="Klassendiagramm der Klasse: Eingänge und Ausgänge anhaken" @click="emit('ports')">⚙ Anschlüsse wählen</button>
+    </div>
     <p v-if="active" class="desc">
       <b>{{ active.length }}</b> aktiv<span v-if="active.length">: {{ active.join(', ') }}</span>
     </p>
@@ -54,4 +63,7 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 .sel-row select { flex: 0 0 auto; max-width: 40%; }
 .selector-input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .muted { color: var(--muted); }
+.ports { margin: 6px 0; font-size: 12px; }
+.ports small { display: inline-block; min-width: 62px; color: var(--muted); }
+.ports button { margin-top: 4px; }
 </style>

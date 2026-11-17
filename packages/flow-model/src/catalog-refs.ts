@@ -1,6 +1,6 @@
 // Hand-written: which references of the flow model point into contracts and operations.
 //
-// In ddsr.ecore (and flow.ecore for instance sources and boxes) these references are typed EObject (the services package is loaded at run
+// In ddsr.ecore (and flow.ecore for instance sources, boxes and their ports) these references are typed EObject (the services package is loaded at run
 // time) and carry an annotation naming the intended class:
 //   <eAnnotations source="http://eclipse.org/fennec/flow/catalog"><details key="type" value="ServiceOperation"/></eAnnotations>
 // The generated package does not carry annotations (@emfts/codegen drops them), so the same
@@ -34,6 +34,8 @@ export function catalogReferences(): Map<EStructuralFeature, CatalogType> {
     // classes of instance sources and boxes: today contracts; EClasses of other model sources later
     [F.INSTANCE_SOURCE__CLASSIFIER, 'ServiceInterface'],
     [F.INSTANCE_BOX__CLASSIFIER, 'ServiceInterface'],
+    // the chosen ports of a box: operations of its class
+    [F.INSTANCE_PORT__OPERATION, 'ServiceOperation'],
   ] as Array<[EStructuralFeature, CatalogType]>);
   return table;
 }

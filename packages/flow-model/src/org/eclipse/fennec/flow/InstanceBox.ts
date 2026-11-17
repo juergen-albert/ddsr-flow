@@ -5,17 +5,20 @@
  * @generated
  */
 
-import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { SubProcess } from './SubProcess.js';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { Activity } from './Activity.js';
 import type { FormalExpression } from './FormalExpression.js';
+import type { InstancePort } from './InstancePort.js';
 
 /**
  * InstanceBox
  * @generated
  */
-export interface InstanceBox extends SubProcess {
+export interface InstanceBox extends Activity {
   classifier: EObject;
   selector?: FormalExpression;
   callTimeout?: string;
+  inputs: EList<InstancePort>;
+  outputs: EList<InstancePort>;
 
 }

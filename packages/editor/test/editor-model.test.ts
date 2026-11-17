@@ -7,12 +7,30 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
-import { basicItems, instanceItems, providerItems, redItems } from '../src/palette.js';
+import { DdsrFactory } from '@ddsr-flow/model';
+import { contractRef } from '@ddsr-flow/catalog';
+import { basicItems, brokerOf, providerItems, redItems } from '../src/palette.js';
 import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
 import { outputType, rowIn, text, wireType } from '../src/types.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
 const item = (key: string, items = [...basicItems(), ...providerItems()]) => items.find((i) => i.key === key)!;
+
+/**
+ * A DDSR instance (one implementation) as older models have it. The palette no longer offers
+ * instances (decision 2026-11-17); models with them still open and run.
+ */
+function ddsrInstance(doc: FlowDocument, implementationId: string, contract: string): FlowNode {
+  const n = DdsrFactory.eINSTANCE.createDdsrInstance();
+  n.id = doc.newId('instance');
+  n.name = implementationId;
+  n.broker = brokerOf(doc);
+  n.contract = doc.contracts.contract(contract) ?? contractRef(contract);
+  const s = DdsrFactory.eINSTANCE.createImplementationSelector();
+  s.implementationId = implementationId;
+  n.selector = s;
+  return n as unknown as FlowNode;
+}
 
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
 
@@ -73,11 +91,10 @@ describe('DDSR instances', () => {
     expect(doc.problems().filter((p) => p.severity === 'error')).toEqual([]);
   });
 
-  it('come from the catalog palette with broker, contract and implementation', () => {
+  it('of older models: broker, contract and implementation', () => {
     const doc = FlowDocument.create('demo');
     doc.useCatalog(localCatalog);
-    const items = instanceItems({ contracts: [{ name: 'flow.test.VirtualPlug', operations: [] }], implementations: [{ implementationId: 'vplug:accept', contracts: ['flow.test.VirtualPlug'] }] });
-    const n = place(doc.processes()[0] as unknown as FlowElementsContainer, items[0].create(doc), 100, 100);
+    const n = place(doc.processes()[0] as unknown as FlowElementsContainer, ddsrInstance(doc, 'vplug:accept', 'flow.test.VirtualPlug'), 100, 100);
     expect(instanceTitle(n)).toBe('vplug:accept : VirtualPlug');
     expect(isResolved(resolveRef(n as unknown as EObject, (n as unknown as { contract: EObject }).contract))).toBe(true);
     expect(instanceRows(n)).toHaveLength(4);
@@ -197,18 +214,12 @@ describe('editing', () => {
     expect(doc.byId('failed')).toBeUndefined();
   });
 
-  it('creates instances from the catalog (grouped by contract) and nodes from the runtime', () => {
+  it('creates instances of older models without the catalog, and nodes from the runtime', () => {
     const doc = FlowDocument.create('demo');
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
-    const items = instanceItems({
-      contracts: [{ name: 'BrokerLookup', operations: [] }, { name: 'flow.test.VirtualPlug', operations: ['isOn', 'setOn'] }, { name: 'flow.test.Presence', operations: [] }],
-      implementations: [{ implementationId: 'vplug:a', contracts: ['flow.test.VirtualPlug'] }],
-    });
-    // contracts of the broker last; a contract without implementation is shown, not draggable
-    expect(items.map((i) => `${i.group}: ${i.label}${i.disabled ? ' (-)' : ''}`)).toEqual([
-      'flow.test.Presence: keine Instanz registriert (-)', 'flow.test.VirtualPlug: vplug:a', 'BrokerLookup: keine Instanz registriert (-)',
-    ]);
-    const plug = place(p, items[1].create(doc), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string }; broker: { url: string } };
+    // the palette has no instances (a class from "Modelle" becomes an instance box)
+    expect([...basicItems(), ...providerItems()].map((i) => i.key).filter((k) => k.startsWith('instance:'))).toEqual([]);
+    const plug = place(p, ddsrInstance(doc, 'vplug:a', 'flow.test.VirtualPlug'), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string }; broker: { url: string } };
     expect(plug).toMatchObject({ selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
     // no catalog in the document: a reference by name; with the catalog it resolves
     expect(refName(plug.contract)).toEqual({ contract: 'flow.test.VirtualPlug', version: undefined });

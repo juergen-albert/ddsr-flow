@@ -8,6 +8,9 @@ import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
 
+/** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
+const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
+
 export interface WireType {
   /**
    * value: a typed value; exception: a declared exception; signal: a call without value; any: unknown;
@@ -20,6 +23,7 @@ export interface WireType {
 
 export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
 const SIGNAL: WireType = { kind: 'signal', name: 'Auslöser', many: false };
+const EXCEPTION: WireType = { kind: 'exception', name: 'Fehler', many: false };
 
 /** Same family, so that a value of one fits the other. */
 const FAMILY: Record<string, string> = {
@@ -78,6 +82,8 @@ const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'Int
 /** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {
   if (isSource(n)) return instancesOf(classNameOf(n));
+  // the exception output of a box: what failed (kind, message, operation, instance)
+  if (isBoxException(n)) return EXCEPTION;
   if (hasPorts(n)) {
     if (!element) return ANY;
     const key = portKey(element, feature);
@@ -134,12 +140,12 @@ export function typeProblems(all: EObject[]): Array<{ severity: 'error'; element
   });
 }
 
-/** The family a wire's colour shows (CSS class t-…): boolean, string, number, object (a class), exception, any. */
-export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'exception' | 'any';
+/** The family a wire's colour shows (CSS class t-…): boolean, string, number, object (a class), instances (of a class), exception, any. */
+export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'instances' | 'exception' | 'any';
 
 export function familyOf(t: WireType): TypeFamily {
   if (t.kind === 'exception') return 'exception';
-  if (t.kind === 'instances') return 'object';
+  if (t.kind === 'instances') return 'instances';
   if (t.kind !== 'value') return 'any';
   if (t.name === 'boolean' || t.name === 'string') return t.name;
   if (t.name === 'integer' || t.name === 'number') return 'number';
@@ -147,5 +153,5 @@ export function familyOf(t: WireType): TypeFamily {
 }
 
 export const FAMILY_LABEL: Record<TypeFamily, string> = {
-  boolean: 'boolean', string: 'string', number: 'Zahl', object: 'Klasse', exception: 'Exception', any: 'beliebig / Auslöser',
+  boolean: 'boolean', string: 'string', number: 'Zahl', object: 'Klasse', instances: 'Instanzen', exception: 'Exception', any: 'beliebig / Auslöser',
 };

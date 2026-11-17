@@ -9,8 +9,9 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove, type Ports } from './ops';
-import { basicItems, brokerOf, CLASS_KEY, dropClass, instanceItems, providerItems, redItems } from './palette';
-import { instanceTitle, isBox, isInstance, isSource, portKey, wiredPorts } from './instance';
+import { basicItems, brokerOf, CLASS_KEY, dropClass, providerItems, redItems } from './palette';
+import { classNameOf, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, wiredPorts } from './instance';
+import { choosePort, chosen, type PortSide } from './boxes';
 import BoxPanel from './components/BoxPanel.vue';
 import SourcePanel from './components/SourcePanel.vue';
 import { labelOfRef } from './catalog-refs';
@@ -49,8 +50,9 @@ const busy = ref(false);
 const rev = computed(() => doc.value?.rev.value ?? 0);
 
 const process = computed<Process | undefined>(() => { void rev.value; return doc.value?.processes()[processIndex.value]; });
-// one way to talk to DDSR: instances (classes = contracts, from the catalog); then the flow's own building blocks
-const items = computed(() => [...instanceItems(catalog.value), ...basicItems(), ...providerItems(), ...redItems(nodeTypes.value)]);
+// the flow's own building blocks; instances are not here: a class from "Modelle" becomes an instance box,
+// the live list of its instance source shows the instances
+const items = computed(() => [...basicItems(), ...providerItems(), ...redItems(nodeTypes.value)]);
 const deployed = computed(() => !!flows.value.find((f) => f.name === storedName.value)?.deployed);
 const roots = computed(() => { void rev.value; return doc.value ? doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process') as unknown as EObject[] : []; });
 
@@ -211,6 +213,7 @@ function openInstance(n: FlowNode) {
   };
   for (const port of w.in) add(port, 'ein');
   for (const port of w.out) add(port, 'aus');
+  portsBox.value = undefined;
   overlay.value = { key, title: `${instanceTitle(n)} – Vertrag ${c.name}${c.version ? ` ${c.version}` : ''}`, marks: out };
 }
 function showContract(key: string | undefined, operation?: string) {
@@ -224,6 +227,49 @@ function showContractNamed(name: string) {
   const m = contracts.value;
   const c = m ? contractNamed(m, name) : undefined;
   if (c && m) showContract(contractKey(m, c)); else status.value = `Vertrag ${name} nicht im Katalog`;
+}
+
+/** The box whose ports are chosen in the class diagram over the canvas (⚙ in its head). */
+const portsBox = shallowRef<FlowNode | undefined>();
+const portsView = computed(() => {
+  void rev.value;
+  const box = portsBox.value;
+  const m = contracts.value;
+  if (!box || !m) return undefined;
+  const r = refName(classRefOf(box));
+  const c = r ? contractNamed(m, r.contract, r.version) : undefined;
+  if (!c) return undefined;
+  return {
+    key: contractKey(m, c), title: `${shortClass(box) ?? '?'}${box.name && box.name !== shortClass(box) ? ` · ${box.name}` : ''} – Anschlüsse wählen (${c.name}${c.version ? ` ${c.version}` : ''})`,
+    ports: { inputs: [...chosen(box, 'inputs')], outputs: [...chosen(box, 'outputs')] },
+  };
+});
+const classRefOf = (box: FlowNode) => (box as unknown as { classifier?: EObject }).classifier;
+function openPorts(box: FlowNode) {
+  const m = contracts.value;
+  if (!m) { status.value = 'Das Klassendiagramm braucht den Katalog des Brokers – „Katalog laden“'; return; }
+  const name = classNameOf(box);
+  if (!name || !contractNamed(m, name)) { status.value = `Klasse ${name ?? '?'} nicht im Katalog des Brokers`; return; }
+  overlay.value = undefined;
+  classOverlay.value = undefined;
+  selected.value = box as unknown as EObject;
+  portsBox.value = box;
+}
+/** A checkbox in the class diagram: choose or drop a port at once; a port with wires is dropped only after asking. */
+function onPort({ operation, side, on }: { operation: string; side: PortSide; on: boolean }) {
+  const box = portsBox.value;
+  if (!box) return;
+  const what = side === 'inputs' ? 'Eingang' : 'Ausgang';
+  const r = choosePort(box, side, operation, on);
+  if (r === true) { status.value = `${what} ${operation} ${on ? 'gewählt' : 'abgewählt'}`; return; }
+  if (typeof r === 'string') { status.value = r; return; }
+  const n = r.wires.length;
+  if (!window.confirm(`Am ${what} „${operation}“ ${n === 1 ? 'hängt ein Draht' : `hängen ${n} Drähte`}. ${n === 1 ? 'Ihn' : 'Sie'} entfernen und den ${what} abwählen?`)) {
+    status.value = `${what} ${operation} bleibt: ${n === 1 ? 'ein Draht hängt' : `${n} Drähte hängen`} daran`;
+    return;
+  }
+  choosePort(box, side, operation, false, true);
+  status.value = `${what} ${operation} abgewählt, ${n === 1 ? 'ein Draht' : `${n} Drähte`} entfernt`;
 }
 
 function addProcess() {
@@ -254,7 +300,7 @@ function onKey(e: KeyboardEvent) {
     selected.value = undefined;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void save(); }
-  if (e.key === 'Escape') { overlay.value = undefined; classOverlay.value = undefined; }
+  if (e.key === 'Escape') { overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; }
 }
 
 onMounted(async () => {
@@ -333,7 +379,7 @@ watch(() => {
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
-                  :activity="activity" @selector="focusSelector"
+                  :activity="activity" @selector="focusSelector" @ports="openPorts"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
@@ -344,6 +390,16 @@ watch(() => {
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[overlay.key]" :highlight="overlay.highlight" :marks="overlay.marks"
                       @refresh="loadCatalog(true)" />
+      </div>
+      <!-- the ports of a box: the class diagram of its class, a checkbox per operation (⚙ in the head of the box) -->
+      <div v-if="portsBox && portsView" class="overlay">
+        <div class="overlay-head">
+          <b>{{ portsView.title }}</b>
+          <span class="overlay-hint">Eingänge links an der Box (Aufrufe), Ausgänge rechts (Ergebnisse, gepushte Werte); wirkt sofort</span>
+          <button @click="portsBox = undefined">Schließen (Esc)</button>
+        </div>
+        <ContractView compact :model="contracts" :error="contractsError" :initial="[portsView.key]" :ports="portsView.ports"
+                      @refresh="loadCatalog(true)" @port="onPort" />
       </div>
       <div v-if="classOverlay" class="overlay">
         <div class="overlay-head">
@@ -381,7 +437,7 @@ watch(() => {
           </div>
           <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
           <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus"
-                    :active="activity?.[(selected as any).id]" />
+                    :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" />
           <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>

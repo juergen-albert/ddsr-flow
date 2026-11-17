@@ -121,6 +121,8 @@ export interface Focus {
   /** Show the data types the shown contracts use. */
   usedTypes: boolean;
   implementations: boolean;
+  /** Room on contract nodes for the port checkboxes of a box (px). */
+  extraWidth?: number;
 }
 
 /** Nodes and edges (without positions) of the focused part of the catalog. */
@@ -128,7 +130,10 @@ export function buildDiagram(model: CatalogModel, focus: Focus): Diagram {
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const shown = model.contracts.filter((c) => focus.contracts.has(contractKey(model, c)));
-  for (const c of shown) nodes.push(contractNode(model, c));
+  for (const c of shown) {
+    const n = contractNode(model, c);
+    nodes.push(focus.extraWidth ? { ...n, width: n.width + focus.extraWidth } : n);
+  }
 
   const typeKeys = new Set(focus.types);
   if (focus.usedTypes) {

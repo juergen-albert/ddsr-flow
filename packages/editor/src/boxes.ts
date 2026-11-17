@@ -1,25 +1,32 @@
-// Instance boxes and instance sources on the canvas (docs/editor-boxes.md).
-// A box is a frame for one class. Its ports sit on the border, seen from inside (as a BPMN
-// sub-process): the outer input "Instanzen" at the top of the left border; below it the values
-// that come from the class (results, stream and broadcast values, attributes, declared
-// exceptions) enter on the left border; the calls of the class (operations, parameters) leave on
-// the right border. The exception output (an error boundary event) is on the bottom border.
+// Instance boxes and instance sources on the canvas (docs/editor-boxes.md, models-and-instances.md
+// section 5, draft 2). A box is a component for one class, without content: the logic is outside
+// and wired to its ports. Left border: the input "Instanzen" at the top (from an instance source),
+// below it the chosen calls (operations, parameters). Right border: the chosen outputs (results of
+// calls, pushed values). Bottom border: the exception output (an error boundary event). The ports
+// are chosen in the class diagram (⚙ in the head of the box); a new box has only "Instanzen" and
+// "Exception".
 import type { EObject } from '@emfts/core';
-import { FlowFactory, type FlowElementsContainer, type FlowNode, type FormalExpression, type InstanceBox } from '@ddsr-flow/model';
-import { all, get, idMatcher } from '@ddsr-flow/catalog';
-import { flowsOf, kind } from './document.js';
+import { FlowFactory, type FlowNode, type FormalExpression, type InstanceBox, type InstancePort, type SequenceFlow } from '@ddsr-flow/model';
+import { all, get, idMatcher, refName } from '@ddsr-flow/catalog';
+import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, isBox, shortClass, type InstanceRow } from './instance.js';
 import { outputType, rowIn, text } from './types.js';
 
-export const BOX_HEAD = 54;
+/** Height of the head (class name, ⚙, "n aktiv"). */
+export const BOX_HEAD = 40;
 export const BOX_ROW = 20;
-/** Space between the input "Instanzen" and the value ports. */
-const GAP = 10;
+/** Space between the input "Instanzen" and the calls. */
+const GAP = 8;
 /** Space at the bottom for the exception output. */
-export const BOX_FOOT = 22;
+export const BOX_FOOT = 24;
+/** Where the input "Instanzen" sits, from the top of the box. */
+export const INSTANCES_Y = BOX_HEAD + BOX_ROW / 2;
 const CHAR = 6.4;
-const MIN_LABEL = 70;
+const MIN_LABEL = 60;
 const MAX_LABEL = 230;
+/** The middle between the two label columns. */
+const MIDDLE = 24;
+const MIN_W = 220;
 
 export const OCL = 'http://www.omg.org/spec/OCL';
 export const JAVASCRIPT = 'http://ecma-international.org/ecma-262';
@@ -29,9 +36,10 @@ export const SELECTOR_LANGUAGES: Array<{ uri: string; label: string }> = [
 ];
 
 export interface BoxPort {
-  /** Port key as instance rows use it (op:<name>…); 'instances' for the outer input. */
+  /** Port key as instance rows use it (op:<name>…); 'instances' for the input "Instanzen". */
   key: string;
   row?: InstanceRow;
+  /** left: inputs (Instanzen, calls); right: outputs (results, values). */
   side: 'left' | 'right';
   /** Offset from the top of the box. */
   y: number;
@@ -39,45 +47,62 @@ export interface BoxPort {
   title: string;
 }
 
-/** The ports of a box, by side. */
+export type PortSide = 'inputs' | 'outputs';
+
+const opNameOf = (o: EObject | undefined | null) => refName(o ?? undefined)?.operation ?? '';
+
+/** The names of the operations chosen as inputs or outputs of a box. */
+export function chosen(box: FlowNode, side: PortSide): Set<string> {
+  const list = (box as unknown as InstanceBox)[side];
+  return new Set((list?.toArray() ?? []).map((p) => opNameOf(p.operation)));
+}
+
+/** Pushed: the values of a BROADCAST or STREAM come without a call. */
+export const isPushed = (delivery: string) => delivery === 'BROADCAST' || delivery === 'STREAM';
+
+/** The ports of a box, by side: only "Instanzen" and the chosen ones. */
 export function boxPorts(n: FlowNode): { left: BoxPort[]; right: BoxPort[] } {
   const rows = instanceRows(n);
   const cls = shortClass(n) ?? '?';
-  const left: BoxPort[] = [{ key: 'instances', side: 'left', y: BOX_HEAD - 4, label: 'Instanzen', title: `Eingang „Instanzen“: nimmt Instanzen von ${cls} (von einer Instanzquelle)` }];
-  let y = BOX_HEAD - 4 + BOX_ROW + GAP;
-  for (const r of rows.filter((x) => !x.parameter)) {
-    const t = text(outputType(n, r.op, r.feature));
-    const label = r.exception ? `⚡ ${r.name}: ${r.exception}` : r.feature ? `${r.name}.${r.key.split('/')[1]}: ${t}` : `${r.name} → ${t}`;
-    const what = r.exception ? `Exception ${r.exception} von ${r.name}` : r.feature ? `Attribut ${r.key.slice(3)}` : r.input ? `Ergebnis von ${r.name}` : `Werte von ${r.name} (${r.delivery})`;
-    left.push({ key: r.key, row: r, side: 'left', y, label, title: `${what}: ${t} – kommt von der Instanz in die Box` });
+  const ins = chosen(n, 'inputs');
+  const outs = chosen(n, 'outputs');
+  const left: BoxPort[] = [{ key: 'instances', side: 'left', y: INSTANCES_Y, label: 'Instanzen', title: `Eingang „Instanzen“: nimmt Instanzen von ${cls} (von einer Instanzquelle)` }];
+  let y = INSTANCES_Y + BOX_ROW + GAP;
+  for (const r of rows.filter((x) => x.input && !x.exception && ins.has(x.name))) {
+    const params = all(r.op, 'parameters').map((p) => get(p, 'name')).join(', ');
+    const label = r.parameter ? `  ← ${get(r.parameter, 'name') ?? r.key.slice(r.key.indexOf('(') + 1, -1)}` : `${r.name}(${r.delivery === '?' ? '…' : params})`;
+    left.push({ key: r.key, row: r, side: 'left', y, label, title: `Aufruf ${r.name}${r.parameter ? ` (Parameter ${get(r.parameter, 'name')})` : ''}: nimmt ${text(rowIn(r))}` });
     y += BOX_ROW;
   }
   const right: BoxPort[] = [];
-  y = BOX_HEAD - 4 + BOX_ROW + GAP;
-  for (const r of rows.filter((x) => x.input)) {
-    const params = all(r.op, 'parameters').map((p) => get(p, 'name')).join(', ');
-    const label = r.parameter ? `← ${r.label.trim().slice(2)}` : `${r.name}(${r.delivery === '?' ? '…' : params})`;
-    right.push({ key: r.key, row: r, side: 'right', y, label, title: `Aufruf ${r.name}${r.parameter ? ` (Parameter ${get(r.parameter, 'name')})` : ''}: nimmt ${text(rowIn(r))}` });
+  y = INSTANCES_Y;
+  for (const r of rows.filter((x) => !x.parameter && !x.feature && !x.exception && outs.has(x.name))) {
+    const t = text(outputType(n, r.op, r.feature));
+    const pushed = isPushed(r.delivery);
+    right.push({ key: r.key, row: r, side: 'right', y, label: `${r.name} → ${t}`, title: `${pushed ? `Werte von ${r.name} (${r.delivery})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz` });
     y += BOX_ROW;
   }
   return { left, right };
 }
 
-const labelWidth = (ports: BoxPort[]) => Math.min(MAX_LABEL, Math.max(MIN_LABEL, ...ports.map((p) => p.label.length * CHAR + 18)));
+const labelWidth = (ports: BoxPort[]) => Math.min(MAX_LABEL, Math.max(MIN_LABEL, ...ports.map((p) => p.label.length * CHAR + 16)));
 
-/** Width of the label columns and the least height of a box. */
-export function boxMetrics(n: FlowNode): { left: number; right: number; minH: number } {
+/** Width of the label columns and the size of a box. */
+export function boxMetrics(n: FlowNode): { left: number; right: number; w: number; h: number } {
   const p = boxPorts(n);
+  const left = labelWidth(p.left);
+  const right = p.right.length ? labelWidth(p.right) : 0;
+  const title = (shortClass(n) ?? '?').length * 7.6 + 120;
+  const w = Math.max(MIN_W, left + MIDDLE + right, title);
   const lastY = Math.max(...[...p.left, ...p.right].map((x) => x.y));
-  return { left: labelWidth(p.left), right: labelWidth(p.right), minH: lastY + BOX_ROW / 2 + 8 + BOX_FOOT };
+  return { left, right, w: Math.round(w), h: Math.round(lastY + BOX_ROW / 2 + 6 + BOX_FOOT) };
 }
 
-/** A port of a box, relative to its frame: left border x = 0, right border x = w. */
+/** A port of a box, relative to the box: inputs on the left border (x = 0), outputs on the right (x = w). */
 export function boxPortOffset(n: FlowNode, key: string, side: 'in' | 'out', w: number): { dx: number; dy: number } | undefined {
   const p = boxPorts(n);
-  // the box gives values out of its left border (into its content) and takes calls at its right border
-  const port = (side === 'out' ? p.left : p.right).find((x) => x.key === key);
-  return port ? { dx: side === 'out' ? 0 : w, dy: port.y } : undefined;
+  const port = (side === 'in' ? p.left : p.right).find((x) => x.key === key);
+  return port ? { dx: side === 'in' ? 0 : w, dy: port.y } : undefined;
 }
 
 /** The selector of a box as text, or "alle". */
@@ -104,6 +129,45 @@ export function setSelector(box: FlowNode, body: string, language?: string): voi
   if (s.body !== body) s.body = body;
   const lang = language && language !== OCL ? language : undefined;
   if (language !== undefined && (s.language ?? undefined) !== lang) s.language = lang as string;
+}
+
+/** The wires at a port of a box: calls into an input (with its parameters and declared exceptions), or out of an output. */
+export function portWires(box: FlowNode, side: PortSide, operation: string): SequenceFlow[] {
+  const c = containerOf(box as unknown as EObject);
+  if (!c) return [];
+  return flowsOf(c).filter((f) => {
+    if (side === 'inputs') {
+      return (f.targetRef === box && opNameOf(f.targetElement) === operation)
+        || (f.sourceRef === box && opNameOf(f.sourceElement) === operation && !!refName(f.sourceFeature ?? undefined)?.exception);
+    }
+    return f.sourceRef === box && opNameOf(f.sourceElement) === operation && !refName(f.sourceFeature ?? undefined)?.exception;
+  });
+}
+
+/**
+ * Chooses (on) or drops (off) a port of a box. Dropping a port that has wires is refused: the
+ * result lists the wires (the caller asks, then calls again with force to remove them as well).
+ */
+export function choosePort(box: FlowNode, side: PortSide, operation: string, on: boolean, force = false): true | { wires: SequenceFlow[] } | string {
+  const b = box as unknown as InstanceBox;
+  const list = b[side];
+  const existing = list.toArray().filter((p) => opNameOf(p.operation) === operation);
+  if (on) {
+    if (existing.length) return true;
+    const row = instanceRows(box).find((r) => r.name === operation && !r.parameter && !r.feature && !r.exception);
+    if (!row) return `${shortClass(box) ?? 'die Klasse'} hat keine Operation ${operation}`;
+    if (side === 'inputs' && !row.input) return `${operation} wird gepusht (${row.delivery}) und kann nicht aufgerufen werden`;
+    const port: InstancePort = FlowFactory.eINSTANCE.createInstancePort();
+    port.operation = row.op;
+    list.add(port);
+    return true;
+  }
+  const wires = portWires(box, side, operation);
+  if (wires.length && !force) return { wires };
+  const c = containerOf(box as unknown as EObject);
+  for (const w of wires) c?.flowElements.remove(w);
+  for (const p of existing) list.remove(p);
+  return true;
 }
 
 /** The instance as a selector sees it (self), from what the catalog tells about an implementation. */
@@ -145,9 +209,4 @@ export function exceptionOf(box: FlowNode, nodes: FlowNode[]): FlowNode | undefi
 export function isBoxException(n: FlowNode | undefined): boolean {
   if (!n || kind(n as unknown as EObject) !== 'BoundaryEvent') return false;
   return isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
-}
-
-/** The flows inside a box that attach to its ports. */
-export function innerPortFlows(box: FlowNode) {
-  return flowsOf(box as unknown as FlowElementsContainer).filter((f) => f.sourceRef === box || f.targetRef === box);
 }

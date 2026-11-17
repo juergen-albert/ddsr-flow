@@ -1,13 +1,17 @@
 // Validation of a model for the engine: structure (what the engine executes, where) and strict
 // types of wires (no implicit casts, decision 5 of 2026-11-17). Types need a TypeOracle (from
 // the catalog); without one only the structure is checked.
+//
+// Draft 2 of the instance box (2026-11-17): a box is a component without content. Everything the
+// engine runs is at process level; wires attach to the chosen ports of a box (inputs: calls,
+// outputs: results and pushed values), to its input "Instanzen" and to its exception output.
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
   InstanceBox, InstanceSource, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
-import { durationMs, isA, kind, languageOf } from './expressions.js';
+import { cycleOf, durationMs, isA, kind, languageOf } from './expressions.js';
 import type { Problem } from './types.js';
 
 /** Types of the operations of a class, as far as they are known. */
@@ -51,12 +55,17 @@ export function oracleFromCatalog(model: CatalogModel): TypeOracle {
 const ANY = 'any';
 const fits = (out: string, input: string) => out === ANY || input === ANY || out === input;
 
-const BOX_NODES = new Set(['StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent']);
-const PROCESS_NODES = new Set(['InstanceBox', 'BoundaryEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent']);
+/** What the engine executes at process level (besides instance sources). */
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
 const classOf = (o: EObject | null | undefined) => refName(o ?? undefined)?.contract;
+
+/** The operations chosen as inputs or outputs of a box. */
+export function chosenPorts(b: InstanceBox, side: 'inputs' | 'outputs'): Set<string> {
+  return new Set(b[side].toArray().map((p) => opName(p.operation)));
+}
 
 export function validate(defs: Definitions, options: { types?: TypeOracle } = {}): Problem[] {
   const problems: Problem[] = [];
@@ -81,35 +90,38 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
   };
 
   const processes = defs.rootElements.toArray().filter((r) => kind(r) === 'Process') as unknown as FlowElementsContainer[];
-  for (const p of processes) container(p, undefined);
+  for (const p of processes) container(p);
 
-  function container(c: FlowElementsContainer, box: InstanceBox | undefined) {
+  function container(c: FlowElementsContainer) {
     const elements = c.flowElements.toArray();
     const flows = elements.filter((e) => kind(e) === 'SequenceFlow') as SequenceFlow[];
     const nodes = elements.filter((e) => isA(e, 'FlowNode')) as FlowNode[];
-    const self = box as unknown as FlowNode | undefined;
-    const inside = (n: FlowNode) => nodes.includes(n) || n === self;
     const incoming = (n: FlowNode) => flows.filter((f) => f.targetRef === n);
     const outgoing = (n: FlowNode) => flows.filter((f) => f.sourceRef === n);
 
     for (const n of nodes) {
       const k = kind(n);
       if (isA(n, 'InstanceSource')) {
-        if (box) error(n, 'an instance source is not allowed inside an instance box');
         source(n as unknown as InstanceSource, outgoing(n));
         continue;
       }
-      if (!(box ? BOX_NODES : PROCESS_NODES).has(k)) {
-        error(n, `${k} is not executed by the engine ${box ? 'inside an instance box' : 'at process level'} yet`);
+      if (!NODES.has(k)) {
+        error(n, `${k} is not executed by the engine yet`);
         continue;
       }
       const defsOf = isA(n, 'Event') ? (n as unknown as { eventDefinitions: { toArray(): EObject[] } }).eventDefinitions.toArray() : [];
       switch (k) {
-        case 'InstanceBox': instanceBox(n as unknown as InstanceBox, c, incoming(n), outgoing(n)); break;
-        case 'StartEvent':
-          if (defsOf.length) error(n, 'a start event in an instance box has no event definitions (it fires once per activation)');
+        case 'InstanceBox': instanceBox(n as unknown as InstanceBox, incoming(n)); break;
+        case 'StartEvent': {
           if (incoming(n).length) error(n, 'a start event has no incoming flow');
+          if (!defsOf.length) break; // once at the deploy
+          const t = defsOf[0] as TimerEventDefinition;
+          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'a start event of the engine has no definition (once at the deploy) or one timer');
+          else if (t.timeDate) error(n, 'the engine supports start timers with timeDuration or timeCycle only');
+          else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) error(n, `"${t.timeDuration}" is not an ISO-8601 duration`); }
+          else if (!cycleOf(t.timeCycle)) error(n, `"${t.timeCycle ?? ''}" is not a repeating interval R[n]/<duration>`);
           break;
+        }
         case 'EndEvent':
           if (defsOf.length) error(n, 'an end event of the engine has no event definitions');
           if (outgoing(n).length) error(n, 'an end event has no outgoing flow');
@@ -147,22 +159,15 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
 
     for (const f of flows) {
       if (!f.sourceRef || !f.targetRef) { error(f, 'sequence flow needs a source and a target'); continue; }
-      if (!inside(f.sourceRef) || !inside(f.targetRef)) error(f, 'source and target must be in the same container as the flow (or the enclosing instance box)');
+      if (!nodes.includes(f.sourceRef) || !nodes.includes(f.targetRef)) error(f, 'source and target must be in the same process as the flow');
       if (f.conditionExpression) {
         if (kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'a condition is allowed only after an exclusive gateway');
         else expression(f, f.conditionExpression, 'condition');
       }
-      if (box) port(f, box);
-      else {
-        if (f.sourceElement || f.targetElement || f.sourceFeature) {
-          if (!(isA(f.sourceRef, 'InstanceBox') || isA(f.targetRef, 'InstanceBox'))) error(f, 'sourceElement/targetElement are for the operations of an instance box');
-          else error(f, 'flows to and from the operations of an instance box are inside the box');
-        }
-        if (isA(f.sourceRef, 'InstanceBox')) error(f, 'a flow out of an instance box starts at its exception output (an error boundary event)');
-        if (isA(f.targetRef, 'InstanceBox') && !isA(f.sourceRef, 'InstanceSource')) error(f, 'the input of an instance box takes instances from an instance source only');
-      }
+      if (isA(f.targetRef, 'InstanceSource')) error(f, 'an instance source has no input');
+      port(f);
     }
-    if (box) types(box, flows, nodes);
+    types(flows.filter((f) => f.sourceRef && f.targetRef));
   }
 
   function source(s: InstanceSource, out: SequenceFlow[]) {
@@ -176,42 +181,60 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       if (b && String(b.events ?? 'NONE') === 'NONE') warn(at, `broker ${b.id} has no registry events: the catalog is read every ${d.pollInterval || 'PT5S'}`);
     }
     if (!out.length) warn(at, 'the instance source feeds no instance box');
+    for (const f of out) if (!isA(f.targetRef, 'InstanceBox') || f.targetElement) error(f, 'an instance source feeds the input "Instanzen" of an instance box only');
   }
 
-  function instanceBox(b: InstanceBox, c: FlowElementsContainer, incoming: SequenceFlow[], _outgoing: SequenceFlow[]) {
+  function instanceBox(b: InstanceBox, incoming: SequenceFlow[]) {
     const at = b as unknown as EObject;
     const cls = classOf(b.classifier);
     if (!cls) error(at, 'classifier is missing (the class of the instances)');
     if (b.selector) expression(at, b.selector, 'selector', true);
     if (b.callTimeout && durationMs(b.callTimeout) === undefined) error(at, `"${b.callTimeout}" is not an ISO-8601 duration`);
     const sources = incoming.filter((f) => isA(f.sourceRef, 'InstanceSource'));
-    if (!sources.length) error(at, 'the instance box gets no instances (wire an instance source to it)');
+    if (!sources.length) error(at, 'the instance box gets no instances (wire an instance source to its input "Instanzen")');
     for (const f of sources) {
       const from = classOf((f.sourceRef as unknown as InstanceSource).classifier);
       // Strict: the class of the source must be the class of the box (subclasses: with EClasses, later).
       if (from && cls && from !== cls) error(f, `instances of ${from} do not fit the box for ${cls}`);
     }
-    container(b as unknown as FlowElementsContainer, b);
-    void c;
+    for (const [what, list] of [['input', b.inputs], ['output', b.outputs]] as const) {
+      const names = new Set<string>();
+      for (const p of list.toArray()) {
+        const r = refName(p.operation ?? undefined);
+        if (!r?.operation) { error(at, `an ${what} of the box names no operation`); continue; }
+        if (cls && r.contract !== cls) error(at, `${what} ${r.operation} belongs to ${r.contract}, not to the class of the box ${cls}`);
+        if (names.has(r.operation)) warn(at, `${what} ${r.operation} is chosen twice`);
+        names.add(r.operation);
+      }
+    }
   }
 
-  /** A flow inside a box: its ends at the box are operations of the class. */
-  function port(f: SequenceFlow, box: InstanceBox) {
-    const self = box as unknown as FlowNode;
-    const cls = classOf(box.classifier);
+  /** The ends of a flow at a box: a chosen input (operation or parameter), a chosen output, or "Instanzen". */
+  function port(f: SequenceFlow) {
     const check = (element: EObject | null | undefined, side: 'source' | 'target') => {
       const node = side === 'source' ? f.sourceRef : f.targetRef;
-      if (node !== self) {
-        if (element) error(f, `${side}Element is only for the operations of the enclosing instance box`);
+      if (!isA(node, 'InstanceBox')) {
+        if (element) error(f, `${side}Element is only for the ports of an instance box`);
         return;
       }
-      if (!element) return error(f, `a flow ${side === 'source' ? 'out of' : 'into'} the box names its operation (${side}Element)`);
+      const box = node as unknown as InstanceBox;
+      const cls = classOf(box.classifier);
+      if (!element) {
+        if (side === 'source') error(f, 'a flow out of an instance box starts at an output (sourceElement) or at its exception output');
+        else if (!isA(f.sourceRef, 'InstanceSource')) error(f, 'the input "Instanzen" takes instances from an instance source only (a call names its operation: targetElement)');
+        return;
+      }
       const r = refName(element);
       const what = element.eClass().getName();
       if (side === 'target' && what === 'Parameter') { if (!r?.parameter) error(f, 'parameter reference has no parameter name'); }
       else if (what !== 'ServiceOperation') return error(f, `${side}Element refers to a ${what}, not to an operation`);
       if (!r?.operation) return error(f, `${side}Element has no operation name`);
       if (cls && r.contract !== cls) error(f, `operation ${r.operation} belongs to ${r.contract}, not to the class of the box ${cls}`);
+      // a declared exception comes from a call: its operation is an input
+      const input = side === 'target' || !!refName(f.sourceFeature ?? undefined)?.exception;
+      if (!chosenPorts(box, input ? 'inputs' : 'outputs').has(r.operation)) {
+        error(f, `${r.operation} is not ${input ? 'an input' : 'an output'} of the box ${box.id} (choose it with ⚙)`);
+      }
     };
     check(f.sourceElement, 'source');
     check(f.targetElement, 'target');
@@ -222,34 +245,37 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     }
   }
 
-  /** Strict types of the wires in a box (needs the oracle). */
-  function types(box: InstanceBox, flows: SequenceFlow[], nodes: FlowNode[]) {
-    const cls = classOf(box.classifier);
-    const contract = cls ? oracle?.contract(cls) : undefined;
-    if (!contract) return;
-    const self = box as unknown as FlowNode;
+  /** Strict types of the wires (needs the oracle): what an output gives must fit what an input takes. */
+  function types(flows: SequenceFlow[]) {
+    if (!oracle) return;
     const ops = new Map<string, OperationTypes | undefined>();
-    const opTypes = (f: SequenceFlow, element: EObject | null | undefined) => {
+    const opTypes = (f: SequenceFlow, box: InstanceBox, element: EObject | null | undefined) => {
+      const cls = classOf(box.classifier);
+      const contract = cls ? oracle.contract(cls) : undefined;
+      if (!contract) return undefined;
       const name = opName(element);
-      if (!ops.has(name)) {
-        ops.set(name, contract.operation(name));
-        if (!ops.get(name)) error(f, `${cls} has no operation ${name}`);
+      const key = `${cls}/${name}`;
+      if (!ops.has(key)) {
+        ops.set(key, contract.operation(name));
+        if (!ops.get(key)) error(f, `${cls} has no operation ${name}`);
       }
-      return ops.get(name);
+      return ops.get(key);
     };
     const memo = new Map<SequenceFlow, string>();
     const typeOf = (f: SequenceFlow, visiting: Set<FlowNode>): string => {
       if (memo.has(f)) return memo.get(f)!;
       let t = ANY;
       const src = f.sourceRef;
-      if (src === self) {
-        const o = opTypes(f, f.sourceElement);
+      if (isA(src, 'InstanceBox')) {
+        const o = opTypes(f, src as unknown as InstanceBox, f.sourceElement);
         const feature = f.sourceFeature;
         if (feature && refName(feature)?.exception) t = 'exception';
         else if (feature) t = ANY; // attribute types need the result's package (not loaded yet)
         else t = o?.returns ?? ANY;
-      } else if (kind(src) === 'StartEvent') {
-        t = cls!;
+      } else if (kind(src) === 'BoundaryEvent') {
+        t = 'exception';
+      } else if (isA(src, 'InstanceSource')) {
+        t = 'instances';
       } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent') {
         if (visiting.has(src)) return ANY;
         visiting.add(src);
@@ -261,8 +287,8 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       return t;
     };
     for (const f of flows) {
-      if (f.targetRef !== self || !f.targetElement) continue;
-      const o = opTypes(f, f.targetElement);
+      if (!isA(f.targetRef, 'InstanceBox') || !f.targetElement) continue;
+      const o = opTypes(f, f.targetRef as unknown as InstanceBox, f.targetElement);
       if (!o) continue;
       const parameter = refName(f.targetElement)?.parameter;
       let expected = ANY;
@@ -278,16 +304,15 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       }
     }
     for (const f of flows) {
-      if (f.sourceRef !== self || !f.sourceElement) continue;
-      const o = opTypes(f, f.sourceElement);
+      if (!isA(f.sourceRef, 'InstanceBox') || !f.sourceElement) continue;
+      const o = opTypes(f, f.sourceRef as unknown as InstanceBox, f.sourceElement);
       const exception = refName(f.sourceFeature ?? undefined)?.exception;
       if (o && exception && !o.exceptions.includes(exception)) error(f, `${opName(f.sourceElement)} does not declare ${exception}`);
-      const called = flows.some((x) => x.targetRef === self && opName(x.targetElement) === opName(f.sourceElement));
+      const called = flows.some((x) => x.targetRef === f.sourceRef && opName(x.targetElement) === opName(f.sourceElement));
       if (o && !called && o.delivery !== 'STREAM' && o.delivery !== 'BROADCAST') {
-        warn(f, `${opName(f.sourceElement)} is not called in the box: its results come only if it is a stream`);
+        warn(f, `${opName(f.sourceElement)} is not called at the box: its results come only if it is a stream`);
       }
     }
-    void nodes;
   }
 
   return problems;

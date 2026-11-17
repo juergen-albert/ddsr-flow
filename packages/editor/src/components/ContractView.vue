@@ -22,8 +22,20 @@ const props = defineProps<{
   compact?: boolean;
   /** Classes and enums to show from the start (type keys nsURI#//Name), e.g. a package of a model source. */
   initialTypes?: string[];
+  /** The ports of an instance box (operation names), to choose with a checkbox per operation (⚙). */
+  ports?: { inputs: string[]; outputs: string[] };
 }>();
-const emit = defineEmits<{ refresh: []; operation: [string] }>();
+const emit = defineEmits<{ refresh: []; operation: [string]; port: [{ operation: string; side: 'inputs' | 'outputs'; on: boolean }] }>();
+
+/** The ports of an operation row (contractKey|operation): what it offers and what is chosen. */
+function portOf(key: string): { callable: boolean; pushed: boolean; input: boolean; output: boolean } | undefined {
+  if (!props.ports || !props.model) return undefined;
+  const [contract, name] = key.split('|');
+  const op = props.model.contracts[Number(contract.split(':')[1])]?.operations.find((o) => o.name === name);
+  if (!op) return undefined;
+  const pushed = op.delivery === 'BROADCAST' || op.delivery === 'STREAM';
+  return { callable: op.delivery !== 'BROADCAST', pushed, input: props.ports.inputs.includes(name), output: props.ports.outputs.includes(name) };
+}
 
 const selected = ref(new Set<string>());
 const types = ref(new Set<string>());
@@ -41,6 +53,8 @@ provide('uml', {
   selectOperation: (key: string) => { marked.value = key; emit('operation', key); },
   highlighted: () => marked.value,
   mark: (key: string) => props.marks?.[key],
+  port: portOf,
+  setPort: (key: string, side: 'inputs' | 'outputs', on: boolean) => emit('port', { operation: key.split('|')[1], side, on }),
 });
 
 watch(() => [props.model, props.initial.join(','), (props.initialTypes ?? []).join(',')] as const, () => {
@@ -73,10 +87,12 @@ const STYLE: Record<DiagramEdge['kind'], Partial<Edge>> = {
 };
 
 let run = 0;
-watch([() => props.model, selected, types, usedTypes, implementations], async () => {
+watch([() => props.model, selected, types, usedTypes, implementations, () => !!props.ports], async () => {
   if (!props.model) { nodes.value = []; edges.value = []; return; }
   const mine = ++run;
-  const d = buildDiagram(props.model, { contracts: selected.value, types: types.value, usedTypes: usedTypes.value, implementations: implementations.value });
+  const d = buildDiagram(props.model, {
+    contracts: selected.value, types: types.value, usedTypes: usedTypes.value, implementations: implementations.value, extraWidth: props.ports ? 290 : 0,
+  });
   const pos = await layout(d);
   if (mine !== run) return;
   nodes.value = d.nodes.map((n) => ({ id: n.id, type: 'uml', position: pos.get(n.id) ?? { x: 0, y: 0 }, data: n.data, width: n.width }));

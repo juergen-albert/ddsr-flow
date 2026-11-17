@@ -4,7 +4,8 @@ import type { EObject } from '@emfts/core';
 import { FlowFactory, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portOffset } from './instance.js';
-import { boxMetrics, boxPortOffset, exceptionOf, isBoxException } from './boxes.js';
+import { refName } from '@ddsr-flow/catalog';
+import { boxMetrics, boxPortOffset, chosen, exceptionOf, isBoxException } from './boxes.js';
 import { fits, inputType, outputType } from './types.js';
 
 export const NODE_W = 124;
@@ -25,7 +26,7 @@ export function boxOf(n: FlowNode): Box {
     const b = boxOf((n as unknown as { attachedToRef: FlowNode }).attachedToRef);
     return { x: b.x + 28, y: b.y + b.h, w: 0, h: 0 };
   }
-  if (isBox(n)) return boxFrame(n);
+  if (isBox(n)) { const m = boxMetrics(n); return { x: x0, y: y0, w: m.w, h: m.h }; }
   if (!isA(n as unknown as EObject, 'SubProcess')) return { x: x0, y: y0, w: NODE_W, h: NODE_H };
   const inner = nodesOf(n as unknown as FlowElementsContainer).map(boxOf);
   if (!inner.length) return { x: x0, y: y0, w: NODE_W * 2, h: NODE_H * 2 };
@@ -34,25 +35,6 @@ export function boxOf(n: FlowNode): Box {
   const maxX = Math.max(...inner.map((b) => b.x + b.w)) + PAD;
   const maxY = Math.max(...inner.map((b) => b.y + b.h)) + PAD;
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
-}
-
-/**
- * The frame of an instance box: its own position and least size (head, ports, exception output),
- * grown around its content plus the label columns of its ports on both sides.
- */
-function boxFrame(n: FlowNode): Box {
-  const m = boxMetrics(n);
-  const x0 = n.x ?? 0, y0 = n.y ?? 0;
-  let x1 = x0 + m.left + 240 + m.right, y1 = y0 + m.minH;
-  let left = x0, top = y0;
-  const inner = nodesOf(n as unknown as FlowElementsContainer).filter((i) => !isBoxException(i)).map(boxOf);
-  if (inner.length) {
-    left = Math.min(left, Math.min(...inner.map((b) => b.x)) - PAD - m.left);
-    top = Math.min(top, Math.min(...inner.map((b) => b.y)) - PAD - 40);
-    x1 = Math.max(x1, Math.max(...inner.map((b) => b.x + b.w)) + PAD + m.right);
-    y1 = Math.max(y1, Math.max(...inner.map((b) => b.y + b.h)) + PAD + 18);
-  }
-  return { x: left, y: top, w: x1 - left, h: Math.max(y1 - top, m.minH) };
 }
 
 /** Where a wire attaches at a port of an instance or a box (absolute), or undefined (the node's middle). */
@@ -86,7 +68,7 @@ export function moveBy(n: FlowNode, dx: number, dy: number): void {
   if (isA(n as unknown as EObject, 'SubProcess')) for (const inner of nodesOf(n as unknown as FlowElementsContainer)) moveBy(inner, dx, dy);
 }
 
-/** Where a wire attaches at a DDSR instance: the operation (and attribute of its result). */
+/** Where a wire attaches at a DDSR instance or a box: the operation (and attribute of its result). */
 export interface Ports { sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject; /** From the exception output of a box. */ exception?: boolean }
 
 /** The exception output of a box: its error boundary event, created when there is none. */
@@ -113,25 +95,26 @@ export function exceptionOutput(doc: FlowDocument, box: FlowNode): FlowNode {
 /** A sequence flow between two nodes of the same container, or the reason why not. */
 export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports = {}): SequenceFlow | string {
   if (isBox(from) && ports.exception) {
-    if (containerOf(to as unknown as EObject) !== containerOf(from as unknown as EObject)) return 'der Exception-Ausgang verbindet nur mit Elementen außerhalb der Box';
+    if (containerOf(to as unknown as EObject) !== containerOf(from as unknown as EObject)) return 'der Exception-Ausgang verbindet nur mit Elementen im selben Prozess';
     if (isBox(to) || isSource(to)) return 'der Exception-Ausgang führt zu einem Element, nicht zu einer Box oder Quelle';
     return connect(doc, exceptionOutput(doc, from), to, {});
   }
-  const instanceSelf = isInstance(from) && from === to && ports.sourceElement && ports.targetElement;
-  if (from === to && !instanceSelf) return 'ein Element kann nicht mit sich selbst verbunden werden';
+  const portSelf = (isInstance(from) || isBox(from)) && from === to && ports.sourceElement && ports.targetElement;
+  if (from === to && !portSelf) return 'ein Element kann nicht mit sich selbst verbunden werden';
   if (isInstance(from) && !ports.sourceElement) return 'an einer Instanz an einem Ausgang (rechts an der Operation) beginnen';
   if (isInstance(to) && !ports.targetElement) return 'an einer Instanz an einem Eingang (links an der Operation) ablegen';
   if (isSource(to)) return 'eine Instanzquelle hat keinen Eingang';
-  if (isBox(from) && !ports.sourceElement) return 'an einer Box innen an einem Wert-Port (linker Rand) beginnen';
-  let c = containerOf(from as unknown as EObject);
-  if (isBox(from) || (isBox(to) && ports.targetElement)) {
-    // a port of a box connects with the content of that box
-    const box = isBox(from) ? from : to;
-    const other = box === from ? to : from;
-    if (containerOf(other as unknown as EObject) !== (box as unknown)) return 'ein Port der Box verbindet nur mit Elementen in der Box';
-    c = box as unknown as FlowElementsContainer;
-  } else if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
-  if (!c) return 'kein Container';
+  if (isBox(from) && !ports.sourceElement) return 'an einer Box an einem Ausgang (rechter Rand) beginnen';
+  // only the ports chosen at the box (⚙)
+  const op = (o: EObject | undefined) => refName(o)?.operation ?? '';
+  if (isBox(from) && ports.sourceElement && !refName(ports.sourceFeature)?.exception && !chosen(from, 'outputs').has(op(ports.sourceElement))) {
+    return `${op(ports.sourceElement)} ist kein gewählter Ausgang der Box (⚙ im Kopf der Box)`;
+  }
+  if (isBox(to) && ports.targetElement && !chosen(to, 'inputs').has(op(ports.targetElement))) {
+    return `${op(ports.targetElement)} ist kein gewählter Eingang der Box (⚙ im Kopf der Box)`;
+  }
+  const c = containerOf(from as unknown as EObject);
+  if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
   if (isA(to as unknown as EObject, 'StartEvent')) return 'ein Start-Ereignis hat keinen Eingang';
   if (isA(from as unknown as EObject, 'EndEvent')) return 'ein End-Ereignis hat keinen Ausgang';
   const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));

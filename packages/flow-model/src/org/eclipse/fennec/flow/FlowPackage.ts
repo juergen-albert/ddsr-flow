@@ -159,6 +159,11 @@ export class FlowPackage extends BasicEPackage {
     INSTANCE_BOX__CLASSIFIER: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__SELECTOR: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__CALL_TIMEOUT: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX__INPUTS: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX__OUTPUTS: null as unknown as EAttribute | EReference,
+    INSTANCE_PORT: null as unknown as EClass,
+    INSTANCE_PORT__OPERATION: null as unknown as EAttribute | EReference,
+    INSTANCE_PORT__FEATURE: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
   };
@@ -1264,6 +1269,51 @@ export class FlowPackage extends BasicEPackage {
     instanceBoxClass.getEStructuralFeatures().push(instanceBox_callTimeout);
     FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT = instanceBox_callTimeout;
 
+    // Create inputs feature
+    const instanceBox_inputs = new BasicEReference();
+    instanceBox_inputs.setContainment(true);
+    instanceBox_inputs.setName('inputs');
+    instanceBox_inputs.setLowerBound(0);
+    instanceBox_inputs.setUpperBound(-1);
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_inputs);
+    FlowPackage.Literals.INSTANCE_BOX__INPUTS = instanceBox_inputs;
+
+    // Create outputs feature
+    const instanceBox_outputs = new BasicEReference();
+    instanceBox_outputs.setContainment(true);
+    instanceBox_outputs.setName('outputs');
+    instanceBox_outputs.setLowerBound(0);
+    instanceBox_outputs.setUpperBound(-1);
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_outputs);
+    FlowPackage.Literals.INSTANCE_BOX__OUTPUTS = instanceBox_outputs;
+
+    // Create InstancePort class
+    const instancePortClass = new BasicEClass();
+    instancePortClass.setName('InstancePort');
+    instancePortClass.setAbstract(false);
+    instancePortClass.setInterface(false);
+    this.getEClassifiers().push(instancePortClass);
+    instancePortClass.setEPackage(this);
+    FlowPackage.Literals.INSTANCE_PORT = instancePortClass;
+
+    // Create operation feature
+    const instancePort_operation = new BasicEReference();
+    instancePort_operation.setContainment(false);
+    instancePort_operation.setName('operation');
+    instancePort_operation.setLowerBound(1);
+    instancePort_operation.setUpperBound(1);
+    instancePortClass.getEStructuralFeatures().push(instancePort_operation);
+    FlowPackage.Literals.INSTANCE_PORT__OPERATION = instancePort_operation;
+
+    // Create feature feature
+    const instancePort_feature = new BasicEReference();
+    instancePort_feature.setContainment(false);
+    instancePort_feature.setName('feature');
+    instancePort_feature.setLowerBound(0);
+    instancePort_feature.setUpperBound(1);
+    instancePortClass.getEStructuralFeatures().push(instancePort_feature);
+    FlowPackage.Literals.INSTANCE_PORT__FEATURE = instancePort_feature;
+
     // Create LifecycleKind enum
     const lifecycleKindEnumType = new BasicEEnum();
     lifecycleKindEnumType.setName('LifecycleKind');
@@ -1370,7 +1420,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_ELEMENTS_CONTAINER);
     (FlowPackage.Literals.RULE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SUB_PROCESS);
     (FlowPackage.Literals.INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_NODE);
-    (FlowPackage.Literals.INSTANCE_BOX as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SUB_PROCESS);
+    (FlowPackage.Literals.INSTANCE_BOX as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -1455,6 +1505,10 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.INSTANCE_BOX__SELECTOR as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.INSTANCE_BOX__INPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
+    (FlowPackage.Literals.INSTANCE_BOX__OUTPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
+    (FlowPackage.Literals.INSTANCE_PORT__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.INSTANCE_PORT__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

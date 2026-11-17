@@ -5,10 +5,12 @@
  * @generated
  */
 
-import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
-import type { SubProcess } from './SubProcess.js';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
+import type { Activity } from './Activity.js';
 import type { FormalExpression } from './FormalExpression.js';
-import { SubProcessImpl } from './SubProcessImpl.js';
+import type { InstancePort } from './InstancePort.js';
+import { ActivityImpl } from './ActivityImpl.js';
 import type { InstanceBox } from './InstanceBox.js';
 import { FlowPackage } from './FlowPackage.js';
 
@@ -16,16 +18,20 @@ import { FlowPackage } from './FlowPackage.js';
  * Implementation of InstanceBox
  * @generated
  */
-export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
+export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
   // Feature ID Constants (eLiterals)
-  static readonly CLASSIFIER: number = 10;
-  static readonly SELECTOR: number = 11;
-  static readonly CALL_TIMEOUT: number = 12;
+  static readonly CLASSIFIER: number = 7;
+  static readonly SELECTOR: number = 8;
+  static readonly CALL_TIMEOUT: number = 9;
+  static readonly INPUTS: number = 10;
+  static readonly OUTPUTS: number = 11;
 
   // Private fields
   private _classifier?: EObject;
   private _selector?: FormalExpression;
   private _callTimeout?: string;
+  private _inputs!: EList<InstancePort>;
+  private _outputs!: EList<InstancePort>;
 
   /**
    * Returns the EClass of this object
@@ -117,6 +123,20 @@ export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
     }
   }
 
+  get inputs(): EList<InstancePort> {
+    if (!this._inputs) {
+      this._inputs = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('inputs') as EReference);
+    }
+    return this._inputs;
+  }
+
+  get outputs(): EList<InstancePort> {
+    if (!this._outputs) {
+      this._outputs = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('outputs') as EReference);
+    }
+    return this._outputs;
+  }
+
   /**
    * Remove a value from its previous container before it is contained here,
    * like Java EMF's eInverseRemove on the old container (#61)
@@ -155,6 +175,10 @@ export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
         return this.selector;
       case InstanceBoxImpl.CALL_TIMEOUT:
         return this.callTimeout;
+      case InstanceBoxImpl.INPUTS:
+        return this.inputs;
+      case InstanceBoxImpl.OUTPUTS:
+        return this.outputs;
       default:
         return super.eGet(feature);
     }
@@ -178,6 +202,16 @@ export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
         this.callTimeout = newValue as string;
         super.eSet(feature, newValue);
         break;
+      case InstanceBoxImpl.INPUTS:
+        this.inputs.clear();
+        this.inputs.addAll(newValue as any[]);
+        super.eSet(feature, newValue);
+        break;
+      case InstanceBoxImpl.OUTPUTS:
+        this.outputs.clear();
+        this.outputs.addAll(newValue as any[]);
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -195,6 +229,10 @@ export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
         return this._selector !== undefined;
       case InstanceBoxImpl.CALL_TIMEOUT:
         return this._callTimeout !== undefined;
+      case InstanceBoxImpl.INPUTS:
+        return this._inputs !== undefined && !this._inputs.isEmpty();
+      case InstanceBoxImpl.OUTPUTS:
+        return this._outputs !== undefined && !this._outputs.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -215,6 +253,12 @@ export class InstanceBoxImpl extends SubProcessImpl implements InstanceBox {
         return;
       case InstanceBoxImpl.CALL_TIMEOUT:
         this._callTimeout = undefined;
+        return;
+      case InstanceBoxImpl.INPUTS:
+        if (this._inputs) this._inputs.clear();
+        return;
+      case InstanceBoxImpl.OUTPUTS:
+        if (this._outputs) this._outputs.clear();
         return;
       default:
         super.eUnset(feature);

@@ -47,7 +47,7 @@ describe('model', () => {
   it('reports a wire whose type does not fit (no implicit casts)', () => {
     // the boolean of changes, through the gateway and the wait, into a string parameter
     const xmi = BOX.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"')
-      .replace('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
+      .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
     const errors = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error');
     expect(errors).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('boolean does not fit setLabel(label: string)') })]);
   });
@@ -55,13 +55,13 @@ describe('model', () => {
   it('reports a source of another class, unknown operations and elements the engine does not run', async () => {
     const xmi = BOX.replace('<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>\n    </flowElements>\n    <flowElements xsi:type="flow:InstanceBox"',
       '<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence"/>\n    </flowElements>\n    <flowElements xsi:type="flow:InstanceBox"')
-      .replace('VirtualPlug/setOn"', 'VirtualPlug/explode"')
+      .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/explode"')
       .replace('<flowElements xsi:type="flow:EndEvent" id="logged"', '<flowElements xsi:type="flow:SendTask" id="logged"');
     const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => p.message);
     expect(messages).toEqual(expect.arrayContaining([
       'instances of flow.test.Presence do not fit the box for flow.test.VirtualPlug',
       'flow.test.VirtualPlug has no operation explode',
-      'SendTask is not executed by the engine at process level yet',
+      'SendTask is not executed by the engine yet',
     ]));
     await expect(new Engine({ connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
   });
@@ -175,22 +175,25 @@ describe('engine with a fake source', () => {
     fake.delivery('setLabel', 'ONCE', ['label']);
     fake.add('vplug:a');
     const { engine, of } = start(fake);
+    // changes -> script (a label with the instance) -> setLabel; its declared exception Busy has its own wire
     const xmi = BOX
-      .replace('<flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="660" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>',
-        `<flowElements xsi:type="flow:StartEvent" id="begin"/>
-      <flowElements xsi:type="flow:ScriptTask" id="off" scriptFormat="http://ecma-international.org/ecma-262" script="'hello ' + instance.name"/>
-      <flowElements xsi:type="flow:ScriptTask" id="caught" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload.exception"/>
-      <flowElements xsi:type="flow:EndEvent" id="done"/>
-      <flowElements xsi:type="flow:SequenceFlow" id="s0" sourceRef="begin" targetRef="off"/>
-      <flowElements xsi:type="flow:SequenceFlow" id="s1" sourceRef="box" targetRef="caught">
-        <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/>
-        <sourceFeature xsi:type="services:ServiceException" href="ddsr://contracts#flow.test.VirtualPlug!Busy"/>
-      </flowElements>
-      <flowElements xsi:type="flow:SequenceFlow" id="s2" sourceRef="caught" targetRef="done"/>`)
-      .replace('<flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>', '')
-      .replace('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
+      .replace('script="false"', `script="'hello ' + instance.name"`)
+      .replace('<flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="wait">', '<flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="off">')
+      .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"')
+      .replace('<flowElements xsi:type="flow:EndEvent" id="logged" name="logged" x="480" y="300"/>',
+        `<flowElements xsi:type="flow:EndEvent" id="logged" name="logged" x="480" y="300"/>
+    <flowElements xsi:type="flow:ScriptTask" id="caught" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload.exception"/>
+    <flowElements xsi:type="flow:EndEvent" id="done"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="s1" sourceRef="box" targetRef="caught">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/>
+      <sourceFeature xsi:type="services:ServiceException" href="ddsr://contracts#flow.test.VirtualPlug!Busy"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="s2" sourceRef="caught" targetRef="done"/>`)
+      .replace('<flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>', '');
     expect(validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
     await engine.deploy(model(xmi), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
     await until('the call', () => fake.calls.length === 1);
     expect(fake.calls[0]).toMatchObject({ operation: 'setLabel', args: { label: 'hello vplug:a' } });
     await until('caught', () => of('exception').length === 1);
@@ -230,5 +233,86 @@ describe('engine with a fake source', () => {
     expect(two.calls).toEqual([]); // its timer was cancelled
     one.push('vplug:a', 'changes', true);
     await until('one still runs', () => one.calls.length === 1);
+  });
+});
+
+/** The fixture plus a value from outside: a start event (at the deploy, or a timer) -> script true -> setOn; and the result of setOn wired into "an?". */
+const withOutside = (startEvent = '<flowElements xsi:type="flow:StartEvent" id="go" name="go"/>') => fast().replace('<flowElements xsi:type="flow:SequenceFlow" id="w1"', `${startEvent}
+    <flowElements xsi:type="flow:ScriptTask" id="on" name="on" scriptFormat="http://ecma-international.org/ecma-262" script="true"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="o1" sourceRef="go" targetRef="on"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="o2" sourceRef="on" targetRef="box">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="o3" sourceRef="box" targetRef="is-on">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1"`);
+
+describe('routing at the inputs of a box (draft 2)', () => {
+  it('a value from outside calls every selected instance; what each result starts runs for that instance only', async () => {
+    const fake = new FakeConnector();
+    for (const id of ['vplug:a', 'vplug:b', 'plug:c']) fake.add(id);
+    const { engine, of } = start(fake);
+    expect(validate(model(withOutside()), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    await engine.deploy(model(withOutside()), 'vp');
+    // the start event fires once after the initial instances: setOn(true) for a and b, not c
+    await until('two calls on', () => fake.calls.length === 2);
+    expect(fake.calls.map((c) => [c.id, c.args.on]).sort()).toEqual([['vplug:a', true], ['vplug:b', true]]);
+    // the result true of each goes through "an?" and the wait back into setOn: only for its own instance
+    await until('two calls off', () => fake.calls.length === 4);
+    await wait(100);
+    expect(fake.calls.slice(2).map((c) => [c.id, c.args.on]).sort()).toEqual([['vplug:a', false], ['vplug:b', false]]);
+    expect(fake.calls).toHaveLength(4);
+    expect(of('exception')).toEqual([]);
+  });
+
+  it('a value from outside reaches the instances selected at that time (timer start event)', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a');
+    const { engine } = start(fake);
+    const xmi = withOutside(`<flowElements xsi:type="flow:StartEvent" id="go" name="every 0.1 s">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="go-timer" timeCycle="R2/PT0.1S"/>
+    </flowElements>`).replace(/<flowElements xsi:type="flow:SequenceFlow" id="o3"[\s\S]*?<\/flowElements>/, '');
+    expect(validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    await engine.deploy(model(xmi), 'vp');
+    await until('first tick', () => fake.calls.length === 1);
+    expect(fake.calls[0].id).toBe('vplug:a');
+    fake.add('vplug:b');
+    await until('second tick', () => fake.calls.length === 3);
+    await wait(150);
+    expect(fake.calls.slice(1).map((c) => c.id).sort()).toEqual(['vplug:a', 'vplug:b']);
+    expect(fake.calls).toHaveLength(3); // R2: two ticks only
+  });
+
+  it('stops the flows of an instance that stops matching, without an error; the others go on', async () => {
+    const fake = new FakeConnector();
+    fake.add('x:1', { properties: { room: 'kitchen' } });
+    fake.add('x:2', { properties: { room: 'kitchen' } });
+    const { engine, of } = start(fake);
+    const js = BOX.replace('timeDuration="PT1S"', 'timeDuration="PT0.15S"').replace(`<selector body="name.startsWith('vplug')"/>`,
+      `<selector language="http://ecma-international.org/ecma-262" body="self.properties.room === 'kitchen'"/>`);
+    await engine.deploy(model(js), 'vp');
+    await until('streams', () => fake.openStreams('x:1', 'changes') === 1 && fake.openStreams('x:2', 'changes') === 1);
+    fake.push('x:1', 'changes', true);
+    fake.push('x:2', 'changes', true);
+    await until('both timers', () => of('timer-started').length === 2);
+    fake.change('x:1', { properties: { room: 'hall' } });
+    await until('x:1 ended', () => of('activation-ended', 'x:1').length === 1);
+    await until('the call for x:2', () => fake.calls.length === 1);
+    await wait(200);
+    expect(fake.calls.map((c) => c.id)).toEqual(['x:2']);
+    expect(of('timer-fired', 'x:1')).toEqual([]);
+    expect(fake.openStreams('x:1', 'changes')).toBe(0);
+    expect(of('exception')).toEqual([]);
+    expect(of('unhandled')).toEqual([]);
+  });
+
+  it('refuses wires at ports the box has not chosen', () => {
+    const xmi = BOX.replace(/<inputs>[\s\S]*?<\/inputs>/, '').replace(/<outputs>\s*<operation[^>]*changes"\/>\s*<\/outputs>/, '');
+    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
+    expect(messages).toEqual([
+      'b1: changes is not an output of the box box (choose it with ⚙)',
+      'b4: setOn is not an input of the box box (choose it with ⚙)',
+    ]);
   });
 });

@@ -40,7 +40,7 @@ export const expanded = reactive(new Set<string>());
 export const expandKey = (n: FlowNode, op: string) => `${n.id}|${op}`;
 
 export const isInstance = (o: EObject | FlowNode | undefined): boolean => !!o && kind(o as EObject) === 'DdsrInstance';
-/** An instance box (flow:InstanceBox): a frame for one class, its content runs per selected instance. */
+/** An instance box (flow:InstanceBox): a component for one class and the instances its selector selects; its ports are chosen. */
 export const isBox = (o: EObject | FlowNode | undefined): boolean => !!o && kind(o as EObject) === 'InstanceBox';
 /** An instance source (flow:InstanceSource, e.g. ddsr:DdsrInstanceSource): one output, the instances of its class. */
 export const isSource = (o: EObject | FlowNode | undefined): boolean => !!o && isA(o as EObject, 'InstanceSource');
@@ -59,10 +59,10 @@ export const classNameOf = (n: FlowNode | EObject | undefined): string | undefin
 /** Its last segment (VirtualPlug). */
 export const shortClass = (n: FlowNode | EObject | undefined): string | undefined => classNameOf(n)?.split('.').pop();
 
-/** The flows that may attach to the ports of n: in its container and, for a box, inside it. */
+/** The flows that may attach to the ports of n: those of its container. */
 export function portFlows(n: FlowNode): SequenceFlow[] {
   const container = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
-  return [...(container ? flowsOf(container) : []), ...(isBox(n) ? flowsOf(n as unknown as FlowElementsContainer) : [])];
+  return container ? flowsOf(container) : [];
 }
 
 /**
@@ -129,8 +129,17 @@ export function instanceRows(n: FlowNode): InstanceRow[] {
       }
     }
   } else {
-    // no catalog: the operations the wires name
+    // no catalog: the operations the wires name (and, at a box, its chosen ports)
     const seen = new Set<string>();
+    for (const side of ['inputs', 'outputs'] as const) {
+      const ports = (o: EObject) => (o as unknown as Record<string, { toArray?(): Array<{ operation?: EObject }> } | undefined>)[side]?.toArray?.() ?? [];
+      for (const p of isBox(n) ? ports(n as unknown as EObject) : []) {
+        const name = refName(p.operation)?.operation;
+        if (!name || seen.has(`op:${name}`)) continue;
+        seen.add(`op:${name}`);
+        rows.push({ op: p.operation!, name, delivery: '?', input: side === 'inputs', key: `op:${name}`, label: `${name}(…)` });
+      }
+    }
     for (const f of portFlows(n)) {
       for (const [end, element, feature] of [[f.sourceRef, f.sourceElement, f.sourceFeature], [f.targetRef, f.targetElement, undefined]] as const) {
         if (end !== n || !element) continue;
