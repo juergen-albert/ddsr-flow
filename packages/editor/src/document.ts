@@ -8,6 +8,7 @@ import {
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
+import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
 import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
@@ -102,7 +103,14 @@ export class FlowDocument {
 
   /** Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types). */
   problems(): Problem[] {
-    return [...validate(this.defs), ...typeProblems(this.all())];
+    // models with instance sources or boxes run in the engine: its structure check, not the Node-RED transformation's
+    const structure = this.usesEngine() ? validateForEngine(this.defs) : validate(this.defs);
+    return [...structure, ...typeProblems(this.all())];
+  }
+
+  /** True when the model has instance sources or boxes (the server deploys it to the engine). */
+  usesEngine(): boolean {
+    return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox'));
   }
 
   processes(): Process[] {

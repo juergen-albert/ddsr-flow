@@ -46,6 +46,9 @@ importers:
       '@ddsr-flow/catalog':
         specifier: workspace:*
         version: link:../catalog
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@ddsr-flow/m2t':
         specifier: workspace:*
         version: link:../m2t

@@ -6,11 +6,14 @@ import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
-import { instanceRows, isInstance, portKey, type InstanceRow } from './instance.js';
+import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
 
 export interface WireType {
-  /** value: a typed value; exception: a declared exception; signal: a call without value; any: unknown. */
-  kind: 'value' | 'exception' | 'signal' | 'any';
+  /**
+   * value: a typed value; exception: a declared exception; signal: a call without value; any: unknown;
+   * instances: the instance events of a class (from an instance source; name = the full class name).
+   */
+  kind: 'value' | 'exception' | 'signal' | 'any' | 'instances';
   name: string;
   many: boolean;
 }
@@ -61,8 +64,12 @@ export function rowIn(row: InstanceRow): WireType {
   return { kind: 'value', name: `{${params.map((p) => get(p, 'name')).join(', ')}}`, many: false };
 }
 
+/** The instances of a class (the output of a source, the input "Instanzen" of a box). */
+export const instancesOf = (className: string | undefined): WireType => ({ kind: 'instances', name: className ?? '?', many: false });
+
 export function text(t: WireType): string {
   if (t.kind === 'exception') return `⚡ ${t.name}`;
+  if (t.kind === 'instances') return `Instanzen von ${t.name.split('.').pop()}`;
   return `${t.name}${t.many ? '[*]' : ''}`;
 }
 
@@ -70,7 +77,8 @@ const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'Int
 
 /** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {
-  if (isInstance(n)) {
+  if (isSource(n)) return instancesOf(classNameOf(n));
+  if (hasPorts(n)) {
     if (!element) return ANY;
     const key = portKey(element, feature);
     const row = instanceRows(n).find((r) => r.key === key);
@@ -88,7 +96,8 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
 
 /** The type an input takes. */
 export function inputType(n: FlowNode, element?: EObject): WireType {
-  if (!isInstance(n) || !element) return ANY;
+  if (isBox(n) && !element) return instancesOf(classNameOf(n));
+  if (!hasPorts(n) || !element) return ANY;
   const key = portKey(element);
   const row = instanceRows(n).find((r) => r.key === key && r.input);
   return row ? rowIn(row) : ANY;
@@ -96,6 +105,11 @@ export function inputType(n: FlowNode, element?: EObject): WireType {
 
 /** Whether a value of type out may arrive at an input of type into; else why not. */
 export function fits(out: WireType, into: WireType): true | string {
+  if (into.kind === 'instances') {
+    if (out.kind !== 'instances') return `der Eingang „Instanzen“ nimmt nur ${text(into)} (aus einer Instanzquelle)`;
+    return out.name === into.name ? true : `${text(out)} passen nicht zu einer Box der Klasse ${into.name.split('.').pop()}`;
+  }
+  if (out.kind === 'instances') return `${text(out)} gehen nur in den Eingang „Instanzen“ einer Box dieser Klasse`;
   if (into.kind === 'signal' || into.kind === 'any' || out.kind === 'any') return true;
   if (out.kind === 'exception') return `eine Exception (${out.name}) ist kein Argument (${text(into)})`;
   if (out.kind === 'signal') return `hier kommt kein Wert an, ${text(into)} erwartet`;
@@ -125,6 +139,7 @@ export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'exception
 
 export function familyOf(t: WireType): TypeFamily {
   if (t.kind === 'exception') return 'exception';
+  if (t.kind === 'instances') return 'object';
   if (t.kind !== 'value') return 'any';
   if (t.name === 'boolean' || t.name === 'string') return t.name;
   if (t.name === 'integer' || t.name === 'number') return 'number';
