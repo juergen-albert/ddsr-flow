@@ -146,7 +146,7 @@ describe('flow server', () => {
         text += value;
       }
     };
-    await next(/event: status\ndata: \{"deployments":\[\]\}/);
+    await next(/event: status\ndata: \{"boot":\d+,"deployments":\[\]\}/);
     const warn = console.warn;
     const lines: string[] = [];
     console.warn = (...a: unknown[]) => { lines.push(a.join(' ')); };

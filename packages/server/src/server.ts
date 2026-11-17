@@ -74,6 +74,8 @@ export class FlowServer {
   /** The latest engine events (for GET /api/engine and the replay of the stream), with a sequence number. */
   private readonly engineEvents: Array<EngineEvent & { seq: number }> = [];
   private engineSeq = 0;
+  /** Identifies this run of the server in the event stream (sequence numbers start again after a restart). */
+  private readonly boot = Date.now();
   /** Listeners of GET /api/engine/events. */
   private readonly engineListeners = new Set<(e: EngineEvent & { seq: number }) => void>();
   private readonly brokers = new Map<string, Broker>();
@@ -313,14 +315,16 @@ export class FlowServer {
       const q = req.query as Record<string, string | undefined>;
       const types = q.type ? new Set(q.type.split(',').map((t) => t.trim()).filter(Boolean)) : undefined;
       const match = (e: EngineEvent) => (!q.deployment || e.deployment === q.deployment) && (!types || types.has(e.type));
-      const after = Number(req.headers['last-event-id'] ?? q.after ?? 0) || 0;
+      // a Last-Event-ID beyond the newest event is from before a restart of the server: replay all
+      const last = Number(req.headers['last-event-id'] ?? q.after ?? 0) || 0;
+      const after = last > this.engineSeq ? 0 : last;
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.flushHeaders();
       let statusTimer: ReturnType<typeof setTimeout> | undefined;
       const status = () => {
         statusTimer = undefined;
         const deployments = this.engine.status().filter((d) => !q.deployment || d.name === q.deployment);
-        res.write(`event: status\ndata: ${JSON.stringify({ deployments })}\n\n`);
+        res.write(`event: status\ndata: ${JSON.stringify({ boot: this.boot, deployments })}\n\n`);
       };
       const send = (e: EngineEvent & { seq: number }) => {
         if (match(e)) res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);

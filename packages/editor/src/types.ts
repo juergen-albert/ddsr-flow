@@ -77,7 +77,7 @@ export function text(t: WireType): string {
   return `${t.name}${t.many ? '[*]' : ''}`;
 }
 
-const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent']);
+const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask']);
 
 /** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {

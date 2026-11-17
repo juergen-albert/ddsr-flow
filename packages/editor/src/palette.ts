@@ -7,7 +7,7 @@ import type { EObject } from '@emfts/core';
 import {
   DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
-  RegistryEvents, Transport,
+  LogLevel, RegistryEvents, Transport,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef } from '@ddsr-flow/catalog';
@@ -108,6 +108,13 @@ export function basicItems(): PaletteItem[] {
         t.scriptFormat = JAVASCRIPT;
         t.script = 'return msg;';
         return t;
+      },
+    },
+    {
+      key: 'log', group: 'Ablauf', label: 'Log', hint: 'zeigt, was vorbeikommt', create: (doc) => {
+        const l = withId(doc, f.createLogTask(), 'log', 'Log');
+        l.level = LogLevel.INFO;
+        return l;
       },
     },
     {
