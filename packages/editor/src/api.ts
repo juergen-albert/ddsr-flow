@@ -1,6 +1,7 @@
 // Client of the ddsr-flow server REST API (packages/server/src/server.ts).
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
+import type { RedNodeDef } from './red.js';
 
 /** A stored model; a deployed engine model also says whether it runs now (and why not). */
 export interface StoredFlow { name: string; deployed: boolean; engine?: boolean; running?: boolean; error?: string }
@@ -57,7 +58,13 @@ export class Api {
 
   preview(name: string): Promise<unknown[]> { return this.json(`/flows/${encodeURIComponent(name)}/preview`); }
 
-  palette(): Promise<NodeType[]> { return this.json('/palette'); }
+  /** Node types of the runtime with their definitions (red.ts RedNodeDef). */
+  palette(): Promise<Array<NodeType & Partial<RedNodeDef>>> { return this.json('/palette'); }
+
+  /** The button of an inject node of a deployed engine model. */
+  injectRed(deployment: string, element: string): Promise<{ ok?: boolean; error?: string }> {
+    return this.json(`/red/${encodeURIComponent(deployment)}/inject/${encodeURIComponent(element)}`, { method: 'POST' });
+  }
 
   /** Contracts and implementations of a broker; refresh: read the catalog again (not the server's cached copy). */
   catalog(url: string, callBase?: string, refresh = false): Promise<CatalogView> {

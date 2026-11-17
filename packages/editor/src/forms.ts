@@ -13,11 +13,15 @@ const LONG_TEXT = new Set(['script', 'body', 'documentation', 'ownContract']);
 /** Layout and bookkeeping, not edited in the form. */
 const HIDDEN = new Set(['x', 'y']);
 
+/** Per class: attributes with their own widgets (RedTaskForm shows how the engine calls a Node-RED node). */
+const HIDDEN_IN: Record<string, Set<string>> = { RedTask: new Set(['delivery', 'timeout']) };
+
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');
 
 export function attributesOf(c: EClass): EStructuralFeature[] {
+  const hidden = HIDDEN_IN[c.getName() ?? ''];
   return c.getEAllStructuralFeatures().toArray().filter((feat) =>
-    feat.eClass().getName() === 'EAttribute' && editable(feat));
+    feat.eClass().getName() === 'EAttribute' && editable(feat) && !hidden?.has(feat.getName() ?? ''));
 }
 
 export function referencesOf(c: EClass): EReference[] {

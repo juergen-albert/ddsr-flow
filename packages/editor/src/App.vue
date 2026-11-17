@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The ddsr-flow editor: open/new/save/deploy through the server, canvas per process, palette,
 // inspector, problems (live from the model, plus the server's catalog check after saving).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { Broker, FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
@@ -29,6 +29,7 @@ import LogPanel from './components/LogPanel.vue';
 import TriggerPanel from './components/TriggerPanel.vue';
 import { classChoices, isManualStart } from './trigger';
 import { EngineLog } from './engine-log';
+import { RED_DEFS, type RedNodeDef } from './red';
 
 const api = new Api();
 const flows = ref<StoredFlow[]>([]);
@@ -47,7 +48,10 @@ const leftTab = ref<'models' | 'blocks'>('blocks');
 /** The class diagram of a package or class from a model source (Atlas, upload), over the canvas. */
 const classOverlay = shallowRef<{ title: string; model: CatalogModel; types: string[] } | undefined>();
 const brokerUrl = computed(() => { void rev.value; return (doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined)?.url; });
-const nodeTypes = shallowRef<NodeType[]>([]);
+const nodeTypes = shallowRef<Array<NodeType & Partial<RedNodeDef>>>([]);
+/** Definitions of the Node-RED node types by type: the inspector's form, the canvas's colours. */
+const redDefs = computed(() => new Map(nodeTypes.value.filter((t) => t.fields).map((t) => [t.type, t as RedNodeDef])));
+provide(RED_DEFS, redDefs);
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
 const busy = ref(false);
@@ -348,6 +352,12 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); closeAll()
 // The engine's view of the open model (GET /api/engine/events, live): the active instances per box
 // and the entries of its log nodes. One stream while an engine model is open.
 const isEngineModel = computed(() => { void rev.value; return !!doc.value?.usesEngine(); });
+/** The ▶ of an inject node, when the engine runs the model: Node-RED makes its message. */
+const triggerRed = computed(() => (engineRunning.value ? async (n: FlowNode) => {
+  const r = await api.injectRed(storedName.value, n.id ?? '');
+  status.value = r.ok ? `${n.name || n.id} ausgelöst` : `Auslösen fehlgeschlagen: ${r.error ?? ''}`;
+  if (!r.ok) throw new Error(r.error);
+} : undefined));
 const engineLog = shallowRef<EngineLog | undefined>();
 const activity = computed(() => (deployed.value ? engineLog.value?.activity.value : undefined));
 /** The log panel at the bottom of the canvas. */
@@ -412,7 +422,7 @@ watch(() => {
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
-                  :activity="activity" :triggerable="engineRunning" :trigger-reason="triggerReason" :triggered="triggered"
+                  :activity="activity" :triggerable="engineRunning" :trigger-reason="triggerReason" :triggered="triggered" :inject-red="triggerRed"
                   @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>

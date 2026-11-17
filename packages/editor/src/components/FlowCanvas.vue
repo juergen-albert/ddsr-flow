@@ -2,13 +2,15 @@
 // The canvas of one process (SVG). Pattern taken over from EMFTs emfts-flow-editor
 // (FlowCanvas.vue); ddsr-flow: BPMN shapes, rules as frames around their elements, sequence
 // flows, problems on the elements, everything read from and written to the model.
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
-import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, type Box, type Ports } from '../ops';
+import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, redOutputs, redPortPoint, type Box, type Ports } from '../ops';
+import { RED_DEFS } from '../red';
+import TriggerButton from './TriggerButton.vue';
 import { INSTANCE_W, classNameOf, expandKey, expanded, instanceRows, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, targetOf, wiredPorts, type InstanceRow } from '../instance';
 import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
@@ -24,6 +26,8 @@ const props = defineProps<{
   triggerReason?: string;
   /** The manual start triggered last (for the flash). */
   triggered?: { id: string; at: number };
+  /** The ▶ of an inject node while the engine runs the model: triggers it (resolves when done). */
+  injectRed?: (n: FlowNode) => Promise<unknown>;
 }>();
 const emit = defineEmits<{
   select: [EObject | undefined];
@@ -71,7 +75,8 @@ const edges = computed(() => {
       if (!f.sourceRef || !f.targetRef) continue;
       const s = boxOf(f.sourceRef);
       const t = boxOf(f.targetRef);
-      const so = f.sourceElement ? portPoint(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out') : undefined;
+      const so = f.sourceElement ? portPoint(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out')
+        : (redOutputs(f.sourceRef) ?? 1) > 1 ? redPortPoint(f.sourceRef, Number(f.sourcePort || 0)) : undefined;
       // into a box without an operation: its input "Instanzen" (top of the left border)
       const to = f.targetElement ? portPoint(f.targetRef, portKey(f.targetElement), 'in')
         : isBox(f.targetRef) ? { x: t.x, y: t.y + INSTANCES_Y } : undefined;
@@ -85,7 +90,7 @@ const edges = computed(() => {
         : `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
       // every wire has a type: from its output, through gateways and waits (scripts: any)
       const wt = wireType(f);
-      const type = wt.type.kind !== 'any' ? typeText(wt.type) : undefined;
+      const type = wt.type.kind !== 'any' && wt.type.kind !== 'untyped' ? typeText(wt.type) : undefined;
       // The pill and the condition only where they fit between the two nodes (port labels are inside
       // the nodes; a pill wider than the gap would cover them); else the colour and the tooltip tell.
       const room = back ? Infinity : tx - sx;
@@ -131,7 +136,7 @@ function subtitle(n: FlowNode): string {
   const k = kind(n as unknown as EObject);
   if (k === 'DdsrServiceTask') return `${short(o.contract) ?? '?'}.${opOf(o.operation) ?? '?'}()`;
   if (k === 'ScriptTask') return 'Skript';
-  if (k === 'RedTask') return `Node-RED ${o.type ?? ''}`;
+  if (k === 'RedTask') return `Node-RED ${redDefs?.value.get(o.type)?.label ?? o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
   if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
   const defs = (o.eventDefinitions?.toArray?.() ?? []) as EObject[];
@@ -290,7 +295,8 @@ const linkStart = computed(() => {
   if (!linking.value) return undefined;
   const b = boxOf(linking.value.node);
   if (linking.value.ports.exception) return exceptionPoint(linking.value.node);
-  const o = linking.value.ports.sourceElement ? portPoint(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out') : undefined;
+  const o = linking.value.ports.sourceElement ? portPoint(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out')
+    : linking.value.ports.sourcePort ? redPortPoint(linking.value.node, Number(linking.value.ports.sourcePort)) : undefined;
   return o ?? { x: b.x + b.w, y: b.y + b.h / 2 };
 });
 
@@ -331,6 +337,27 @@ const boxFit = (box: FlowNode, p: BoxPort) => {
   return p.row ? fitClass(p.row) : '';
 };
 const activeOf = (box: FlowNode) => props.activity?.[box.id ?? ''];
+
+// --- Node-RED nodes ---
+const redDefs = inject(RED_DEFS, undefined);
+const isRed = (n: FlowNode) => kind(n as unknown as EObject) === 'RedTask';
+const redType = (n: FlowNode) => (n as unknown as { type?: string }).type ?? '';
+/** The colour of a Node-RED node, from its definition. */
+const redColor = (n: FlowNode) => (isRed(n) ? redDefs?.value.get(redType(n))?.color : undefined);
+/** Output handles: one per output of a Node-RED node with several (or none), else the one handle. */
+const outHandles = (n: FlowNode): Array<{ y: number; port?: string; title: string }> => {
+  void props.rev;
+  const b = boxOf(n);
+  const count = redOutputs(n);
+  if (count === undefined || count === 1) return [{ y: b.h / 2, title: 'ziehen zum Verbinden' }];
+  return Array.from({ length: count }, (_, i) => ({ y: (b.h * (i + 1)) / (count + 1), port: String(i), title: `Ausgang ${i + 1} – ziehen zum Verbinden` }));
+};
+function onRedHandleDown(node: FlowNode, port: string | undefined, e: MouseEvent) {
+  linking.value = { node, ports: port ? { sourcePort: port } : {} };
+  mouse.value = point(e);
+}
+/** An inject node: its button works while the engine runs the model. */
+const isInject = (n: FlowNode) => isRed(n) && redType(n) === 'inject';
 const sources = computed(() => shapes.value.filter((x) => isSource(x.node)));
 const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(x.node) && !isSource(x.node) && !isBox(x.node) && !isBoxException(x.node)));
 </script>
@@ -450,7 +477,7 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 
       <g v-for="s in plain" :key="s.node.id" class="node" :class="shapeClass(s)"
          :transform="`translate(${s.box.x},${s.box.y})`" @mouseup="onNodeUp(s.node)">
-        <rect class="body" :width="s.box.w" :height="s.box.h" :rx="isA(s.node as any, 'Event') ? s.box.h / 2 : 8" @mousedown.stop="onNodeDown(s.node, $event)">
+        <rect class="body" :width="s.box.w" :height="s.box.h" :rx="isA(s.node as any, 'Event') ? s.box.h / 2 : 8" :style="redColor(s.node) ? { fill: redColor(s.node) } : undefined" @mousedown.stop="onNodeDown(s.node, $event)">
           <title>{{ tooltip(s.node) || s.node.id }}</title>
         </rect>
         <path v-if="isA(s.node as any, 'Gateway')" class="diamond" d="M 14 24 L 24 14 L 34 24 L 24 34 Z" />
@@ -466,17 +493,17 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <text class="name" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
           <text class="sub" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 19) }}</text>
         </template>
-        <!-- a manual start: the button at its left side (like the inject node of Node-RED) -->
-        <g v-if="isManualStart(s.node)" class="trigger-button" :class="{ off: !triggerable }" :transform="`translate(-16,${s.box.h / 2 - 11})`"
-           @mousedown.stop @click.stop="triggerable && emit('trigger', s.node)">
-          <rect width="22" height="22" rx="5" />
-          <path d="M 8 6 L 16 11 L 8 16 Z" />
-          <title>{{ triggerable ? 'Auslösen: ein Token mit dem Wert ' + subtitle(s.node) : triggerReason ?? 'Erst deployen' }}</title>
-        </g>
+        <!-- the ▶ at the left side: a manual start ("Auslösen") or an inject node (like in Node-RED) -->
+        <TriggerButton v-if="isManualStart(s.node)" :x="-16" :y="s.box.h / 2 - 11" :disabled="!triggerable"
+                       :title="triggerable ? 'Auslösen: ein Token mit dem Wert ' + subtitle(s.node) : triggerReason ?? 'Erst deployen'" :run="() => emit('trigger', s.node)" />
         <rect v-if="isManualStart(s.node) && triggered?.id === s.node.id" :key="'tf' + triggered!.at" class="flash on" :width="s.box.w" :height="s.box.h" :rx="s.box.h / 2" />
-        <circle v-if="!isA(s.node as any, 'EndEvent')" class="handle" :cx="s.box.w" :cy="s.box.h / 2" r="6" @mousedown.stop="onHandleDown(s.node, $event)">
-          <title>ziehen zum Verbinden</title>
-        </circle>
+        <TriggerButton v-if="isInject(s.node)" :x="-16" :y="s.box.h / 2 - 11" :disabled="!injectRed"
+                       :title="injectRed ? 'inject auslösen: Node-RED erzeugt die Nachricht' : triggerReason ?? 'Erst deployen'" :run="() => injectRed?.(s.node)" />
+        <template v-if="!isA(s.node as any, 'EndEvent')">
+          <circle v-for="h in outHandles(s.node)" :key="h.port ?? 'out'" class="handle" :cx="s.box.w" :cy="h.y" :r="h.port ? 5 : 6" @mousedown.stop="onRedHandleDown(s.node, h.port, $event)">
+            <title>{{ h.title }}</title>
+          </circle>
+        </template>
       </g>
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
       <g class="pills">
@@ -606,12 +633,5 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 .node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
 .node.source .handle { stroke: var(--t-instances); opacity: 1; }
 .out-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t-instances); text-anchor: end; }
-.trigger-button { cursor: pointer; }
-.trigger-button rect { fill: var(--start); stroke: var(--node-line); stroke-width: 1.2; }
-.trigger-button path { fill: var(--node); }
-.trigger-button:hover rect { filter: brightness(1.15); stroke-width: 2; }
-.trigger-button:active rect { transform: translate(1px, 1px); }
-.trigger-button.off { cursor: not-allowed; }
-.trigger-button.off rect { fill: var(--muted); opacity: 0.55; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

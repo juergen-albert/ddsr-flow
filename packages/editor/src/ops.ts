@@ -72,7 +72,22 @@ export function moveBy(n: FlowNode, dx: number, dy: number): void {
 }
 
 /** Where a wire attaches at a DDSR instance or a box: the operation (and attribute of its result). */
-export interface Ports { sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject; /** From the exception output of a box. */ exception?: boolean }
+export interface Ports {
+  sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject; /** From the exception output of a box. */ exception?: boolean;
+  /** From an output of a Node-RED node with several outputs: its index ('0' = the first). */
+  sourcePort?: string;
+}
+
+/** The number of outputs of a Node-RED node (RedTask.outputs), else undefined. */
+export const redOutputs = (n: FlowNode): number | undefined =>
+  isA(n as unknown as EObject, 'RedTask') ? Math.max(0, (n as unknown as { outputs?: number }).outputs ?? 1) : undefined;
+
+/** Where output i of a Node-RED node with several outputs sits (absolute). */
+export function redPortPoint(n: FlowNode, port: number): { x: number; y: number } {
+  const b = boxOf(n);
+  const count = Math.max(1, redOutputs(n) ?? 1);
+  return { x: b.x + b.w, y: b.y + (b.h * (port + 1)) / (count + 1) };
+}
 
 /** The exception output of a box: its error boundary event, created when there is none. */
 export function exceptionOutput(doc: FlowDocument, box: FlowNode): FlowNode {
@@ -123,7 +138,8 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));
   if (t !== true) return `Typ: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
-  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to
+  if (redOutputs(from) === 0) return 'dieser Node-RED-Knoten hat keinen Ausgang';
+  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();
   s.id = doc.newId('flow');
@@ -132,6 +148,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   if (ports.sourceElement) s.sourceElement = ports.sourceElement;
   if (ports.sourceFeature) s.sourceFeature = ports.sourceFeature;
   if (ports.targetElement) s.targetElement = ports.targetElement;
+  if (ports.sourcePort && ports.sourcePort !== '0') s.sourcePort = ports.sourcePort;
   c.flowElements.add(s);
   return s;
 }

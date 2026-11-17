@@ -5,13 +5,14 @@
 // instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
+  DdsrFactory, FlowFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
   LogLevel, RegistryEvents, Transport,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef } from '@ddsr-flow/catalog';
 import type { NodeType } from './api.js';
+import { createRedTask, type RedNodeDef } from './red.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
 import { connect, SOURCE_W } from './ops.js';
@@ -19,7 +20,6 @@ import { newManualStart } from './trigger.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
-const r = RedFactory.eINSTANCE;
 
 export interface PaletteItem {
   key: string;
@@ -167,15 +167,16 @@ export function providerItems(): PaletteItem[] {
   ];
 }
 
-/** Node types of the runtime, except those ddsr-flow generates itself. */
-export function redItems(types: NodeType[] | undefined): PaletteItem[] {
-  const own = new Set(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'ddsr-registry', 'ddsr-provider', 'ddsr-provide', 'ddsr-reply', 'ddsr-broadcast', 'flow-condition', 'flow-switch', 'flow-script', 'tab', 'group', 'subflow']);
-  return (types ?? []).filter((t) => t.enabled && !own.has(t.type) && !/config|tls|proxy/.test(t.type)).map((t) => ({
-    key: `red:${t.type}`, group: `Node-RED ${t.module === 'node-red' ? '' : t.module}`.trim(), label: t.type, create: (doc) => {
-      const task = withId(doc, r.createRedTask(), 'red', t.type);
-      task.type = t.type;
-      return task;
-    },
+/** Node types of the runtime, except those ddsr-flow generates itself and config nodes. */
+export function redItems(types: Array<NodeType & Partial<RedNodeDef>> | undefined): PaletteItem[] {
+  const own = new Set(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'ddsr-registry', 'ddsr-provider', 'ddsr-provide', 'ddsr-reply', 'ddsr-broadcast',
+    'flow-condition', 'flow-switch', 'flow-script', 'flow-call-in', 'flow-call-out', 'tab', 'group', 'subflow', 'junction', 'unknown']);
+  return (types ?? []).filter((t) => t.enabled && !own.has(t.type) && !t.config && !(t.config === undefined && /config|tls|proxy/.test(t.type))).map((t) => ({
+    key: `red:${t.type}`,
+    group: `Node-RED ${t.category && t.module === 'node-red' ? t.category : t.module === 'node-red' ? '' : t.module}`.trim(),
+    label: t.label ?? t.type,
+    hint: t.label && t.label !== t.type ? t.type : t.inputs === 0 ? 'Quelle' : undefined,
+    create: (doc) => createRedTask(doc, t.type, t.fields ? (t as RedNodeDef) : undefined, t.module),
   }));
 }
 

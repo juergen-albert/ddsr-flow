@@ -10,6 +10,7 @@ import { attributesOf, candidates, concreteSubtypes, deriveForm, instantiate, la
 import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-refs';
 import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 import { isManualStart } from '../trigger';
+import RedTaskForm from './RedTaskForm.vue';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -29,7 +30,9 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));
-const contained = computed(() => refs.value.filter((r) => r.isContainment()));
+// a Node-RED node or config node: its properties have a form from the definition of its type
+const isRed = computed(() => cls.value.getName() === 'RedTask' || cls.value.getName() === 'RedConfig');
+const contained = computed(() => refs.value.filter((r) => r.isContainment() && !(isRed.value && r.getName() === 'properties')));
 
 const get = (feat: EStructuralFeature): any => { void props.rev; return props.obj.eGet(feat); };
 const items = (feat: EStructuralFeature): EObject[] => { const v = get(feat); return v?.toArray ? v.toArray() : []; };
@@ -101,6 +104,7 @@ const title = (o: EObject) => o.eClass().getName();
 <template>
   <div class="object-editor" :class="'depth-' + (depth ?? 0)">
     <FormViewComposer :key="cls.getName() ?? ''" :component="form" :model="obj" />
+    <RedTaskForm v-if="isRed" :owner="obj as any" :doc="doc" :rev="rev" />
 
     <div v-for="a in manyAttributes" :key="a.getName() ?? ''" class="field">
       <label>{{ a.getName() }} <small>(eine Zeile je Wert)</small></label>
