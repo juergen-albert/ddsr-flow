@@ -102,6 +102,7 @@ function setTimeoutText(v: string) {
 .red-form { margin: 4px 0 10px; }
 .red-head { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .red-head small { color: var(--muted); }
+.field label small { margin-left: 4px; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
 .field { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .field label { font-size: 12px; color: var(--muted); }

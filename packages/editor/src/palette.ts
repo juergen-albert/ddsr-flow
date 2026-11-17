@@ -167,6 +167,9 @@ export function providerItems(): PaletteItem[] {
   ];
 }
 
+/** Node types that work in Node-RED models only (server red-adapter.ts UNSUPPORTED): no "Quelle" hint. */
+const NOT_IN_ENGINE = new Set(['catch', 'status', 'complete', 'link in', 'link out', 'link call', 'comment', 'http in', 'http response']);
+
 /** Node types of the runtime, except those ddsr-flow generates itself and config nodes. */
 export function redItems(types: Array<NodeType & Partial<RedNodeDef>> | undefined): PaletteItem[] {
   const own = new Set(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'ddsr-registry', 'ddsr-provider', 'ddsr-provide', 'ddsr-reply', 'ddsr-broadcast',
@@ -175,7 +178,7 @@ export function redItems(types: Array<NodeType & Partial<RedNodeDef>> | undefine
     key: `red:${t.type}`,
     group: `Node-RED ${t.category && t.module === 'node-red' ? t.category : t.module === 'node-red' ? '' : t.module}`.trim(),
     label: t.label ?? t.type,
-    hint: t.label && t.label !== t.type ? t.type : t.inputs === 0 ? 'Quelle' : undefined,
+    hint: t.label && t.label !== t.type ? t.type : t.inputs === 0 && (t.outputs ?? 0) > 0 && !NOT_IN_ENGINE.has(t.type) ? 'Quelle' : undefined,
     create: (doc) => createRedTask(doc, t.type, t.fields ? (t as RedNodeDef) : undefined, t.module),
   }));
 }
