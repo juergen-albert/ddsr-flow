@@ -15,6 +15,7 @@ import { INSTANCE_W, classNameOf, expandKey, expanded, instanceRows, instanceTit
 import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { isManualStart, triggerText } from '../trigger';
+import { conditionLabel, cutText, filterCondition, isDefault } from '../wire-labels';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
 const props = defineProps<{
@@ -69,7 +70,7 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; label?: string; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
@@ -94,11 +95,12 @@ const edges = computed(() => {
       // The pill and the condition only where they fit between the two nodes (port labels are inside
       // the nodes; a pill wider than the gap would cover them); else the colour and the tooltip tell.
       const room = back ? Infinity : tx - sx;
-      const condition = f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined);
+      // the condition of a wire after a gateway, or "sonst" on its default: always shown (clicking it selects the wire)
+      const condition = conditionLabel(f);
       out.push({
         type, pill: !!type && room > pillWidth(type) + 16, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
-        label: condition && room > Math.min(30, condition.length) * 6 + 16 ? condition : undefined, mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
+        label: condition, otherwise: isDefault(f), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -110,10 +112,8 @@ const edges = computed(() => {
 /** Width of a type pill (as drawn below). */
 const pillWidth = (type: string) => type.length * 6.6 + 14;
 
-function isDefault(f: SequenceFlow): boolean {
-  const g = f.sourceRef as unknown as { default?: SequenceFlow };
-  return g?.default === f;
-}
+const labelWidth = (t: string) => t.length * 6.2 + 12;
+
 
 const problemsById = computed(() => {
   const m = new Map<string, Problem[]>();
@@ -138,6 +138,7 @@ function subtitle(n: FlowNode): string {
   if (k === 'ScriptTask') return 'Skript';
   if (k === 'RedTask') return `Node-RED ${redDefs?.value.get(o.type)?.label ?? o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
+  if (k === 'FilterTask') return conditionOf(n) || 'keine Bedingung';
   if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
   const defs = (o.eventDefinitions?.toArray?.() ?? []) as EObject[];
   const words = defs.map((d) => {
@@ -159,6 +160,9 @@ function subtitle(n: FlowNode): string {
 }
 
 const isLog = (n: FlowNode) => kind(n as unknown as EObject) === 'LogTask';
+const isFilter = (n: FlowNode) => kind(n as unknown as EObject) === 'FilterTask';
+const conditionOf = filterCondition;
+const cut = cutText;
 /** The level of a log node, lower case (the model default is INFO). */
 const logLevel = (n: FlowNode) => String((n as unknown as { level?: string }).level ?? 'INFO').toLowerCase();
 
@@ -337,6 +341,17 @@ const boxFit = (box: FlowNode, p: BoxPort) => {
   return p.row ? fitClass(p.row) : '';
 };
 const activeOf = (box: FlowNode) => props.activity?.[box.id ?? ''];
+/** Port labels are cut at this length. */
+const PORT_LABEL = 34;
+const cutLabel = (t: string, n = PORT_LABEL) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+/** A row with the call (left) and the result (right) of one operation: a thin line between the two labels. */
+function pairLine(box: FlowNode, p: BoxPort, w: number): { x1: number; x2: number } | undefined {
+  const call = portsOf(box).left.find((x) => x.paired && x.y === p.y);
+  if (!call) return undefined;
+  const x1 = 12 + cutLabel(call.label).length * 6.6 + 8;
+  const x2 = w - 12 - cutLabel(p.label).length * 6.6 - 8;
+  return x2 - x1 > 10 ? { x1, x2 } : undefined;
+}
 
 // --- Node-RED nodes ---
 const redDefs = inject(RED_DEFS, undefined);
@@ -389,7 +404,6 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <path :d="e.d" class="hit" />
           <path :d="e.d" class="line" :marker-end="`url(#arrow-${e.family})`" />
           <title>{{ e.problem ?? (e.type ? 'Typ ' + e.type : 'untypisiert') }}{{ e.flow.conditionExpression?.body ? ' · wenn ' + e.flow.conditionExpression.body : '' }}</title>
-          <text v-if="e.label" :x="e.mx" :y="e.my + (e.pill ? 14 : 0)" class="edge-label">{{ e.label.slice(0, 30) }}</text>
         </g>
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
       </g>
@@ -444,13 +458,14 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <title>Selektor: {{ selectorText(s.node) }} – klicken zum Bearbeiten</title>
         </g>
         <g v-for="p in portsOf(s.node).left" :key="'l' + p.key" class="bport" :class="{ instances: p.key === 'instances', param: p.row?.parameter }">
-          <text x="12" :y="p.y + 4" class="bport-label">{{ p.label.length > 34 ? p.label.slice(0, 33) + '…' : p.label }}<title>{{ p.title }}</title></text>
+          <text x="12" :y="p.y + 4" class="bport-label">{{ cutLabel(p.label) }}<title>{{ p.title }}</title></text>
           <circle class="port in" :class="['t-' + boxFamily(s.node, p), boxFit(s.node, p), { wired: boxWired(s.node, p) }]" cx="0" :cy="p.y" r="5" @mouseup.stop="onBoxPortUp(s.node, p)">
             <title>{{ p.title }}</title>
           </circle>
         </g>
         <g v-for="p in portsOf(s.node).right" :key="'r' + p.key" class="bport">
-          <text :x="s.box.w - 12" :y="p.y + 4" class="bport-label right">{{ p.label.length > 34 ? p.label.slice(0, 33) + '…' : p.label }}<title>{{ p.title }}</title></text>
+          <line v-if="p.paired && pairLine(s.node, p, s.box.w)" class="pair-line" :x1="pairLine(s.node, p, s.box.w)!.x1" :x2="pairLine(s.node, p, s.box.w)!.x2" :y1="p.y" :y2="p.y" />
+          <text :x="s.box.w - 12" :y="p.y + 4" class="bport-label right">{{ cutLabel(p.label) }}<title>{{ p.title }}</title></text>
           <circle class="port out" :class="['t-' + boxFamily(s.node, p), { wired: boxWired(s.node, p) }]" :cx="s.box.w" :cy="p.y" r="5" @mousedown.stop="onBoxPortDown(s.node, p, $event)">
             <title>{{ p.title }}</title>
           </circle>
@@ -489,6 +504,12 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <text class="name" x="32" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 8) }}</text>
           <text class="sub level" :class="'lvl-' + logLevel(s.node)" x="32" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ logLevel(s.node) }}</text>
         </template>
+        <template v-else-if="isFilter(s.node)">
+          <!-- a filter: a funnel, the name and the condition (cut with …) -->
+          <path class="funnel" d="M 9 13 H 27 L 20.5 22 V 31 L 15.5 34 V 22 Z" @mousedown.stop="onNodeDown(s.node, $event)" />
+          <text class="name" x="34" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ cut(s.node.name || s.node.id || '', 13) }}</text>
+          <text class="sub condition" x="34" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ cut(subtitle(s.node), 13) }}<title>Filter: lässt den Wert durch, wenn {{ conditionOf(s.node) || '(keine Bedingung)' }} gilt; sonst endet das Token (Ereignis „filtered“)</title></text>
+        </template>
         <template v-else>
           <text class="name" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
           <text class="sub" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 19) }}</text>
@@ -504,6 +525,15 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
             <title>{{ h.title }}</title>
           </circle>
         </template>
+      </g>
+      <!-- conditions on the wires after a gateway ("sonst" on the default): on top, a click selects the wire -->
+      <g class="labels">
+        <g v-for="e in edges.filter((x) => x.label)" :key="'c' + e.flow.id" class="edge-label" :class="{ otherwise: e.otherwise, selected: selected === (e.flow as unknown) }"
+           :transform="`translate(${e.mx},${e.my + (e.pill ? 9 : 0)})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+          <rect :x="-labelWidth(e.label!) / 2" y="-8" :width="labelWidth(e.label!)" height="15" rx="3" />
+          <text y="3">{{ e.label }}</text>
+          <title>{{ e.otherwise ? 'sonst: wenn keine andere Bedingung gilt' : 'wenn ' + e.flow.conditionExpression?.body }} – klicken wählt den Draht</title>
+        </g>
       </g>
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
       <g class="pills">
@@ -570,6 +600,8 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 .node.warning .body { stroke: var(--warning); }
 .node.error .body { stroke: var(--error); stroke-width: 3; }
 .diamond { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.funnel { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; cursor: grab; }
+.sub.condition { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
 .name { font: 600 12px system-ui, sans-serif; fill: var(--text); cursor: grab; }
 .sub { font: 11px system-ui, sans-serif; fill: var(--muted); cursor: grab; }
 .handle { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; cursor: crosshair; opacity: 0.6; }
@@ -577,7 +609,12 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 .edge .line { fill: none; stroke-width: 1.6; }
 .edge .hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
 .edge.selected .line { stroke: var(--accent); stroke-width: 2.6; }
-.edge-label { font: 11px system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
+.edge-label { cursor: pointer; }
+.edge-label rect { fill: var(--canvas); stroke: var(--line); stroke-width: 1; }
+.edge-label text { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); text-anchor: middle; }
+.edge-label.otherwise text { font-style: italic; fill: var(--muted); }
+.edge-label.selected rect { stroke: var(--accent); stroke-width: 2; }
+.edge-label:hover rect { stroke: var(--accent); }
 .arrowhead { fill: var(--edge); }
 .node.instance .body { fill: var(--node); stroke: var(--accent); }
 .node.instance .head { fill: var(--ddsr); stroke: none; pointer-events: all; cursor: grab; }
@@ -626,6 +663,7 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 .selector-badge:hover rect { stroke-width: 2.4; }
 .bport-label { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
 .bport-label.right { text-anchor: end; }
+.pair-line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
 .bport.instances .bport-label { font-weight: 700; }
 .bport.exception .bport-label { fill: var(--error); }
 .bport.exception.selected .port { stroke: var(--accent); stroke-width: 3; }

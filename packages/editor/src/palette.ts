@@ -12,7 +12,7 @@ import {
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef } from '@ddsr-flow/catalog';
 import type { NodeType } from './api.js';
-import { createRedTask, type RedNodeDef } from './red.js';
+import { createRedTask, inEngine, isRedSource, type RedNodeDef } from './red.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
 import { connect, SOURCE_W } from './ops.js';
@@ -105,6 +105,16 @@ export function basicItems(): PaletteItem[] {
     { key: 'end', group: 'Ereignisse', label: 'Ende', create: (doc) => withId(doc, f.createEndEvent(), 'end', 'Ende') },
     { key: 'gateway', group: 'Ablauf', label: 'Weiche', hint: 'exklusiv', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
     {
+      // one way in, one way out: the token passes when the condition is true, else it ends (event "filtered")
+      key: 'filter', group: 'Ablauf', label: 'Filter', hint: 'lässt durch, wenn die Bedingung gilt', create: (doc) => {
+        const t = withId(doc, f.createFilterTask(), 'filter', 'Filter');
+        const c = f.createFormalExpression();
+        c.body = 'self = true'; // OCL (the default language, not written)
+        t.condition = c;
+        return t;
+      },
+    },
+    {
       key: 'script', group: 'Ablauf', label: 'Skript', hint: 'JavaScript', create: (doc) => {
         const t = withId(doc, f.createScriptTask(), 'script', 'Skript');
         t.scriptFormat = JAVASCRIPT;
@@ -167,18 +177,18 @@ export function providerItems(): PaletteItem[] {
   ];
 }
 
-/** Node types that work in Node-RED models only (server red-adapter.ts UNSUPPORTED): no "Quelle" hint. */
-const NOT_IN_ENGINE = new Set(['catch', 'status', 'complete', 'link in', 'link out', 'link call', 'comment', 'http in', 'http response']);
-
-/** Node types of the runtime, except those ddsr-flow generates itself and config nodes. */
+/**
+ * Node types of the runtime that engine models can use (red.ts inEngine): not config nodes, not the
+ * ones the engine refuses (catch, status, complete, link, comment, http in/response), not the nodes
+ * of node-red-contrib-ddsr. One rule for all models: older Node-RED models with such nodes still
+ * open and run, but new ones are not offered. "Quelle" only for nodes that send without an input.
+ */
 export function redItems(types: Array<NodeType & Partial<RedNodeDef>> | undefined): PaletteItem[] {
-  const own = new Set(['ddsr-broker', 'ddsr-call', 'ddsr-in', 'ddsr-registry', 'ddsr-provider', 'ddsr-provide', 'ddsr-reply', 'ddsr-broadcast',
-    'flow-condition', 'flow-switch', 'flow-script', 'flow-call-in', 'flow-call-out', 'tab', 'group', 'subflow', 'junction', 'unknown']);
-  return (types ?? []).filter((t) => t.enabled && !own.has(t.type) && !t.config && !(t.config === undefined && /config|tls|proxy/.test(t.type))).map((t) => ({
+  return (types ?? []).filter((t) => inEngine(t)).map((t) => ({
     key: `red:${t.type}`,
     group: `Node-RED ${t.category && t.module === 'node-red' ? t.category : t.module === 'node-red' ? '' : t.module}`.trim(),
     label: t.label ?? t.type,
-    hint: t.label && t.label !== t.type ? t.type : t.inputs === 0 && (t.outputs ?? 0) > 0 && !NOT_IN_ENGINE.has(t.type) ? 'Quelle' : undefined,
+    hint: [t.label && t.label !== t.type ? t.type : '', isRedSource(t as RedNodeDef) ? 'Quelle' : ''].filter(Boolean).join(' · ') || undefined,
     create: (doc) => createRedTask(doc, t.type, t.fields ? (t as RedNodeDef) : undefined, t.module),
   }));
 }

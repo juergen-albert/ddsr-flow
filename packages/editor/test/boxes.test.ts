@@ -44,6 +44,12 @@ describe('instance boxes (draft 2)', () => {
     expect(portPoint(box, 'op:changes', 'out')).toEqual({ x: b.x + b.w, y: b.y + ports.right[1].y });
     expect(portPoint(box, 'op:setOn', 'in')).toEqual({ x: b.x, y: b.y + ports.left[1].y });
     expect(ports.left[0].y).toBe(INSTANCES_Y);
+    // one row per operation: setOn has its call on the left and its result on the right of the same
+    // row (facing each other); changes (pushed) is a row with only the right port, below
+    expect(ports.right[0].y).toBe(ports.left[1].y);
+    expect([ports.left[1].paired, ports.right[0].paired, ports.right[1].paired]).toEqual([true, true, false]);
+    expect(ports.right[1].y).toBe(ports.left[1].y + 20);
+    expect(ports.right.every((p) => p.y > INSTANCES_Y)).toBe(true);
     // the exception output sits on the bottom border
     const err = doc.byId('box-error') as unknown as FlowNode;
     expect(boxOf(err).y).toBe(b.y + b.h);

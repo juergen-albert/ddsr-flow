@@ -25,7 +25,7 @@ const CHAR = 6.4;
 const MIN_LABEL = 60;
 const MAX_LABEL = 230;
 /** The middle between the two label columns. */
-const MIDDLE = 24;
+const MIDDLE = 36;
 const MIN_W = 220;
 
 export const OCL = 'http://www.omg.org/spec/OCL';
@@ -45,6 +45,8 @@ export interface BoxPort {
   y: number;
   label: string;
   title: string;
+  /** The call and the result of one operation in one row: this port faces the other side. */
+  paired?: boolean;
 }
 
 export type PortSide = 'inputs' | 'outputs';
@@ -60,27 +62,42 @@ export function chosen(box: FlowNode, side: PortSide): Set<string> {
 /** Pushed: the values of a BROADCAST or STREAM come without a call. */
 export const isPushed = (delivery: string) => delivery === 'BROADCAST' || delivery === 'STREAM';
 
-/** The ports of a box, by side: only "Instanzen" and the chosen ones. */
+/**
+ * The ports of a box, by side: only "Instanzen" and the chosen ones. One row per operation: an
+ * operation chosen as input and as output has its call on the left and its result on the right of
+ * the same row (facing each other); an operation with only one of them, or pushed values, has one
+ * port. The parameter inputs of a call with several parameters follow in their own rows.
+ */
 export function boxPorts(n: FlowNode): { left: BoxPort[]; right: BoxPort[] } {
   const rows = instanceRows(n);
   const cls = shortClass(n) ?? '?';
   const ins = chosen(n, 'inputs');
   const outs = chosen(n, 'outputs');
   const left: BoxPort[] = [{ key: 'instances', side: 'left', y: INSTANCES_Y, label: 'Instanzen', title: `Eingang „Instanzen“: nimmt Instanzen von ${cls} (von einer Instanzquelle)` }];
-  let y = INSTANCES_Y + BOX_ROW + GAP;
-  for (const r of rows.filter((x) => x.input && !x.exception && ins.has(x.name))) {
-    const params = all(r.op, 'parameters').map((p) => get(p, 'name')).join(', ');
-    const label = r.parameter ? `  ← ${get(r.parameter, 'name') ?? r.key.slice(r.key.indexOf('(') + 1, -1)}` : `${r.name}(${r.delivery === '?' ? '…' : params})`;
-    left.push({ key: r.key, row: r, side: 'left', y, label, title: `Aufruf ${r.name}${r.parameter ? ` (Parameter ${get(r.parameter, 'name')})` : ''}: nimmt ${text(rowIn(r))}` });
-    y += BOX_ROW;
-  }
   const right: BoxPort[] = [];
-  y = INSTANCES_Y;
-  for (const r of rows.filter((x) => !x.parameter && !x.feature && !x.exception && outs.has(x.name))) {
-    const t = text(outputType(n, r.op, r.feature));
-    const pushed = isPushed(r.delivery);
-    right.push({ key: r.key, row: r, side: 'right', y, label: `${r.name} → ${t}`, title: `${pushed ? `Werte von ${r.name} (${r.delivery})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz` });
+  const callLabel = (r: InstanceRow) => {
+    const params = all(r.op, 'parameters').map((p) => get(p, 'name')).join(', ');
+    return `${r.name}(${r.delivery === '?' ? '…' : params})`;
+  };
+  const callTitle = (r: InstanceRow) => `Aufruf ${r.name}${r.parameter ? ` (Parameter ${get(r.parameter, 'name')})` : ''}: nimmt ${text(rowIn(r))}`;
+  let y = INSTANCES_Y + BOX_ROW + GAP;
+  for (const r of rows.filter((x) => !x.parameter && !x.feature && !x.exception)) {
+    const input = r.input && ins.has(r.name);
+    const output = outs.has(r.name);
+    if (!input && !output) continue;
+    if (input) left.push({ key: r.key, row: r, side: 'left', y, label: callLabel(r), title: callTitle(r), paired: output });
+    if (output) {
+      const t = text(outputType(n, r.op, r.feature));
+      const pushed = isPushed(r.delivery);
+      right.push({ key: r.key, row: r, side: 'right', y, label: `${r.name} → ${t}`, title: `${pushed ? `Werte von ${r.name} (${r.delivery})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz`, paired: input });
+    }
     y += BOX_ROW;
+    if (!input) continue;
+    for (const p of rows.filter((x) => x.parameter && x.input && x.name === r.name)) {
+      const name = get(p.parameter, 'name') ?? p.key.slice(p.key.indexOf('(') + 1, -1);
+      left.push({ key: p.key, row: p, side: 'left', y, label: `  ← ${name}`, title: callTitle(p) });
+      y += BOX_ROW;
+    }
   }
   return { left, right };
 }

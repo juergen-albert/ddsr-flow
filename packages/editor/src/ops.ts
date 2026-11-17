@@ -139,6 +139,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   if (t !== true) return `Typ: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
   if (redOutputs(from) === 0) return 'dieser Node-RED-Knoten hat keinen Ausgang';
+  if (isA(from as unknown as EObject, 'FilterTask') && flowsOf(c).some((f) => f.sourceRef === from)) return 'ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)';
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();
