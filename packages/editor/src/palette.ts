@@ -3,12 +3,15 @@
 // with its definitions filled in as far as the entry knows them.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrProvider, type FlowNode, type FormalExpression,
+  DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
+  type FormalExpression, type InstanceBox, type SequenceFlow,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef, fragmentOf, operationRef } from '@ddsr-flow/catalog';
 import type { CatalogView, NodeType } from './api.js';
-import type { FlowDocument } from './document.js';
+import { kind, nodesOf, type FlowDocument } from './document.js';
+import { classNameOf } from './instance.js';
+import { connect, SOURCE_W } from './ops.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -100,6 +103,13 @@ export function basicItems(): PaletteItem[] {
       },
     },
     {
+      key: 'instance-source', group: 'Instanzen', label: 'Instanzquelle DDSR', hint: 'Klasse im Inspektor wählen', create: (doc) => {
+        const s = withId(doc, d.createDdsrInstanceSource(), 'source', 'Instanzquelle');
+        s.broker = brokerOf(doc);
+        return s;
+      },
+    },
+    {
       key: 'rule', group: 'Ablauf', label: 'Regel', hint: 'Ereignis-Unterprozess', create: (doc) => {
         const rule = withId(doc, f.createRule(), 'rule', 'Regel');
         rule.triggeredByEvent = true;
@@ -181,4 +191,36 @@ export function redItems(types: NodeType[] | undefined): PaletteItem[] {
       return task;
     },
   }));
+}
+
+/** Key of a class dragged from the view "Modelle": class:<contract name>. */
+export const CLASS_KEY = 'class:';
+
+/**
+ * Drop of a class (a DDSR contract) on the canvas: an instance box for that class (selector empty:
+ * all instances) at (x, y) in the process. The box gets its instances from the DDSR instance
+ * source of the model's broker for that class; when there is none, one is created left of the box.
+ */
+export function dropClass(doc: FlowDocument, process: FlowElementsContainer, contract: string, x: number, y: number):
+  { box: InstanceBox; source: DdsrInstanceSource; wire?: SequenceFlow } {
+  const ref = () => doc.contracts.contract(contract) ?? contractRef(contract);
+  const short = contract.split('.').pop() ?? contract;
+  const box = withId(doc, f.createInstanceBox(), 'box', short);
+  box.classifier = ref();
+  box.x = Math.round(x);
+  box.y = Math.round(y);
+  process.flowElements.add(box);
+  const broker = brokerOf(doc);
+  let source = nodesOf(process).find((n) => kind(n as unknown as EObject) === 'DdsrInstanceSource'
+    && (n as unknown as DdsrInstanceSource).broker === broker && classNameOf(n) === contract) as unknown as DdsrInstanceSource | undefined;
+  if (!source) {
+    source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
+    source.broker = broker;
+    source.classifier = ref();
+    source.x = Math.round(x) - SOURCE_W - 200;
+    source.y = Math.round(y) + 20;
+    process.flowElements.add(source);
+  }
+  const wire = connect(doc, source, box);
+  return { box, source, wire: typeof wire === 'string' ? undefined : wire };
 }

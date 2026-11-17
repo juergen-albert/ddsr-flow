@@ -1,0 +1,57 @@
+<script setup lang="ts">
+// Inspector part of an instance box: the selector (language and expression; empty = all
+// instances of the class) and, while the engine runs the model, the active instances.
+import { computed, nextTick, ref, watch } from 'vue';
+import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
+import { OCL, SELECTOR_LANGUAGES, setSelector } from '../boxes';
+import { shortClass } from '../instance';
+
+const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number }>();
+const input = ref<HTMLInputElement | null>(null);
+const box = computed(() => { void props.rev; return props.node as unknown as InstanceBox; });
+const body = computed(() => box.value.selector?.body ?? '');
+const language = computed(() => box.value.selector?.language || OCL);
+const lang = ref(language.value);
+watch(language, (l) => { lang.value = l; });
+
+function onBody(v: string) { setSelector(props.node, v, lang.value); }
+function onLanguage(v: string) {
+  lang.value = v;
+  if (body.value) setSelector(props.node, body.value, v);
+}
+const PLACEHOLDER: Record<string, string> = {
+  [OCL]: "name.startsWith('vplug')",
+  'http://ecma-international.org/ecma-262': "self.name.startsWith('vplug')",
+  'http://eclipse.org/fennec/flow/glob': 'vplug:*',
+};
+// the badge on the canvas was clicked: focus the selector field
+watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); input.value?.select(); });
+</script>
+
+<template>
+  <div class="contract-card box-panel">
+    <div class="contract-card-head"><span>Instanz-Box <b>{{ shortClass(node) ?? '?' }}</b></span></div>
+    <label class="field">
+      <small>Selektor <span class="muted">(leer = alle Instanzen; <code>self</code> = Instanz, <code>name</code> = Implementierungs-ID)</span></small>
+      <div class="sel-row">
+        <select :value="lang" title="Sprache des Selektors" @change="onLanguage(($event.target as HTMLSelectElement).value)">
+          <option v-for="l in SELECTOR_LANGUAGES" :key="l.uri" :value="l.uri">{{ l.label }}</option>
+        </select>
+        <input ref="input" class="selector-input" :value="body" :placeholder="PLACEHOLDER[lang] ?? ''" spellcheck="false"
+               @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
+      </div>
+    </label>
+    <p v-if="active" class="desc">
+      <b>{{ active.length }}</b> aktiv<span v-if="active.length">: {{ active.join(', ') }}</span>
+    </p>
+    <p v-else class="desc muted">Aktivierungen erscheinen, wenn die Engine das Modell ausführt (Deploy).</p>
+  </div>
+</template>
+
+<style scoped>
+.field { display: block; margin: 6px 0; }
+.sel-row { display: flex; gap: 4px; margin-top: 3px; }
+.sel-row select { flex: 0 0 auto; max-width: 40%; }
+.selector-input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.muted { color: var(--muted); }
+</style>

@@ -7,7 +7,7 @@ import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
 import { all, className, get, refName, resolveRef, text } from '@ddsr-flow/catalog';
 import { operationLabel } from './catalog-refs.js';
-import { containerOf, flowsOf, kind } from './document.js';
+import { containerOf, flowsOf, isA, kind } from './document.js';
 
 export const INSTANCE_W = 300;
 const HEAD = 40;
@@ -40,6 +40,30 @@ export const expanded = reactive(new Set<string>());
 export const expandKey = (n: FlowNode, op: string) => `${n.id}|${op}`;
 
 export const isInstance = (o: EObject | FlowNode | undefined): boolean => !!o && kind(o as EObject) === 'DdsrInstance';
+/** An instance box (flow:InstanceBox): a frame for one class, its content runs per selected instance. */
+export const isBox = (o: EObject | FlowNode | undefined): boolean => !!o && kind(o as EObject) === 'InstanceBox';
+/** An instance source (flow:InstanceSource, e.g. ddsr:DdsrInstanceSource): one output, the instances of its class. */
+export const isSource = (o: EObject | FlowNode | undefined): boolean => !!o && isA(o as EObject, 'InstanceSource');
+/** Nodes with operation ports: DDSR instances and instance boxes. */
+export const hasPorts = (o: EObject | FlowNode | undefined): boolean => isInstance(o) || isBox(o);
+
+/** The class reference of an instance (contract), a box or a source (classifier). */
+export function classRef(n: FlowNode | EObject | undefined): EObject | undefined {
+  if (!n) return undefined;
+  const o = n as EObject;
+  const f = o.eClass().getEStructuralFeature('contract') ?? o.eClass().getEStructuralFeature('classifier');
+  return f ? (o.eGet(f) as EObject | undefined) ?? undefined : undefined;
+}
+/** The full name of that class (flow.test.VirtualPlug), or undefined. */
+export const classNameOf = (n: FlowNode | EObject | undefined): string | undefined => refName(classRef(n))?.contract;
+/** Its last segment (VirtualPlug). */
+export const shortClass = (n: FlowNode | EObject | undefined): string | undefined => classNameOf(n)?.split('.').pop();
+
+/** The flows that may attach to the ports of n: in its container and, for a box, inside it. */
+export function portFlows(n: FlowNode): SequenceFlow[] {
+  const container = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
+  return [...(container ? flowsOf(container) : []), ...(isBox(n) ? flowsOf(n as unknown as FlowElementsContainer) : [])];
+}
 
 /**
  * Port key, as the transformation uses it: op:<operation>, a parameter input
@@ -61,8 +85,7 @@ export const targetOf = (row: InstanceRow): EObject => row.parameter ?? row.op;
 
 /** The contract of an instance, resolved when the document has the catalog. */
 export function contractOfInstance(n: FlowNode): EObject | undefined {
-  const o = n as unknown as EObject;
-  return resolveRef(o, get(o, 'contract') as EObject | undefined);
+  return resolveRef(n as unknown as EObject, classRef(n));
 }
 
 /** Attributes of the class an operation returns, when that class is known here. */
@@ -107,9 +130,8 @@ export function instanceRows(n: FlowNode): InstanceRow[] {
     }
   } else {
     // no catalog: the operations the wires name
-    const container = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
     const seen = new Set<string>();
-    for (const f of container ? flowsOf(container) : []) {
+    for (const f of portFlows(n)) {
       for (const [end, element, feature] of [[f.sourceRef, f.sourceElement, f.sourceFeature], [f.targetRef, f.targetElement, undefined]] as const) {
         if (end !== n || !element) continue;
         const key = portKey(element, feature);
@@ -148,8 +170,7 @@ export function portOffset(n: FlowNode, key: string, side: 'in' | 'out'): { dx: 
 
 /** The wires at an instance, by port: which operations are called and which values flow on. */
 export function wiredPorts(n: FlowNode): { in: Set<string>; out: Set<string> } {
-  const container = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
-  const flows: SequenceFlow[] = container ? flowsOf(container) : [];
+  const flows = portFlows(n);
   return {
     in: new Set(flows.filter((f) => f.targetRef === n && f.targetElement).map((f) => portKey(f.targetElement))),
     out: new Set(flows.filter((f) => f.sourceRef === n && f.sourceElement).map((f) => portKey(f.sourceElement, f.sourceFeature))),

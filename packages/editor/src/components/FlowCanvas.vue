@@ -8,14 +8,21 @@ import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@dd
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
-import { boxOf, containerAt, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
-import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isInstance, portKey, portOffset, targetOf, wiredPorts, type InstanceRow } from '../instance';
+import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, type Box, type Ports } from '../ops';
+import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, targetOf, wiredPorts, type InstanceRow } from '../instance';
+import { BOX_HEAD, boxMetrics, boxPorts, exceptionOf, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { FAMILY_LABEL, familyOf, fits, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
-const props = defineProps<{ doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[] }>();
+const props = defineProps<{
+  doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
+  /** Live state of the boxes when the engine runs the model: by box id, the ids of the active instances. */
+  activity?: Record<string, string[]>;
+}>();
 const emit = defineEmits<{
   select: [EObject | undefined];
+  /** The selector badge of a box was clicked: select the box, focus its selector field. */
+  selector: [FlowNode];
   drop: [{ key: string; container: FlowElementsContainer; x: number; y: number }];
   connect: [{ from: FlowNode; to: FlowNode; ports: Ports }];
   open: [FlowNode];
@@ -54,9 +61,11 @@ const edges = computed(() => {
       if (!f.sourceRef || !f.targetRef) continue;
       const s = boxOf(f.sourceRef);
       const t = boxOf(f.targetRef);
-      const so = f.sourceElement ? portOffset(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out') : undefined;
-      const to = f.targetElement ? portOffset(f.targetRef, portKey(f.targetElement), 'in') : undefined;
-      const sx = s.x + (so?.dx ?? s.w), sy = s.y + (so?.dy ?? s.h / 2), tx = t.x + (to?.dx ?? 0), ty = t.y + (to?.dy ?? t.h / 2);
+      const so = f.sourceElement ? portPoint(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out') : undefined;
+      // into a box without an operation: its input "Instanzen" (top of the left border)
+      const to = f.targetElement ? portPoint(f.targetRef, portKey(f.targetElement), 'in')
+        : isBox(f.targetRef) ? { x: t.x, y: t.y + BOX_HEAD - 4 } : undefined;
+      const sx = so?.x ?? s.x + s.w, sy = so?.y ?? s.y + s.h / 2, tx = to?.x ?? t.x, ty = to?.y ?? t.y + t.h / 2;
       const dx = Math.max(30, Math.abs(tx - sx) / 2);
       // backwards (or to the same node): around below both nodes instead of through them
       const back = tx < sx + 20;
@@ -68,12 +77,15 @@ const edges = computed(() => {
       const wt = wireType(f);
       const type = wt.type.kind !== 'any' ? typeText(wt.type) : undefined;
       // the pill only where it fits between the nodes; else the colour (and the tooltip) tell the type
-      const room = back ? Infinity : tx - sx;
+      // at a box port the label column is not room for the pill
+      const lo = isBox(f.sourceRef) && f.sourceElement ? boxMetrics(f.sourceRef).left : 0;
+      const hi = isBox(f.targetRef) && f.targetElement ? boxMetrics(f.targetRef).right : 0;
+      const room = back ? Infinity : tx - hi - sx - lo;
       out.push({
         type, pill: !!type && room > 40, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
         // a condition only where it has room (it is in the tooltip anyway)
-        label: room > 90 ? f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined) : undefined, mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
+        label: room > 90 ? f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined) : undefined, mx: (sx + lo + tx - hi) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -260,9 +272,45 @@ function onUp() {
 const linkStart = computed(() => {
   if (!linking.value) return undefined;
   const b = boxOf(linking.value.node);
-  const o = linking.value.ports.sourceElement ? portOffset(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out') : undefined;
-  return { x: b.x + (o?.dx ?? b.w), y: b.y + (o?.dy ?? b.h / 2) };
+  if (linking.value.ports.exception) return exceptionPoint(linking.value.node);
+  const o = linking.value.ports.sourceElement ? portPoint(linking.value.node, portKey(linking.value.ports.sourceElement, linking.value.ports.sourceFeature), 'out') : undefined;
+  return o ?? { x: b.x + b.w, y: b.y + b.h / 2 };
 });
+
+// --- instance boxes and sources ---
+const boxes = computed(() => shapes.value.filter((x) => isBox(x.node)));
+const portsOf = (n: FlowNode) => { void props.rev; return boxPorts(n); };
+const exceptionPoint = (box: FlowNode) => { const b = boxOf(box); return { x: b.x + 28, y: b.y + b.h }; };
+/** The exception output of a box (its error boundary event), once it is wired. */
+const exceptionNode = (box: FlowNode) => { void props.rev; return exceptionOf(box, shapes.value.map((s) => s.node)); };
+/** Starts a wire at a value port of a box (left border, into its content). */
+function onBoxPortDown(box: FlowNode, p: BoxPort, e: MouseEvent) {
+  if (!p.row) return;
+  linking.value = { node: box, ports: { sourceElement: p.row.op, sourceFeature: p.row.feature } };
+  mouse.value = point(e);
+}
+/** Ends a wire at a port of a box: a call (right border) or the input "Instanzen" (left border, from outside). */
+function onBoxPortUp(box: FlowNode, p: BoxPort) {
+  if (linking.value) emit('connect', { from: linking.value.node, to: box, ports: p.row ? { ...linking.value.ports, targetElement: targetOf(p.row) } : linking.value.ports });
+  linking.value = undefined;
+}
+function onExceptionDown(box: FlowNode, e: MouseEvent) {
+  const ex = exceptionNode(box);
+  if (ex) emit('select', ex as unknown as EObject);
+  linking.value = { node: box, ports: { exception: true } };
+  mouse.value = point(e);
+}
+const boxWired = (box: FlowNode, p: BoxPort) => {
+  void props.rev;
+  if (p.key === 'instances') return flowsOf(props.process as unknown as FlowElementsContainer).some((f) => f.targetRef === box && !f.targetElement);
+  const w = wired(box);
+  return p.side === 'left' ? w.out.has(p.key) : w.in.has(p.key);
+};
+const boxFamily = (box: FlowNode, p: BoxPort) => p.key === 'instances' ? 'object' : p.side === 'left' && p.row ? outFamily(box, p.row) : p.row ? inFamily(p.row) : 'any';
+const boxFit = (p: BoxPort) => p.side === 'right' && p.row ? fitClass(p.row) : '';
+const activeOf = (box: FlowNode) => props.activity?.[box.id ?? ''];
+const sources = computed(() => shapes.value.filter((x) => isSource(x.node)));
+const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(x.node) && !isSource(x.node) && !isBoxException(x.node)));
 </script>
 
 <template>
@@ -280,11 +328,24 @@ const linkStart = computed(() => {
       </defs>
       <g :transform="`translate(${view.x},${view.y}) scale(${view.k})`">
 
-      <g v-for="s in shapes.filter((x) => x.frame)" :key="'f' + s.node.id" class="frame" :class="shapeClass(s)">
+      <g v-for="s in shapes.filter((x) => x.frame && !isBox(x.node))" :key="'f' + s.node.id" class="frame" :class="shapeClass(s)">
         <rect :x="s.box.x" :y="s.box.y" :width="s.box.w" :height="s.box.h" rx="10" @mousedown.stop="onNodeDown(s.node, $event)" @mouseup="onNodeUp(s.node)">
           <title>{{ tooltip(s.node) }}</title>
         </rect>
         <text :x="s.box.x + 10" :y="s.box.y + 16" class="frame-label" @mousedown.stop="onNodeDown(s.node, $event)">⚡ {{ s.node.name || s.node.id }}</text>
+      </g>
+
+      <g v-for="s in boxes" :key="'b' + s.node.id" class="frame box" :class="shapeClass(s)">
+        <rect :x="s.box.x" :y="s.box.y" :width="s.box.w" :height="s.box.h" rx="10" @mousedown.stop="onNodeDown(s.node, $event)" @mouseup="onNodeUp(s.node)">
+          <title>{{ tooltip(s.node) || 'Instanz-Box: der Inhalt läuft je ausgewählter Instanz' }}</title>
+        </rect>
+        <rect class="box-head" :x="s.box.x" :y="s.box.y" :width="s.box.w" height="34" rx="10" @mousedown.stop="onNodeDown(s.node, $event)" />
+        <text :x="s.box.x + 12" :y="s.box.y + 27" class="box-title" @mousedown.stop="onNodeDown(s.node, $event)">{{ shortClass(s.node) ?? '?' }}<tspan v-if="s.node.name && s.node.name !== shortClass(s.node)" class="sub"> · {{ s.node.name }}</tspan></text>
+        <g v-if="activeOf(s.node)" class="box-live" :transform="`translate(${s.box.x + s.box.w - 12},${s.box.y + 22})`">
+          <text class="box-active">{{ activeOf(s.node)!.length }} aktiv</text>
+          <circle cx="-62" cy="-4" r="5" :class="{ on: activeOf(s.node)!.length > 0 }" />
+          <title>{{ activeOf(s.node)!.length ? 'aktiv für ' + activeOf(s.node)!.join(', ') : 'keine Instanz ausgewählt' }}</title>
+        </g>
       </g>
 
       <g class="edges">
@@ -324,7 +385,46 @@ const linkStart = computed(() => {
         </g>
       </g>
 
-      <g v-for="s in shapes.filter((x) => !x.frame && !isInstance(x.node))" :key="s.node.id" class="node" :class="shapeClass(s)"
+      <!-- box ports on the border (seen from inside: values in on the left, calls out on the right), selector badge, exception output -->
+      <g v-for="s in boxes" :key="'bp' + s.node.id" class="box-ports">
+        <g class="selector-badge" :transform="`translate(${s.box.x + 12},${s.box.y - 10})`" @mousedown.stop @click.stop="emit('selector', s.node)">
+          <rect :width="Math.min(260, selectorText(s.node).length * 6.6 + 22)" height="20" rx="10" :class="{ all: selectorText(s.node) === 'alle' }" />
+          <text x="11" y="14">{{ selectorText(s.node).length > 36 ? selectorText(s.node).slice(0, 35) + '…' : selectorText(s.node) }}</text>
+          <title>Selektor: {{ selectorText(s.node) }} – klicken zum Bearbeiten</title>
+        </g>
+        <g v-for="p in portsOf(s.node).left" :key="'l' + p.key" class="bport" :class="{ instances: p.key === 'instances', exception: p.row?.exception }">
+          <text :x="s.box.x + 10" :y="s.box.y + p.y - 4" class="bport-label">{{ p.label.length > 34 ? p.label.slice(0, 33) + '…' : p.label }}<title>{{ p.title }}</title></text>
+          <circle class="port" :class="['t-' + boxFamily(s.node, p), p.key === 'instances' ? 'in' : 'out', { wired: boxWired(s.node, p) }]" :cx="s.box.x" :cy="s.box.y + p.y" r="5"
+                  @mousedown.stop="p.key !== 'instances' && onBoxPortDown(s.node, p, $event)" @mouseup.stop="p.key === 'instances' && onBoxPortUp(s.node, p)">
+            <title>{{ p.title }}</title>
+          </circle>
+        </g>
+        <g v-for="p in portsOf(s.node).right" :key="'r' + p.key" class="bport">
+          <text :x="s.box.x + s.box.w - 10" :y="s.box.y + p.y - 4" class="bport-label right">{{ p.label }}<title>{{ p.title }}</title></text>
+          <circle class="port in" :class="['t-' + boxFamily(s.node, p), boxFit(p), { wired: boxWired(s.node, p) }]" :cx="s.box.x + s.box.w" :cy="s.box.y + p.y" r="5" @mouseup.stop="onBoxPortUp(s.node, p)">
+            <title>{{ p.title }}</title>
+          </circle>
+        </g>
+        <g class="bport exception" :class="{ selected: !!exceptionNode(s.node) && selected === (exceptionNode(s.node) as unknown) }">
+          <text :x="exceptionPoint(s.node).x + 10" :y="exceptionPoint(s.node).y - 7" class="bport-label">Exception</text>
+          <circle class="port out t-exception" :class="{ wired: !!exceptionNode(s.node) }" :cx="exceptionPoint(s.node).x" :cy="exceptionPoint(s.node).y" r="6" @mousedown.stop="onExceptionDown(s.node, $event)">
+            <title>Exception-Ausgang: fehlgeschlagene Aufrufe, Zeitlimits, Skriptfehler, deklarierte Exceptions der Aktivierungen{{ exceptionNode(s.node) ? '' : ' – ziehen zum Verbinden' }}</title>
+          </circle>
+        </g>
+      </g>
+
+      <g v-for="s in sources" :key="s.node.id" class="node source" :class="shapeClass(s)" :transform="`translate(${s.box.x},${s.box.y})`" @mouseup="onNodeUp(s.node)">
+        <rect class="body" :width="s.box.w" :height="s.box.h" rx="8" @mousedown.stop="onNodeDown(s.node, $event)">
+          <title>{{ tooltip(s.node) || 'Instanzquelle – auswählen: die Instanzen live im Inspektor' }}</title>
+        </rect>
+        <text class="name" x="14" y="19" @mousedown.stop="onNodeDown(s.node, $event)">⇶ Instanzquelle DDSR</text>
+        <text class="out-label" :x="s.box.w - 12" y="37">Instanzen von {{ shortClass(s.node) ?? '?' }}</text>
+        <circle class="handle t-object" :cx="s.box.w" :cy="s.box.h / 2" r="6" @mousedown.stop="onHandleDown(s.node, $event)">
+          <title>Ausgang: Instanzen von {{ shortClass(s.node) ?? '?' }} – zur Box ziehen</title>
+        </circle>
+      </g>
+
+      <g v-for="s in plain" :key="s.node.id" class="node" :class="shapeClass(s)"
          :transform="`translate(${s.box.x},${s.box.y})`" @mouseup="onNodeUp(s.node)">
         <rect class="body" :width="s.box.w" :height="s.box.h" :rx="isA(s.node as any, 'Event') ? s.box.h / 2 : 8" @mousedown.stop="onNodeDown(s.node, $event)">
           <title>{{ tooltip(s.node) || s.node.id }}</title>
@@ -430,5 +530,27 @@ const linkStart = computed(() => {
 .flash { fill: var(--accent); opacity: 0; pointer-events: none; }
 .flash.on { animation: flash 1.8s ease-out; }
 @keyframes flash { from { opacity: 0.35; } to { opacity: 0; } }
+.frame.box rect { fill: var(--frame); stroke: var(--accent); stroke-dasharray: none; stroke-width: 1.5; }
+.frame.box.selected rect { stroke-width: 3; }
+.frame.box .box-head { fill: var(--ddsr); stroke: none; opacity: 0.55; }
+.box-title { font: 600 13px system-ui, sans-serif; fill: var(--text); cursor: grab; }
+.box-title .sub { font-weight: 400; }
+.box-active { font: 600 11px system-ui, sans-serif; fill: var(--start); text-anchor: end; }
+.box-live circle { fill: var(--muted); stroke: var(--node); stroke-width: 1.5; }
+.box-live circle.on { fill: var(--start); }
+.selector-badge { cursor: pointer; }
+.selector-badge rect { fill: var(--panel); stroke: var(--accent); stroke-width: 1.4; }
+.selector-badge rect.all { stroke-dasharray: 3 2; }
+.selector-badge text { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--accent); }
+.selector-badge:hover rect { stroke-width: 2.4; }
+.bport-label { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
+.bport-label.right { text-anchor: end; }
+.bport.instances .bport-label { font-weight: 700; }
+.bport.exception .bport-label { fill: var(--error); }
+.bport.exception.selected .port { stroke: var(--accent); stroke-width: 3; }
+.node.source .body { fill: var(--ddsr); stroke: var(--t-object); stroke-width: 1.8; }
+.node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
+.node.source .handle { stroke: var(--t-object); opacity: 1; }
+.out-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t-object); text-anchor: end; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

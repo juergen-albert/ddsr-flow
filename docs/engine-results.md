@@ -50,7 +50,7 @@ dem lokalen Katalog), deployt (`engine: true`), Steckdose nach **1033–1043 ms*
 
 ## Offen
 
-- Editor: Box mit Selektor-Badge, Ports an Operationen, Exception-Ausgang am Rand, Quelle.
+- ~~Editor: Box mit Selektor-Badge, Ports an Operationen, Exception-Ausgang am Rand, Quelle~~ → `editor-boxes.md`.
 - Serialisierer/Cast und Node-RED-Adapter; Unterklassen bei der Klassenprüfung (`EClass`).
 - Attribut-Typen am Draht (braucht die Pakete der Ergebnisklassen), Anbieter-Seite in der Engine.
 - `ddsr:DdsrInstance` beim Öffnen in Box + Quelle umwandeln; Beispiele auf die Engine umziehen.

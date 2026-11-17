@@ -226,9 +226,9 @@ Ordnung, für Gerätezustand nicht.
 
 0. ✔ Engine-Kern: Aktivierungen, Promise-Aufrufe mit Lieferart, Warten/Timer, Weiche, Exception-Ausgang (17.11.).
 1. Modellquelle DDSR-Katalog als `EClass`-Sicht, Ansicht „Modelle“.
-2. DDSR-Instanzquelle mit Detailansicht (live).
+2. ✔ DDSR-Instanzquelle mit Detailansicht (live), `editor-boxes.md`.
 3. Instanz-Box mit Selektor (OCL und Muster), je Instanz, Hinzukommen und Wegfallen –
-   ✔ in Metamodell und Engine (17.11.), DDSR-Instanzquelle ohne Detailansicht; Editor fehlt.
+   ✔ in Metamodell und Engine (17.11.), ✔ im Editor mit Detailansicht der Quelle (17.11., `editor-boxes.md`).
 4. Abnahme: drei virtuelle Steckdosen (`vplug:a`, `vplug:b`, `plug:c`), Box „VirtualPlug“
    mit Selektor `name.startsWith('vplug')`, Verhalten „nach 1 s aus“. Erwartet: `a` und `b`
    gehen aus, `c` nicht; eine vierte Steckdose `vplug:d` kommt zur Laufzeit dazu und wird

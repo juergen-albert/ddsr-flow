@@ -3,7 +3,8 @@
 // without a device: registers vplug:<name> (contract flow.test.VirtualPlug), serves it over
 // MQTT, logs every change, withdraws on Ctrl+C.
 //
-//   node packages/messaging/scripts/virtual-plug.mjs [name] [--broker URL] [--mqtt URL]
+//   node packages/messaging/scripts/virtual-plug.mjs [name] [--prefix P] [--broker URL] [--mqtt URL]
+//   (--prefix: the implementation id is P:name instead of vplug:name)
 import { startVirtualPlug } from '../dist/testing/index.js';
 
 const args = process.argv.slice(2);
@@ -12,7 +13,9 @@ const name = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith
 const brokerUrl = opt('--broker', 'http://localhost:18887/ddsr/rest');
 const mqttUrl = opt('--mqtt', 'mqtt://localhost:18830');
 
-const plug = await startVirtualPlug({ name, brokerUrl, mqttUrl, log: (m) => { if (!m.startsWith('mqtt:')) console.log(m); } });
+const prefix = opt('--prefix', undefined);
+
+const plug = await startVirtualPlug({ name, brokerUrl, mqttUrl, ...(prefix ? { prefix } : {}), log: (m) => { if (!m.startsWith('mqtt:')) console.log(m); } });
 console.log(`${plug.implementationId} registered at ${brokerUrl}, served over ${mqttUrl}; on=${plug.on}`);
 let last = plug.on;
 const watch = setInterval(() => {

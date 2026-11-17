@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The ddsr-flow editor: open/new/save/deploy through the server, canvas per process, palette,
 // inspector, problems (live from the model, plus the server's catalog check after saving).
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { Broker, FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
@@ -9,8 +9,10 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove, type Ports } from './ops';
-import { basicItems, brokerOf, instanceItems, providerItems, redItems } from './palette';
-import { instanceTitle, isInstance, portKey, wiredPorts } from './instance';
+import { basicItems, brokerOf, CLASS_KEY, dropClass, instanceItems, providerItems, redItems } from './palette';
+import { instanceTitle, isBox, isInstance, isSource, portKey, wiredPorts } from './instance';
+import BoxPanel from './components/BoxPanel.vue';
+import SourcePanel from './components/SourcePanel.vue';
 import { labelOfRef } from './catalog-refs';
 import InstancePanel from './components/InstancePanel.vue';
 import { closeAll, watchInstances } from './live';
@@ -129,7 +131,7 @@ async function deploy() {
   try {
     const r = await api.deploy(storedName.value);
     serverProblems.value = r.problems;
-    status.value = r.nodes === undefined ? 'nicht deployt (Fehler)' : `deployt: ${r.nodes} Node-RED-Knoten`;
+    status.value = r.nodes === undefined ? 'nicht deployt (Fehler)' : r.engine ? 'deployt: Engine' : `deployt: ${r.nodes} Node-RED-Knoten`;
     await refresh();
   } catch (err) { status.value = `Deploy fehlgeschlagen: ${(err as Error).message}`; } finally { busy.value = false; }
 }
@@ -142,6 +144,12 @@ async function undeploy() {
 
 function onDrop({ key, container, x, y }: { key: string; container: FlowElementsContainer; x: number; y: number }) {
   if (!doc.value) return;
+  if (key.startsWith(CLASS_KEY) && process.value) {
+    // a class from the view "Modelle": an instance box (all instances) fed by the DDSR source of the broker
+    const { box } = dropClass(doc.value, process.value as unknown as FlowElementsContainer, key.slice(CLASS_KEY.length), x, y);
+    selected.value = box as unknown as EObject;
+    return;
+  }
   const item = items.value.find((i) => i.key === key);
   if (!item) return;
   const n = place(container, item.create(doc.value), x, y);
@@ -257,6 +265,34 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); closeAll(); });
 
+// The engine's view of the open model while it runs there: active instances per box (polled).
+const activity = shallowRef<Record<string, string[]> | undefined>();
+const isEngineModel = computed(() => { void rev.value; return !!doc.value?.usesEngine(); });
+let enginePoll: ReturnType<typeof setInterval> | undefined;
+async function pollEngine() {
+  try {
+    const v = await api.engine();
+    const d = v.deployments.find((x) => x.name === storedName.value);
+    activity.value = d ? Object.fromEntries(d.boxes.map((b) => [b.id, b.active])) : undefined;
+  } catch { activity.value = undefined; }
+}
+watch([deployed, isEngineModel, storedName], ([on, engine]) => {
+  clearInterval(enginePoll);
+  activity.value = undefined;
+  if (!on || !engine) return;
+  void pollEngine();
+  enginePoll = setInterval(() => void pollEngine(), 1500);
+}, { immediate: true });
+onBeforeUnmount(() => clearInterval(enginePoll));
+
+/** The selector badge of a box: select the box, then focus its selector field. */
+const selectorFocus = ref(0);
+async function focusSelector(box: FlowNode) {
+  selected.value = box as unknown as EObject;
+  await nextTick();
+  selectorFocus.value++;
+}
+
 // The live state of every instance of the open model (one stream each; follows adds, removes and edits).
 watch(() => {
   void rev.value;
@@ -277,7 +313,7 @@ watch(() => {
       <button :disabled="!doc || busy" class="primary" @click="deploy">Deploy</button>
       <button :disabled="!doc || busy || !deployed" @click="undeploy">Zurückziehen</button>
       <button :disabled="!doc" @click="loadCatalog(true)">Katalog laden</button>
-      <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? 'läuft' : 'nicht deployt') : '' }}</span>
+      <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'läuft (Engine)' : 'läuft') : 'nicht deployt') : '' }}</span>
       <span class="status">{{ status }}</span>
     </header>
 
@@ -297,6 +333,7 @@ watch(() => {
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
+                  :activity="activity" @selector="focusSelector"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
@@ -343,6 +380,9 @@ watch(() => {
             <div><small>nach</small> <b>{{ wireEnds.to }}</b></div>
           </div>
           <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
+          <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus"
+                    :active="activity?.[(selected as any).id]" />
+          <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>
         </template>

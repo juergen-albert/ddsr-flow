@@ -311,7 +311,8 @@ export class FlowServer {
       const url = String(req.query.url ?? '');
       if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });
       try {
-        const catalog = await this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined).catalog();
+        // refresh: read the catalog again (the editor's live list of instances)
+        const catalog = await this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined).catalog(!!req.query.refresh);
         res.json({
           contracts: catalog.contracts.map((c) => ({
             name: get(c, 'name'), version: get(c, 'version'), description: get(c, 'description'),
