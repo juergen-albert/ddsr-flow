@@ -1,40 +1,73 @@
-# Editor: Instanz-Boxen und Instanzquellen (2026-11-17)
+# Editor: Instanz-Boxen und Instanzquellen (2026-11-17, Entwurf 2)
 
-Umsetzung von `models-and-instances.md` Abschnitte 4–5 im Editor (`packages/editor`).
+Umsetzung von `models-and-instances.md` Abschnitte 4–5 (Entwurf 2, Markus 17.11.) im Editor
+(`packages/editor`). Entwurf 1 (Logik in der Box, Ports gespiegelt) ist ersetzt.
 
 ## Anlegen
 - **Ansicht „Modelle“**: eine DDSR-Klasse (Vertrag) auf die Fläche ziehen → Instanz-Box der
   Klasse (`classifier` = Katalogverweis, Selektor leer = alle Instanzen). Gibt es für Broker und
   Klasse noch keine `ddsr:DdsrInstanceSource`, legt der Editor sie links daneben an und
   verdrahtet sie mit dem Eingang „Instanzen“. Eine zweite Box derselben Klasse nutzt die Quelle mit.
-- **Bausteine → Instanzen → „Instanzquelle DDSR“**: Quelle ohne Klasse; Klasse im Inspektor wählen.
-- Elemente, die man in den Rahmen zieht, gehören zur Box (Inhalt je Aktivierung).
+- Eine neue Box hat nur „Instanzen“ und „Exception“.
+- **Bausteine** enthält keine Instanzen mehr (Markus: Instanzen zeigt die Live-Liste der Quelle).
+  Geblieben: „Instanzquelle DDSR“ (Klasse im Inspektor wählen). Ältere Modelle mit
+  `ddsr:DdsrInstance` öffnen und laufen weiter (Doppelklick dort: Vertrag als Klassendiagramm).
 
 ## Darstellung der Box
-- Rahmen mit Klassenname im Kopf; **Selektor-Badge** oben links (Ausdruck oder „alle“). Klick auf
-  das Badge wählt die Box und setzt den Fokus in das Selektor-Feld des Inspektors (Sprache: OCL,
-  JavaScript, Muster/Glob; OCL wird nicht ins XMI geschrieben, leer = kein Selektor).
-- **Regel der Ports (Entscheidung 17.11.): Sicht von innen, wie ein BPMN-Unterprozess.**
-  - linker Rand oben: äußerer Eingang **„Instanzen“** (Draht von der Quelle), abgesetzt;
-  - linker Rand darunter: was von der Instanz in die Box kommt – Ergebnisse, Strom-/Broadcast-Werte,
-    Attribute, deklarierte Exceptions (`isOn → boolean`, `changes → boolean`);
-  - rechter Rand: Aufrufe der Instanz (`setOn(on)`, Parameter-Eingänge);
-  - unterer Rand: **Exception-Ausgang** (`BoundaryEvent` + `ErrorEventDefinition`; entsteht beim
-    ersten Draht von dort).
-  Drähte innen laufen also von links nach rechts. Im XMI: `sourceRef`/`targetRef` = Box,
-  `sourceElement`/`targetElement` = Operation, der Draht liegt in der Box (wie im Engine-Fixture).
+- Die Box ist ein **Knoten** (Komponente), kein Rahmen: sie hat keinen Inhalt. Weiche, Warten,
+  Skript usw. liegen außen und werden an ihre Anschlüsse gedrahtet.
+- Kopf: Klassenname, rechts **⚙** (Anschlüsse wählen) und während des Laufs „n aktiv“.
+  **Selektor-Badge** oben links auf dem Rand (Ausdruck oder „alle“); Klick wählt die Box und setzt
+  den Fokus in das Selektor-Feld des Inspektors (OCL, JavaScript, Muster/Glob; OCL wird nicht ins
+  XMI geschrieben, leer = kein Selektor).
+- **Links Eingänge:** oben „Instanzen“ (Draht von der Quelle), darunter die gewählten Aufrufe
+  (`setOn(on)`; bei mehreren Parametern zusätzlich je Parameter `← name`).
+- **Rechts Ausgänge:** die gewählten Ergebnisse (`setOn → boolean`) und gepushten Werte
+  (`changes → boolean`, BROADCAST/STREAM).
+- **Unten** der Exception-Ausgang (`BoundaryEvent` + `ErrorEventDefinition`; entsteht beim ersten
+  Draht von dort).
+- Nur gewählte Anschlüsse werden gezeichnet. Port-Beschriftungen liegen innen, Drähte enden am
+  Rand; Typ-Pillen und Bedingungen erscheinen nur, wo sie zwischen die Knoten passen (sonst sagen
+  Farbe und Tooltip den Typ).
+
+## Anschlüsse wählen (⚙)
+- ⚙ im Kopf (oder „⚙ Anschlüsse wählen“ im Inspektor) legt das **Klassendiagramm** der Klasse
+  über die Fläche. Je Operation gibt es Kästchen: **„Eingang (Aufruf)“** und **„Ausgang
+  (Ergebnis)“**, bei gepushten Operationen **„Ausgang (Werte)“**. BROADCAST-Operationen kann man
+  nicht aufrufen (Kästchen gesperrt).
+- Jede Änderung wirkt **sofort** auf das Modell (`InstanceBox.inputs`/`outputs`).
+- Abwählen eines Anschlusses mit Drähten: der Editor fragt („Am Ausgang „changes“ hängt ein
+  Draht. Ihn entfernen und den Ausgang abwählen?“). Ja: Drähte und Anschluss gehen; Nein: alles
+  bleibt, die Statuszeile sagt warum. Esc oder „Schließen“ schließt das Diagramm.
+- Kein Doppelklick an der Box.
 
 ## Typen
-- Draht Quelle → Box hat den Typ **„Instanzen von X“** (Farbe „Klasse“). Abgelehnt: Quelle in eine
-  Box einer anderen Klasse, Quelle in ein anderes Element, anderer Wert in den Eingang „Instanzen“,
-  Box-Port zu einem Element außerhalb der Box, Draht in eine Quelle.
+- Draht Quelle → Box hat den Typ **„Instanzen von X“** mit eigener Farbe (Legende „Instanzen“).
+  Abgelehnt: Quelle in eine Box einer anderen Klasse, Quelle in ein anderes Element oder in einen
+  Aufruf, anderer Wert in den Eingang „Instanzen“, Draht in eine Quelle.
+- Drähte nur an gewählten Anschlüssen („setOn ist kein gewählter Eingang der Box (⚙ im Kopf der
+  Box)“). Strenge Typen wie bisher: Ausgangstyp gegen Parametertyp, Weiche/Warten reichen durch,
+  Skripte sind untypisiert. Der Exception-Ausgang trägt den Typ „Exception“ (rot gestrichelt).
 - Modelle mit Quelle/Box prüft der Editor mit der Strukturprüfung der Engine
   (`@ddsr-flow/engine/validate`), nicht mit der Node-RED-Transformation.
 
 ## Live
 - **Quelle wählen**: Inspektor zeigt alle Implementierungen der Klasse (Katalog, alle 3 s neu
-  gelesen, `GET /api/catalog?refresh=1`), registriert oder nicht, und je angeschlossener Box, ob sie
-  ausgewählt ist: nach dem Deploy laut Engine (`● aktiv`), vorher als Vorschau (Glob, JavaScript,
-  OCL nur `name.startsWith/endsWith('…')` und `name = '…'`, sonst „?“).
+  gelesen), registriert oder nicht, und je angeschlossener Box, ob sie ausgewählt ist: nach dem
+  Deploy laut Engine (`● aktiv`), vorher als Vorschau (Glob, JavaScript, OCL nur
+  `name.startsWith/endsWith('…')` und `name = '…'`, sonst „?“).
 - Läuft das Modell in der Engine: an der Box „n aktiv“ (Abfrage `GET /api/engine` alle 1,5 s),
   Statuszeile „deployt: Engine“, Zustand „läuft (Engine)“.
+
+## Browser-Prüfung (17.11.)
+
+Eigener Server `:1893` (eigenes Datenverzeichnis), Vite `:5193`, zwei virtuelle Steckdosen
+`vplug-y:a`, `vplug-y:b`. Modell „auto-off-y“ von Hand gebaut: Klasse aus „Modelle“ → Box +
+Quelle; Selektor `name.startsWith('vplug-y')`; ⚙: Eingang `setOn`, Ausgänge `setOn`, `changes`;
+außen `changes` → Weiche (`self = true`) → 1 s → Skript `false` → `setOn`. Deploy: „2 aktiv“.
+
+| Schritt | Ergebnis |
+|---|---|
+| `vplug-y:a` ein (über `/api/invoke`) | nur `a` aus nach ~1,2 s (gemessen mit Abfrage), kein Aufruf an `b` |
+| Start (beim Deploy) → Skript `true` → `setOn` dazu, neu deployt | `setOn(true)` an `a` und `b` (Wert von außen = alle), danach je `setOn(false)` nur an die eigene Instanz nach 1010 ms bzw. 1093 ms |
+| ⚙: Ausgang `changes` (mit Draht) abwählen, Rückfrage „Nein“ | bleibt gewählt, Statuszeile nennt den Draht |

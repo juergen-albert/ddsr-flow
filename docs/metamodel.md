@@ -53,7 +53,7 @@ eine einfache Transformation.
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
 | `red:RedTask` | – | beliebiger Knoten |
 | `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
-| `flow:InstanceBox` (Multi-Instanz-`SubProcess`) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz) |
+| `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
 - **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
@@ -73,8 +73,9 @@ dar: Broker, Vertrag (Verweis), Selektor. Ein- und Ausgänge sind die Operatione
   `BROADCAST`/`STREAM` die Werte, sobald sie kommen; mit `sourceFeature` (ein `EAttribute`
   der Ergebnisklasse) nur dieses Attribut.
 - Dazwischen stehen die gewohnten Knoten (Weiche, Warten, Skript), wie in Node-RED.
-- Im Editor ist das **eine** Fläche: die Palette ist nach Verträgen (Klassen) gegliedert, darunter
-  ihre Instanzen; ein Doppelklick auf eine Instanz oder ⓘ am Vertrag legt das Klassendiagramm
+- Im Editor ist das **eine** Fläche. (Seit 17.11. bietet die Palette keine Instanzen mehr an; eine
+  Klasse aus „Modelle“ wird zur Instanz-Box. Bestehende Modelle mit `DdsrInstance` laufen weiter.)
+  Ein Doppelklick auf eine Instanz legt das Klassendiagramm
   über die Fläche (die verdrahteten Operationen markiert, Esc schließt); im Inspector lassen
   sich die Operationen von Hand auslösen. Die früheren Einzelbausteine je Operation
   (`DdsrServiceTask`, „Zustand ändert sich“) bietet die Palette nicht mehr an; Modelle mit ihnen
@@ -115,12 +116,31 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
 - `flow:InstanceSource` (abstrakt, `FlowNode`): ein Ausgang mit Instanz-Ereignissen
   (hinzugekommen, geändert, entfernt). `classifier` = Klasse der Instanzen.
   `ddsr:DdsrInstanceSource` fügt `broker` und `pollInterval` hinzu (Instanz = Implementierung).
-- `flow:InstanceBox` (`SubProcess`, BPMN: Multi-Instanz, parallel): `classifier`, `selector`
-  (`FormalExpression`: OCL, JavaScript oder Glob `http://eclipse.org/fennec/flow/glob`; leer =
-  alle), `callTimeout` (ISO-8601, Vorgabe 10 s). Der Inhalt läuft je ausgewählter Instanz.
-- Draht Quelle → Box = Eingang „Instanzen“. In der Box: Drähte mit `sourceRef`/`targetRef` =
-  die Box selbst und `sourceElement`/`targetElement` = Operation (wie an `DdsrInstance`).
+- `flow:InstanceBox` (**Entwurf 2**, 17.11.: eine Komponente, `Activity`, **kein** Container):
+  `classifier`, `selector` (`FormalExpression`: OCL, JavaScript oder Glob
+  `http://eclipse.org/fennec/flow/glob`; leer = alle; er allein legt fest, welche Instanzen zur
+  Box gehören), `callTimeout` (ISO-8601, Vorgabe 10 s), `inputs` und `outputs` (die gewählten
+  Anschlüsse, je ein `flow:InstancePort`). `Activity` statt `FlowNode`, damit der
+  Exception-Ausgang ein BPMN-`BoundaryEvent` bleibt (`attachedToRef: Activity`).
+- `flow:InstancePort`: `operation` (Katalogverweis auf `services:ServiceOperation`, Pflicht) und
+  `feature` (später: Attribut des Ergebnisses). Ob ein Ausgang Ergebnisse oder gepushte Werte
+  liefert, folgt aus der Lieferart der Operation (`VALUE`/`PROMISE` bzw. `BROADCAST`/`STREAM`).
+- Drähte liegen **neben** der Box im Prozess (wie an `DdsrInstance`): Quelle → Box ohne
+  `targetElement` = Eingang „Instanzen“; `targetElement` = Operation oder `services:Parameter` =
+  Aufruf (nur gewählte Eingänge); `sourceElement` = Operation = Ergebnis/Werte (nur gewählte
+  Ausgänge); `sourceFeature` = `services:ServiceException` = deklarierte Exception eines Aufrufs.
 - Exception-Ausgang: `BoundaryEvent` + `ErrorEventDefinition` an der Box.
+- Wer aufgerufen wird (Wert von außen → alle ausgewählten Instanzen; Ablauf einer Instanz → nur
+  sie), ist Sache der Engine und nicht modelliert (`engine-results.md`, Entwurf 2).
+
+```xml
+<flowElements xsi:type="flow:InstanceBox" id="box" name="VirtualPlug" callTimeout="PT5S">
+  <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
+  <selector body="name.startsWith('vplug')"/>
+  <inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/></inputs>
+  <outputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/></outputs>
+</flowElements>
+```
 - **`classifier`** ist ein Querverweis vom Typ `EObject` mit Katalog-Annotation (wie die
   übrigen Katalogverweise, steht auch in `catalog-refs.ts`). Heute ein Vertrag:
   `<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>`.
@@ -137,6 +157,7 @@ Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
 |---|---|
 | `DdsrServiceTask.contract`, `DdsrStateEventDefinition.contract`, `DdsrRegistryEventDefinition.contract`, `DdsrProvider.contract` | `ServiceInterface` |
 | `InstanceSource.classifier`, `InstanceBox.classifier` | `ServiceInterface` (später auch `EClass`) |
+| `InstancePort.operation` | `ServiceOperation` der Klasse der Box |
 | `DdsrServiceTask.operation`, `DdsrStateEventDefinition.operation` (Push) | `ServiceOperation` des Vertrags |
 | `DdsrOperationEventDefinition.operation`, `DdsrBroadcastEventDefinition.operation` | `ServiceOperation` des Anbieter-Vertrags (eigener oder aus dem Katalog) |
 

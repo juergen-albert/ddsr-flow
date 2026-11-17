@@ -137,6 +137,16 @@ flow:InstanceBox            (SubProcess)           classifier: EObject, selector
 - **Exception-Ausgang** = `BoundaryEvent` mit `ErrorEventDefinition` an der Box (BPMN), keine
   eigene Klasse; `errorCode` leer = alle, sonst Art (`timeout`, `call`, …) oder Exception-Name.
 
+**Umgesetzt Entwurf 2 (17.11., `engine-results.md` „Entwurf 2“, `editor-boxes.md`):**
+
+```
+flow:InstanceBox            (Activity, kein Container) classifier, selector, callTimeout,
+                                                   inputs/outputs: InstancePort[*]
+flow:InstancePort           operation (Katalogverweis), feature (später: Attribut)
+```
+
+Drähte an der Box liegen im Prozess; die Box hat keinen Inhalt mehr, kein Start je Aktivierung.
+
 Übergang: `ddsr:DdsrInstance` bleibt lesbar und wird beim Öffnen in eine Box mit Selektor
 `name = '<implementationId>'` und eine DDSR-Instanzquelle umgewandelt (oder bleibt als
 Sonderfall stehen, bis alle Beispiele umgestellt sind).

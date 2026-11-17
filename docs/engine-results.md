@@ -41,6 +41,53 @@ Beispielmodell `packages/engine/test/fixtures/virtual-plug-box.xmi`: Box „Virt
 Dazu über den Server auf `:1891` (eigene Instanz): Modell abgelegt (keine Probleme, Typen aus
 dem lokalen Katalog), deployt (`engine: true`), Steckdose nach **1033–1043 ms** aus.
 
+## Entwurf 2 (Markus, 17.11.): Box als Komponente
+
+Vertrag: `models-and-instances.md` Abschnitt 5 (Entwurf 2). Was sich gegenüber oben ändert:
+
+- **Metamodell:** `flow:InstanceBox` ist eine `Activity` (kein `SubProcess`, kein Inhalt) mit
+  `classifier`, `selector`, `callTimeout` und den gewählten Anschlüssen `inputs`/`outputs`
+  (`flow:InstancePort`: `operation`, später `feature` für Attribute). `Activity`, damit der
+  Exception-Ausgang ein BPMN-`BoundaryEvent` bleibt. Details `metamodel.md`.
+- **Logik außen:** Weiche, Warten, Skript, Ende laufen auf Prozessebene **je Token**. Drähte an der
+  Box: `targetElement` = Operation (Aufruf, nur gewählte Eingänge), `sourceElement` = Operation
+  (Ergebnis oder gepushte Werte, nur gewählte Ausgänge), ohne `targetElement` von einer Quelle =
+  „Instanzen“. Kein Start-Ereignis je Aktivierung mehr.
+- **Herkunft im Token:** jedes Token trägt die Boxen und Instanzen, aus denen es kam (nicht
+  modelliert). Am Eingang einer Box: Token mit Herkunft in dieser Box → nur diese Instanz; sonst
+  (Wert von außen) → **alle** Instanzen, die der Selektor gerade wählt. Ergebnisse und Werte
+  einer Instanz tragen sie als Herkunft weiter.
+- **Abbruch:** das Signal eines Tokens bricht ab, wenn eine seiner Herkunfts-Instanzen geht oder
+  nicht mehr passt (Timer, offene Aufrufe, Ströme), ohne Fehler.
+- **Exception-Ausgang:** Fehler eines Aufrufs gehen an die Box dieses Aufrufs, Fehler außen (Skript,
+  Bedingung) an die Box, aus der das Token zuletzt kam; ohne Ausgang: `unhandled`.
+- **Start-Ereignisse** auf Prozessebene: ohne Definition einmal nach dem Deploy (nach dem
+  Anfangsbestand der Quellen), mit Timer `timeDuration` einmal danach, `timeCycle` `R[n]/<Dauer>`
+  wiederholt. Damit kommt ein „Wert von außen“ in die Box.
+- Gepushte Ausgänge, die kein Draht aufruft, öffnet jede Aktivierung beim Start (wie bisher).
+- Lieferarten ONCE/STREAM/NONE, Zeitlimit je Box und strenge Typen bleiben; die Typprüfung läuft
+  jetzt über alle Drähte des Prozesses (auch Box → Box).
+
+Tests: **168 grün** (vorher 162). Neu: Routing-Tests mit Fake-Quelle (Wert von außen → alle
+ausgewählten, Ergebnis je Instanz nur zurück an sie; Timer-Start trifft die zu dem Zeitpunkt
+ausgewählten; Instanz passt nicht mehr → ihr Ablauf endet ohne Fehler, die andere läuft weiter;
+Drähte an nicht gewählten Anschlüssen werden abgelehnt).
+
+**Abnahme live (Engine-Test gegen den lokalen Stack, IDs mit Lauf-Kennzeichen):**
+
+| Schritt | Ergebnis | Zeit |
+|---|---|---|
+| Deploy → `changes` von a und b abonniert | 2 Aktivierungen, c nicht ausgewählt | 748 ms |
+| nur a ein | a aus, kein Aufruf an b, b bleibt aus | 1062 ms |
+| a, b, c ein | a und b aus, c bleibt an | 1022 ms |
+| d zur Laufzeit angemeldet → abonniert | d gefunden | 79 ms |
+| d ein | d aus | 1052 ms |
+| a ein, während des Wartens abgemeldet | Ablauf endet, kein Aufruf, keine Exception | 39 ms |
+| Wert von außen (Start + 0,5 s → `true` → `setOn`) | b und d an, c nicht | 575 ms ab Deploy |
+| danach | b und d je durch ihren eigenen Ablauf aus | 1059 ms |
+
+Browser-Prüfung mit dem von Hand gebauten Modell: `editor-boxes.md`.
+
 ## Befunde
 
 - Der Katalog kann einem Registry-Ereignis nachlaufen: die Quelle liest nach jedem Ereignis
