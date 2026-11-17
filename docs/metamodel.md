@@ -55,6 +55,7 @@ eine einfache Transformation.
 | `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
 | `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
+| `flow:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
@@ -168,6 +169,31 @@ Debug-Knoten in Node-RED, aber durchlässig):
 ```xml
 <flowElements xsi:type="flow:LogTask" id="log" name="Log" level="WARN">
   <message language="http://ecma-international.org/ecma-262" body="'plug ' + instance.name + ' is ' + payload"/>
+</flowElements>
+```
+
+## Filter (Engine, 2026-11-17)
+
+`flow:FilterTask` (ein `Task`, Entscheidung Markus 17.11.): **ein Eingang, ein Ausgang, eine
+Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
+
+- `condition` (`FormalExpression`, Pflicht): OCL (Vorgabe, nicht geschrieben; `self` = der Wert)
+  oder JavaScript (`msg`, `payload`, `instance`).
+- Bedingung `true` → das Token läuft **unverändert** weiter. Sonst endet es, und die Engine schreibt
+  ein Ereignis **`filtered`** (Knoten `element`/`name`, Herkunft `box`/`instance`, `value`) – nie still.
+  Ein Fehler im Ausdruck geht wie bei Skripten an den Exception-Ausgang der Box des Tokens.
+- Typen: Ausgang = Typ des Eingangs (wie Weiche, Warten, Log).
+- Ein zweiter Ausgang („sonst“) gehört **nicht** zum Filter: dafür ist die Weiche da
+  (`ExclusiveGateway`, Bedingungen an den Drähten, `default` = „sonst“). Die Engine lehnt einen
+  Filter mit mehr als einem ausgehenden Draht ab; der Editor zieht keinen zweiten.
+- Nur die Engine führt ihn aus (er macht ein Modell zum Engine-Modell).
+- Editor: Palette „Ablauf“ → „Filter“ (Bedingung `self = true`); der Knoten zeigt Trichter, Name und
+  Bedingung (gekürzt mit …). Bei der Weiche steht an jedem ausgehenden Draht seine Bedingung, am
+  Standard-Draht „sonst“; ein Klick auf die Beschriftung wählt den Draht.
+
+```xml
+<flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?">
+  <condition body="self.onOff = true"/>
 </flowElements>
 ```
 

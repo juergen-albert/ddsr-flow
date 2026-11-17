@@ -24,6 +24,11 @@ Umsetzung von `models-and-instances.md` Abschnitte 4–5 (Entwurf 2, Markus 17.1
   (`setOn(on)`; bei mehreren Parametern zusätzlich je Parameter `← name`).
 - **Rechts Ausgänge:** die gewählten Ergebnisse (`setOn → boolean`) und gepushten Werte
   (`changes → boolean`, BROADCAST/STREAM).
+- **Eine Zeile je Operation** (Markus 17.11.): sind Aufruf und Ergebnis gewählt, stehen sie in
+  **einer** Zeile einander gegenüber, links der Eingang, rechts der Ausgang, dazwischen eine dünne
+  Linie (`getState()  ┄  getState → OnOffCluster`). Nur Eingang oder nur Ausgang: eine Zeile mit
+  einem Anschluss; gepushte Werte nur rechts. Reihenfolge wie im Vertrag. „Instanzen“ bleibt oben
+  links (eigene Zeile), Exception unten.
 - **Unten** der Exception-Ausgang (`BoundaryEvent` + `ErrorEventDefinition`; entsteht beim ersten
   Draht von dort).
 - Nur gewählte Anschlüsse werden gezeichnet. Port-Beschriftungen liegen innen, Drähte enden am

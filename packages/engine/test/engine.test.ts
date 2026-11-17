@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { saveXmi, loadXmi } from '@ddsr-flow/model';
 import { Engine, EngineValidationError, usesEngine, validate, type EngineEvent, type TypeOracle } from '../src/index.js';
@@ -397,6 +398,13 @@ describe('filter', () => {
     const xmi = FILTERED.replace('sourceRef="is-on" targetRef="wait"/>', 'sourceRef="is-on" targetRef="box"><targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></flowElements>')
       .replace('<inputs>', '<inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></inputs><inputs>');
     expect(validate(model(xmi), { types: oracle }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+  });
+
+  it('the example docs/examples/matter-plug-auto-off.xmi uses it and is valid (not deployed here)', () => {
+    const xmi = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
+    expect(xmi).toContain('flow:FilterTask');
+    expect(xmi).not.toContain('ExclusiveGateway');
+    expect(validate(model(xmi)).filter((p) => p.severity === 'error')).toEqual([]);
   });
 
   it('needs a condition and has one way out (else: the gateway)', () => {

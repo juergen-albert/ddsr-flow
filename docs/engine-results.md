@@ -143,6 +143,16 @@ Browser-Prüfung mit dem von Hand gebauten Modell: `editor-boxes.md`.
   Server beendet und neu gestartet: Modell weiter deployt und läuft; erneut ausgelöst → beide an.
   Inspektor zeigt `level = WARN`, Broker `transport = MESSAGING`, `events = MQTT`.
 
+## Filter, Box-Zeilen, Palette (17.11.)
+
+- **Filter** `flow:FilterTask` (Details `metamodel.md`, Abschnitt „Filter“): Bedingung wahr → Token
+  weiter, sonst Ende mit Ereignis `filtered`. Prüfung: Bedingung fehlt/leer/fremde Sprache, mehr als
+  ein Ausgang. Typ des Ausgangs = Typ des Eingangs.
+- Beispiel `docs/examples/matter-plug-auto-off.xmi` nutzt jetzt den Filter `an?` (`self.onOff = true`)
+  statt der Weiche (nicht deployt; ein Test prüft es gegen die Engine).
+- Die Liste der Node-RED-Typen, die Engine-Modelle nicht nutzen können (`RED_UNSUPPORTED`, `RED_OWN`),
+  liegt jetzt in der Engine (`engine/src/red.ts`); Server und Editor-Palette nutzen dieselbe Liste.
+
 ## Befunde
 
 - Der Katalog kann einem Registry-Ereignis nachlaufen: die Quelle liest nach jedem Ereignis

@@ -106,9 +106,13 @@ Editor:
   Felddefinitionen aus dem Node-HTML → Formular im Inspektor; RedTask läuft in der Engine über Node-RED
   (Promise, Aufruf-ID); Quellen (`inject` mit ▶); „Cast nötig“/„Serialisierer nötig“. Deployments
   überleben Neustart; Enum-Anzeige behoben. 220 Tests grün.
-- Offen: Serialisierer/Cast-Knoten; Palette zeigt Node-RED-Typen, die in Engine-Modellen nicht gehen
-  (catch, link, comment …); Inspektor zeigt bei RedTask zusätzlich die generischen Felder (type, module,
-  outputs); Filter-Baustein + sichtbare Bedingungen; Live-Ansicht (`live-view.md`).
+- **17.11. Filter, Box-Zeilen, Palette** (Markus): `flow:FilterTask` (Bedingung wahr → weiter, sonst
+  Ereignis `filtered`), Bedingungen an Weichen-Drähten („sonst“), Box-Zeilen (Aufruf und Ergebnis
+  gegenüber), Palette nur mit Node-RED-Typen für Engine-Modelle, RedTask-Inspektor ohne generische
+  Felder; Beispiel `matter-plug-auto-off.xmi` mit Filter. Live mit `vplug-u:a` geprüft.
+- Offen: Serialisierer/Cast-Knoten; Live-Ansicht (`live-view.md`); Log-Leiste zeigt Ereignisse
+  `filtered` noch nicht (nur im Ereignisstrom). ~~Palette mit catch/link/comment; generische
+  RedTask-Felder; Filter + Bedingungen an Drähten~~ – erledigt 17.11.
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.

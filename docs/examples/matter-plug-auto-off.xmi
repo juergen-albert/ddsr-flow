@@ -24,16 +24,16 @@
     <flowElements xsi:type="flow:SequenceFlow" id="flow-poll" sourceRef="poll" targetRef="box-1">
       <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/getState"/>
     </flowElements>
-    <flowElements xsi:type="flow:ExclusiveGateway" id="gateway-1" name="an?" x="700" y="80"/>
+    <flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?" x="700" y="80">
+      <condition body="self.onOff = true"/>
+    </flowElements>
     <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-1" name="5 s" x="860" y="80">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="timer-1" timeDuration="PT5S"/>
     </flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="flow-2" sourceRef="box-1" targetRef="gateway-1">
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-2" sourceRef="box-1" targetRef="filter-1">
       <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/getState"/>
     </flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="flow-3" sourceRef="gateway-1" targetRef="wait-1">
-      <conditionExpression body="self.onOff = true"/>
-    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-3" sourceRef="filter-1" targetRef="wait-1"/>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-4" sourceRef="wait-1" targetRef="box-1">
       <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/off"/>
     </flowElements>

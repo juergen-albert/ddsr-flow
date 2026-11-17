@@ -16,6 +16,17 @@ Häkchen, Auswahl, JSON/Code, Config-Knoten aus den `RedConfig`-Wurzeln (oder ne
 liegen in `RedTask.properties`; ↺ setzt auf den Standard des Typs zurück. Neue Knoten bekommen
 alle Standardwerte. Dazu Lieferart und Zeitlimit.
 
+**Palette** (Regel, 17.11.): „Bausteine“ zeigt nur Node-RED-Typen, die Engine-Modelle nutzen können –
+keine Config-Knoten, nicht `catch`/`status`/`complete`/`link in|out|call`/`comment`/`http in|response`
+(Liste `RED_UNSUPPORTED` in `engine/src/red.ts`, dieselbe wie die Prüfung des Servers), keine Knoten
+von `node-red-contrib-ddsr`. Die Regel gilt für alle Modelle: ältere Node-RED-Modelle mit solchen
+Knoten öffnen und laufen weiter, nur neue bietet die Palette nicht an. „Quelle“ steht nur an Knoten
+ohne Eingang, die senden (inject, mqtt in).
+
+**Inspektor:** das Formular aus der Definition; `type`, `module`, `moduleVersion`, `outputs` stehen
+nicht als Felder darüber (Typ und Modul als kleine Zeile, nur lesen; `outputs` folgt der Definition
+bzw. der Eigenschaft „outputs“). Der Platzhalter `_DEFAULT_` (Name des function-Knotens) erscheint leer.
+
 **Ablauf** (`engine/src/red.ts`, `server/src/red-adapter.ts`): je Engine-Modell ein Tab
 „engine: <Name>“, je `RedTask` ein Stück:
 
