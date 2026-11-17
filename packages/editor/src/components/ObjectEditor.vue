@@ -19,7 +19,10 @@ const SKIP = new Set(['flowElements', 'rootElements', 'sourceElement', 'sourceFe
 const cls = computed(() => props.obj.eClass());
 const form = computed(() => deriveForm(cls.value));
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
-const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')));
+// an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
+const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociations', 'dataOutputAssociations']);
+const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')
+  && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))));
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));
