@@ -52,6 +52,8 @@ eine einfache Transformation.
 | `IntermediateThrowEvent`/`EndEvent` + `ddsr:DdsrBroadcastEventDefinition` | – | `ddsr-broadcast` |
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
 | `red:RedTask` | – | beliebiger Knoten |
+| `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
+| `flow:InstanceBox` (Multi-Instanz-`SubProcess`) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
 - **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
@@ -105,6 +107,26 @@ Attribut-Ausgänge gibt es nur für Ergebnisklassen, deren Paket bekannt ist. Di
 (Matter, Zigbee, …) nennt der Katalog nur per `href`; der Broker liefert die Pakete bisher nicht
 aus (Kandidat für ein Ticket).
 
+## Instanzquellen und Instanz-Boxen (Engine, 2026-11-17)
+
+Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht von Node-RED
+(`engine-results.md`).
+
+- `flow:InstanceSource` (abstrakt, `FlowNode`): ein Ausgang mit Instanz-Ereignissen
+  (hinzugekommen, geändert, entfernt). `classifier` = Klasse der Instanzen.
+  `ddsr:DdsrInstanceSource` fügt `broker` und `pollInterval` hinzu (Instanz = Implementierung).
+- `flow:InstanceBox` (`SubProcess`, BPMN: Multi-Instanz, parallel): `classifier`, `selector`
+  (`FormalExpression`: OCL, JavaScript oder Glob `http://eclipse.org/fennec/flow/glob`; leer =
+  alle), `callTimeout` (ISO-8601, Vorgabe 10 s). Der Inhalt läuft je ausgewählter Instanz.
+- Draht Quelle → Box = Eingang „Instanzen“. In der Box: Drähte mit `sourceRef`/`targetRef` =
+  die Box selbst und `sourceElement`/`targetElement` = Operation (wie an `DdsrInstance`).
+- Exception-Ausgang: `BoundaryEvent` + `ErrorEventDefinition` an der Box.
+- **`classifier`** ist ein Querverweis vom Typ `EObject` mit Katalog-Annotation (wie die
+  übrigen Katalogverweise, steht auch in `catalog-refs.ts`). Heute ein Vertrag:
+  `<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>`.
+  **Später** jede `EClass` einer Modellquelle (Katalog, Model-Atlas, Upload) als
+  `href="nsURI#//Name"`; dann prüft die Engine auch Unterklassen.
+
 ## Verweise auf Verträge und Operationen
 
 Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
@@ -114,6 +136,7 @@ Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
 | Merkmal | zeigt auf |
 |---|---|
 | `DdsrServiceTask.contract`, `DdsrStateEventDefinition.contract`, `DdsrRegistryEventDefinition.contract`, `DdsrProvider.contract` | `ServiceInterface` |
+| `InstanceSource.classifier`, `InstanceBox.classifier` | `ServiceInterface` (später auch `EClass`) |
 | `DdsrServiceTask.operation`, `DdsrStateEventDefinition.operation` (Push) | `ServiceOperation` des Vertrags |
 | `DdsrOperationEventDefinition.operation`, `DdsrBroadcastEventDefinition.operation` | `ServiceOperation` des Anbieter-Vertrags (eigener oder aus dem Katalog) |
 

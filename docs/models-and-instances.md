@@ -108,6 +108,26 @@ SequenceFlow                targetElement/sourceElement zeigen auch auf EOperati
                             EAttribute, EParameter der Klasse und auf den Instanz-Eingang
 ```
 
+**Umgesetzt (17.11., `engine-results.md`), Abweichungen von der Skizze:**
+
+```
+flow:InstanceSource         (abstract, FlowNode)   classifier: EObject (Katalogverweis)
+  ddsr:DdsrInstanceSource   broker: Broker, pollInterval   (Vertrag = classifier)
+flow:InstanceBox            (SubProcess)           classifier: EObject, selector: FormalExpression,
+                                                   callTimeout, flowElements (Inhalt je Aktivierung)
+```
+
+- `classifier` ist ein Querverweis vom Typ `EObject` mit Katalog-Annotation; heute ein Vertrag
+  (`ddsr://contracts#flow.test.VirtualPlug`), später jede `EClass` (`nsURI#//Name`).
+- Selektor-Sprachen: OCL (Vorgabe), JavaScript, Glob auf die Identität
+  (`http://eclipse.org/fennec/flow/glob`). `self` ist die Instanz als JSON.
+- Draht Quelle → Box (ohne `targetElement`) = Eingang „Instanzen“.
+- Ports innen: ein Draht in der Box mit `sourceRef`/`targetRef` = die Box selbst und
+  `sourceElement`/`targetElement` = Operation (wie an `DdsrInstance`).
+- Start-Ereignis ohne Definition in der Box: feuert einmal je Aktivierung (Wert = Instanz).
+- **Exception-Ausgang** = `BoundaryEvent` mit `ErrorEventDefinition` an der Box (BPMN), keine
+  eigene Klasse; `errorCode` leer = alle, sonst Art (`timeout`, `call`, …) oder Exception-Name.
+
 Übergang: `ddsr:DdsrInstance` bleibt lesbar und wird beim Öffnen in eine Box mit Selektor
 `name = '<implementationId>'` und eine DDSR-Instanzquelle umgewandelt (oder bleibt als
 Sonderfall stehen, bis alle Beispiele umgestellt sind).
@@ -154,6 +174,13 @@ Sonderfall stehen, bis alle Beispiele umgestellt sind).
 - Node-RED-Knoten mit Gedächtnis (`rbe`/`filter`, `join`, `trigger`) teilen es über alle Aufrufe.
   Wer Zustand je Instanz braucht, modelliert ihn in der Engine (z. B. „nur bei Änderung“).
 
+**Stand der Umsetzung (17.11.):** `@ddsr-flow/engine` führt Instanzquellen und Boxen aus
+(Punkte 1, 3 und 4; Lieferarten ONCE/STREAM/NONE, Zeitlimit je Box, Abbruch per `AbortSignal`
+am Ende der Aktivierung). Punkt 5: die Engine prüft die Drahttypen streng gegen den Katalog
+(`validate` mit `types`); Serialisierer/Cast und Node-RED-Adapter (Punkt 2) fehlen noch. Der
+Server schickt Modelle mit Box an die Engine, alle anderen weiter an Node-RED. Ergebnis und
+Zeiten: `engine-results.md`.
+
 **Folgen für den Bestand:** `node-red-contrib-ddsr` (`ddsr-call`, `ddsr-in`, `ddsr-registry`,
 Anbieter-Knoten) wandert in die Engine; `m2t` erzeugt nur noch die Node-RED-Stücke. Weiter
 nutzbar: `FlowClient`, Katalog, OCL, Metamodell, Editor. Die Beispiele (`auto-off`,
@@ -197,14 +224,16 @@ Ordnung, für Gerätezustand nicht.
 
 ## 9. Durchstich (Vorschlag)
 
-0. Engine-Kern: Aktivierungen, Promise-Aufrufe mit Lieferart, Warten/Timer, Weiche, Exception-Ausgang.
+0. ✔ Engine-Kern: Aktivierungen, Promise-Aufrufe mit Lieferart, Warten/Timer, Weiche, Exception-Ausgang (17.11.).
 1. Modellquelle DDSR-Katalog als `EClass`-Sicht, Ansicht „Modelle“.
 2. DDSR-Instanzquelle mit Detailansicht (live).
-3. Instanz-Box mit Selektor (OCL und Muster), je Instanz, Hinzukommen und Wegfallen.
+3. Instanz-Box mit Selektor (OCL und Muster), je Instanz, Hinzukommen und Wegfallen –
+   ✔ in Metamodell und Engine (17.11.), DDSR-Instanzquelle ohne Detailansicht; Editor fehlt.
 4. Abnahme: drei virtuelle Steckdosen (`vplug:a`, `vplug:b`, `plug:c`), Box „VirtualPlug“
    mit Selektor `name.startsWith('vplug')`, Verhalten „nach 1 s aus“. Erwartet: `a` und `b`
    gehen aus, `c` nicht; eine vierte Steckdose `vplug:d` kommt zur Laufzeit dazu und wird
    ebenfalls erfasst; `vplug:a` meldet sich ab, ihre Aktivierung endet ohne Fehler.
+   ✔ live bestanden (17.11., Engine-Test; IDs mit Lauf-Kennzeichen), Zeiten in `engine-results.md`.
 5. Danach: Serialisierer/Cast und Node-RED-Adapter, Upload-Quelle, Model-Atlas, Hineinzoomen in die Box.
 
 ## 10. Offene Fragen
