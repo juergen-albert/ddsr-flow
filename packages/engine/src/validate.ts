@@ -8,7 +8,7 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
-  InstanceBox, InstanceSource, ScriptTask, SequenceFlow, TimerEventDefinition,
+  InstanceBox, InstanceSource, LogTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
 import { cycleOf, durationMs, isA, kind, languageOf } from './expressions.js';
@@ -56,7 +56,7 @@ const ANY = 'any';
 const fits = (out: string, input: string) => out === ANY || input === ANY || out === input;
 
 /** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent']);
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -138,6 +138,13 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
           if (!s.script?.trim()) error(n, 'the script is empty');
           const lang = languageOf(s.scriptFormat);
           if (lang !== 'ocl' && lang !== 'js') error(n, `script format "${s.scriptFormat}" is not supported by the engine (OCL, JavaScript)`);
+          break;
+        }
+        case 'LogTask': {
+          const l = n as unknown as LogTask;
+          if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) error(n, `log level "${l.level}" is unknown (DEBUG, INFO, WARN, ERROR)`);
+          const lang = languageOf(l.message?.language);
+          if (l.message?.body?.trim() && lang !== 'ocl' && lang !== 'js') error(n, `message: language "${l.message.language}" is not supported by the engine (OCL, JavaScript)`);
           break;
         }
         case 'ExclusiveGateway': {
@@ -276,7 +283,8 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         t = 'exception';
       } else if (isA(src, 'InstanceSource')) {
         t = 'instances';
-      } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent') {
+      } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask') {
+        // pass through: the type of the input
         if (visiting.has(src)) return ANY;
         visiting.add(src);
         const ins = [...new Set(flows.filter((x) => x.targetRef === src).map((x) => typeOf(x, visiting)))];

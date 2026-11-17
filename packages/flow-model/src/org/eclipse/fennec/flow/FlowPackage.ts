@@ -9,6 +9,7 @@ import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageR
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { FlowFactory } from './FlowFactory.js';
 import { LifecycleKind } from './LifecycleKind.js';
+import { LogLevel } from './LogLevel.js';
 import { RuleMode } from './RuleMode.js';
 
 /**
@@ -141,6 +142,9 @@ export class FlowPackage extends BasicEPackage {
     SCRIPT_TASK: null as unknown as EClass,
     SCRIPT_TASK__SCRIPT_FORMAT: null as unknown as EAttribute | EReference,
     SCRIPT_TASK__SCRIPT: null as unknown as EAttribute | EReference,
+    LOG_TASK: null as unknown as EClass,
+    LOG_TASK__LEVEL: null as unknown as EAttribute | EReference,
+    LOG_TASK__MESSAGE: null as unknown as EAttribute | EReference,
     SEND_TASK: null as unknown as EClass,
     SEND_TASK__MESSAGE_REF: null as unknown as EAttribute | EReference,
     BUSINESS_RULE_TASK: null as unknown as EClass,
@@ -165,6 +169,7 @@ export class FlowPackage extends BasicEPackage {
     INSTANCE_PORT__OPERATION: null as unknown as EAttribute | EReference,
     INSTANCE_PORT__FEATURE: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
+    LOG_LEVEL: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
   };
 
@@ -1112,6 +1117,33 @@ export class FlowPackage extends BasicEPackage {
     scriptTaskClass.getEStructuralFeatures().push(scriptTask_script);
     FlowPackage.Literals.SCRIPT_TASK__SCRIPT = scriptTask_script;
 
+    // Create LogTask class
+    const logTaskClass = new BasicEClass();
+    logTaskClass.setName('LogTask');
+    logTaskClass.setAbstract(false);
+    logTaskClass.setInterface(false);
+    this.getEClassifiers().push(logTaskClass);
+    logTaskClass.setEPackage(this);
+    FlowPackage.Literals.LOG_TASK = logTaskClass;
+
+    // Create level feature
+    const logTask_level = new BasicEAttribute();
+    logTask_level.setName('level');
+    logTask_level.setLowerBound(0);
+    logTask_level.setUpperBound(1);
+    logTask_level.setDefaultValueLiteral("INFO");
+    logTaskClass.getEStructuralFeatures().push(logTask_level);
+    FlowPackage.Literals.LOG_TASK__LEVEL = logTask_level;
+
+    // Create message feature
+    const logTask_message = new BasicEReference();
+    logTask_message.setContainment(true);
+    logTask_message.setName('message');
+    logTask_message.setLowerBound(0);
+    logTask_message.setUpperBound(1);
+    logTaskClass.getEStructuralFeatures().push(logTask_message);
+    FlowPackage.Literals.LOG_TASK__MESSAGE = logTask_message;
+
     // Create SendTask class
     const sendTaskClass = new BasicEClass();
     sendTaskClass.setName('SendTask');
@@ -1340,6 +1372,58 @@ export class FlowPackage extends BasicEPackage {
     FlowPackage.Literals.LIFECYCLE_KIND = lifecycleKindEnumType;
     this.getEClassifiers().push(lifecycleKindEnumType);
 
+    // Create LogLevel enum
+    const logLevelEnumType = new BasicEEnum();
+    logLevelEnumType.setName('LogLevel');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DEBUG");
+      literal.setValue(0);
+      literal.setLiteral("DEBUG");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LogLevel.DEBUG);
+      logLevelEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("INFO");
+      literal.setValue(1);
+      literal.setLiteral("INFO");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LogLevel.INFO);
+      logLevelEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("WARN");
+      literal.setValue(2);
+      literal.setLiteral("WARN");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LogLevel.WARN);
+      logLevelEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ERROR");
+      literal.setValue(3);
+      literal.setLiteral("ERROR");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LogLevel.ERROR);
+      logLevelEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Level of a log node.");
+      logLevelEnumType.getEAnnotations().push(annotation);
+    }
+    FlowPackage.Literals.LOG_LEVEL = logLevelEnumType;
+    this.getEClassifiers().push(logLevelEnumType);
+
     // Create RuleMode enum
     const ruleModeEnumType = new BasicEEnum();
     ruleModeEnumType.setName('RuleMode');
@@ -1414,6 +1498,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SERVICE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.JAVA_SERVICE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SERVICE_TASK);
     (FlowPackage.Literals.SCRIPT_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
+    (FlowPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SEND_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.BUSINESS_RULE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
@@ -1493,6 +1578,8 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.JAVA_SERVICE_TASK__HANDLER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SCRIPT_TASK__SCRIPT_FORMAT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SCRIPT_TASK__SCRIPT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.LOG_TASK__LEVEL as BasicEAttribute).setEType(FlowPackage.Literals.LOG_LEVEL);
+    (FlowPackage.Literals.LOG_TASK__MESSAGE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.SEND_TASK__MESSAGE_REF as BasicEReference).setEType(FlowPackage.Literals.MESSAGE);
     (FlowPackage.Literals.BUSINESS_RULE_TASK__RULE_REF as BasicEReference).setEType(FlowPackage.Literals.RULE);
     (FlowPackage.Literals.SUB_PROCESS__TRIGGERED_BY_EVENT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);

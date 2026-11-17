@@ -316,3 +316,62 @@ describe('routing at the inputs of a box (draft 2)', () => {
     ]);
   });
 });
+
+describe('log node', () => {
+  const MESSAGE = `'plug ' + instance.name + ' is ' + payload`;
+  /** box --changes--> log --> gateway; and a second log as a dead end with a message (JavaScript, level WARN). */
+  const LOGGED = fast(BOX)
+    .replace('<flowElements xsi:type="flow:SequenceFlow" id="b1" sourceRef="box" targetRef="is-on">', [
+      '<flowElements xsi:type="flow:LogTask" id="log" name="Log" x="560" y="80"/>',
+      '<flowElements xsi:type="flow:LogTask" id="log2" name="Text" x="560" y="200" level="WARN">',
+      `  <message language="http://ecma-international.org/ecma-262" body="${MESSAGE}"/>`,
+      '</flowElements>',
+      '<flowElements xsi:type="flow:SequenceFlow" id="l1" sourceRef="log" targetRef="is-on"/>',
+      '<flowElements xsi:type="flow:SequenceFlow" id="l2" sourceRef="box" targetRef="log2">',
+      '  <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>',
+      '</flowElements>',
+      '<flowElements xsi:type="flow:SequenceFlow" id="b1" sourceRef="box" targetRef="log">',
+    ].join('\n'));
+
+  it('is valid; its output has the type of its input (pass through)', () => {
+    expect(validate(model(LOGGED), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    // the boolean of changes, through the log, the gateway and the wait, into a string parameter
+    const xmi = LOGGED.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"').replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
+    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => p.message);
+    expect(messages).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+  });
+
+  it('writes a log event with the origin of the token and passes the token on unchanged', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    await engine.deploy(model(LOGGED), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    await until('the call', () => fake.calls.length === 1);
+    expect(fake.calls[0]).toMatchObject({ id: 'vplug:a', operation: 'setOn', args: { on: false } });
+    const logs = of('log');
+    expect(logs).toHaveLength(2);
+    expect(logs.find((e) => e.element === 'log')).toMatchObject({
+      deployment: 'vp', level: 'info', name: 'Log', box: 'box', instance: 'vplug:a', operation: 'changes', value: true, message: 'true',
+    });
+    expect(logs.find((e) => e.element === 'log2')).toMatchObject({ level: 'warn', box: 'box', instance: 'vplug:a', value: true, message: 'plug vplug:a is true' });
+    expect(of('exception')).toEqual([]);
+    expect(of('unhandled')).toEqual([]);
+  });
+
+  it('cuts a large value; a failing message does not stop the token', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    await engine.deploy(model(LOGGED.replace(MESSAGE, 'payload.no.such')), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', 'x'.repeat(10_000));
+    await until('two logs', () => of('log').length === 2);
+    const big = of('log').find((e) => e.element === 'log')!;
+    expect(big.truncated).toBe(true);
+    expect(String(big.value).length).toBeLessThan(5000);
+    expect(of('log').find((e) => e.element === 'log2')!.message).toMatch(/^message failed: /);
+    expect(of('unhandled')).toEqual([]);
+  });
+});

@@ -25,6 +25,8 @@ import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
 import ModelsPanel from './components/ModelsPanel.vue';
 import ObjectEditor from './components/ObjectEditor.vue';
+import LogPanel from './components/LogPanel.vue';
+import { EngineLog } from './engine-log';
 
 const api = new Api();
 const flows = ref<StoredFlow[]>([]);
@@ -311,25 +313,23 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); closeAll(); });
 
-// The engine's view of the open model while it runs there: active instances per box (polled).
-const activity = shallowRef<Record<string, string[]> | undefined>();
+// The engine's view of the open model (GET /api/engine/events, live): the active instances per box
+// and the entries of its log nodes. One stream while an engine model is open.
 const isEngineModel = computed(() => { void rev.value; return !!doc.value?.usesEngine(); });
-let enginePoll: ReturnType<typeof setInterval> | undefined;
-async function pollEngine() {
-  try {
-    const v = await api.engine();
-    const d = v.deployments.find((x) => x.name === storedName.value);
-    activity.value = d ? Object.fromEntries(d.boxes.map((b) => [b.id, b.active])) : undefined;
-  } catch { activity.value = undefined; }
-}
-watch([deployed, isEngineModel, storedName], ([on, engine]) => {
-  clearInterval(enginePoll);
-  activity.value = undefined;
-  if (!on || !engine) return;
-  void pollEngine();
-  enginePoll = setInterval(() => void pollEngine(), 1500);
+const engineLog = shallowRef<EngineLog | undefined>();
+const activity = computed(() => (deployed.value ? engineLog.value?.activity.value : undefined));
+/** The log panel at the bottom of the canvas. */
+const showLog = ref(false);
+watch([isEngineModel, storedName], ([engine, name]) => {
+  if (engineLog.value && engine && engineLog.value.deployment === name) return;
+  engineLog.value?.close();
+  engineLog.value = engine && name ? new EngineLog(name) : undefined;
 }, { immediate: true });
-onBeforeUnmount(() => clearInterval(enginePoll));
+onBeforeUnmount(() => engineLog.value?.close());
+/** A click on a log entry: select its log node (in its process). */
+function selectElement(id: string) {
+  selectProblem({ element: id, severity: 'warning', message: '' });
+}
 
 /** The selector badge of a box: select the box, then focus its selector field. */
 const selectorFocus = ref(0);
@@ -359,6 +359,7 @@ watch(() => {
       <button :disabled="!doc || busy" class="primary" @click="deploy">Deploy</button>
       <button :disabled="!doc || busy || !deployed" @click="undeploy">Zurückziehen</button>
       <button :disabled="!doc" @click="loadCatalog(true)">Katalog laden</button>
+      <button :class="{ active: showLog }" title="Log-Einträge der Engine (Log-Knoten) unten einblenden" @click="showLog = !showLog">Log<span v-if="engineLog?.entries.value.length" class="log-count">{{ engineLog.entries.value.length }}</span></button>
       <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'läuft (Engine)' : 'läuft') : 'nicht deployt') : '' }}</span>
       <span class="status">{{ status }}</span>
     </header>
@@ -382,6 +383,7 @@ watch(() => {
                   :activity="activity" @selector="focusSelector" @ports="openPorts"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
+      <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" @select="selectElement" @close="showLog = false" />
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
       <div v-if="overlay" class="overlay">
         <div class="overlay-head">

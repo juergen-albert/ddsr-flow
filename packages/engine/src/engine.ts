@@ -16,13 +16,13 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FlowElementsContainer, FlowNode,
-  FormalExpression, InstanceBox, InstanceSource, ScriptTask, SequenceFlow, TimerEventDefinition,
+  FormalExpression, InstanceBox, InstanceSource, LogTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { DdsrConnector } from './ddsr.js';
 import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
-import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type Problem } from './types.js';
+import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem } from './types.js';
 import { validate, type TypeOracle } from './validate.js';
 
 export interface EngineOptions {
@@ -45,10 +45,12 @@ export class EngineValidationError extends Error {
 export interface BoxStatus { id: string; name?: string; classifier?: string; active: string[]; instances: number }
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
-/** True when the model has elements that only the engine executes (instance sources, instance boxes). */
+/** Elements that only the engine executes. */
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask'];
+
+/** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
-  if (isA(definitions, 'InstanceSource') || isA(definitions, 'InstanceBox')) return true;
-  for (const o of definitions.eAllContents()) if (isA(o, 'InstanceSource') || isA(o, 'InstanceBox')) return true;
+  for (const o of [definitions, ...definitions.eAllContents()]) if (ENGINE_ONLY.some((k) => isA(o, k))) return true;
   return false;
 }
 
@@ -199,6 +201,9 @@ class Deployment {
         } else if (kind(e) === 'ScriptTask') {
           const s = e as ScriptTask;
           this.values.set(s, await compileValue(languageOf(s.scriptFormat), s.script));
+        } else if (kind(e) === 'LogTask') {
+          const m = (e as LogTask).message;
+          if (m?.body?.trim()) this.values.set(e, await this.compile(m));
         } else if (kind(e) === 'IntermediateCatchEvent') {
           this.timers.set(e, durationMs(timerOf(e)?.timeDuration) ?? 0);
         } else if (kind(e) === 'StartEvent') {
@@ -316,11 +321,37 @@ class Deployment {
         if (token.signal.aborted) throw new Cancelled();
         return this.fire(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
       }
+      case 'LogTask':
+        await this.log(node as unknown as LogTask, token);
+        return this.fire(this.outgoingOf(node), token);
       case 'EndEvent':
         return;
       default:
         throw new FlowFailure('script', `${kind(node)} is not executed by the engine`, { element: node.id });
     }
+  }
+
+  /**
+   * A log node: one engine event of type log with the origin of the token (the box and instance
+   * it came out of last), the value (cut when its JSON is too large) and the message. A message
+   * that fails is logged as its error text: a log node never stops a token.
+   */
+  private async log(node: LogTask, token: Token): Promise<void> {
+    const { msg } = token;
+    const at = token.origins.at(-1);
+    const level = String(node.level ?? 'INFO').toLowerCase() as LogLevelName;
+    const fn = this.values.get(node as unknown as EObject);
+    let message: string;
+    try {
+      message = fn ? text(await fn(msg)) : text(msg.payload);
+    } catch (err) {
+      message = `message failed: ${(err as Error)?.message ?? err}`;
+    }
+    const { value, truncated } = cut(msg.payload);
+    this.emit({
+      type: 'log', level, element: node.id, name: node.name ?? undefined, box: at?.box.node.id, instance: msg.instanceId,
+      operation: typeof msg.operation === 'string' ? msg.operation : undefined, value, message, ...(truncated ? { truncated } : {}),
+    });
   }
 
   private async evaluate(fn: Evaluate, msg: Msg, element: string | undefined): Promise<unknown> {
@@ -354,6 +385,32 @@ class Deployment {
     const msg: Msg = { ...out.msg, payload: value, error: value };
     for (const h of handlers) this.fire(this.outgoingOf(h as unknown as FlowNode), { ...out, msg });
   }
+}
+
+/** The largest JSON text of a logged value; larger values are logged as their cut JSON text. */
+export const LOG_VALUE_MAX = 4096;
+const MESSAGE_MAX = 500;
+
+function json(v: unknown): string {
+  try {
+    return JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? String(x) : x)) ?? 'undefined';
+  } catch {
+    return String(v);
+  }
+}
+
+function cut(v: unknown): { value: unknown; truncated?: boolean } {
+  if (v === undefined) return { value: undefined };
+  const t = json(v);
+  if (t.length <= LOG_VALUE_MAX) {
+    try { return { value: JSON.parse(t) }; } catch { return { value: t }; }
+  }
+  return { value: `${t.slice(0, LOG_VALUE_MAX)}…`, truncated: true };
+}
+
+function text(v: unknown): string {
+  const t = typeof v === 'string' ? v : json(v);
+  return t.length > MESSAGE_MAX ? `${t.slice(0, MESSAGE_MAX)}…` : t;
 }
 
 function timerOf(e: EObject): TimerEventDefinition | undefined {

@@ -88,6 +88,27 @@ Drähte an nicht gewählten Anschlüssen werden abgelehnt).
 
 Browser-Prüfung mit dem von Hand gebauten Modell: `editor-boxes.md`.
 
+## Log-Knoten und Ereignisstrom (17.11.)
+
+- **`flow:LogTask`** (Palette „Ablauf“ → „Log“): schreibt je Token ein Engine-Ereignis `log`
+  (Level, Knoten, Herkunft Box/Instanz/Operation, Wert als JSON – über 4096 Zeichen gekürzt –,
+  Nachricht aus optionalem OCL-/JS-Ausdruck) und reicht das Token unverändert weiter; Typ des
+  Ausgangs = Typ des Eingangs. Details `metamodel.md`, Abschnitt „Log-Knoten“.
+- **`GET /api/engine/events`** (SSE): Engine-Ereignisse live, Filter `?deployment=&type=`
+  (Typen mit Komma). Jedes Ereignis hat eine `id` (Folgenummer); beim Verbinden kommen die
+  gepufferten (max. 500), nach `Last-Event-ID` nur neuere. `event: status` trägt die Boxen mit
+  ihren aktiven Instanzen (beim Verbinden und wenn sie sich ändern) und `boot` (Neustart des
+  Servers). `GET /api/engine` bleibt.
+- Server-Konsole: eine Zeile je Log-Eintrag, z. B. `log WARN  log-z/box-1 [vplug-z:a] Log: Steckdose vplug-z:a an`.
+- Editor: Knopf „Log“ in der Werkzeugleiste blendet unten das Log ein (Zeit, Level, Knoten,
+  Instanz, Nachricht, Wert zum Aufklappen; Filter Level ab / Instanz; „leeren“; Klick wählt den
+  Log-Knoten). „n aktiv“ an den Boxen kommt jetzt aus demselben Strom statt aus der Abfrage alle 1,5 s.
+- Live geprüft (lokaler Stack, virtuelle Steckdose `vplug-z:a`): Box VirtualPlug
+  (`name.startsWith('vplug-z')`) → changes → Log → Weiche → 1 s → aus → setOn; Einschalten
+  erzeugt die Einträge `true`/`false` mit Instanz `vplug-z:a`, die Steckdose geht nach 1 s aus.
+- Offen: Node-RED-Transformation kennt den Log-Knoten nicht; die Auswahlfelder für Enums im
+  Inspektor zeigen den gesetzten Wert nicht an (betrifft alle Enums, auch Broker).
+
 ## Befunde
 
 - Der Katalog kann einem Registry-Ereignis nachlaufen: die Quelle liest nach jedem Ereignis

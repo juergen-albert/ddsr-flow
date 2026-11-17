@@ -60,6 +60,8 @@ import type { JavaServiceTask } from './JavaServiceTask.js';
 import { JavaServiceTaskImpl } from './JavaServiceTaskImpl.js';
 import type { ScriptTask } from './ScriptTask.js';
 import { ScriptTaskImpl } from './ScriptTaskImpl.js';
+import type { LogTask } from './LogTask.js';
+import { LogTaskImpl } from './LogTaskImpl.js';
 import type { SendTask } from './SendTask.js';
 import { SendTaskImpl } from './SendTaskImpl.js';
 import type { BusinessRuleTask } from './BusinessRuleTask.js';
@@ -276,6 +278,13 @@ export class FlowFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new LogTask instance
+   */
+  createLogTask(): LogTask {
+    return new LogTaskImpl();
+  }
+
+  /**
    * Create a new SendTask instance
    */
   createSendTask(): SendTask {
@@ -374,6 +383,8 @@ export class FlowFactory extends BasicEFactory {
         return this.createJavaServiceTask();
       case 'ScriptTask':
         return this.createScriptTask();
+      case 'LogTask':
+        return this.createLogTask();
       case 'SendTask':
         return this.createSendTask();
       case 'BusinessRuleTask':

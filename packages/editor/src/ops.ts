@@ -11,6 +11,8 @@ import { fits, inputType, outputType } from './types.js';
 export const NODE_W = 124;
 export const NODE_H = 46;
 export const SOURCE_W = 210;
+/** A log node: small. */
+export const LOG_W = 92;
 const PAD = 24;
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -27,6 +29,7 @@ export function boxOf(n: FlowNode): Box {
     return { x: b.x + 28, y: b.y + b.h, w: 0, h: 0 };
   }
   if (isBox(n)) { const m = boxMetrics(n); return { x: x0, y: y0, w: m.w, h: m.h }; }
+  if (isA(n as unknown as EObject, 'LogTask')) return { x: x0, y: y0, w: LOG_W, h: NODE_H };
   if (!isA(n as unknown as EObject, 'SubProcess')) return { x: x0, y: y0, w: NODE_W, h: NODE_H };
   const inner = nodesOf(n as unknown as FlowElementsContainer).map(boxOf);
   if (!inner.length) return { x: x0, y: y0, w: NODE_W * 2, h: NODE_H * 2 };
