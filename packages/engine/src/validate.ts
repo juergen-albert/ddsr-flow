@@ -15,6 +15,9 @@ import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, 
 import type { Problem } from './types.js';
 import { RED_PRIMITIVES, RED_UNTYPED } from './red.js';
 
+// for the editor (it imports this module only): which Node-RED node types engine models can use
+export { RED_OWN, RED_UNSUPPORTED } from './red.js';
+
 /** The manual start definition of a start event (flow:ManualEventDefinition), if it has one. */
 export function manualOf(n: EObject | null | undefined): ManualEventDefinition | undefined {
   if (!n || kind(n) !== 'StartEvent') return undefined;

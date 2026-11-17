@@ -7,7 +7,7 @@ import { computed, inject } from 'vue';
 import type { RedConfig, RedTask } from '@ddsr-flow/model';
 import { RedDelivery } from '@ddsr-flow/model';
 import type { FlowDocument } from '../document';
-import { createRedConfig, decode, formRows, RED_DEFS, setConfig, setProperty, type FormRow } from '../red';
+import { createRedConfig, decode, formRows, isRedSource, RED_DEFS, setConfig, setProperty, type FormRow } from '../red';
 
 const props = defineProps<{ owner: RedTask | RedConfig; doc: FlowDocument; rev: number }>();
 const defs = inject(RED_DEFS, undefined);
@@ -18,6 +18,8 @@ const rows = computed<FormRow[]>(() => { void props.rev; return formRows(props.o
 const isTask = computed(() => props.owner.eClass().getName() === 'RedTask');
 const task = computed(() => props.owner as RedTask);
 const label = (r: FormRow) => r.field.label ?? r.field.name;
+/** Read-only: type and module of the node (they come from the palette, not edited here). */
+const typeLine = computed(() => { void props.rev; return [type.value, props.owner.module ?? def.value?.module, props.owner.eClass().getName() === 'RedTask' && (props.owner as RedTask).moduleVersion].filter(Boolean).join(' · '); });
 
 function set(r: FormRow, value: unknown) {
   setProperty(props.owner, r.field, value);
@@ -54,7 +56,7 @@ function setTimeoutText(v: string) {
     <div class="red-head">
       <span class="swatch" :style="{ background: def?.color ?? 'var(--red)' }" />
       <b>{{ def?.label ?? type }}</b>
-      <small>{{ def ? `${def.module}${def.inputs === 0 ? ' · Quelle' : ''}` : 'Definition unbekannt' }}</small>
+      <small class="type-line" title="Typ und Modul des Node-RED-Knotens (nur lesen)">{{ typeLine }}{{ isRedSource(def) ? ' · Quelle' : '' }}{{ def ? '' : ' · Definition unbekannt' }}</small>
     </div>
     <p v-if="def?.error" class="note">Definition nicht vollständig gelesen: {{ def.error }}</p>
 

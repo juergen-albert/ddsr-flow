@@ -9,7 +9,7 @@
 // and Node-RED run in one process). A RedTask without input (inject, mqtt in) is a source.
 import type { Definitions, RedConfig, RedProperty, RedTask } from '@ddsr-flow/model';
 import type { EObject } from '@emfts/core';
-import type { RedAdapter, RedMessage, RedSession } from '@ddsr-flow/engine';
+import { RED_OWN, RED_UNSUPPORTED, type RedAdapter, type RedMessage, type RedSession } from '@ddsr-flow/engine';
 import { redId } from '@ddsr-flow/m2t';
 import type { RedNodeDef } from './red-defs.js';
 import type { NodeRedRuntime } from './runtime.js';
@@ -30,18 +30,9 @@ interface Piece {
   tasks: Map<string, { node: string; entry: string; type: string }>;
 }
 
-/** Node types an engine model cannot use (with the reason). */
-export const UNSUPPORTED: Record<string, string> = {
-  catch: 'catches errors of other Node-RED nodes; the exception output of a box does that in the engine',
-  status: 'watches other Node-RED nodes', complete: 'watches other Node-RED nodes',
-  'link in': 'links work inside Node-RED only', 'link out': 'links work inside Node-RED only', 'link call': 'links work inside Node-RED only',
-  comment: 'has no function', junction: 'is a wire point of the Node-RED editor', unknown: 'is a placeholder',
-  'http in': 'the embedded Node-RED serves no HTTP nodes (httpNodeRoot off)', 'http response': 'the embedded Node-RED serves no HTTP nodes (httpNodeRoot off)',
-  'flow-call-in': 'is the entry of the adapter itself', 'flow-call-out': 'is the exit of the adapter itself',
-};
-
-/** Node types of node-red-contrib-ddsr: in engine models the engine does what they do. */
-const OWN = /^(ddsr-|flow-(condition|switch|script)$)/;
+/** Node types an engine model cannot use (with the reason); the list is in the engine (the editor's palette uses it too). */
+export const UNSUPPORTED = RED_UNSUPPORTED;
+const OWN = RED_OWN;
 
 /** What an engine model asks of Node-RED, checked against the node definitions: never silent. */
 export function redProblems(defs: EObject, types: RedNodeDef[]): Array<{ severity: 'error' | 'warning'; element: string; message: string }> {

@@ -5,6 +5,7 @@
 import type { InjectionKey, Ref } from 'vue';
 import type { EObject } from '@emfts/core';
 import { RedFactory, type RedConfig, type RedProperty, type RedTask } from '@ddsr-flow/model';
+import { RED_OWN, RED_UNSUPPORTED } from '@ddsr-flow/engine/validate';
 import type { FlowDocument } from './document.js';
 
 /** One property of a node type (server: red-defs.ts RedField). */
@@ -134,7 +135,8 @@ export function formRows(owner: RedOwner, def: RedNodeDef | undefined, doc?: Flo
       continue;
     }
     const set = !!p && p.value !== undefined && p.value !== null;
-    const value = set ? decode(p!.value, f.kind) : decode(defaultText(f), f.kind);
+    const raw = set ? decode(p!.value, f.kind) : decode(defaultText(f), f.kind);
+    const value = raw === PLACEHOLDER ? '' : raw;
     rows.push({ field: f, value: value ?? (f.kind === 'boolean' ? false : ''), set, problem: check(f, value, set) });
   }
   for (const p of props(owner)) {
@@ -215,8 +217,25 @@ export function createRedConfig(doc: FlowDocument, type: string, def: RedNodeDef
   return c;
 }
 
-/** True for node types without an input (inject, mqtt in): sources of tokens. */
-export const isRedSource = (def: RedNodeDef | undefined): boolean => !!def && def.inputs === 0;
+/** Node types of the runtime that ddsr-flow writes itself or that are no nodes of a flow. */
+const NOT_A_NODE = new Set(['flow-call-in', 'flow-call-out', 'tab', 'group', 'subflow', 'junction', 'unknown']);
+
+/**
+ * Whether an engine model can use a node type: not a config node, not one the engine refuses
+ * (catch, status, complete, link, comment, http in/response: engine RED_UNSUPPORTED), not a node of
+ * node-red-contrib-ddsr (the engine does what they do). The palette shows only these.
+ */
+export function inEngine(def: Pick<RedNodeDef, 'type' | 'enabled' | 'config'>): boolean {
+  if (!def.enabled || def.config || NOT_A_NODE.has(def.type) || RED_UNSUPPORTED[def.type] || RED_OWN.test(def.type)) return false;
+  // older servers do not tell config: by name
+  return !(def.config === undefined && /config|tls|proxy/.test(def.type));
+}
+
+/** True for node types without an input that send messages (inject, mqtt in) and that the engine runs: sources of tokens. */
+export const isRedSource = (def: RedNodeDef | undefined): boolean => !!def && def.inputs === 0 && (def.outputs ?? 0) > 0 && inEngine(def);
+
+/** A text property that Node-RED sets as a placeholder (function: name "_DEFAULT_"): shown as empty. */
+export const PLACEHOLDER = '_DEFAULT_';
 
 /** Kinds of the RedTask: what the canvas and the inspector need. */
 export const isRedTask = (o: EObject | undefined): o is EObject => o?.eClass().getName() === 'RedTask';

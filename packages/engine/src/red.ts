@@ -49,6 +49,19 @@ export const RED_PRIMITIVES = new Set([
 /** The type of what comes out of Node-RED: untyped, a typed input needs a cast. */
 export const RED_UNTYPED = 'node-red';
 
+/** Node types an engine model cannot use (with the reason): the server refuses them, the palette does not show them. */
+export const RED_UNSUPPORTED: Record<string, string> = {
+  catch: 'catches errors of other Node-RED nodes; the exception output of a box does that in the engine',
+  status: 'watches other Node-RED nodes', complete: 'watches other Node-RED nodes',
+  'link in': 'links work inside Node-RED only', 'link out': 'links work inside Node-RED only', 'link call': 'links work inside Node-RED only',
+  comment: 'has no function', junction: 'is a wire point of the Node-RED editor', unknown: 'is a placeholder',
+  'http in': 'the embedded Node-RED serves no HTTP nodes (httpNodeRoot off)', 'http response': 'the embedded Node-RED serves no HTTP nodes (httpNodeRoot off)',
+  'flow-call-in': 'is the entry of the adapter itself', 'flow-call-out': 'is the exit of the adapter itself',
+};
+
+/** Node types of node-red-contrib-ddsr: in engine models the engine does what they do. */
+export const RED_OWN = /^(ddsr-|flow-(condition|switch|script)$)/;
+
 export const deliveryOfTask = (t: RedTask): Delivery => {
   const d = String(t.delivery ?? 'ONCE');
   return d === 'STREAM' || d === 'NONE' ? d : 'ONCE';
