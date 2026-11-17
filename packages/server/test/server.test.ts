@@ -102,6 +102,26 @@ describe('flow server', () => {
     expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['toggle']);
   });
 
+  it('deploys a model with instance boxes into the engine, next to the Node-RED model', async () => {
+    // a broker that is not there: the source reports it, the deploy still works (instances may come later)
+    const xmi = readFileSync(new URL('../../engine/test/fixtures/virtual-plug-box.xmi', import.meta.url), 'utf8')
+      .replace('url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"', 'url="http://engine-test.invalid/ddsr/rest"');
+    const stored = await (await put('plugs', xmi)).json();
+    expect(stored.problems.filter((p: { severity: string }) => p.severity === 'error')).toEqual([]);
+    expect((await api('/api/flows/plugs/preview')).status).toBe(409);
+    const res = await api('/api/flows/plugs/deploy', { method: 'POST' });
+    const body = await res.json();
+    expect(res.status, JSON.stringify(body)).toBe(200);
+    expect(body).toMatchObject({ engine: true, nodes: 0 });
+    const engine = await (await api('/api/engine')).json();
+    expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0 }] }]);
+    expect(engine.events.map((e: { type: string }) => e.type)).toContain('deployed');
+    expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['plugs', 'toggle']);
+    expect((await api('/api/flows/plugs/deploy', { method: 'DELETE' })).status).toBe(200);
+    expect((await (await api('/api/engine')).json()).deployments).toEqual([]);
+    expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['toggle']);
+  });
+
   it('rejects bad names and bodies', async () => {
     expect((await put('../x', 'x')).status).toBe(404);
     expect((await put('ok', 'not xml')).status).toBe(400);

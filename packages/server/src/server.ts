@@ -1,4 +1,5 @@
-// ddsr-flow server: model store, validation, transformation and deploy into the embedded Node-RED.
+// ddsr-flow server: model store, validation, transformation and deploy. Models with instance
+// sources and boxes run in the engine (@ddsr-flow/engine); the others in the embedded Node-RED.
 //
 // REST (JSON unless noted):
 //   GET    /api/health
@@ -7,7 +8,7 @@
 //   GET    /api/flows/:name              XMI
 //   DELETE /api/flows/:name              removes the model (undeploys it first)
 //   GET    /api/flows/:name/problems     validation + catalog check
-//   GET    /api/flows/:name/preview      the generated flows.json
+//   GET    /api/flows/:name/preview      the generated flows.json (Node-RED models only)
 //   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
 //   DELETE /api/flows/:name/deploy       undeploys
 //   GET    /api/palette                  node types of the runtime
@@ -17,6 +18,7 @@
 //   GET    /api/catalog/xmi?url=&callBase= the catalog document itself (the editor resolves references with it)
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
+//   GET    /api/engine                   engine models: boxes with their active instances, and the latest engine events
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,6 +30,7 @@ import { Broker, catalogModel, get, implementationKey, all, liveOperations, serv
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
+import { Engine, EngineValidationError, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 
@@ -58,6 +61,10 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export class FlowServer {
   readonly runtime = new NodeRedRuntime();
+  /** Executes the models with instance boxes. */
+  readonly engine = new Engine({ onEvent: (e) => this.engineEvent(e) });
+  /** The latest engine events (for GET /api/engine). */
+  private readonly engineEvents: EngineEvent[] = [];
   private readonly brokers = new Map<string, Broker>();
   /** Clients for calls from the editor (REST or MQTT, per broker settings). */
   private readonly clients = new Map<string, FlowClient>();
@@ -102,6 +109,13 @@ export class FlowServer {
     if (existsSync(this.deployedFile)) {
       for (const n of JSON.parse(readFileSync(this.deployedFile, 'utf8')) as string[]) if (existsSync(this.file(n))) this.deployed.add(n);
       await this.redeploy();
+      for (const n of [...this.deployed].sort()) {
+        if (!this.isEngineModel(n)) continue;
+        await this.engine.deploy(this.model(n) as never, n).catch((err) => {
+          this.deployed.delete(n);
+          console.error(`engine model ${n} not started: ${(err as Error).message}`);
+        });
+      }
     }
     await new Promise<void>((r) => this.http!.listen(this.options.port ?? 1890, this.options.host ?? '127.0.0.1', r));
     const address = this.http.address();
@@ -109,6 +123,7 @@ export class FlowServer {
   }
 
   async stop(): Promise<void> {
+    await this.engine.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
     this.clients.clear();
     await this.runtime.stop();
@@ -123,16 +138,54 @@ export class FlowServer {
     return defs;
   }
 
+  /** True when the stored model has instance sources or boxes: the engine runs it. */
+  isEngineModel(name: string): boolean {
+    return usesEngine(this.model(name));
+  }
+
+  private engineEvent(e: EngineEvent): void {
+    this.engineEvents.push(e);
+    if (this.engineEvents.length > 500) this.engineEvents.splice(0, this.engineEvents.length - 500);
+    if (e.type === 'unhandled') console.warn(`engine ${e.deployment}${e.box ? `/${e.box}` : ''}${e.instance ? ` [${e.instance}]` : ''}: ${e.message}`);
+  }
+
+  /** Types of the contracts the instance sources of a model use, from the catalogs of their brokers. */
+  private async typesOf(defs: EObject): Promise<{ types?: TypeOracle; problems: Problem[] }> {
+    const problems: Problem[] = [];
+    const oracles: TypeOracle[] = [];
+    const urls = new Map<string, { url: string; callBase?: string }>();
+    for (const o of defs.eAllContents()) {
+      if (o.eClass().getName() !== 'DdsrInstanceSource') continue;
+      const b = get(o, 'broker') as EObject | undefined;
+      const url = get(b, 'url') as string | undefined;
+      if (url) urls.set(`${url}|${get(b, 'callBase') ?? ''}`, { url, callBase: get(b, 'callBase') || undefined });
+    }
+    for (const { url, callBase } of urls.values()) {
+      try {
+        oracles.push(oracleFromCatalog(catalogModel(await this.broker(url, callBase).catalog())));
+      } catch (err) {
+        problems.push({ severity: 'warning', element: url, message: `catalog of ${url} not readable, types not checked: ${(err as Error).message}` });
+      }
+    }
+    if (!oracles.length) return { problems };
+    return { problems, types: { contract: (n) => oracles.map((o) => o.contract(n)).find(Boolean) } };
+  }
+
   async problems(name: string): Promise<Problem[]> {
     const defs = this.model(name);
+    if (usesEngine(defs)) {
+      if (this.options.catalogCheck === false) return validateForEngine(defs as never);
+      const { types, problems } = await this.typesOf(defs);
+      return [...validateForEngine(defs as never, { types }), ...problems];
+    }
     const own = validate(defs as never);
     if (own.some((p) => p.severity === 'error') || this.options.catalogCheck === false) return own;
     return [...own, ...(await checkAgainstCatalog(defs, (u, c) => this.broker(u, c)))];
   }
 
-  /** Flows of all deployed models, in one Node-RED configuration. */
+  /** Flows of all deployed Node-RED models, in one Node-RED configuration. */
   private flows(): RedNode[] {
-    return [...this.deployed].sort().flatMap((n) => toFlows(this.model(n) as never));
+    return [...this.deployed].sort().filter((n) => !this.isEngineModel(n)).flatMap((n) => toFlows(this.model(n) as never));
   }
 
   private async redeploy(): Promise<number> {
@@ -142,9 +195,21 @@ export class FlowServer {
     return flows.length;
   }
 
-  async deploy(name: string): Promise<{ problems: Problem[]; nodes?: number }> {
+  async deploy(name: string): Promise<{ problems: Problem[]; nodes?: number; engine?: boolean }> {
     const problems = await this.problems(name);
     if (problems.some((p) => p.severity === 'error')) return { problems };
+    if (this.isEngineModel(name)) {
+      // The engine replaces a deployed model of the same name; Node-RED is not touched.
+      try {
+        await this.engine.deploy(this.model(name) as never, name);
+      } catch (err) {
+        if (err instanceof EngineValidationError) return { problems: err.problems };
+        throw err;
+      }
+      this.deployed.add(name);
+      writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
+      return { problems, nodes: 0, engine: true };
+    }
     this.deployed.add(name);
     try {
       return { problems, nodes: await this.redeploy() };
@@ -155,6 +220,11 @@ export class FlowServer {
   }
 
   async undeploy(name: string): Promise<void> {
+    if (await this.engine.undeploy(name)) {
+      this.deployed.delete(name);
+      writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
+      return;
+    }
     if (this.deployed.delete(name)) await this.redeploy();
   }
 
@@ -205,8 +275,13 @@ export class FlowServer {
       if (exists(name, res)) res.json(await this.problems(name));
     }));
     app.get('/api/flows/:name/preview', named((name, _req, res) => {
-      if (exists(name, res)) res.json(toFlows(this.model(name) as never));
+      if (!exists(name, res)) return;
+      if (this.isEngineModel(name)) return res.status(409).json({ error: `${name} has instance boxes: the engine runs it, there is no Node-RED flow` });
+      res.json(toFlows(this.model(name) as never));
     }));
+    app.get('/api/engine', (_req, res) => {
+      res.json({ deployments: this.engine.status(), events: this.engineEvents.slice(-200) });
+    });
     app.post('/api/flows/:name/deploy', named(async (name, _req, res) => {
       if (!exists(name, res)) return;
       const result = await this.deploy(name);

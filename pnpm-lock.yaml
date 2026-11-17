@@ -242,6 +242,9 @@ importers:
       '@ddsr-flow/editor':
         specifier: workspace:*
         version: link:../editor
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@ddsr-flow/m2t':
         specifier: workspace:*
         version: link:../m2t

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "ddsr-flow server: stores flow models, validates them (also against the DDSR catalog), transforms and deploys them into an embedded Node-RED without restart",
+  "description": "ddsr-flow server: stores flow models, validates them (also against the DDSR catalog), deploys models with instance boxes into the engine and the other models into an embedded Node-RED without restart",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -23,6 +23,7 @@
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/editor": "workspace:*",
+    "@ddsr-flow/engine": "workspace:*",
     "@ddsr-flow/m2t": "workspace:*",
     "@ddsr-flow/messaging": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
