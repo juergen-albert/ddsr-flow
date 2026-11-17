@@ -73,6 +73,10 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
+- **Neu (17.11.): Modelle und Instanzen trennen** – Konzept `models-and-instances.md` (Entwurf 1, wartet auf Freigabe durch Markus).
+- **Lücke (17.11. gefunden):** ein neuer Flow („Neu“) hat keinen Broker, „Katalog laden“ tut
+  dann nichts und im Inspektor fehlt ein Knopf zum Anlegen des Brokers. Vorschlag: „Neu“ legt
+  den lokalen Broker an (`brokerOf`) oder „Katalog laden“ tut es.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
 - Ausdrucks-Editor mit OCL-Prüfung (`@emfts/ocl.lsp.worker`).
 - Vorschau des erzeugten `flows.json`; Rückgängig/Wiederholen (`emfts-command`).

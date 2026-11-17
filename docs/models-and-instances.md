@@ -1,0 +1,181 @@
+# Modelle und Instanzen (Konzept, Entwurf 1)
+
+Stand 2026-11-17. Grundlage: Gespräch mit Markus am 17.11. Ersetzt nach Freigabe den Abschnitt
+„Instanzen“ in `metamodel.md` (heute: `ddsr:DdsrInstance`, fest an eine Implementierung).
+
+## 1. Leitgedanke
+
+Der Editor trennt **Modelle** (Klassen, woher auch immer) von **Instanzen** (Objekte dieser
+Klassen, die zur Laufzeit kommen und gehen).
+
+- **Modelle** liefern nur Klassen. Sie kommen aus einer **Modellquelle**: DDSR-Katalog,
+  Model-Atlas oder manueller Upload (`.ecore`).
+- **Instanzen** kommen über einen **Draht** aus einer **Instanzquelle**: DDSR (seine
+  Implementierungen), Datenbank/ORM, später weitere.
+- Eine **Instanz-Box** steht für eine Klasse. Ein **Selektor** (Badge oben links) wählt aus den
+  ankommenden Instanzen die passenden aus. Der Inhalt der Box läuft **je Instanz**.
+
+„Klasse“ heißt hier `EClass` im Sinne von EMF, aus einem beliebigen Metamodell. Ein
+DDSR-Vertrag ist ebenfalls ein Metamodell: seine Operationen sind die `EOperation`s der Klasse.
+Andere Metamodelle bringen vor allem Attribute und Referenzen mit.
+
+## 2. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| Modellquelle | liefert `EPackage`s; Editor und Server laden sie in eine gemeinsame Ressource |
+| Klasse | `EClass` aus einer Modellquelle |
+| Instanzquelle | Knoten mit einem Ausgang, der Instanz-Ereignisse liefert: **hinzugekommen**, **geändert**, **entfernt** (mit Identität und Objekt) |
+| Instanz-Box | Knoten für eine Klasse mit Selektor; ein Eingang für Instanzen, Ein-/Ausgänge für das Verhalten |
+| Selektor | Ausdruck über der Instanz: OCL, JavaScript oder Muster; leer = alle Instanzen der Klasse |
+| Aktivierung | der Inhalt der Box für genau eine Instanz; entsteht, wenn eine passende Instanz kommt, und endet, wenn sie geht |
+
+## 3. Modellquellen
+
+| Quelle | Inhalt | Stand |
+|---|---|---|
+| DDSR-Katalog | Verträge als Klassen mit Operationen (`ServiceInterface` → Klasse) | Katalog wird schon gelesen (`@ddsr-flow/catalog`); die Sicht als `EClass` fehlt |
+| Model-Atlas | Metamodelle aus dem Fennec-Model-Repository | siehe Abschnitt 8 |
+| Upload | `.ecore`-Datei, im Flow-Dokument oder im Server-Speicher abgelegt | neu |
+
+Im Editor gibt es dafür eine **eigene Ansicht „Modelle“** (Quellen, darunter Pakete und Klassen,
+mit Klassendiagramm). Die Palette zeigt nur noch Klassen, keine Instanzen mehr. Aus einer Klasse
+zieht man eine Instanz-Box auf die Fläche.
+
+Im Modell: `ModelSource` (abstrakt) mit `CatalogModelSource` (Verweis auf `Broker`),
+`AtlasModelSource` (URL, Auswahl der Pakete) und `EmbeddedModelSource` (enthält das Paket oder
+verweist auf eine abgelegte Datei). Die Klasse einer Box ist ein Querverweis
+(`href` mit nsURI + Klassenname), wie heute bei Verträgen.
+
+## 4. Instanzquellen
+
+Eine Instanzquelle ist ein Knoten mit **einem Ausgang vom Typ „Instanzen von X“**. Er meldet
+den Anfangsbestand als „hinzugekommen“ und danach jede Änderung. Instanzen können **jederzeit**
+kommen und gehen: eine DDSR-Implementierung meldet sich ab, ein Datensatz wird gelöscht, eine
+Tabelle verschwindet (dann gehen alle ihre Instanzen).
+
+| Quelle | Ereignisse aus | Stand |
+|---|---|---|
+| DDSR | Registry-Ereignisse (SSE oder MQTT) + Katalog als Anfangsbestand | Grundlage da (`FlowClient`, `ddsr-registry`) |
+| Datenbank / ORM | Abfrage oder Änderungsstrom (z. B. EMF-Persistenz, OData) | neu, später |
+| Model-Atlas | falls er Instanzen liefert | offen (Abschnitt 8) |
+
+**Detailansicht der Quelle:** Ein Klick auf eine Instanzquelle zeigt live, welche Entitäten
+gerade verfügbar sind, und markiert die, die eine angeschlossene Box gerade auswählt. Das
+ersetzt die heutige Instanzliste in der Palette.
+
+## 5. Instanz-Box
+
+```
+ ┌[name.startsWith('vplug')]───────────┐
+ │ VirtualPlug            ● 2 aktiv    │
+ ▶ Instanzen                           │
+ ▶ setOn(on)                 isOn()  ▷ │
+ │                          changes  ▷ │
+ └─────────────────────────────────────┘
+```
+
+- **Selektor** als Badge oben links, im Inspektor bearbeitbar (OCL, JavaScript, Muster).
+  Leer = alle Instanzen der Klasse. Ausgewertet bei „hinzugekommen“ und bei „geändert“
+  (eine Instanz kann durch eine Änderung hinein- oder herausfallen).
+- **Eingang „Instanzen“**: der Draht von einer Instanzquelle. Typprüfung: die Klasse der Quelle
+  muss die Klasse der Box sein oder eine Unterklasse.
+- **Weitere Ein- und Ausgänge**: Operationen (Aufruf hinein, Ergebnis heraus), Attribute
+  (lesen heraus), deklarierte Exceptions – wie heute an `DdsrInstance`.
+- **Je Instanz:** Kommt eine passende Instanz, entsteht eine Aktivierung; der Inhalt der Box
+  läuft für sie. Geht die Instanz (oder passt sie nicht mehr), endet die Aktivierung; laufende
+  Timer und Abos dieser Instanz werden abgebaut. Beispiel „jede Steckdose nach 1 s aus“ trifft
+  so alle Steckdosen, die der Selektor wählt, unabhängig voneinander.
+- **Zoom:** Von außen ist die Box ein Kasten mit Ein- und Ausgängen. Hineingezoomt (Doppelklick
+  oder Zoomstufe) zeigt sie das Klassendiagramm ihrer Klasse; dort wird das Verhalten
+  verdrahtet, eigene Elemente (Weiche, Warten, Skript, Node-RED) kommen dazu, und Ausgänge
+  innen werden an den Rand der Box geführt. Das entspricht einem BPMN-Unterprozess mit
+  Multi-Instanz (`isSequential = false`).
+
+## 6. Metamodell (Skizze)
+
+```
+flow:ModelSource            (abstract, RootElement)
+  CatalogModelSource        broker: Broker
+  AtlasModelSource          url, packages: EString[*]
+  EmbeddedModelSource       ePackage (contained) | location
+flow:InstanceSource         (abstract, FlowNode)   classifier: EClass (Querverweis)
+  ddsr:DdsrInstanceSource   broker: Broker, contract
+  db:QueryInstanceSource    (später)
+flow:InstanceBox            (SubProcess)           classifier: EClass, selector: Expression,
+                                                   flowElements (Inhalt je Aktivierung)
+SequenceFlow                targetElement/sourceElement zeigen auch auf EOperation,
+                            EAttribute, EParameter der Klasse und auf den Instanz-Eingang
+```
+
+Übergang: `ddsr:DdsrInstance` bleibt lesbar und wird beim Öffnen in eine Box mit Selektor
+`name = '<implementationId>'` und eine DDSR-Instanzquelle umgewandelt (oder bleibt als
+Sonderfall stehen, bis alle Beispiele umgestellt sind).
+
+## 7. Ausführung in Node-RED
+
+- **Instanzquelle** → ein Knoten, der Nachrichten `{event: added|changed|removed, instance}` sendet.
+- **Instanz-Box** → ein Knoten `instance-scope`: wertet den Selektor aus, führt eine Tabelle
+  der aktiven Instanzen und setzt `msg.instance` (Identität, Objekt). Der Inhalt der Box
+  wird einmal erzeugt; jede Nachricht trägt ihre Instanz.
+- **DDSR-Aufrufe** im Inhalt rufen die Implementierung aus `msg.instance` (dynamisches Ziel statt
+  fester `implementationId`).
+- **Zustand je Instanz:** Timer und Warten laufen nach Instanz getrennt (Schlüssel = Identität,
+  wie `delay` „je topic“). Bei „entfernt“ sendet `instance-scope` ein Abbruchsignal an die
+  Knoten der Aktivierung.
+- Ein eigener Node-RED-Tab je Aktivierung wäre einfacher zu verstehen, kostet aber ein Deploy
+  je neuer Instanz – verworfen.
+
+## 8. Model-Atlas
+
+Ergebnis der Erkundung vom 17.11. (Quelltext `modelatlasEclipseWS/model.atlas`, abgekürzt `MA`).
+
+**Schnittstelle** (Basis `<host>/atlas/rest`; die Doku nennt nur `/rest`):
+- `GET /scopes` – Scopes sind Mandanten im Baum `atlas` → `platform` → `dimcity`.
+- `GET /{scope}/schema` – freigegebene Pakete inkl. der Eltern-Scopes; `?nsUri=` für eines.
+- `GET /{scope}/schema/content?nsUri=` – das Paket selbst. Format über `Accept` oder
+  `?mediaType=`: XMI (`application/xml`), `application/ecore+xml`, EMF-JSON u. a. **XMI nehmen**
+  (mit EMFTs erprobt, Gene macht es so).
+- `GET /{scope}/schema/search?classifier=&featureName=…` – Suche (Lucene), seitenweise.
+- Adressieren immer über `nsUri`; `objectId` ist undurchsichtig. ETag/`If-None-Match` → 304.
+
+**Instanzen:** liegen in typisierten Registries (`GET /{scope}/registries/{reg}`, Inhalt per
+`…/content?objectId=`), jede mit einer Wurzel-`EClass` (`objectType`). Kein Endpunkt „alle
+Instanzen der Klasse X“. **Keine Push-Ereignisse** (kein SSE/MQTT/WebSocket): eine
+Atlas-Instanzquelle muss abfragen und Listen vergleichen (mit ETag billig) – so macht es auch
+der Java-Client des Atlas (`AtlasObjectSync`). Laufzeitdaten mit Ereignissen liefern Data Atlas
+(OData/OGC) und Event Atlas (sensiNact/MQTT) – eigene Quellen, nicht Teil dieser API.
+
+**Wiederverwendung:** `gene-features_cwm/packages/storage-model-atlas/src` (`@emfts/core
+0.3.0-next.6` wie ddsr-flow): `ModelAtlasClient.ts` (fetch, browsertauglich: Scopes, Schemas,
+Inhalt, Suche, Objekte), `auth.ts` (Bearer/Basic, Geheimnis nur im Speicher),
+`schemaResolver.ts` (nsURI über die Scope-Kette auflösen, auch ältere Server). Nur diese
+Dateien übernehmen; `index.ts` zieht `storage-core` und `@eclipse-daanse/tsm` mit.
+UI-Vorlage für die Ansicht „Modelle“: `gene-features_cwm/packages/atlas-browser`.
+
+**Betrieb:** öffentlich `https://model.modelatlas.cloud/atlas/rest` (Lesen ohne Anmeldung,
+CORS offen; am 17.11. geprüft: antwortet, `dimcity` liefert Pakete). Schreiben braucht
+Basic-Auth. Lokal: `docker compose -f MA/docker/dockercompose/docker-compose-file.yml up -d`
+→ `http://localhost:8080/atlas/rest`; `INITIAL_MODELS_FOLDER` lädt `.ecore` beim Start.
+
+**Folgen für das Konzept:** Model-Atlas ist zuerst eine **Modellquelle** (gut geeignet). Als
+Instanzquelle nur mit Abfrage-Intervall; das ist für Registries mit Konfigurationen in
+Ordnung, für Gerätezustand nicht.
+
+## 9. Durchstich (Vorschlag)
+
+1. Modellquelle DDSR-Katalog als `EClass`-Sicht, Ansicht „Modelle“.
+2. DDSR-Instanzquelle mit Detailansicht (live).
+3. Instanz-Box mit Selektor (OCL und Muster), je Instanz, Hinzukommen und Wegfallen.
+4. Abnahme: drei virtuelle Steckdosen (`vplug:a`, `vplug:b`, `plug:c`), Box „VirtualPlug“
+   mit Selektor `name.startsWith('vplug')`, Verhalten „nach 1 s aus“. Erwartet: `a` und `b`
+   gehen aus, `c` nicht; eine vierte Steckdose `vplug:d` kommt zur Laufzeit dazu und wird
+   ebenfalls erfasst; `vplug:a` meldet sich ab, ihre Aktivierung endet ohne Fehler.
+5. Danach: Upload-Quelle, Model-Atlas, Hineinzoomen in die Box.
+
+## 10. Offene Fragen
+
+- Identität einer Instanz bei Datenbanken (Primärschlüssel, URI) – mit der ersten DB-Quelle klären.
+- Verschachtelte Boxen (eine Box innerhalb einer Box, z. B. Gerät → Endpunkte)?
+- Selektor auch über Referenzen (`self.room.name = 'Küche'`) – braucht die Objekte samt
+  Nachbarn, bei DDSR nicht vorhanden.
