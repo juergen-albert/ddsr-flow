@@ -110,7 +110,10 @@ Editor:
   Ereignis `filtered`), Bedingungen an Weichen-Drähten („sonst“), Box-Zeilen (Aufruf und Ergebnis
   gegenüber), Palette nur mit Node-RED-Typen für Engine-Modelle, RedTask-Inspektor ohne generische
   Felder; Beispiel `matter-plug-auto-off.xmi` mit Filter. Live mit `vplug-u:a` geprüft.
-- Offen: Serialisierer/Cast-Knoten; Live-Ansicht (`live-view.md`); Log-Leiste zeigt Ereignisse
+- **17.11. Serialisierer/Cast** (`codecs.md`): `SerializeTask` (JSON/XMI → Text), `CastTask` (→ primitiv oder
+  Klasse, streng); Fehler → Exception der Box bzw. „cast-failed“; Editor bietet „Cast/Serialisierer
+  einfügen“. 248 Tests.
+- Offen: Live-Ansicht (`live-view.md`); Log-Leiste zeigt Ereignisse
   `filtered` noch nicht (nur im Ereignisstrom). ~~Palette mit catch/link/comment; generische
   RedTask-Felder; Filter + Bedingungen an Drähten~~ – erledigt 17.11.
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
