@@ -1,7 +1,7 @@
 // The engine events of the open model, live (GET /api/engine/events, server-sent events): the
 // log entries of its log nodes (flow:LogTask) and the active instances of its boxes. View state
 // next to the model, like live.ts.
-import { shallowRef, triggerRef } from 'vue';
+import { shallowRef } from 'vue';
 
 export type LogLevelName = 'debug' | 'info' | 'warn' | 'error';
 export const LEVELS: LogLevelName[] = ['debug', 'info', 'warn', 'error'];
@@ -87,10 +87,9 @@ export class EngineLog {
   add(e: LogEntry): void {
     if (e.seq <= this.last) return; // replayed
     this.last = e.seq;
-    const list = this.entries.value;
-    list.push(e);
-    if (list.length > LOG_MAX) list.splice(0, list.length - LOG_MAX);
-    triggerRef(this.entries);
+    // a new array: computed values over the entries see a change (the same array would not be one)
+    const list = [...this.entries.value, e];
+    this.entries.value = list.length > LOG_MAX ? list.slice(list.length - LOG_MAX) : list;
   }
 
   status(m: StatusMessage): void {
