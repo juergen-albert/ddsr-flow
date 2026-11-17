@@ -95,6 +95,9 @@ function typeNode(t: TypeInfo): DiagramNode {
     if (t.literals.length) sections.push({ rows: t.literals.map((l) => ({ text: l })) });
   } else {
     if (t.attributes.length) sections.push({ rows: t.attributes.map((a) => ({ text: `${a.name}: ${a.type}${a.many ? '[*]' : ''}` })) });
+    if (t.operations?.length) {
+      sections.push({ rows: t.operations.map((op) => ({ text: signature(op), ref: [op.returns?.type.ref, ...op.parameters.map((p) => p.type.ref)].find(Boolean), title: op.description })) });
+    }
     if (t.references.length) {
       sections.push({
         rows: t.references.map((r) => ({ text: `${r.containment ? '◆' : '→'} ${r.name}: ${r.type}${r.many ? '[*]' : ''}`, ref: r.ref })),

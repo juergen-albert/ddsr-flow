@@ -13,7 +13,7 @@ export {
 } from './readings.js';
 export { Broker, type BrokerOptions } from './broker.js';
 export {
-  catalogModel,
+  catalogModel, packagesModel,
   type CatalogModel, type ContractInfo, type OperationInfo, type ParameterInfo, type ExceptionInfo, type ImplementationInfo,
   type TypeInfo, type TypeUse, type FeatureInfo, type Delivery, type TransportKind,
 } from './contracts.js';

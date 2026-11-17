@@ -3,7 +3,7 @@
 // implementation offers which operation over which transport, and the data types the
 // signatures use — with their attributes, references and supertypes as far as their package
 // is known here (the services package is; others stay named only).
-import type { EClass, EClassifier, EObject, EStructuralFeature } from '@emfts/core';
+import type { EClass, EClassifier, EObject, EPackage, EStructuralFeature } from '@emfts/core';
 import { implementationKey, type Catalog } from './catalog.js';
 import { all, className, get, text } from './model.js';
 
@@ -60,6 +60,8 @@ export interface TypeInfo {
   attributes: FeatureInfo[];
   references: FeatureInfo[];
   literals: string[];
+  /** EOperations of a class (metamodels from a model source; DDSR contracts keep theirs in ContractInfo). */
+  operations?: OperationInfo[];
   description?: string;
 }
 export interface CatalogModel {
@@ -126,6 +128,22 @@ class Types {
         const ec = cl as EClass;
         info.abstract = ec.isAbstract();
         info.supertypes = ec.getESuperTypes().toArray().map((s) => this.use(s)?.ref).filter((k): k is string => !!k);
+        const ops = all(ec as unknown as EObject, 'eOperations');
+        if (ops.length) {
+          info.operations = ops.map((o): OperationInfo => {
+            const ret = this.use(get(o, 'eType') as EObject | undefined);
+            return {
+              name: get(o, 'name') ?? '?', description: documentation(o),
+              parameters: all(o, 'eParameters').map((p) => {
+                const t = this.use(get(p, 'eType') as EObject | undefined);
+                const many = Number(get(p, 'upperBound') ?? 1) === -1;
+                return { name: get(p, 'name') ?? '?', type: { name: t?.name ?? '?', ref: t?.ref, many, optional: false } };
+              }),
+              returns: ret ? { name: 'return', type: { name: ret.name, ref: ret.ref, many: Number(get(o, 'upperBound') ?? 1) === -1, optional: false } } : undefined,
+              delivery: 'VALUE', exceptions: all(o, 'eExceptions').map((e) => get(e, 'name') ?? '?'),
+            };
+          });
+        }
         for (const f of ec.getEStructuralFeatures().toArray() as EStructuralFeature[]) {
           const t = this.use(f.getEType());
           const fi: FeatureInfo = { name: f.getName() ?? '?', type: t?.name ?? '?', ref: t?.ref, many: f.isMany() };
@@ -170,6 +188,20 @@ function transportOf(flavor: EObject): TransportKind | undefined {
   if (c.startsWith('Rest')) return 'REST';
   if (c.startsWith('Messaging')) return 'MESSAGING';
   return undefined;
+}
+
+/**
+ * The classes of metamodels (EPackages from a model source: Model Atlas, upload), for display:
+ * every classifier of the packages and their subpackages, plus what they refer to. No contracts.
+ */
+export function packagesModel(packages: EPackage[]): CatalogModel {
+  const types = new Types();
+  const visit = (p: EPackage) => {
+    for (const c of p.getEClassifiers().toArray()) types.use(c as EClassifier);
+    for (const sub of all(p as unknown as EObject, 'eSubpackages')) visit(sub as unknown as EPackage);
+  };
+  packages.forEach(visit);
+  return { contracts: [], implementations: [], types: types.map };
 }
 
 /** The catalog's contracts, implementations and used data types, for display. */

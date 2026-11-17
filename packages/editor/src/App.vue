@@ -9,7 +9,7 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove, type Ports } from './ops';
-import { basicItems, instanceItems, providerItems, redItems } from './palette';
+import { basicItems, brokerOf, instanceItems, providerItems, redItems } from './palette';
 import { instanceTitle, isInstance, portKey, wiredPorts } from './instance';
 import { labelOfRef } from './catalog-refs';
 import InstancePanel from './components/InstancePanel.vue';
@@ -20,6 +20,7 @@ import { refName, resolveRef } from '@ddsr-flow/catalog';
 import FlowCanvas from './components/FlowCanvas.vue';
 import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
+import ModelsPanel from './components/ModelsPanel.vue';
 import ObjectEditor from './components/ObjectEditor.vue';
 
 const api = new Api();
@@ -34,6 +35,11 @@ const contracts = shallowRef<CatalogModel | undefined>();
 const contractsError = ref('');
 /** The class diagram laid over the canvas (a contract, maybe seen from one instance), or nothing. */
 const overlay = ref<{ key: string; title: string; highlight?: string; marks: Record<string, string> } | undefined>();
+/** The left side: model sources and their classes, or the building blocks of the flow. */
+const leftTab = ref<'models' | 'blocks'>('blocks');
+/** The class diagram of a package or class from a model source (Atlas, upload), over the canvas. */
+const classOverlay = shallowRef<{ title: string; model: CatalogModel; types: string[] } | undefined>();
+const brokerUrl = computed(() => { void rev.value; return (doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined)?.url; });
 const nodeTypes = shallowRef<NodeType[]>([]);
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
@@ -98,7 +104,9 @@ async function openStored(name: string) {
 function createNew() {
   const name = window.prompt('Name des neuen Flows (Buchstaben, Ziffern, . _ -)', 'neuer-flow');
   if (!name) return;
-  open(FlowDocument.create(name), name);
+  const created = FlowDocument.create(name);
+  brokerOf(created); // the local broker, so the catalog (classes) loads at once; edit its URL in the inspector
+  open(created, name);
   status.value = `${name} angelegt (noch nicht gespeichert)`;
 }
 async function save(): Promise<boolean> {
@@ -238,7 +246,7 @@ function onKey(e: KeyboardEvent) {
     selected.value = undefined;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void save(); }
-  if (e.key === 'Escape' && overlay.value) overlay.value = undefined;
+  if (e.key === 'Escape') { overlay.value = undefined; classOverlay.value = undefined; }
 }
 
 onMounted(async () => {
@@ -273,7 +281,15 @@ watch(() => {
       <span class="status">{{ status }}</span>
     </header>
 
-    <PalettePanel :items="items" @info="showContractNamed" />
+    <div class="left">
+      <nav class="left-tabs">
+        <button :class="{ active: leftTab === 'models' }" @click="leftTab = 'models'">Modelle</button>
+        <button :class="{ active: leftTab === 'blocks' }" @click="leftTab = 'blocks'">Bausteine</button>
+      </nav>
+      <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
+                   @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" />
+      <PalettePanel v-show="leftTab === 'blocks'" :items="items" @info="showContractNamed" />
+    </div>
 
     <main class="center">
       <nav v-if="doc" class="tabs">
@@ -291,6 +307,13 @@ watch(() => {
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[overlay.key]" :highlight="overlay.highlight" :marks="overlay.marks"
                       @refresh="loadCatalog(true)" />
+      </div>
+      <div v-if="classOverlay" class="overlay">
+        <div class="overlay-head">
+          <b>{{ classOverlay.title }}</b>
+          <button @click="classOverlay = undefined">Schließen (Esc)</button>
+        </div>
+        <ContractView compact :model="classOverlay.model" :initial="[]" :initial-types="classOverlay.types" />
       </div>
     </main>
 

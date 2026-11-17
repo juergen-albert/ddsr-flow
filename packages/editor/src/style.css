@@ -22,13 +22,17 @@ button, select, input, textarea { font: inherit; color: inherit; background: var
 button:disabled { opacity: 0.5; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.danger { color: var(--error); margin-top: 12px; }
-.app { display: grid; height: 100%; grid-template-columns: 210px 1fr 340px; grid-template-rows: auto 1fr auto; grid-template-areas: "bar bar bar" "pal main insp" "prob prob prob"; }
+.app { display: grid; height: 100%; grid-template-columns: 240px 1fr 340px; grid-template-rows: auto 1fr auto; grid-template-areas: "bar bar bar" "pal main insp" "prob prob prob"; }
 .toolbar { grid-area: bar; display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
 .brand { margin-right: 8px; }
 .state { font-size: 12px; color: var(--muted); }
 .state.on { color: var(--start); font-weight: 600; }
 .status { font-size: 12px; color: var(--muted); margin-left: auto; overflow-wrap: anywhere; }
-.palette { grid-area: pal; }
+.left { grid-area: pal; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.left-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+.left-tabs button { flex: 1; font-size: 12px; border-bottom: none; border-radius: 4px 4px 0 0; }
+.left-tabs button.active { background: var(--canvas); font-weight: 600; border-color: var(--accent); }
+.left > .palette { flex: 1; min-height: 0; border-right: none; }
 .center { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--line); }
 .tabs button { border-bottom: none; border-radius: 4px 4px 0 0; }
@@ -48,7 +52,7 @@ button.danger { color: var(--error); margin-top: 12px; }
 .empty { color: var(--muted); padding: 16px; }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto auto; grid-template-areas: "bar" "pal" "main" "insp" "prob"; }
-  .palette { max-height: 160px; }
+  .left { max-height: 220px; }
 }
 .contract-card { margin: 6px 0 10px; padding: 6px 8px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--ddsr); font-size: 12px; }
 .contract-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }

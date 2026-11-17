@@ -20,6 +20,8 @@ const props = defineProps<{
   marks?: Record<string, string>;
   /** Detail of one contract over the canvas: no contract list, options in a corner. */
   compact?: boolean;
+  /** Classes and enums to show from the start (type keys nsURI#//Name), e.g. a package of a model source. */
+  initialTypes?: string[];
 }>();
 const emit = defineEmits<{ refresh: []; operation: [string] }>();
 
@@ -41,12 +43,12 @@ provide('uml', {
   mark: (key: string) => props.marks?.[key],
 });
 
-watch(() => [props.model, props.initial.join(',')] as const, () => {
+watch(() => [props.model, props.initial.join(','), (props.initialTypes ?? []).join(',')] as const, () => {
   if (!props.model) return;
   const valid = props.initial.filter((k) => props.model!.contracts[Number(k.split(':')[1])]);
   const fallback = props.model.contracts.findIndex((c) => !c.name.startsWith('Broker') && c.name !== 'Tags');
   selected.value = new Set(valid.length ? valid : fallback >= 0 ? [`contract:${fallback}`] : []);
-  types.value = new Set();
+  types.value = new Set(props.initialTypes ?? []);
 }, { immediate: true });
 watch(() => props.highlight, (h) => { marked.value = h; });
 
@@ -118,7 +120,7 @@ watch([() => props.model, selected, types, usedTypes, implementations], async ()
         <Background :gap="18" />
         <Controls :show-interactive="false" />
       </VueFlow>
-      <p v-if="model && !nodes.length" class="hint">Links Verträge wählen.</p>
+      <p v-if="model && !nodes.length" class="hint">{{ compact ? 'Nichts zu zeigen.' : 'Links Verträge wählen.' }}</p>
     </div>
   </div>
 </template>
