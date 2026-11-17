@@ -64,33 +64,42 @@ Tabelle verschwindet (dann gehen alle ihre Instanzen).
 gerade verfügbar sind, und markiert die, die eine angeschlossene Box gerade auswählt. Das
 ersetzt die heutige Instanzliste in der Palette.
 
-## 5. Instanz-Box
+## 5. Instanz-Box (Entwurf 2, Markus 2026-11-17)
+
+Die Box ist eine **Komponente**, kein Unterprozess: sie steht für eine Klasse und die Instanzen,
+die ihr Selektor wählt. **Logik (Weiche, Warten, Skript, …) liegt außen** und wird an die
+Anschlüsse der Box gedrahtet. (Entwurf 1 – Logik innen, Anschlüsse gespiegelt – ist verworfen.)
 
 ```
- ┌[name.startsWith('vplug')]───────────┐
- │ VirtualPlug            ● 2 aktiv    │
- ▶ Instanzen                           │
- ▶ setOn(on)                 isOn()  ▷ │
- │                          changes  ▷ │
- └─────────────────────────────────────┘
+                     ┌[name.startsWith('vplug')] VirtualPlug  ⚙┐
+ [Instanzquelle] ───▶│ Instanzen                                │
+                  ┌─▶│ setOn(on)                       changes  │──▶ [an?] ──▶ [1 s] ──▶ [off] ─┐
+                  │  │                            setOn → bool  │                               │
+                  │  └──────────────●─ Exception ───────────────┘                               │
+                  └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Selektor** als Badge oben links, im Inspektor bearbeitbar (OCL, JavaScript, Muster).
-  Leer = alle Instanzen der Klasse. Ausgewertet bei „hinzugekommen“ und bei „geändert“
-  (eine Instanz kann durch eine Änderung hinein- oder herausfallen).
-- **Eingang „Instanzen“**: der Draht von einer Instanzquelle. Typprüfung: die Klasse der Quelle
-  muss die Klasse der Box sein oder eine Unterklasse.
-- **Weitere Ein- und Ausgänge**: Operationen (Aufruf hinein, Ergebnis heraus), Attribute
-  (lesen heraus), deklarierte Exceptions – wie heute an `DdsrInstance`.
-- **Je Instanz:** Kommt eine passende Instanz, entsteht eine Aktivierung; der Inhalt der Box
-  läuft für sie. Geht die Instanz (oder passt sie nicht mehr), endet die Aktivierung; laufende
-  Timer und Abos dieser Instanz werden abgebaut. Beispiel „jede Steckdose nach 1 s aus“ trifft
-  so alle Steckdosen, die der Selektor wählt, unabhängig voneinander.
-- **Zoom:** Von außen ist die Box ein Kasten mit Ein- und Ausgängen. Hineingezoomt (Doppelklick
-  oder Zoomstufe) zeigt sie das Klassendiagramm ihrer Klasse; dort wird das Verhalten
-  verdrahtet, eigene Elemente (Weiche, Warten, Skript, Node-RED) kommen dazu, und Ausgänge
-  innen werden an den Rand der Box geführt. Das entspricht einem BPMN-Unterprozess mit
-  Multi-Instanz (`isSequential = false`).
+- **Selektor** als Badge oben links (OCL, JavaScript, Muster; leer = alle Instanzen der Klasse).
+  Er allein legt fest, welche Instanzen zur Box gehören. Andere Instanzen = zweite Box daneben.
+  Keine weiteren Regeln an den Eingängen.
+- **Links Eingänge:** oben „Instanzen“ (Draht von einer Instanzquelle, Typ „Instanzen von X“),
+  darunter **Aufrufe** (Operationen; Parameter = Typ des Eingangs).
+- **Rechts Ausgänge:** alles, was herauskommt – gepushte Werte (`BROADCAST`/`STREAM`),
+  **Ergebnisse von Aufrufen** (`setOn → boolean`), später Attributänderungen.
+- **Unten** der Exception-Ausgang.
+- **Welche Anschlüsse** die Box hat, ist **konfigurierbar**: ein Icon (⚙) im Kopf der Box öffnet
+  das Klassendiagramm der Klasse; dort werden Eingänge und Ausgänge angehakt. Neue Box: nur
+  „Instanzen“ und „Exception“. Kein Doppelklick.
+- **Drähte** sind typisierte Kanäle; ein Ausgang passt nur an einen Eingang seines Typs.
+
+**Wer wird aufgerufen?**
+- Ein **Wert von außen** (Ablauf nicht von dieser Box ausgelöst) geht an einem Eingang an **alle**
+  Instanzen, die der Selektor gerade wählt.
+- Ein **Ablauf, den eine Instanz der Box ausgelöst hat** (z. B. `changes` von `vplug:a`), läuft
+  **für diese Instanz**: führt er zurück in dieselbe Box, trifft er nur sie. Die Engine trägt die
+  Herkunft (Box + Instanz) im Token mit; sie ist nicht modelliert und nicht sichtbar.
+- Geht eine Instanz weg (oder passt nicht mehr), brechen ihre laufenden Abläufe ab (Timer,
+  offene Aufrufe, Abos) – ohne Fehlermeldung.
 
 ## 6. Metamodell (Skizze)
 
