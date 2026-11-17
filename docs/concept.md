@@ -170,7 +170,7 @@ Ergebnis der Prüfung: `phase0-results.md`, Abschnitt 2.
    oder wir bauen um. Regeln = Event-Sub-Prozesse in `flow.ecore` (`metamodel.md`).
 6. **Messaging:** so früh wie möglich. Umgesetzt lokal gegen den aktuellen emf.services-Broker
    (`dev/docker-compose.yml`); der Pi-Broker wird dafür nicht gebraucht (Markus, 2026-11-16).
-7. **Laufort:** Node-RED läuft **lokal**, nicht auf dem Pi (dort keine weitere Node-RED-Last).
+7. **Laufort:** _(ersetzt am 17.11.: eigene Engine führt die Modellwelt aus, Node-RED nur noch optionaler Adapter – `models-and-instances.md` Abschnitt 7)_ Node-RED läuft **lokal**, nicht auf dem Pi (dort keine weitere Node-RED-Last).
    Phase 6 (Image für den Pi) entfällt vorerst.
 
 **Zu Frage 4, ausführlicher:** Ein Flow kann selbst einen Dienst anbieten (Rolle `PROVIDER`),

@@ -112,19 +112,52 @@ SequenceFlow                targetElement/sourceElement zeigen auch auf EOperati
 `name = '<implementationId>'` und eine DDSR-Instanzquelle umgewandelt (oder bleibt als
 Sonderfall stehen, bis alle Beispiele umgestellt sind).
 
-## 7. Ausführung in Node-RED
+## 7. Ausführung: eigene Engine, Node-RED als Adapter
 
-- **Instanzquelle** → ein Knoten, der Nachrichten `{event: added|changed|removed, instance}` sendet.
-- **Instanz-Box** → ein Knoten `instance-scope`: wertet den Selektor aus, führt eine Tabelle
-  der aktiven Instanzen und setzt `msg.instance` (Identität, Objekt). Der Inhalt der Box
-  wird einmal erzeugt; jede Nachricht trägt ihre Instanz.
-- **DDSR-Aufrufe** im Inhalt rufen die Implementierung aus `msg.instance` (dynamisches Ziel statt
-  fester `implementationId`).
-- **Zustand je Instanz:** Timer und Warten laufen nach Instanz getrennt (Schlüssel = Identität,
-  wie `delay` „je topic“). Bei „entfernt“ sendet `instance-scope` ein Abbruchsignal an die
-  Knoten der Aktivierung.
-- Ein eigener Node-RED-Tab je Aktivierung wäre einfacher zu verstehen, kostet aber ein Deploy
-  je neuer Instanz – verworfen.
+**Entscheidungen Markus, 2026-11-17** (ändern Entscheidung 7 und Abschnitt 3.2 in `concept.md`):
+
+1. **Eigene Engine** führt die Modellwelt aus: Modell- und Instanzquellen, Instanz-Boxen mit
+   Aktivierungen, Verzweigungen, Warten/Timer, Ausdrücke (OCL, JavaScript), DDSR-Aufrufe,
+   Fehlerbehandlung. Die Bausteine dafür sind modelliert (`flow.ecore`, `ddsr.ecore`) bzw.
+   vorhanden (`@ddsr-flow/messaging`, `catalog`, `ocl`).
+2. **Node-RED ist optional**, ein Adapter: man nutzt ihn für vorhandene Knoten (Datenbanken,
+   Protokolle, Dienste). Die Engine ruft Node-RED-Stücke auf; Node-RED kennt weder Instanzen
+   noch Typen. Sender und Empfänger stehen im Modell; die Zuordnung einer Antwort zu ihrem
+   Aufruf ist eine technische Aufruf-ID der Engine, nicht modelliert und nicht sichtbar.
+3. **Aufrufe sind asynchron (Promise), keine Funktionen.** Vorbild ist das DDSR-Messaging. Jedes
+   Aufrufziel (DDSR-Operation, Node-RED-Stück) hat eine Lieferart:
+   - **einmal**: das Promise erfüllt sich mit einem Ergebnis oder schlägt fehl (auch Zeitlimit);
+   - **Strom** (`STREAM`): viele Werte zu einem Aufruf, bis Ende oder Abbruch;
+   - **ohne Antwort**: absenden und weiter.
+   Reihenfolge und Verzögerung der Antworten sind egal; Rennen und Zeitbedingungen behandelt
+   die Engine (Zeitlimit, Abbruch bei Ende der Aktivierung).
+4. **Exception-Ausgang an der Box**: empfängt fehlgeschlagene Casts, Zeitlimits, abgelehnte
+   Promises und deklarierte Exceptions der Operationen.
+5. **Strenge Typen, keine impliziten Casts.** In die untypisierte Welt (Node-RED) geht ein
+   Objekt nur über einen sichtbaren **Serialisierer** (XMI oder JSON, unsere Codecs), zurück nur
+   über einen sichtbaren **Cast / Deserialisierer** mit Zieltyp (primitiv oder `EClass`).
+   Der Editor lehnt einen Draht ohne passenden Typ ab; er darf anbieten, den Knoten einzufügen.
+
+**Grenze zu Node-RED:**
+
+```
+ Modellwelt (Engine, typisiert)                 │ Node-RED (untypisiert)
+ Objekt ─▶ [Serialisieren JSON] ─▶ Aufruf ──────┼─▶ node-in ─▶ … Knoten … ─▶ node-out
+ Promise ◀─ [Cast → Klasse X] ◀─ Antwort ◀──────┼──────────────────────────────┘
+          └─ Fehler ─▶ Exception-Ausgang der Box
+```
+
+- Hinein: `msg.payload` = Wert (primitiv oder serialisierter Text); die Aufruf-ID reist in
+  einer Eigenschaft, die die Engine setzt und wieder liest (`msg._flowCall`).
+- Heraus: der Ausgangsknoten des Stücks liefert das Ergebnis an die Engine zurück; ohne
+  Aufruf-ID kann die Antwort keinem Aufruf zugeordnet werden → Fehler am Aufruf.
+- Node-RED-Knoten mit Gedächtnis (`rbe`/`filter`, `join`, `trigger`) teilen es über alle Aufrufe.
+  Wer Zustand je Instanz braucht, modelliert ihn in der Engine (z. B. „nur bei Änderung“).
+
+**Folgen für den Bestand:** `node-red-contrib-ddsr` (`ddsr-call`, `ddsr-in`, `ddsr-registry`,
+Anbieter-Knoten) wandert in die Engine; `m2t` erzeugt nur noch die Node-RED-Stücke. Weiter
+nutzbar: `FlowClient`, Katalog, OCL, Metamodell, Editor. Die Beispiele (`auto-off`,
+`presence`, …) ziehen auf die Engine um.
 
 ## 8. Model-Atlas
 
@@ -164,6 +197,7 @@ Ordnung, für Gerätezustand nicht.
 
 ## 9. Durchstich (Vorschlag)
 
+0. Engine-Kern: Aktivierungen, Promise-Aufrufe mit Lieferart, Warten/Timer, Weiche, Exception-Ausgang.
 1. Modellquelle DDSR-Katalog als `EClass`-Sicht, Ansicht „Modelle“.
 2. DDSR-Instanzquelle mit Detailansicht (live).
 3. Instanz-Box mit Selektor (OCL und Muster), je Instanz, Hinzukommen und Wegfallen.
@@ -171,7 +205,7 @@ Ordnung, für Gerätezustand nicht.
    mit Selektor `name.startsWith('vplug')`, Verhalten „nach 1 s aus“. Erwartet: `a` und `b`
    gehen aus, `c` nicht; eine vierte Steckdose `vplug:d` kommt zur Laufzeit dazu und wird
    ebenfalls erfasst; `vplug:a` meldet sich ab, ihre Aktivierung endet ohne Fehler.
-5. Danach: Upload-Quelle, Model-Atlas, Hineinzoomen in die Box.
+5. Danach: Serialisierer/Cast und Node-RED-Adapter, Upload-Quelle, Model-Atlas, Hineinzoomen in die Box.
 
 ## 10. Offene Fragen
 

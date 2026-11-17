@@ -57,6 +57,7 @@ Details in `concept.md` Abschnitt 6.
 5. Eigenes BPMN-orientiertes Metamodell, bis Mark sich zur Regelsprache festlegt.
 6. Messaging früh, lokal gegen emf.services-Broker.
 7. Node-RED lokal, nicht auf dem Pi.
+8. **(17.11.) Eigene Engine** für die Modellwelt; Node-RED nur optionaler Adapter; Aufrufe asynchron (Promise, Lieferart einmal/Strom/ohne Antwort); Exception-Ausgang an der Box; strenge Typen, Serialisierer/Cast nur sichtbar. Details `models-and-instances.md` Abschnitt 7.
 
 Weitere feste Regeln: Schalttests **nur `matter:2/1`**, **Node 5 nie schalten** (Fernseher);
 Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
