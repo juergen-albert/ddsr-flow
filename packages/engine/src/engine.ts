@@ -26,6 +26,7 @@ import { FlowFailure, type Closable, type Connector, type EngineEvent, type Inst
 import { manualOf, validate, type TypeOracle } from './validate.js';
 import { ManualStart, TriggerError } from './manual.js';
 import { RedRuntime, redTasksOf, type RedAdapter } from './red.js';
+import { runCodec, type ClassResolver } from './codecs.js';
 
 export interface EngineOptions {
   /** The connector of an instance source; default: DDSR sources through FlowClient. */
@@ -38,6 +39,8 @@ export interface EngineOptions {
   types?: TypeOracle;
   /** Runs the Node-RED nodes (RedTask) of engine models; without it such models are refused. */
   red?: RedAdapter;
+  /** The classes a cast or serializer checks against (nsURI#//Name); default: the registered packages. */
+  classes?: ClassResolver;
 }
 
 export class EngineValidationError extends Error {
@@ -50,7 +53,7 @@ export interface BoxStatus { id: string; name?: string; classifier?: string; act
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /** Elements that only the engine executes. */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask'];
 
 /** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
@@ -404,6 +407,19 @@ class Deployment {
         return this.fire(this.outgoingOf(node), token);
       case 'RedTask':
         return this.red!.call(node as unknown as RedTask, token);
+      case 'SerializeTask':
+      case 'CastTask': {
+        // codecs.ts; a failure goes to the box the token came out of last (enter -> fail)
+        let payload: unknown;
+        try {
+          payload = runCodec(node as unknown as EObject, msg.payload, this.options.classes);
+        } catch (err) {
+          if (!(err instanceof FlowFailure) || err.kind !== 'cast' || at) throw err;
+          // no box: the token ends, never silent
+          return this.emit({ type: 'cast-failed', element: node.id, instance: msg.instanceId, message: err.message, value: err.toJSON() });
+        }
+        return this.fire(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
+      }
       case 'EndEvent':
         return;
       default:

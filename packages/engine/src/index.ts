@@ -6,3 +6,4 @@ export { DdsrConnector, deliveryOf, instanceOf, type DdsrConnectorOptions } from
 export { Cancelled, isCancelled, once, sleep } from './calls.js';
 export { OCL, JAVASCRIPT, GLOB, LITERAL, PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, compileSelector, compileValue, cycleOf, durationMs, type Msg } from './expressions.js';
 export { RedRuntime, redTasksOf, deliveryOfTask, isRedPrimitive, RED_PRIMITIVES, RED_UNTYPED, RED_UNSUPPORTED, RED_OWN, type RedAdapter, type RedSession, type RedMessage } from './red.js';
+export { serialize, cast, checkObject, classKey, keyName, isEObject, toEmfJson, registryClasses, castTargetOf, formatOf, runCodec, targetName, type ClassResolver, type CastTarget, type CodecFormat } from './codecs.js';

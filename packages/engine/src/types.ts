@@ -69,7 +69,11 @@ export type FailureKind =
   /** a script or condition threw or its promise rejected */
   | 'script'
   /** the selector could not be evaluated */
-  | 'selector';
+  | 'selector'
+  /** a cast node refused the value (codecs.ts) */
+  | 'cast'
+  /** a serializer could not turn the value into text (codecs.ts) */
+  | 'serialize';
 
 export class FlowFailure extends Error {
   constructor(
@@ -108,7 +112,9 @@ export interface EngineEvent {
     | 'exception' | 'unhandled' | 'log'
     /** A filter ended a token: its condition was not true (value: the value it stopped). */
     | 'filtered'
-    | 'triggered';
+    | 'triggered'
+    /** a cast failed for a token that came out of no box: the token ends */
+    | 'cast-failed';
   deployment: string;
   box?: string;
   instance?: string;

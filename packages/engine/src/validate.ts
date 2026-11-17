@@ -14,6 +14,7 @@ import { refName, type CatalogModel } from '@ddsr-flow/catalog';
 import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';
 import type { Problem } from './types.js';
 import { RED_PRIMITIVES, RED_UNTYPED } from './red.js';
+import { castTargetOf, formatOf, targetName } from './codecs.js';
 
 // for the editor (it imports this module only): which Node-RED node types engine models can use
 export { RED_OWN, RED_UNSUPPORTED } from './red.js';
@@ -87,7 +88,7 @@ const ANY = 'any';
 const fits = (out: string, input: string) => input === ANY || (out !== RED_UNTYPED && (out === ANY || out === input));
 
 /** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask']);
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask', 'SerializeTask', 'CastTask']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -190,6 +191,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
           break;
         }
         case 'RedTask': redTask(n as unknown as RedTask, incoming(n), outgoing(n)); break;
+        case 'SerializeTask': case 'CastTask': codecNode(n as unknown as EObject); break;
         case 'ExclusiveGateway': {
           const g = n as unknown as ExclusiveGateway;
           const out = outgoing(n);
@@ -251,6 +253,18 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     }
     if (delivery === 'NONE' && incoming.length && outgoing.length) warn(at, 'delivery NONE: the node gives no answer, its outputs carry nothing for a call');
     if (!incoming.length && !outgoing.length) warn(at, 'the Node-RED node is not wired');
+  }
+
+  /** A serializer (format JSON or XMI) or a cast (one target type: a primitive or a class). */
+  function codecNode(n: EObject) {
+    const raw = (n as unknown as { format?: unknown }).format;
+    if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) error(n, `format "${raw}" is unknown (JSON, XMI, AUTO)`);
+    if (kind(n) !== 'CastTask') return;
+    const c = n as unknown as { type?: string | null; classifier?: EObject | null };
+    if (c.type && c.classifier) error(n, 'a cast has a primitive type or a class, not both');
+    const t = castTargetOf(n);
+    if (!targetName(t)) error(n, `a cast needs a target type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
+    else if (t.type && !isPrimitive(t.type)) error(n, `"${t.type}" is not a primitive type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
   }
 
   function source(s: InstanceSource, out: SequenceFlow[]) {
@@ -364,6 +378,10 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         t = declaredType(manualOf(src)) ?? ANY;
       } else if (kind(src) === 'RedTask') {
         t = RED_UNTYPED;
+      } else if (kind(src) === 'SerializeTask') {
+        t = 'string';
+      } else if (kind(src) === 'CastTask') {
+        t = targetName(castTargetOf(src as unknown as EObject)) ?? ANY;
       } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask' || kind(src) === 'FilterTask') {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
@@ -377,10 +395,21 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     };
     for (const f of flows) {
       if (kind(f.targetRef) !== 'RedTask') continue;
-      // into Node-RED: a primitive value or a string; an object only through a serializer (later)
+      // into Node-RED: a primitive value or a string; an object only through a serializer
       const t = typeOf(f, new Set());
       if (t === ANY || t === RED_UNTYPED || RED_PRIMITIVES.has(t)) continue;
-      error(f, `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (not available yet), no implicit casts`);
+      error(f, `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (insert "Serialisieren"), no implicit casts`);
+    }
+    for (const f of flows) {
+      const k = kind(f.targetRef);
+      if (k !== 'CastTask' && k !== 'SerializeTask') continue;
+      const t = typeOf(f, new Set());
+      if (t === 'instances') error(f, `instance events do not go into a ${k === 'CastTask' ? 'cast' : 'serializer'}`);
+      else if (k === 'CastTask' && t !== ANY && t !== RED_UNTYPED && t !== 'string' && t !== 'EString') {
+        error(f, `a cast takes untyped values (Node-RED) or text, not ${t}: no casts between typed values`);
+      } else if (k === 'SerializeTask' && formatOf(f.targetRef as unknown as EObject) === 'XMI' && (RED_PRIMITIVES.has(t) || t.endsWith('[]'))) {
+        error(f, `XMI takes an object, not ${t} (use JSON)`);
+      }
     }
     for (const f of flows) {
       if (!isA(f.targetRef, 'InstanceBox') || !f.targetElement) continue;
@@ -396,7 +425,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       else if (o.parameters.length > 1) expected = 'object';
       const actual = typeOf(f, new Set());
       if (actual === RED_UNTYPED && expected !== ANY) {
-        error(f, `Cast nötig: the output of Node-RED is untyped (beliebig), ${opName(f.targetElement)} takes ${expected}; the cast node comes later`);
+        error(f, `Cast nötig: the output of Node-RED is untyped (beliebig), ${opName(f.targetElement)} takes ${expected}; insert a cast (Cast → ${expected})`);
       } else if (!fits(actual, expected)) {
         error(f, `type mismatch: ${actual} does not fit ${opName(f.targetElement)}(${parameter ?? o.parameters[0]?.name ?? ''}: ${expected}); no implicit casts (insert a script that converts)`);
       }

@@ -19,6 +19,10 @@
     "./expressions": {
       "types": "./dist/expressions.d.ts",
       "import": "./dist/expressions.js"
+    },
+    "./codecs": {
+      "types": "./dist/codecs.d.ts",
+      "import": "./dist/codecs.js"
     }
   },
   "scripts": {
