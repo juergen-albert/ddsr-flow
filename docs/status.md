@@ -87,6 +87,9 @@ Editor:
   DDSR-Instanzquelle; Selektor-Badge, Ports gespiegelt (Werte links, Aufrufe rechts), Exception unten,
   Live-Liste der Instanzen an der Quelle, „n aktiv“ an der Box; im Browser abgenommen. Neuer Broker
   hat die Vorgaben des lokalen Stacks (MQTT-Ereignisse, Messaging). 162 Tests grün.
+- **17.11. Box Entwurf 2** (Markus): Box = Komponente ohne Logik, Eingänge links, Ausgänge rechts,
+  Anschlüsse per ⚙ im Klassendiagramm, Logik außen, Herkunft im Token. Metamodell, Engine, Editor
+  umgebaut; 168 Tests grün; live und im Browser abgenommen. Beispiel `steckdosen-box` auf dem Server.
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
