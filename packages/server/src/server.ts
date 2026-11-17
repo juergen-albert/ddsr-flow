@@ -127,7 +127,13 @@ export class FlowServer {
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
     this.clients.clear();
     await this.runtime.stop();
-    await new Promise<void>((r) => (this.http ? this.http.close(() => r()) : r()));
+    // close() waits for every open connection; the editor keeps SSE streams (/api/live) open for
+    // as long as it runs, so end them, or the process never exits on SIGTERM.
+    await new Promise<void>((r) => {
+      if (!this.http) return r();
+      this.http.close(() => r());
+      this.http.closeAllConnections();
+    });
   }
 
   /** The model of a stored flow. */

@@ -81,7 +81,7 @@ Editor:
   (localStorage), nicht im Modell.
 - **17.11. erledigt: Engine-Kern** (`@ddsr-flow/engine`, Bericht `engine-results.md`), auf main
   übernommen; 156 Tests grün. Modelle mit Boxen laufen in der Engine, die übrigen weiter in Node-RED.
-- Befund: der Server beendet sich bei SIGTERM nicht, solange der Editor offen ist (Port zu, Prozess
+- ~~Befund: Server beendet sich bei SIGTERM nicht bei offenem Editor~~ – behoben 17.11. (`closeAllConnections`). Alt:
   bleibt; vermutlich offene SSE-Verbindungen von `/api/live`).
 - **Als Nächstes im Editor:** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.

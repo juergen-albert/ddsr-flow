@@ -126,4 +126,13 @@ describe('flow server', () => {
     expect((await put('../x', 'x')).status).toBe(404);
     expect((await put('ok', 'not xml')).status).toBe(400);
   });
+
+  it('leaves a request open (like an SSE stream of the editor); stop() in afterAll must still end', async () => {
+    const { connect } = await import('node:net');
+    const { port } = new URL(base);
+    await new Promise<void>((r) => {
+      const socket = connect(Number(port), '127.0.0.1', () => { socket.write('GET /api/flows HTTP/1.1\r\nHost: x\r\n'); r(); });
+      socket.on('error', () => undefined);
+    });
+  });
 });
