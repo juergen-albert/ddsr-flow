@@ -117,4 +117,8 @@ pnpm -r build && pnpm --filter @ddsr-flow/server start   # http://127.0.0.1:1890
 pnpm test
 ```
 
+Nach dem Zusammenführen neuer Pakete oder Exporte: `pnpm install`, `pnpm -r build`, Server **und**
+Vite neu starten (Vite merkt sich fehlgeschlagene Importe; `--force` leert den Cache). Beim Stoppen
+den Node-Prozess selbst beenden, nicht nur die `sh -c`-Hülle.
+
 Koordinator wiederherstellen: `dev/coordinator.sh` (siehe `coordinator-brief.md`).
