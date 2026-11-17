@@ -1,0 +1,31 @@
+{
+  "name": "@ddsr-flow/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine of the model world (Node only): instance sources, instance boxes with one activation per selected instance, asynchronous calls with a delivery kind (ONCE, STREAM, NONE), timers, gateways, scripts (OCL, JavaScript), exception output; strict type check of wires",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@ddsr-flow/catalog": "workspace:*",
+    "@ddsr-flow/messaging": "workspace:*",
+    "@ddsr-flow/model": "workspace:*",
+    "@ddsr-flow/ocl": "workspace:*",
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

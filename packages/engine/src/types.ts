@@ -1,0 +1,116 @@
+// What the engine needs from the outside world: instances that come and go, and call targets
+// with a delivery kind. A Connector stands for one instance source (DDSR: one contract at one
+// broker); tests use fakes.
+
+/**
+ * How a call target answers (decision 3, 2026-11-17):
+ * - ONCE: one result or one failure (also a timeout);
+ * - STREAM: many values for one call, until the end or a cancel;
+ * - NONE: sent, no answer.
+ */
+export type Delivery = 'ONCE' | 'STREAM' | 'NONE';
+
+/** One instance of a class, as an instance source delivers it. */
+export interface Instance {
+  /** Identity within the source (DDSR: the implementation id). */
+  id: string;
+  /** The object: self of a selector. Plain JSON. */
+  data: Record<string, unknown>;
+}
+
+export interface InstanceEvent {
+  type: 'added' | 'changed' | 'removed';
+  instance: Instance;
+}
+
+/** What a call target of an instance offers. */
+export interface CallTarget {
+  delivery: Delivery;
+  /** Parameter names in order. */
+  parameters: string[];
+}
+
+/** Receives the values of a STREAM call. */
+export interface StreamSink {
+  value(value: unknown): void;
+  /** The stream ended on its own. */
+  end(): void;
+  error(error: Error): void;
+}
+
+export interface Closable {
+  close(): void | Promise<void>;
+}
+
+export interface Connector {
+  /** Delivers the current instances as added, then every change. Instances may come and go at any time. */
+  watch(listener: (event: InstanceEvent) => void, onError: (error: Error) => void): Promise<Closable>;
+  /** The delivery kind and parameters of an operation of an instance. */
+  target(instance: Instance, operation: string): Promise<CallTarget>;
+  /** A call with delivery ONCE. Rejects on failure; the engine adds the timeout. */
+  once(instance: Instance, operation: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown>;
+  /** A call with delivery STREAM: values go to the sink until signal aborts. Resolves when the stream is open. */
+  stream(instance: Instance, operation: string, args: Record<string, unknown>, sink: StreamSink, signal: AbortSignal): Promise<void>;
+  /** A call with delivery NONE: resolves when it is sent. */
+  send(instance: Instance, operation: string, args: Record<string, unknown>, signal: AbortSignal): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** What goes wrong at run time, as the exception output of a box receives it. */
+export type FailureKind =
+  /** a call rejected (transport, implementation, not offered) */
+  | 'call'
+  /** a ONCE call took longer than the call timeout */
+  | 'timeout'
+  /** the operation threw a declared exception of the contract */
+  | 'declared'
+  /** a stream failed */
+  | 'stream'
+  /** a script or condition threw or its promise rejected */
+  | 'script'
+  /** the selector could not be evaluated */
+  | 'selector';
+
+export class FlowFailure extends Error {
+  constructor(
+    readonly kind: FailureKind,
+    message: string,
+    readonly details: { element?: string; operation?: string; exception?: string; exceptionType?: string; cause?: unknown } = {},
+  ) {
+    super(message);
+    this.name = 'FlowFailure';
+  }
+
+  /** The value an exception output carries. */
+  toJSON(): Record<string, unknown> {
+    const { cause: _cause, ...rest } = this.details;
+    return { kind: this.kind, message: this.message, ...rest };
+  }
+}
+
+/** A problem found by validate(). */
+export interface Problem {
+  severity: 'error' | 'warning';
+  /** id of the model element, or <Kind> when it has no id */
+  element: string;
+  message: string;
+}
+
+/** Something the engine did, for logs, tests and the editor. */
+export interface EngineEvent {
+  at: number;
+  type:
+    | 'deployed' | 'undeployed'
+    | 'instance-added' | 'instance-changed' | 'instance-removed'
+    | 'activation-started' | 'activation-ended'
+    | 'call' | 'result' | 'value'
+    | 'timer-started' | 'timer-fired'
+    | 'exception' | 'unhandled' | 'log';
+  deployment: string;
+  box?: string;
+  instance?: string;
+  element?: string;
+  operation?: string;
+  value?: unknown;
+  message?: string;
+}

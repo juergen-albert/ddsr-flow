@@ -1,0 +1,103 @@
+// A fake instance source and call target for engine tests: no network.
+import { readFileSync } from 'node:fs';
+import { loadXmi, type Definitions } from '@ddsr-flow/model';
+import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '../src/index.js';
+
+export interface Call { at: number; id: string; operation: string; args: Record<string, unknown> }
+
+export class FakeConnector implements Connector {
+  readonly instances = new Map<string, Instance>();
+  readonly calls: Call[] = [];
+  readonly sent: Call[] = [];
+  readonly streams = new Map<string, Set<StreamSink>>();
+  /** Delivery and parameters per operation; default ONCE without parameters. */
+  targets: Record<string, CallTarget> = {
+    isOn: { delivery: 'ONCE', parameters: [] },
+    setOn: { delivery: 'ONCE', parameters: ['on'] },
+    changes: { delivery: 'STREAM', parameters: [] },
+  };
+  /** Result of a ONCE call; may return a promise (never resolving: a timeout). */
+  answer: (call: Call) => unknown = (c) => c.args.on;
+  private listeners = new Set<(e: InstanceEvent) => void>();
+  closed = false;
+
+  async watch(listener: (e: InstanceEvent) => void): Promise<Closable> {
+    this.listeners.add(listener);
+    for (const i of this.instances.values()) listener({ type: 'added', instance: i });
+    return { close: () => { this.listeners.delete(listener); } };
+  }
+
+  add(id: string, data: Record<string, unknown> = {}): void {
+    const i = { id, data: { id, name: id, ...data } };
+    this.instances.set(id, i);
+    for (const l of this.listeners) l({ type: 'added', instance: i });
+  }
+
+  change(id: string, data: Record<string, unknown>): void {
+    const i = { id, data: { id, name: id, ...data } };
+    this.instances.set(id, i);
+    for (const l of this.listeners) l({ type: 'changed', instance: i });
+  }
+
+  remove(id: string): void {
+    const i = this.instances.get(id)!;
+    this.instances.delete(id);
+    for (const l of this.listeners) l({ type: 'removed', instance: i });
+  }
+
+  /** A stream value of an instance's operation. */
+  push(id: string, operation: string, value: unknown): void {
+    for (const s of this.streams.get(`${id}/${operation}`) ?? []) s.value(value);
+  }
+
+  openStreams(id: string, operation: string): number {
+    return this.streams.get(`${id}/${operation}`)?.size ?? 0;
+  }
+
+  async target(_i: Instance, operation: string): Promise<CallTarget> {
+    const t = this.targets[operation];
+    if (!t) throw new Error(`no operation ${operation}`);
+    return t;
+  }
+
+  async once(i: Instance, operation: string, args: Record<string, unknown>): Promise<unknown> {
+    const call = { at: Date.now(), id: i.id, operation, args };
+    this.calls.push(call);
+    return this.answer(call);
+  }
+
+  async stream(i: Instance, operation: string, _args: Record<string, unknown>, sink: StreamSink, signal: AbortSignal): Promise<void> {
+    const key = `${i.id}/${operation}`;
+    if (!this.streams.has(key)) this.streams.set(key, new Set());
+    this.streams.get(key)!.add(sink);
+    signal.addEventListener('abort', () => this.streams.get(key)!.delete(sink), { once: true });
+  }
+
+  async send(i: Instance, operation: string, args: Record<string, unknown>): Promise<void> {
+    this.sent.push({ at: Date.now(), id: i.id, operation, args });
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+
+  delivery(operation: string, delivery: Delivery, parameters: string[] = []): void {
+    this.targets[operation] = { delivery, parameters };
+  }
+}
+
+export const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+
+export function model(xmi: string): Definitions {
+  return loadXmi(xmi)[0] as Definitions;
+}
+
+export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function until(what: string, condition: () => boolean, ms = 3000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await wait(5);
+  }
+}

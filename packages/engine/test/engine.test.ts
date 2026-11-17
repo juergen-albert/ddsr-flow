@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { saveXmi, loadXmi } from '@ddsr-flow/model';
+import { Engine, EngineValidationError, usesEngine, validate, type EngineEvent, type TypeOracle } from '../src/index.js';
+import { FakeConnector, fixture, model, until, wait } from './fake.js';
+
+const BOX = fixture('virtual-plug-box.xmi');
+/** The fixture with a short wait, so tests do not take seconds. */
+const fast = (xmi = BOX) => xmi.replace('timeDuration="PT1S"', 'timeDuration="PT0.05S"');
+
+const oracle: TypeOracle = {
+  contract(name) {
+    if (name !== 'flow.test.VirtualPlug') return undefined;
+    const ops: Record<string, { parameters: Array<{ name: string; type: string }>; returns: string; delivery: string; exceptions: string[] }> = {
+      isOn: { parameters: [], returns: 'boolean', delivery: 'VALUE', exceptions: [] },
+      setOn: { parameters: [{ name: 'on', type: 'boolean' }], returns: 'boolean', delivery: 'VALUE', exceptions: [] },
+      setLabel: { parameters: [{ name: 'label', type: 'string' }], returns: 'void', delivery: 'VALUE', exceptions: ['Busy'] },
+      changes: { parameters: [], returns: 'boolean', delivery: 'BROADCAST', exceptions: [] },
+    };
+    return { operation: (op) => ops[op] };
+  },
+};
+
+let engine: Engine | undefined;
+afterEach(async () => { await engine?.close(); engine = undefined; });
+
+function start(fake: FakeConnector) {
+  const events: EngineEvent[] = [];
+  engine = new Engine({ connector: () => fake, onEvent: (e) => events.push(e), types: oracle });
+  const of = (type: EngineEvent['type'], instance?: string) => events.filter((e) => e.type === type && (!instance || e.instance === instance));
+  return { engine, events, of };
+}
+
+describe('model', () => {
+  it('loads and saves instance sources and boxes without loss', () => {
+    const defs = model(BOX);
+    expect(usesEngine(defs)).toBe(true);
+    const again = saveXmi(defs);
+    expect(saveXmi(loadXmi(again)[0])).toBe(again);
+    expect(again).toContain('<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>');
+    expect(again).toContain('xsi:type="ddsr:DdsrInstanceSource"');
+  });
+
+  it('is valid for the engine, with strict types', () => {
+    expect(validate(model(BOX), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('reports a wire whose type does not fit (no implicit casts)', () => {
+    // the boolean of changes, through the gateway and the wait, into a string parameter
+    const xmi = BOX.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"')
+      .replace('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
+    const errors = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error');
+    expect(errors).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('boolean does not fit setLabel(label: string)') })]);
+  });
+
+  it('reports a source of another class, unknown operations and elements the engine does not run', async () => {
+    const xmi = BOX.replace('<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>\n    </flowElements>\n    <flowElements xsi:type="flow:InstanceBox"',
+      '<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence"/>\n    </flowElements>\n    <flowElements xsi:type="flow:InstanceBox"')
+      .replace('VirtualPlug/setOn"', 'VirtualPlug/explode"')
+      .replace('<flowElements xsi:type="flow:EndEvent" id="logged"', '<flowElements xsi:type="flow:SendTask" id="logged"');
+    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => p.message);
+    expect(messages).toEqual(expect.arrayContaining([
+      'instances of flow.test.Presence do not fit the box for flow.test.VirtualPlug',
+      'flow.test.VirtualPlug has no operation explode',
+      'SendTask is not executed by the engine at process level yet',
+    ]));
+    await expect(new Engine({ connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
+  });
+});
+
+describe('engine with a fake source', () => {
+  it('activates the matching instances only and switches each off after the wait', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a');
+    fake.add('vplug:b');
+    fake.add('plug:c');
+    const { engine, of } = start(fake);
+    await engine.deploy(model(fast()), 'vp');
+    await until('two activations', () => of('activation-started').length === 2);
+    expect(engine.status()).toEqual([{ name: 'vp', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: ['vplug:a', 'vplug:b'], instances: 3 }] }]);
+    await until('streams', () => fake.openStreams('vplug:a', 'changes') === 1 && fake.openStreams('vplug:b', 'changes') === 1);
+    expect(fake.openStreams('plug:c', 'changes')).toBe(0);
+
+    const t0 = Date.now();
+    fake.push('vplug:a', 'changes', true);
+    fake.push('vplug:b', 'changes', false); // off: nothing to do
+    await until('the call', () => fake.calls.length === 1);
+    expect(fake.calls[0]).toMatchObject({ id: 'vplug:a', operation: 'setOn', args: { on: false } });
+    expect(fake.calls[0].at - t0).toBeGreaterThanOrEqual(45);
+    await wait(80);
+    expect(fake.calls).toHaveLength(1);
+    expect(of('exception')).toEqual([]);
+  });
+
+  it('finds instances added at run time and ends an activation without error when its instance goes during the wait', async () => {
+    const fake = new FakeConnector();
+    const { engine, of } = start(fake);
+    await engine.deploy(model(BOX.replace('timeDuration="PT1S"', 'timeDuration="PT0.2S"')), 'vp');
+    fake.add('vplug:a');
+    fake.add('vplug:d');
+    await until('streams', () => fake.openStreams('vplug:a', 'changes') === 1 && fake.openStreams('vplug:d', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    fake.push('vplug:d', 'changes', true);
+    await until('both timers', () => of('timer-started').length === 2);
+    fake.remove('vplug:a');
+    await until('the call for d', () => fake.calls.length === 1);
+    await wait(250);
+    expect(fake.calls.map((c) => c.id)).toEqual(['vplug:d']);
+    expect(of('activation-ended', 'vplug:a')).toEqual([expect.objectContaining({ message: 'removed' })]);
+    expect(of('timer-fired', 'vplug:a')).toEqual([]);
+    expect(fake.openStreams('vplug:a', 'changes')).toBe(0);
+    expect(of('exception')).toEqual([]);
+    expect(of('unhandled')).toEqual([]);
+  });
+
+  it('re-evaluates the selector on change: an instance falls out and comes back', async () => {
+    const fake = new FakeConnector();
+    fake.add('x:1', { properties: { room: 'kitchen' } });
+    const { engine, of } = start(fake);
+    const js = BOX.replace(`<selector body="name.startsWith('vplug')"/>`,
+      `<selector language="http://ecma-international.org/ecma-262" body="self.properties.room === 'kitchen'"/>`);
+    await engine.deploy(model(js), 'vp');
+    await until('activation', () => of('activation-started').length === 1);
+    fake.change('x:1', { properties: { room: 'hall' } });
+    await until('end', () => of('activation-ended').length === 1);
+    expect(of('activation-ended')[0].message).toBe('no longer selected');
+    fake.change('x:1', { properties: { room: 'kitchen' } });
+    await until('again', () => of('activation-started').length === 2);
+  });
+
+  it('takes a glob pattern as selector; empty selects all', async () => {
+    const fake = new FakeConnector();
+    for (const id of ['vplug:a', 'plug:c', 'vplug:b']) fake.add(id);
+    const { engine } = start(fake);
+    await engine.deploy(model(BOX.replace(`<selector body="name.startsWith('vplug')"/>`, '<selector language="http://eclipse.org/fennec/flow/glob" body="plug:*"/>')), 'glob');
+    await engine.deploy(model(BOX.replace(`<selector body="name.startsWith('vplug')"/>`, '')), 'all');
+    await until('status', () => engine.status().every((d) => d.boxes[0].active.length > 0));
+    expect(engine.status().map((d) => [d.name, d.boxes[0].active])).toEqual([['all', ['plug:c', 'vplug:a', 'vplug:b']], ['glob', ['plug:c']]]);
+  });
+
+  it('sends a timeout to the exception output of the box', async () => {
+    const fake = new FakeConnector();
+    fake.answer = () => new Promise(() => undefined); // never answers
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    await engine.deploy(model(fast().replace('callTimeout="PT5S"', 'callTimeout="PT0.05S"')), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    await until('exception', () => of('exception').length === 1);
+    expect(of('exception')[0]).toMatchObject({ box: 'box', instance: 'vplug:a', operation: 'setOn', value: { kind: 'timeout', element: 'b4' } });
+    expect(of('unhandled')).toEqual([]); // the boundary event took it
+  });
+
+  it('reports rejected calls and script errors; without an exception output they are unhandled', async () => {
+    const fake = new FakeConnector();
+    fake.answer = () => Promise.reject(new Error('plug broken'));
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    const noOutput = fast().replace(/<flowElements xsi:type="flow:BoundaryEvent"[\s\S]*?<\/flowElements>/, '')
+      .replace('<flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="box-error" targetRef="logged"/>', '');
+    await engine.deploy(model(noOutput), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    await until('unhandled', () => of('unhandled').length === 1);
+    expect(of('unhandled')[0]).toMatchObject({ message: 'plug broken', value: { kind: 'call', operation: 'setOn' } });
+
+    await engine.deploy(model(fast().replace('script="false"', 'script="msg.payload.no.such"')), 'vp');
+    await until('stream again', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    await until('script failure', () => of('exception').some((e) => (e.value as { kind: string }).kind === 'script'));
+  });
+
+  it('routes a declared exception to its own port when there is one', async () => {
+    const fake = new FakeConnector();
+    fake.answer = () => Promise.reject(Object.assign(new Error('busy now'), { exception: 'Busy' }));
+    fake.delivery('setLabel', 'ONCE', ['label']);
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    const xmi = BOX
+      .replace('<flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="660" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>',
+        `<flowElements xsi:type="flow:StartEvent" id="begin"/>
+      <flowElements xsi:type="flow:ScriptTask" id="off" scriptFormat="http://ecma-international.org/ecma-262" script="'hello ' + instance.name"/>
+      <flowElements xsi:type="flow:ScriptTask" id="caught" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload.exception"/>
+      <flowElements xsi:type="flow:EndEvent" id="done"/>
+      <flowElements xsi:type="flow:SequenceFlow" id="s0" sourceRef="begin" targetRef="off"/>
+      <flowElements xsi:type="flow:SequenceFlow" id="s1" sourceRef="box" targetRef="caught">
+        <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/>
+        <sourceFeature xsi:type="services:ServiceException" href="ddsr://contracts#flow.test.VirtualPlug!Busy"/>
+      </flowElements>
+      <flowElements xsi:type="flow:SequenceFlow" id="s2" sourceRef="caught" targetRef="done"/>`)
+      .replace('<flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>', '')
+      .replace('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
+    expect(validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    await engine.deploy(model(xmi), 'vp');
+    await until('the call', () => fake.calls.length === 1);
+    expect(fake.calls[0]).toMatchObject({ operation: 'setLabel', args: { label: 'hello vplug:a' } });
+    await until('caught', () => of('exception').length === 1);
+    await wait(20);
+    expect(of('unhandled')).toEqual([]);
+  });
+
+  it('sends without waiting for an answer (delivery NONE) and calls streams with arguments (STREAM)', async () => {
+    const fake = new FakeConnector();
+    fake.delivery('setOn', 'NONE', ['on']);
+    fake.add('vplug:a');
+    const { engine } = start(fake);
+    await engine.deploy(model(fast()), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', true);
+    await until('sent', () => fake.sent.length === 1);
+    expect(fake.sent[0]).toMatchObject({ operation: 'setOn', args: { on: false } });
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('runs several models at once and stops everything on undeploy', async () => {
+    const one = new FakeConnector();
+    const two = new FakeConnector();
+    one.add('vplug:a');
+    two.add('vplug:a');
+    let n = 0;
+    engine = new Engine({ connector: () => (n++ === 0 ? one : two) });
+    await engine.deploy(model(fast()), 'one');
+    await engine.deploy(model(fast()), 'two');
+    expect(engine.names()).toEqual(['one', 'two']);
+    await until('streams', () => one.openStreams('vplug:a', 'changes') === 1 && two.openStreams('vplug:a', 'changes') === 1);
+    two.push('vplug:a', 'changes', true);
+    expect(await engine.undeploy('two')).toBe(true);
+    expect(two.closed).toBe(true);
+    expect(two.openStreams('vplug:a', 'changes')).toBe(0);
+    await wait(80);
+    expect(two.calls).toEqual([]); // its timer was cancelled
+    one.push('vplug:a', 'changes', true);
+    await until('one still runs', () => one.calls.length === 1);
+  });
+});
