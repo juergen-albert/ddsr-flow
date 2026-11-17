@@ -75,9 +75,13 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
 - **Neu (17.11.): Modelle und Instanzen trennen** – Konzept `models-and-instances.md` (Entwurf 1, wartet auf Freigabe durch Markus).
-- **Lücke (17.11. gefunden):** ein neuer Flow („Neu“) hat keinen Broker, „Katalog laden“ tut
-  dann nichts und im Inspektor fehlt ein Knopf zum Anlegen des Brokers. Vorschlag: „Neu“ legt
-  den lokalen Broker an (`brokerOf`) oder „Katalog laden“ tut es.
+- ~~Lücke: neuer Flow ohne Broker~~ – behoben 17.11. („Neu“ legt den lokalen Broker an).
+- **17.11. erledigt:** Ansicht „Modelle“ (links, neben „Bausteine“): DDSR-Katalog, Model-Atlas
+  (Pakete per nsURI), Upload `.ecore`; Klassendiagramm je Paket/Klasse. Quellen noch Editor-Zustand
+  (localStorage), nicht im Modell.
+- **In Arbeit (Mitarbeiter engine-worker, Worktree):** Engine-Kern, `InstanceSource`/`InstanceBox`
+  im Metamodell. Danach im Editor: Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
+  „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
 - Ausdrucks-Editor mit OCL-Prüfung (`@emfts/ocl.lsp.worker`).
 - Vorschau des erzeugten `flows.json`; Rückgängig/Wiederholen (`emfts-command`).
