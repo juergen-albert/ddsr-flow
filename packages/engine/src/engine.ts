@@ -15,7 +15,7 @@
 // events. A failure outside a box goes to the box the token came out of last.
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FlowElementsContainer, FlowNode,
+  BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode,
   FormalExpression, InstanceBox, InstanceSource, LogTask, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
@@ -50,7 +50,7 @@ export interface BoxStatus { id: string; name?: string; classifier?: string; act
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /** Elements that only the engine executes. */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'ManualEventDefinition'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition'];
 
 /** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
@@ -224,6 +224,9 @@ class Deployment {
         } else if (kind(e) === 'LogTask') {
           const m = (e as LogTask).message;
           if (m?.body?.trim()) this.values.set(e, await this.compile(m));
+        } else if (kind(e) === 'FilterTask') {
+          const c = (e as FilterTask).condition;
+          if (c) this.values.set(e, await this.compile(c));
         } else if (kind(e) === 'IntermediateCatchEvent') {
           this.timers.set(e, durationMs(timerOf(e)?.timeDuration) ?? 0);
         } else if (manualOf(e)) {
@@ -376,6 +379,12 @@ class Deployment {
           if (test && (await this.evaluate(test, msg, f.id)) === true) return this.fire([f], token);
         }
         if (g.default) this.fire([g.default], token);
+        return;
+      }
+      case 'FilterTask': {
+        // true: the token passes on unchanged; else it ends, with an event (never silent)
+        if ((await this.evaluate(this.values.get(node)!, msg, node.id)) === true) return this.fire(this.outgoingOf(node), token);
+        this.emit({ type: 'filtered', box: at?.box.node.id, instance: msg.instanceId, element: node.id, name: node.name ?? undefined, value: cut(msg.payload).value });
         return;
       }
       case 'IntermediateCatchEvent': {

@@ -375,3 +375,52 @@ describe('log node', () => {
     expect(of('unhandled')).toEqual([]);
   });
 });
+
+describe('filter', () => {
+  /** The gateway of the fixture replaced by a filter: box --changes--> filter (self = true) --> wait --> off --> setOn. */
+  const FILTERED = fast(BOX)
+    .replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', [
+      '<flowElements xsi:type="flow:FilterTask" id="is-on" name="an?" x="720" y="80">',
+      '  <condition body="self = true"/>',
+      '</flowElements>',
+    ].join('\n'))
+    .replace('<flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="wait">\n      <conditionExpression body="self = true"/>\n    </flowElements>',
+      '<flowElements xsi:type="flow:SequenceFlow" id="b2" sourceRef="is-on" targetRef="wait"/>');
+
+  it('is valid, runs in the engine and passes the type of its input on', () => {
+    expect(FILTERED).toContain('flow:FilterTask');
+    expect(FILTERED).not.toContain('conditionExpression');
+    const defs = model(FILTERED);
+    expect(usesEngine(defs)).toBe(true);
+    expect(validate(defs, { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    // boolean in, boolean out: into a string parameter it does not fit
+    const xmi = FILTERED.replace('sourceRef="is-on" targetRef="wait"/>', 'sourceRef="is-on" targetRef="box"><targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></flowElements>')
+      .replace('<inputs>', '<inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></inputs><inputs>');
+    expect(validate(model(xmi), { types: oracle }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+  });
+
+  it('needs a condition and has one way out (else: the gateway)', () => {
+    const none = FILTERED.replace('  <condition body="self = true"/>\n', '');
+    expect(validate(model(none)).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: condition is missing');
+    const two = FILTERED.replace('<flowElements xsi:type="flow:SequenceFlow" id="b3"', '<flowElements xsi:type="flow:SequenceFlow" id="b2b" sourceRef="is-on" targetRef="logged"/>\n<flowElements xsi:type="flow:SequenceFlow" id="b3"');
+    expect(validate(model(two)).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: a filter has one outgoing flow (for "else" use an exclusive gateway)');
+  });
+
+  it('passes the token when the condition is true; else the token ends with an event "filtered"', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a');
+    const { engine, of } = start(fake);
+    await engine.deploy(model(FILTERED), 'vp');
+    await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
+    fake.push('vplug:a', 'changes', false);
+    await until('filtered', () => of('filtered').length === 1);
+    expect(of('filtered')[0]).toMatchObject({ deployment: 'vp', element: 'is-on', name: 'an?', box: 'box', instance: 'vplug:a', value: false });
+    expect(of('timer-started')).toEqual([]);
+    fake.push('vplug:a', 'changes', true);
+    await until('the call', () => fake.calls.length === 1);
+    expect(fake.calls[0]).toMatchObject({ id: 'vplug:a', operation: 'setOn', args: { on: false } });
+    expect(of('filtered')).toHaveLength(1);
+    expect(of('exception')).toEqual([]);
+    expect(of('unhandled')).toEqual([]);
+  });
+});

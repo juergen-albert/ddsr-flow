@@ -106,6 +106,8 @@ export interface EngineEvent {
     | 'call' | 'result' | 'stream-opened' | 'value'
     | 'timer-started' | 'timer-fired'
     | 'exception' | 'unhandled' | 'log'
+    /** A filter ended a token: its condition was not true (value: the value it stopped). */
+    | 'filtered'
     | 'triggered';
   deployment: string;
   box?: string;

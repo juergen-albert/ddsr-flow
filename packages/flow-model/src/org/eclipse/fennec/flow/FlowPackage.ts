@@ -150,6 +150,8 @@ export class FlowPackage extends BasicEPackage {
     LOG_TASK: null as unknown as EClass,
     LOG_TASK__LEVEL: null as unknown as EAttribute | EReference,
     LOG_TASK__MESSAGE: null as unknown as EAttribute | EReference,
+    FILTER_TASK: null as unknown as EClass,
+    FILTER_TASK__CONDITION: null as unknown as EAttribute | EReference,
     SEND_TASK: null as unknown as EClass,
     SEND_TASK__MESSAGE_REF: null as unknown as EAttribute | EReference,
     BUSINESS_RULE_TASK: null as unknown as EClass,
@@ -1192,6 +1194,24 @@ export class FlowPackage extends BasicEPackage {
     logTaskClass.getEStructuralFeatures().push(logTask_message);
     FlowPackage.Literals.LOG_TASK__MESSAGE = logTask_message;
 
+    // Create FilterTask class
+    const filterTaskClass = new BasicEClass();
+    filterTaskClass.setName('FilterTask');
+    filterTaskClass.setAbstract(false);
+    filterTaskClass.setInterface(false);
+    this.getEClassifiers().push(filterTaskClass);
+    filterTaskClass.setEPackage(this);
+    FlowPackage.Literals.FILTER_TASK = filterTaskClass;
+
+    // Create condition feature
+    const filterTask_condition = new BasicEReference();
+    filterTask_condition.setContainment(true);
+    filterTask_condition.setName('condition');
+    filterTask_condition.setLowerBound(0);
+    filterTask_condition.setUpperBound(1);
+    filterTaskClass.getEStructuralFeatures().push(filterTask_condition);
+    FlowPackage.Literals.FILTER_TASK__CONDITION = filterTask_condition;
+
     // Create SendTask class
     const sendTaskClass = new BasicEClass();
     sendTaskClass.setName('SendTask');
@@ -1548,6 +1568,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.JAVA_SERVICE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SERVICE_TASK);
     (FlowPackage.Literals.SCRIPT_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
+    (FlowPackage.Literals.FILTER_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SEND_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.BUSINESS_RULE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
@@ -1633,6 +1654,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SCRIPT_TASK__SCRIPT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.LOG_TASK__LEVEL as BasicEAttribute).setEType(FlowPackage.Literals.LOG_LEVEL);
     (FlowPackage.Literals.LOG_TASK__MESSAGE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.FILTER_TASK__CONDITION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.SEND_TASK__MESSAGE_REF as BasicEReference).setEType(FlowPackage.Literals.MESSAGE);
     (FlowPackage.Literals.BUSINESS_RULE_TASK__RULE_REF as BasicEReference).setEType(FlowPackage.Literals.RULE);
     (FlowPackage.Literals.SUB_PROCESS__TRIGGERED_BY_EVENT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);

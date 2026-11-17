@@ -383,6 +383,16 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="FilterTask" eSuperTypes="#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17): a filter. One input, one output, a condition over the value (OCL: self = the value; JavaScript: msg, payload, instance). Condition true: the token passes on unchanged (the type of the output = the type of the input). Else the token ends and the engine emits an event of type filtered (never silent). Two ways out: use an exclusive gateway. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="condition" eType="#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The condition: OCL (default language, self = the value) or JavaScript. It must give true to pass the token on."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SendTask" eSuperTypes="#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: SendTask. Emits a CloudEvent."/>

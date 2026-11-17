@@ -7,7 +7,7 @@
 // outputs: results and pushed values), to its input "Instanzen" and to its exception output.
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
+  BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode, FormalExpression,
   InstanceBox, InstanceSource, LogTask, ManualEventDefinition, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
@@ -84,7 +84,7 @@ const ANY = 'any';
 const fits = (out: string, input: string) => input === ANY || (out !== RED_UNTYPED && (out === ANY || out === input));
 
 /** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask']);
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -178,6 +178,12 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
           if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) error(n, `log level "${l.level}" is unknown (DEBUG, INFO, WARN, ERROR)`);
           const lang = languageOf(l.message?.language);
           if (l.message?.body?.trim() && lang !== 'ocl' && lang !== 'js') error(n, `message: language "${l.message.language}" is not supported by the engine (OCL, JavaScript)`);
+          break;
+        }
+        case 'FilterTask': {
+          // one way in, one way out: two ways out is the gateway
+          expression(n, (n as unknown as FilterTask).condition, 'condition');
+          if (outgoing(n).length > 1) error(n, 'a filter has one outgoing flow (for "else" use an exclusive gateway)');
           break;
         }
         case 'RedTask': redTask(n as unknown as RedTask, incoming(n), outgoing(n)); break;
@@ -355,7 +361,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         t = declaredType(manualOf(src)) ?? ANY;
       } else if (kind(src) === 'RedTask') {
         t = RED_UNTYPED;
-      } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask') {
+      } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask' || kind(src) === 'FilterTask') {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
         visiting.add(src);
