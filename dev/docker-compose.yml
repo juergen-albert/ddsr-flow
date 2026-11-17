@@ -18,3 +18,10 @@ services:
       DDSR_MQTT_URL: tcp://mosquitto:1883
       DDSR_MQTT_CLIENT_ID: ddsr-flow-dev-broker
     tmpfs: ["/opt/services/data:uid=65532,gid=65532"]
+# Fixed subnet: Docker's automatic pick (192.168.48.0/20) covered the LAN of the Pi
+# (192.168.60.106) and made it unreachable from this machine while the stack ran.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.250.48.0/24

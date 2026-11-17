@@ -90,6 +90,11 @@ Editor:
 - **17.11. Box Entwurf 2** (Markus): Box = Komponente ohne Logik, Eingänge links, Ausgänge rechts,
   Anschlüsse per ⚙ im Klassendiagramm, Logik außen, Herkunft im Token. Metamodell, Engine, Editor
   umgebaut; 168 Tests grün; live und im Browser abgenommen. Beispiel `steckdosen-box` auf dem Server.
+- **17.11. echte Steckdose:** `docs/examples/matter-plug-auto-off.xmi` (Pi-Broker, Selektor exakt
+  `name = 'matter:2/1'`, `getState` alle 2 s → an? → 5 s → `off`). Live: aus nach 6,6–7,5 s; `matter:5/1`
+  nie ausgewählt. Befund: Docker gab dem lokalen Stack `192.168.48.0/20` → Pi unerreichbar; jetzt fest
+  `10.250.48.0/24`. Rückgabetyp `OnOffCluster` unbekannt (Broker liefert Matter-Pakete nicht, T5) →
+  „beliebig“; mehrfache `off`-Aufrufe durch überlappende Abfragen (harmlos).
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
