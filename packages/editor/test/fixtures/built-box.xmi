@@ -30,5 +30,5 @@
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-6" sourceRef="box-1-error" targetRef="end-1"/>
   </rootElements>
-  <rootElements xsi:type="ddsr:Broker" id="broker-1" name="broker" url="http://localhost:18887/ddsr/rest"/>
+  <rootElements xsi:type="ddsr:Broker" id="broker-1" name="broker" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
 </flow:Definitions>

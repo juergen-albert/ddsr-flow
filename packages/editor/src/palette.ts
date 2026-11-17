@@ -5,6 +5,7 @@ import type { EObject } from '@emfts/core';
 import {
   DdsrFactory, FlowFactory, RedFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
+  RegistryEvents, Transport,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef, fragmentOf, operationRef } from '@ddsr-flow/catalog';
@@ -45,6 +46,11 @@ export function brokerOf(doc: FlowDocument): Broker {
   b.id = doc.newId('broker');
   b.name = 'broker';
   b.url = 'http://localhost:18887/ddsr/rest';
+  // the local stack (dev/docker-compose.yml): registry events and calls over its Mosquitto, so
+  // instance sources see plugs come and go and push values arrive without editing the broker first
+  b.events = RegistryEvents.MQTT;
+  b.transport = Transport.MESSAGING;
+  b.mqttUrl = 'mqtt://localhost:18830';
   doc.defs.rootElements.add(b);
   return b;
 }

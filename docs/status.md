@@ -83,7 +83,11 @@ Editor:
   übernommen; 156 Tests grün. Modelle mit Boxen laufen in der Engine, die übrigen weiter in Node-RED.
 - ~~Befund: Server beendet sich bei SIGTERM nicht bei offenem Editor~~ – behoben 17.11. (`closeAllConnections`). Alt:
   bleibt; vermutlich offene SSE-Verbindungen von `/api/live`).
-- **Als Nächstes im Editor:** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
+- **17.11. erledigt: Editor für Boxen** (`editor-boxes.md`): Klasse aus „Modelle“ ziehen → Box +
+  DDSR-Instanzquelle; Selektor-Badge, Ports gespiegelt (Werte links, Aufrufe rechts), Exception unten,
+  Live-Liste der Instanzen an der Quelle, „n aktiv“ an der Box; im Browser abgenommen. Neuer Broker
+  hat die Vorgaben des lokalen Stacks (MQTT-Ereignisse, Messaging). 162 Tests grün.
+- **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
 - Ausdrucks-Editor mit OCL-Prüfung (`@emfts/ocl.lsp.worker`).
