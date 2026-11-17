@@ -54,6 +54,7 @@ eine einfache Transformation.
 | `red:RedTask` | – | beliebiger Knoten |
 | `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
 | `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
+| `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
 - **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
@@ -146,6 +147,28 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
   `<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>`.
   **Später** jede `EClass` einer Modellquelle (Katalog, Model-Atlas, Upload) als
   `href="nsURI#//Name"`; dann prüft die Engine auch Unterklassen.
+
+## Log-Knoten (Engine, 2026-11-17)
+
+`flow:LogTask` (ein `Task`) zeigt, was an einer Stelle des Flows vorbeikommt (wie der
+Debug-Knoten in Node-RED, aber durchlässig):
+
+- `level`: `flow:LogLevel` `DEBUG`, `INFO` (Vorgabe), `WARN`, `ERROR`.
+- `message` (optional, `FormalExpression`): OCL (`self` = Wert; `msg`, `instance`) oder
+  JavaScript (`msg`, `payload`, `instance`). Leer = der Wert selbst (als JSON, gekürzt).
+- Der Knoten reicht das Token **immer unverändert** weiter; ohne ausgehenden Draht ist er ein
+  Ende. Typen: Eingang `any`, Ausgang = Typ des Eingangs (wie Weiche und Warten).
+- Die Engine schreibt je Token ein Ereignis `log`: Zeit, Deployment, Knoten (`element`, `name`),
+  `level`, Herkunft des Tokens (`box`, `instance`, `operation`), `value` (JSON; über 4096 Zeichen
+  als gekürzter JSON-Text mit `truncated: true`) und `message`. Ein fehlerhafter Ausdruck ergibt
+  `message failed: …`; das Token läuft trotzdem weiter.
+- Nur die Engine führt ihn aus; die Node-RED-Transformation kennt ihn (noch) nicht.
+
+```xml
+<flowElements xsi:type="flow:LogTask" id="log" name="Log" level="WARN">
+  <message language="http://ecma-international.org/ecma-262" body="'plug ' + instance.name + ' is ' + payload"/>
+</flowElements>
+```
 
 ## Verweise auf Verträge und Operationen
 

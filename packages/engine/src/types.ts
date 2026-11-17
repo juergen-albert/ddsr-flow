@@ -113,4 +113,12 @@ export interface EngineEvent {
   operation?: string;
   value?: unknown;
   message?: string;
+  /** The name of the element (log events). */
+  name?: string;
+  /** The level of a log event: debug, info, warn, error. */
+  level?: LogLevelName;
+  /** True when value is the cut JSON text of a value that was too large. */
+  truncated?: boolean;
 }
+
+export type LogLevelName = 'debug' | 'info' | 'warn' | 'error';

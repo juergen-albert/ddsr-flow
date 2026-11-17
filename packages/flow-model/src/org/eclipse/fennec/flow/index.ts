@@ -50,6 +50,7 @@ export type { Task } from './Task.js';
 export type { ServiceTask } from './ServiceTask.js';
 export type { JavaServiceTask } from './JavaServiceTask.js';
 export type { ScriptTask } from './ScriptTask.js';
+export type { LogTask } from './LogTask.js';
 export type { SendTask } from './SendTask.js';
 export type { BusinessRuleTask } from './BusinessRuleTask.js';
 export type { SubProcess } from './SubProcess.js';
@@ -99,6 +100,7 @@ export { TaskImpl } from './TaskImpl.js';
 export { ServiceTaskImpl } from './ServiceTaskImpl.js';
 export { JavaServiceTaskImpl } from './JavaServiceTaskImpl.js';
 export { ScriptTaskImpl } from './ScriptTaskImpl.js';
+export { LogTaskImpl } from './LogTaskImpl.js';
 export { SendTaskImpl } from './SendTaskImpl.js';
 export { BusinessRuleTaskImpl } from './BusinessRuleTaskImpl.js';
 export { SubProcessImpl } from './SubProcessImpl.js';
@@ -109,4 +111,5 @@ export { InstancePortImpl } from './InstancePortImpl.js';
 
 // Enums
 export { LifecycleKind, getLifecycleKind, getLifecycleKindByLiteral } from './LifecycleKind.js';
+export { LogLevel, getLogLevel, getLogLevelByLiteral } from './LogLevel.js';
 export { RuleMode, getRuleMode, getRuleModeByLiteral } from './RuleMode.js';

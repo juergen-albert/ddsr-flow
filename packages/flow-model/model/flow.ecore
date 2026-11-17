@@ -347,6 +347,17 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="scriptFormat" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" defaultValueLiteral="http://www.omg.org/spec/OCL"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="script" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="LogTask" eSuperTypes="#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17): a log node. It records what passes through it (an engine event of type log: level, origin box and instance of the token, the value, the message) and passes the token on unchanged. It can be a dead end. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" eType="#//LogLevel" defaultValueLiteral="INFO"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="message" eType="#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The text of the log line: OCL (self = the value) or JavaScript (msg, payload, instance). Absent or empty: the value itself."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SendTask" eSuperTypes="#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: SendTask. Emits a CloudEvent."/>
@@ -386,6 +397,15 @@
   <eClassifiers xsi:type="ecore:EEnum" name="LifecycleKind">
     <eLiterals name="CREATE"/>
     <eLiterals name="DELETE" value="1"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="LogLevel">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Level of a log node."/>
+    </eAnnotations>
+    <eLiterals name="DEBUG"/>
+    <eLiterals name="INFO" value="1"/>
+    <eLiterals name="WARN" value="2"/>
+    <eLiterals name="ERROR" value="3"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="RuleMode">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
