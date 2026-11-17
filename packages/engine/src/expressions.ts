@@ -6,11 +6,54 @@ import { idMatcher } from '@ddsr-flow/catalog';
 export const OCL = 'http://www.omg.org/spec/OCL';
 export const JAVASCRIPT = 'http://ecma-international.org/ecma-262';
 export const GLOB = 'http://eclipse.org/fennec/flow/glob';
+/** A literal value (the value of a manual start): its text, read by the declared type. */
+export const LITERAL = 'http://eclipse.org/fennec/flow/literal';
 
-export type Language = 'ocl' | 'js' | 'glob' | 'unknown';
+export type Language = 'ocl' | 'js' | 'glob' | 'literal' | 'unknown';
 
 export const languageOf = (lang: string | undefined | null): Language =>
-  !lang || lang === OCL ? 'ocl' : lang === JAVASCRIPT ? 'js' : lang === GLOB ? 'glob' : 'unknown';
+  !lang || lang === OCL ? 'ocl' : lang === JAVASCRIPT ? 'js' : lang === GLOB ? 'glob' : lang === LITERAL ? 'literal' : 'unknown';
+
+/** The primitive types a manual start can declare (the names the catalog uses for parameters). */
+export const PRIMITIVE_TYPES = ['boolean', 'string', 'int', 'long', 'double'] as const;
+export const isPrimitive = (type: string): boolean => (PRIMITIVE_TYPES as readonly string[]).includes(type);
+
+/**
+ * The text of a literal as a value of the declared type: boolean true/false, int/long a whole
+ * number, double a number, string the text itself, a class a JSON object. Else why not.
+ */
+export function parseLiteral(text: string, type: string): { value: unknown } | { error: string } {
+  const t = text.trim();
+  switch (type) {
+    case 'boolean':
+      return t === 'true' || t === 'false' ? { value: t === 'true' } : { error: `"${text}" is not a boolean (true or false)` };
+    case 'int': case 'long':
+      return /^[-+]?\d+$/.test(t) ? { value: Number(t) } : { error: `"${text}" is not a whole number (${type})` };
+    case 'double':
+      return t !== '' && Number.isFinite(Number(t)) ? { value: Number(t) } : { error: `"${text}" is not a number (double)` };
+    case 'string':
+      return { value: text };
+    default: {
+      let v: unknown;
+      try { v = JSON.parse(t); } catch { return { error: `"${text}" is not JSON (an object of ${type})` }; }
+      const bad = typeProblem(v, type);
+      return bad ? { error: bad } : { value: v };
+    }
+  }
+}
+
+/** Why a value does not have the declared type (strict, no casts); undefined when it has. A class: any JSON object. */
+export function typeProblem(v: unknown, type: string): string | undefined {
+  const ok = type === 'boolean' ? typeof v === 'boolean'
+    : type === 'string' ? typeof v === 'string'
+      : type === 'int' || type === 'long' ? Number.isInteger(v)
+        : type === 'double' ? typeof v === 'number' && Number.isFinite(v)
+          : !!v && typeof v === 'object' && !Array.isArray(v);
+  if (ok) return undefined;
+  let shown: string;
+  try { shown = JSON.stringify(v) ?? String(v); } catch { shown = String(v); }
+  return `${shown.length > 60 ? `${shown.slice(0, 60)}…` : shown} is not a ${isPrimitive(type) ? type : `${type} (an object)`}`;
+}
 
 /** Name of the EClass of an object; the model has multiple inheritance, so no instanceof. */
 export const kind = (o: EObject): string => o.eClass().getName()!;

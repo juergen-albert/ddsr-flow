@@ -105,7 +105,8 @@ export interface EngineEvent {
     | 'activation-started' | 'activation-ended'
     | 'call' | 'result' | 'stream-opened' | 'value'
     | 'timer-started' | 'timer-fired'
-    | 'exception' | 'unhandled' | 'log';
+    | 'exception' | 'unhandled' | 'log'
+    | 'triggered';
   deployment: string;
   box?: string;
   instance?: string;
@@ -117,6 +118,8 @@ export interface EngineEvent {
   name?: string;
   /** The level of a log event: debug, info, warn, error. */
   level?: LogLevelName;
+  /** The id of the token a manual start sent (triggered events). */
+  token?: string;
   /** True when value is the cut JSON text of a value that was too large. */
   truncated?: boolean;
 }

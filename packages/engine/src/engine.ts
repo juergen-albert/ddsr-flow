@@ -23,7 +23,8 @@ import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { DdsrConnector } from './ddsr.js';
 import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
 import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem } from './types.js';
-import { validate, type TypeOracle } from './validate.js';
+import { manualOf, validate, type TypeOracle } from './validate.js';
+import { ManualStart, TriggerError } from './manual.js';
 
 export interface EngineOptions {
   /** The connector of an instance source; default: DDSR sources through FlowClient. */
@@ -46,7 +47,7 @@ export interface BoxStatus { id: string; name?: string; classifier?: string; act
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /** Elements that only the engine executes. */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'ManualEventDefinition'];
 
 /** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
@@ -105,6 +106,17 @@ export class Engine {
 
   status(): DeploymentStatus[] {
     return this.names().map((name) => this.deployments.get(name)!.status());
+  }
+
+  /**
+   * Triggers a manual start of a deployed model: one token with its value, from outside (at a box
+   * input it calls every selected instance). Returns the id of the token. A TriggerError says why
+   * not: not-deployed, no-element, not-manual, value.
+   */
+  trigger(deployment: string, elementId: string): Promise<string> {
+    const d = this.deployments.get(deployment);
+    if (!d) return Promise.reject(new TriggerError('not-deployed', `${deployment} is not deployed in the engine`));
+    return d.trigger(elementId);
   }
 
   async close(): Promise<void> {
@@ -167,6 +179,9 @@ class Deployment {
   private readonly values = new Map<EObject, Evaluate>();
   private readonly timers = new Map<EObject, number>();
   private readonly outgoing = new Map<FlowNode, SequenceFlow[]>();
+  /** The manual starts by element id, and the number of tokens they sent. */
+  private readonly manual = new Map<string, ManualStart>();
+  private triggered = 0;
   readonly callTimeoutMs: number;
 
   constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions) {
@@ -206,6 +221,11 @@ class Deployment {
           if (m?.body?.trim()) this.values.set(e, await this.compile(m));
         } else if (kind(e) === 'IntermediateCatchEvent') {
           this.timers.set(e, durationMs(timerOf(e)?.timeDuration) ?? 0);
+        } else if (manualOf(e)) {
+          // by hand only; with timeCycle also repeatedly (startEvent)
+          const m = await ManualStart.compile(e as FlowNode, manualOf(e)!);
+          this.manual.set(e.id!, m);
+          if (m.cycle) starts.push(e as FlowNode);
         } else if (kind(e) === 'StartEvent') {
           starts.push(e as FlowNode);
         }
@@ -244,6 +264,20 @@ class Deployment {
   private async startEvent(s: FlowNode): Promise<void> {
     const t = timerOf(s);
     const token = (): Token => ({ msg: { payload: Date.now() }, origins: [], signal: this.signal });
+    const manual = this.manual.get(s.id!);
+    if (manual?.cycle) {
+      // a manual start with a repeat: like a timer start, each time the value of the start
+      for (let i = 0; manual.cycle.repeat === undefined || i < manual.cycle.repeat; i++) {
+        try {
+          await sleep(manual.cycle.ms, this.signal);
+        } catch {
+          return;
+        }
+        this.emit({ type: 'timer-fired', element: s.id });
+        await this.trigger(s.id!).catch((err) => this.emit({ type: 'unhandled', element: s.id, message: String((err as Error)?.message ?? err) }));
+      }
+      return;
+    }
     try {
       if (!t) return this.fire(this.outgoingOf(s), token());
       if (t.timeDuration) {
@@ -259,6 +293,23 @@ class Deployment {
     } catch (err) {
       if (!isCancelled(err)) this.emit({ type: 'unhandled', element: s.id, message: String((err as Error)?.message ?? err) });
     }
+  }
+
+  /** A manual start sends one token with its value, from outside (no origin); the id of the token. */
+  async trigger(elementId: string): Promise<string> {
+    const m = this.manual.get(elementId);
+    if (!m) {
+      const known = [this.definitions as unknown as EObject, ...this.definitions.eAllContents()].some((o) => (o as { id?: string }).id === elementId);
+      throw known
+        ? new TriggerError('not-manual', `${elementId} is not a manual start`)
+        : new TriggerError('no-element', `${this.name} has no element ${elementId}`);
+    }
+    if (this.signal.aborted) throw new TriggerError('not-deployed', `${this.name} is not deployed in the engine`);
+    const value = await m.value();
+    const token = `${this.name}/${elementId}#${++this.triggered}`;
+    this.emit({ type: 'triggered', element: elementId, name: m.node.name ?? undefined, value, token });
+    this.fire(this.outgoingOf(m.node), { msg: { payload: value }, origins: [], signal: this.signal });
+    return token;
   }
 
   async stop(): Promise<void> {

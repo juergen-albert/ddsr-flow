@@ -8,11 +8,37 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
-  InstanceBox, InstanceSource, LogTask, ScriptTask, SequenceFlow, TimerEventDefinition,
+  InstanceBox, InstanceSource, LogTask, ManualEventDefinition, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
-import { cycleOf, durationMs, isA, kind, languageOf } from './expressions.js';
+import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';
 import type { Problem } from './types.js';
+
+/** The manual start definition of a start event (flow:ManualEventDefinition), if it has one. */
+export function manualOf(n: EObject | null | undefined): ManualEventDefinition | undefined {
+  if (!n || kind(n) !== 'StartEvent') return undefined;
+  const defs = (n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
+  return defs.find((d) => kind(d) === 'ManualEventDefinition') as ManualEventDefinition | undefined;
+}
+
+/** The name of a class reference: nsURI#//Name -> Name; a catalog contract -> its name. */
+export function classifierName(o: EObject | null | undefined): string | undefined {
+  if (!o) return undefined;
+  const p = o as unknown as { eIsProxy?(): boolean; eProxyURI?(): unknown; getName?(): string | null };
+  if (p.eIsProxy?.()) {
+    const uri = String(p.eProxyURI?.() ?? '');
+    if (uri.startsWith('ddsr:')) return refName(o)?.contract;
+    const fragment = uri.slice(uri.indexOf('#') + 1);
+    return fragment.split('/').filter(Boolean).pop() || undefined;
+  }
+  return p.getName?.() ?? refName(o)?.contract ?? undefined;
+}
+
+/** The declared type of a manual start: a primitive name (boolean, string, int, long, double) or the name of its class. */
+export function declaredType(d: ManualEventDefinition | undefined): string | undefined {
+  if (!d) return undefined;
+  return d.classifier ? classifierName(d.classifier) : d.type || undefined;
+}
 
 /** Types of the operations of a class, as far as they are known. */
 export interface OperationTypes {
@@ -86,7 +112,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     if (!e) return error(owner, `${what} is missing`);
     if (!e.body?.trim()) return error(owner, `${what} has an empty body`);
     const lang = languageOf(e.language);
-    if (lang === 'unknown' || (lang === 'glob' && !allowGlob)) error(owner, `${what}: language "${e.language}" is not supported by the engine`);
+    if (lang === 'unknown' || lang === 'literal' || (lang === 'glob' && !allowGlob)) error(owner, `${what}: language "${e.language}" is not supported by the engine`);
   };
 
   const processes = defs.rootElements.toArray().filter((r) => kind(r) === 'Process') as unknown as FlowElementsContainer[];
@@ -115,6 +141,11 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         case 'StartEvent': {
           if (incoming(n).length) error(n, 'a start event has no incoming flow');
           if (!defsOf.length) break; // once at the deploy
+          if (defsOf.some((d) => kind(d) === 'ManualEventDefinition')) {
+            if (defsOf.length !== 1) error(n, 'a manual start has no other event definitions');
+            manual(n, defsOf[0] as ManualEventDefinition);
+            break;
+          }
           const t = defsOf[0] as TimerEventDefinition;
           if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'a start event of the engine has no definition (once at the deploy) or one timer');
           else if (t.timeDate) error(n, 'the engine supports start timers with timeDuration or timeCycle only');
@@ -175,6 +206,24 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       port(f);
     }
     types(flows.filter((f) => f.sourceRef && f.targetRef));
+  }
+
+  /** A manual start: one declared type (primitive or class), a value of that type, an optional repeat. */
+  function manual(n: FlowNode, d: ManualEventDefinition) {
+    const at = n as unknown as EObject;
+    if (d.type && d.classifier) error(at, 'a manual start declares type or classifier, not both');
+    const type = declaredType(d);
+    if (!type) error(at, `a manual start needs a declared type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
+    else if (!d.classifier && !isPrimitive(type)) error(at, `type "${type}" is not a primitive type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
+    const v = d.value;
+    const lang = languageOf(v?.language);
+    if (!v) error(at, 'a manual start needs a value');
+    else if (lang === 'literal') {
+      const parsed = type ? parseLiteral(v.body ?? '', type) : undefined;
+      if (parsed && 'error' in parsed) error(at, `value: ${parsed.error}`);
+    } else if (lang !== 'ocl' && lang !== 'js') error(at, `value: language "${v.language}" is not supported by the engine (literal, OCL, JavaScript)`);
+    else if (!v.body?.trim()) error(at, 'value has an empty body');
+    if (d.timeCycle && !cycleOf(d.timeCycle)) error(at, `"${d.timeCycle}" is not a repeating interval R[n]/<duration>`);
   }
 
   function source(s: InstanceSource, out: SequenceFlow[]) {
@@ -283,6 +332,9 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         t = 'exception';
       } else if (isA(src, 'InstanceSource')) {
         t = 'instances';
+      } else if (manualOf(src)) {
+        // strict: the output of a manual start has its declared type
+        t = declaredType(manualOf(src)) ?? ANY;
       } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask') {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
