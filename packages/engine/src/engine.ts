@@ -468,6 +468,7 @@ class Activation {
         if (!this.scope.signal.aborted) this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), this.scope);
       },
     }, this.scope.signal);
+    if (!this.scope.signal.aborted) this.d.emit({ type: 'stream-opened', box: this.box.node.id, instance: this.instance.id, operation: op });
   }
 
   /** A value arrives at an operation of the instance: call it. */

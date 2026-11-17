@@ -14,8 +14,10 @@ export interface VirtualPlugOptions {
   brokerUrl: string;
   /** MQTT broker the plug listens on and announces, e.g. mqtt://localhost:18830 */
   mqttUrl: string;
-  /** Distinct name per plug; the implementation id is `vplug:<name>`. */
+  /** Distinct name per plug; the implementation id is `<prefix>:<name>`. */
   name: string;
+  /** Prefix of the implementation id (default vplug), e.g. plug for a plug that a vplug selector must not take. */
+  prefix?: string;
   initial?: boolean;
   log?: (message: string) => void;
 }
@@ -39,11 +41,14 @@ export async function startVirtualPlug(options: VirtualPlugOptions): Promise<Vir
   const implementation = toArray<ServiceImplementation>(provider.implementations)[0];
   const flavor = toArray<MessagingFlavor>(implementation.flavors)[0];
 
-  provider.name = `virtual-plug-${options.name}`;
-  implementation.name = `virtual-plug-${options.name}`;
-  implementation.implementationId = `vplug:${options.name}`;
+  const prefix = options.prefix ?? 'vplug';
+  // Unique per id: two plugs with the same name and different prefixes do not share topics.
+  const key = prefix === 'vplug' ? options.name : `${prefix}-${options.name}`;
+  provider.name = `virtual-plug-${key}`;
+  implementation.name = `virtual-plug-${key}`;
+  implementation.implementationId = `${prefix}:${options.name}`;
   flavor.brokers.push(options.mqttUrl);
-  flavor.channel = `ddsr/rpc/virtual-plug/${options.name}`;
+  flavor.channel = `ddsr/rpc/virtual-plug/${key}`;
 
   // State and its broadcast: every change is pushed to the waiting generator.
   let on = options.initial ?? false;
@@ -70,14 +75,14 @@ export async function startVirtualPlug(options: VirtualPlugOptions): Promise<Vir
   };
 
   const server = new MqttOperationServer(flavor, operationHandlers(contract, service), {
-    clientId: `ddsr-flow-vplug-${options.name}-${process.pid}`,
+    clientId: `ddsr-flow-vplug-${key}-${process.pid}`,
     log: (m) => log(`mqtt: ${m}`),
   });
   await server.start();
 
   const client = DdsrClientImpl.create({
     brokerUrl: options.brokerUrl,
-    requestor: `virtual-plug-${options.name}`,
+    requestor: `virtual-plug-${key}`,
     originLabel: 'ddsr-flow-test',
     providerHeartbeatSeconds: 0,
     sessionIntervalSeconds: 0,

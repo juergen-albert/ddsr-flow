@@ -103,7 +103,7 @@ export interface EngineEvent {
     | 'deployed' | 'undeployed'
     | 'instance-added' | 'instance-changed' | 'instance-removed'
     | 'activation-started' | 'activation-ended'
-    | 'call' | 'result' | 'value'
+    | 'call' | 'result' | 'stream-opened' | 'value'
     | 'timer-started' | 'timer-fired'
     | 'exception' | 'unhandled' | 'log';
   deployment: string;
