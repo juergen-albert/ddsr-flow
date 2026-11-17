@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:red="http://eclipse.org/fennec/flow/red/1.0" id="red-pieces" name="inject, change, log">
+  <rootElements xsi:type="flow:Process" id="process" name="red">
+    <flowElements xsi:type="red:RedTask" id="inject" name="inject" x="40" y="80" type="inject" module="node-red">
+      <properties name="props" value="[{&quot;p&quot;:&quot;payload&quot;}]"/>
+      <properties name="payload" value="true"/>
+      <properties name="payloadType" value="bool"/>
+    </flowElements>
+    <flowElements xsi:type="red:RedTask" id="change" name="change" x="240" y="80" type="change" module="node-red" outputs="2" timeout="PT0.2S"/>
+    <flowElements xsi:type="flow:LogTask" id="log" name="Log" x="440" y="80"/>
+    <flowElements xsi:type="flow:LogTask" id="log2" name="Log 2" x="440" y="200"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="inject" targetRef="change"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="change" targetRef="log"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="change" targetRef="log2" sourcePort="1"/>
+  </rootElements>
+</flow:Definitions>

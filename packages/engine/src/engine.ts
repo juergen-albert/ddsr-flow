@@ -16,7 +16,7 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FlowElementsContainer, FlowNode,
-  FormalExpression, InstanceBox, InstanceSource, LogTask, ScriptTask, SequenceFlow, TimerEventDefinition,
+  FormalExpression, InstanceBox, InstanceSource, LogTask, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
@@ -25,6 +25,7 @@ import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, language
 import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem } from './types.js';
 import { manualOf, validate, type TypeOracle } from './validate.js';
 import { ManualStart, TriggerError } from './manual.js';
+import { RedRuntime, redTasksOf, type RedAdapter } from './red.js';
 
 export interface EngineOptions {
   /** The connector of an instance source; default: DDSR sources through FlowClient. */
@@ -35,6 +36,8 @@ export interface EngineOptions {
   callTimeoutMs?: number;
   /** Type information for the validation of wires (strict types). */
   types?: TypeOracle;
+  /** Runs the Node-RED nodes (RedTask) of engine models; without it such models are refused. */
+  red?: RedAdapter;
 }
 
 export class EngineValidationError extends Error {
@@ -183,6 +186,8 @@ class Deployment {
   private readonly manual = new Map<string, ManualStart>();
   private triggered = 0;
   readonly callTimeoutMs: number;
+  /** The Node-RED nodes of the model (red.ts). */
+  private red?: RedRuntime<Token>;
 
   constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions) {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
@@ -239,6 +244,13 @@ class Deployment {
         this.boxes.set(box, new BoxRuntime(this, box, selector, c));
       }
     }
+    // The Node-RED pieces first: values of the boxes may go into them at once. Their sources
+    // (inject once, mqtt in) start tokens from outside as soon as Node-RED runs them.
+    const flows = [...this.outgoing.values()].flat();
+    this.red = new RedRuntime<Token>(this, redTasksOf(this.definitions), this.options.red,
+      (t) => flows.filter((f) => f.targetRef === (t as unknown as FlowNode)).length);
+    this.red.onStreamFailure = (failure, token) => this.fail(failure, token);
+    await this.red.start();
     // Start the sources: their initial instances activate the boxes.
     for (const c of processes) {
       for (const e of c.flowElements) {
@@ -312,7 +324,13 @@ class Deployment {
     return token;
   }
 
+  /** A token from outside (no origin): a start event, a Node-RED source. */
+  outside(msg: Msg): Token {
+    return { msg, origins: [], signal: this.signal };
+  }
+
   async stop(): Promise<void> {
+    await this.red?.stop().catch(() => undefined);
     for (const w of this.watches) await Promise.resolve(w.close()).catch(() => undefined);
     for (const b of this.boxes.values()) b.endAll('undeployed');
     this.controller.abort();
@@ -375,6 +393,8 @@ class Deployment {
       case 'LogTask':
         await this.log(node as unknown as LogTask, token);
         return this.fire(this.outgoingOf(node), token);
+      case 'RedTask':
+        return this.red!.call(node as unknown as RedTask, token);
       case 'EndEvent':
         return;
       default:

@@ -5,3 +5,4 @@ export { TriggerError, type TriggerFailure } from './manual.js';
 export { DdsrConnector, deliveryOf, instanceOf, type DdsrConnectorOptions } from './ddsr.js';
 export { Cancelled, isCancelled, once, sleep } from './calls.js';
 export { OCL, JAVASCRIPT, GLOB, LITERAL, PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, compileSelector, compileValue, cycleOf, durationMs, type Msg } from './expressions.js';
+export { RedRuntime, redTasksOf, deliveryOfTask, isRedPrimitive, RED_PRIMITIVES, RED_UNTYPED, type RedAdapter, type RedSession, type RedMessage } from './red.js';

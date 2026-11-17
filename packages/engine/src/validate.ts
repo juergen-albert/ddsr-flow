@@ -8,11 +8,12 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
-  InstanceBox, InstanceSource, LogTask, ManualEventDefinition, ScriptTask, SequenceFlow, TimerEventDefinition,
+  InstanceBox, InstanceSource, LogTask, ManualEventDefinition, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
 import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';
 import type { Problem } from './types.js';
+import { RED_PRIMITIVES, RED_UNTYPED } from './red.js';
 
 /** The manual start definition of a start event (flow:ManualEventDefinition), if it has one. */
 export function manualOf(n: EObject | null | undefined): ManualEventDefinition | undefined {
@@ -79,10 +80,11 @@ export function oracleFromCatalog(model: CatalogModel): TypeOracle {
 }
 
 const ANY = 'any';
-const fits = (out: string, input: string) => out === ANY || input === ANY || out === input;
+// what comes out of Node-RED is untyped: only an untyped input takes it (a cast comes later)
+const fits = (out: string, input: string) => input === ANY || (out !== RED_UNTYPED && (out === ANY || out === input));
 
 /** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask']);
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -178,6 +180,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
           if (l.message?.body?.trim() && lang !== 'ocl' && lang !== 'js') error(n, `message: language "${l.message.language}" is not supported by the engine (OCL, JavaScript)`);
           break;
         }
+        case 'RedTask': redTask(n as unknown as RedTask, incoming(n), outgoing(n)); break;
         case 'ExclusiveGateway': {
           const g = n as unknown as ExclusiveGateway;
           const out = outgoing(n);
@@ -224,6 +227,21 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     } else if (lang !== 'ocl' && lang !== 'js') error(at, `value: language "${v.language}" is not supported by the engine (literal, OCL, JavaScript)`);
     else if (!v.body?.trim()) error(at, 'value has an empty body');
     if (d.timeCycle && !cycleOf(d.timeCycle)) error(at, `"${d.timeCycle}" is not a repeating interval R[n]/<duration>`);
+  }
+
+  /** A Node-RED node, run by the Node-RED adapter (red.ts); what Node-RED knows of it the server checks. */
+  function redTask(t: RedTask, incoming: SequenceFlow[], outgoing: SequenceFlow[]) {
+    const at = t as unknown as EObject;
+    if (!t.type?.trim()) error(at, 'the Node-RED node type is missing');
+    if (t.timeout && durationMs(t.timeout) === undefined) error(at, `"${t.timeout}" is not an ISO-8601 duration`);
+    const outputs = t.outputs ?? 1;
+    const delivery = String(t.delivery ?? 'ONCE');
+    for (const f of outgoing) {
+      const port = f.sourcePort ? Number(f.sourcePort) : 0;
+      if (!Number.isInteger(port) || port < 0 || port >= outputs) error(f, `Node-RED ${t.type} has ${outputs} output(s), not output "${f.sourcePort}"`);
+    }
+    if (delivery === 'NONE' && incoming.length && outgoing.length) warn(at, 'delivery NONE: the node gives no answer, its outputs carry nothing for a call');
+    if (!incoming.length && !outgoing.length) warn(at, 'the Node-RED node is not wired');
   }
 
   function source(s: InstanceSource, out: SequenceFlow[]) {
@@ -335,6 +353,8 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       } else if (manualOf(src)) {
         // strict: the output of a manual start has its declared type
         t = declaredType(manualOf(src)) ?? ANY;
+      } else if (kind(src) === 'RedTask') {
+        t = RED_UNTYPED;
       } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask') {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
@@ -346,6 +366,13 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       memo.set(f, t);
       return t;
     };
+    for (const f of flows) {
+      if (kind(f.targetRef) !== 'RedTask') continue;
+      // into Node-RED: a primitive value or a string; an object only through a serializer (later)
+      const t = typeOf(f, new Set());
+      if (t === ANY || t === RED_UNTYPED || RED_PRIMITIVES.has(t)) continue;
+      error(f, `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (not available yet), no implicit casts`);
+    }
     for (const f of flows) {
       if (!isA(f.targetRef, 'InstanceBox') || !f.targetElement) continue;
       const o = opTypes(f, f.targetRef as unknown as InstanceBox, f.targetElement);
@@ -359,7 +386,9 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
       } else if (o.parameters.length === 1) expected = o.parameters[0].type;
       else if (o.parameters.length > 1) expected = 'object';
       const actual = typeOf(f, new Set());
-      if (!fits(actual, expected)) {
+      if (actual === RED_UNTYPED && expected !== ANY) {
+        error(f, `Cast nötig: the output of Node-RED is untyped (beliebig), ${opName(f.targetElement)} takes ${expected}; the cast node comes later`);
+      } else if (!fits(actual, expected)) {
         error(f, `type mismatch: ${actual} does not fit ${opName(f.targetElement)}(${parameter ?? o.parameters[0]?.name ?? ''}: ${expected}); no implicit casts (insert a script that converts)`);
       }
     }
