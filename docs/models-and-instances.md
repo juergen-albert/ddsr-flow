@@ -202,6 +202,10 @@ die Engine, alle anderen weiter an Node-RED. Ergebnis und Zeiten: `engine-result
 Node-RED (Stück je Knoten, `msg._flowCall`, Lieferart `RedTask.delivery`, Zeitlimit
 `RedTask.timeout`, Quellen ohne Eingang); Ausgang untypisiert („Cast nötig“), Objekt hinein nur
 über Serialisierer. Details: `red-adapter.md`.
+**Serialisierer und Cast (Punkt 5, 17.11.):** `flow:SerializeTask` (JSON/XMI → `string`) und
+`flow:CastTask` (Zieltyp primitiv oder Klasse; Fehler Art `cast` an den Exception-Ausgang, ohne
+Box Ereignis `cast-failed`). Editor: Palette „Ablauf“, Inspektor, „Cast einfügen“ /
+„Serialisierer einfügen“ bei einem abgelehnten Draht. Details: `codecs.md`.
 
 **Folgen für den Bestand:** `node-red-contrib-ddsr` (`ddsr-call`, `ddsr-in`, `ddsr-registry`,
 Anbieter-Knoten) wandert in die Engine; `m2t` erzeugt nur noch die Node-RED-Stücke. Weiter

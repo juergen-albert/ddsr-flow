@@ -58,4 +58,4 @@ Knopf in Node-RED). Im Editor ▶ links am inject-Knoten, gleiche Komponente wie
 **Live (17.11., Server :1896):** inject (true, boolean) ▶ → change → Log: 26 ms bis zum Log.
 Box VirtualPlug (`vplug-r:a`) changes → function → Log: Log „Steckdose an“ 5 ms nach dem Wert.
 
-**Offen:** Serialisierer und Cast-Knoten; `http in` (httpNodeRoot aus).
+**Offen:** `http in` (httpNodeRoot aus). Serialisierer und Cast: `codecs.md`.

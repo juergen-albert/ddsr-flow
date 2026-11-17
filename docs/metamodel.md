@@ -56,6 +56,7 @@ eine einfache Transformation.
 | `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
 | `flow:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
+| `flow:SerializeTask` (`format` JSON/XMI) · `flow:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
@@ -195,6 +196,23 @@ Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
 <flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?">
   <condition body="self.onOff = true"/>
 </flowElements>
+
+## Serialisierer und Cast (Engine, 2026-11-17)
+
+Entscheidung 5 (`models-and-instances.md` Abschnitt 7): strenge Typen, keine impliziten Casts.
+Zwei sichtbare `Task`s, **Extension to BPMN**, nur die Engine führt sie aus (`codecs.md`):
+
+- `flow:SerializeTask`: `format` (`flow:CodecFormat` `JSON` Vorgabe, `XMI`). Ausgang `string`.
+- `flow:CastTask`: Zieltyp `type` (boolean, string, int, long, double) **oder** `classifier`
+  (Klasse, `href="nsURI#//Name"`, wie beim manuellen Start); `format` für Klassen (`AUTO`
+  Vorgabe: XMI bei `<`, sonst JSON). Eingang: untypisiert (Node-RED) oder `string`. Ausgang: Zieltyp.
+- Fehlgeschlagener Cast: Fehler Art `cast` an den Exception-Ausgang der Box, aus der das Token
+  zuletzt kam; ohne Box Ereignis `cast-failed`, das Token endet.
+
+```xml
+<flowElements xsi:type="flow:SerializeTask" id="ser" name="Serialisieren" format="JSON"/>
+<flowElements xsi:type="flow:CastTask" id="cast" name="Cast" type="boolean"/>
+<flowElements xsi:type="flow:CastTask" id="cast2" format="JSON"><classifier href="http://x.org/plug#//OnOff"/></flowElements>
 ```
 
 ## Manueller Start „Auslösen“ (Engine, 2026-11-17)
