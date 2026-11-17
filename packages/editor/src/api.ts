@@ -9,6 +9,12 @@ export interface CatalogView {
   implementations: Array<{ implementationId: string; name?: string; contracts: string[] }>;
 }
 
+/** GET /api/engine (packages/engine BoxStatus, EngineEvent). */
+export interface EngineView {
+  deployments: Array<{ name: string; boxes: Array<{ id: string; name?: string; classifier?: string; active: string[]; instances: number }> }>;
+  events: Array<{ at: number; type: string; deployment: string; box?: string; instance?: string; element?: string; operation?: string; message?: string }>;
+}
+
 export class Api {
   constructor(private readonly base = '/api', private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
 
@@ -33,7 +39,7 @@ export class Api {
     return this.json(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
   }
 
-  deploy(name: string): Promise<{ problems: Problem[]; nodes?: number }> {
+  deploy(name: string): Promise<{ problems: Problem[]; nodes?: number; engine?: boolean }> {
     return this.json(`/flows/${encodeURIComponent(name)}/deploy`, { method: 'POST' });
   }
 
@@ -45,10 +51,14 @@ export class Api {
 
   palette(): Promise<NodeType[]> { return this.json('/palette'); }
 
-  catalog(url: string, callBase?: string): Promise<CatalogView> {
-    const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}) });
+  /** Contracts and implementations of a broker; refresh: read the catalog again (not the server's cached copy). */
+  catalog(url: string, callBase?: string, refresh = false): Promise<CatalogView> {
+    const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });
     return this.json(`/catalog?${q}`);
   }
+
+  /** The models the engine runs: their boxes with the active instances, and the latest engine events. */
+  engine(): Promise<EngineView> { return this.json('/engine'); }
 
   /** Calls one operation of one implementation (an instance triggered by hand). */
   async invoke(req: { broker: { url: string; callBase?: string; transport?: string; mqttUrl?: string }; contract: string; operation: string; implementationId: string; args: Record<string, unknown> }):

@@ -6,7 +6,7 @@ import { FlowFactory, type FlowElementsContainer, type FlowNode, type InstanceBo
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
 import { basicItems, dropClass } from '../src/palette.js';
-import { boxPorts, exceptionOf, selectorText, setSelector, JAVASCRIPT } from '../src/boxes.js';
+import { boxPorts, exceptionOf, instanceData, previewSelector, selectorText, setSelector, GLOB, JAVASCRIPT, OCL } from '../src/boxes.js';
 import { instanceRows, wiredPorts } from '../src/instance.js';
 import { text, wireType } from '../src/types.js';
 
@@ -102,7 +102,19 @@ describe('instance boxes', () => {
     expect(doc.toXmi()).toContain(`<selector body="name.startsWith(&apos;vplug-x&apos;)"/>`);
     setSelector(box, 'self.name.startsWith("vplug-x")', JAVASCRIPT);
     expect(doc.toXmi()).toContain('language="http://ecma-international.org/ecma-262"');
+    // preview in the editor (before the engine runs): JavaScript, glob, simple OCL; else unknown
+    const data = (id: string) => instanceData(id);
+    expect(previewSelector(box, data('vplug-x:a'))).toBe(true);
+    expect(previewSelector(box, data('vplug:accept'))).toBe(false);
+    setSelector(box, 'vplug-x:*', GLOB);
+    expect(previewSelector(box, data('vplug-x:b'))).toBe(true);
+    setSelector(box, "name.startsWith('vplug-x')", OCL);
+    expect(doc.toXmi()).not.toContain('language=');
+    expect(previewSelector(box, data('vplug:accept'))).toBe(false);
+    setSelector(box, "contracts->includes('x')");
+    expect(previewSelector(box, data('vplug-x:a'))).toBeUndefined();
     setSelector(box, '  ');
+    expect(previewSelector(box, data('vplug:accept'))).toBe(true);
     expect((box as unknown as InstanceBox).selector).toBeFalsy();
     expect(selectorText(box)).toBe('alle');
   });

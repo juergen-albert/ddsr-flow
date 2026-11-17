@@ -5,6 +5,7 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { ATLAS_DEFAULT, AtlasSource, classKeys, modelOf, parseEcore, type PackageEntry } from '../models';
+import { CLASS_KEY } from '../palette';
 
 const props = defineProps<{ contracts?: CatalogModel; contractsError?: string; brokerUrl?: string }>();
 const emit = defineEmits<{
@@ -52,6 +53,12 @@ const ddsrClasses = computed(() => {
     .sort((a, b) => Number(own(a.name)) - Number(own(b.name)) || a.name.localeCompare(b.name))
     .filter((c) => match(c.name, c.description, c.operations.map((o) => o.name).join(' ')));
 });
+
+/** A DDSR class dragged to the canvas becomes an instance box (palette key class:<contract>). */
+function onDragClass(e: DragEvent, name: string) {
+  e.dataTransfer?.setData('application/x-ddsr-flow', `${CLASS_KEY}${name}`);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+}
 
 function classesOf(e: PackageEntry) {
   void tick.value;
@@ -121,7 +128,9 @@ function removeUpload(e: PackageEntry) {
       <summary>DDSR-Katalog <small v-if="brokerUrl">{{ brokerUrl.replace(/^https?:\/\//, '') }}</small></summary>
       <p v-if="contractsError" class="err">{{ contractsError }}</p>
       <p v-else-if="!contracts" class="muted">Katalog nicht geladen.</p>
-      <div v-for="c in ddsrClasses" :key="c.name" class="cls" :title="c.description">
+      <p v-if="ddsrClasses.length" class="muted hint">Klasse auf die Fläche ziehen: Instanz-Box (alle Instanzen) mit Instanzquelle.</p>
+      <div v-for="c in ddsrClasses" :key="c.name" class="cls drag" :title="(c.description ? c.description + ' – ' : '') + 'ziehen: Instanz-Box für ' + c.name"
+           draggable="true" @dragstart="onDragClass($event, c.name)">
         <span>{{ c.name.split('.').pop() }}<small> {{ c.operations.length }} Op.</small></span>
         <button class="info" title="Klassendiagramm" @click="emit('contract', c.name)">ⓘ</button>
       </div>
@@ -185,6 +194,10 @@ summary small { font-weight: 400; color: var(--muted); margin-left: 4px; overflo
 .row button { font-size: 11px; padding: 1px 6px; }
 .pkg, .cls { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 4px; margin: 2px 0; border: 1px solid var(--line); border-radius: 4px; background: var(--node); }
 .pkg span, .cls span { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: default; }
+.cls.drag { cursor: grab; }
+.cls.drag span { cursor: grab; }
+.cls.drag:hover { border-color: var(--accent); }
+.hint { font-size: 11px; margin: 2px 0 4px; }
 .pkg span { cursor: pointer; }
 .sub { margin-left: 14px; }
 small { color: var(--muted); }

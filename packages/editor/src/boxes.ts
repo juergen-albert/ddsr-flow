@@ -6,7 +6,7 @@
 // the right border. The exception output (an error boundary event) is on the bottom border.
 import type { EObject } from '@emfts/core';
 import { FlowFactory, type FlowElementsContainer, type FlowNode, type FormalExpression, type InstanceBox } from '@ddsr-flow/model';
-import { all, get } from '@ddsr-flow/catalog';
+import { all, get, idMatcher } from '@ddsr-flow/catalog';
 import { flowsOf, kind } from './document.js';
 import { instanceRows, isBox, shortClass, type InstanceRow } from './instance.js';
 import { outputType, rowIn, text } from './types.js';
@@ -104,6 +104,35 @@ export function setSelector(box: FlowNode, body: string, language?: string): voi
   if (s.body !== body) s.body = body;
   const lang = language && language !== OCL ? language : undefined;
   if (language !== undefined && (s.language ?? undefined) !== lang) s.language = lang as string;
+}
+
+/** The instance as a selector sees it (self), from what the catalog tells about an implementation. */
+export function instanceData(implementationId: string, label?: string, contracts: string[] = []): Record<string, unknown> {
+  return { id: implementationId, name: implementationId, implementationId, label, contracts };
+}
+
+/**
+ * Whether a selector picks an instance, as far as the editor can tell before the engine runs:
+ * glob and JavaScript fully; OCL only in the simple forms name.startsWith('x'),
+ * name.endsWith('x') and name = 'x' (else undefined: the engine tells after the deploy).
+ */
+export function previewSelector(box: FlowNode, data: Record<string, unknown>): boolean | undefined {
+  const s = (box as unknown as InstanceBox).selector;
+  const body = s?.body?.trim();
+  if (!body) return true;
+  const language = s?.language || OCL;
+  const id = String(data.name ?? '');
+  if (language === GLOB) return idMatcher(body)(id);
+  if (language === JAVASCRIPT) {
+    try {
+      return new Function('self', 'instance', `"use strict"; return (${body}\n);`)(data, data) === true;
+    } catch { return undefined; }
+  }
+  if (language !== OCL) return undefined;
+  const m = /^(?:self\.)?name\s*(?:\.\s*(startsWith|endsWith)\s*\(\s*'([^']*)'\s*\)|=\s*'([^']*)')$/.exec(body);
+  if (!m) return undefined;
+  if (m[3] !== undefined) return id === m[3];
+  return m[1] === 'startsWith' ? id.startsWith(m[2]) : id.endsWith(m[2]);
 }
 
 /** The error boundary event at a box (its exception output), if there is one. */
