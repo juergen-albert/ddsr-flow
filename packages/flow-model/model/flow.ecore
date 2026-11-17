@@ -394,4 +394,40 @@
     <eLiterals name="REACTIVE"/>
     <eLiterals name="DECISION" value="1"/>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceSource" abstract="true" eSuperTypes="#//FlowNode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (models and instances, 2026-11-17): a node with one output that delivers instance events of one class: added (the initial set first, then every new instance), changed and removed, each with the identity and the object. Instances come and go at any time. A sequence flow from it to an InstanceBox is the box's instances input. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The class of the instances it delivers: any class of a model source. Today a DDSR contract (services:ServiceInterface, href=&quot;ddsr://contracts#name[@version]&quot;); an EClass (href=&quot;nsURI#//Name&quot;) comes later. Typed EObject because the class is loaded at run time."/>
+      </eAnnotations>
+      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
+        <details key="type" value="ServiceInterface"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceBox" eSuperTypes="#//SubProcess">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (models and instances, 2026-11-17): a multi-instance sub-process (isSequential = false) for one class. Its content runs once per selected instance (an activation): it starts when a matching instance is added (or changes so that it matches) and ends when the instance is removed (or stops matching); the end cancels the activation's timers, subscriptions and open calls. Inside, flows whose sourceRef or targetRef is the box itself attach to the operations of the class (sourceElement/targetElement, as at ddsr:DdsrInstance): into an operation calls it, out of it come its results or its stream values. A start event without definitions inside fires once per activation (the value is the instance). Exception output: an error boundary event attached to the box receives failed calls, timeouts, rejected promises, script errors and declared exceptions of the activations. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The class of the instances: any class of a model source. Today a DDSR contract (services:ServiceInterface, href=&quot;ddsr://contracts#name[@version]&quot;, as ddsr:DdsrInstance.contract); an EClass (href=&quot;nsURI#//Name&quot;) comes later. The class of the source that feeds the box must be this class. Typed EObject because the class is loaded at run time."/>
+      </eAnnotations>
+      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
+        <details key="type" value="ServiceInterface"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="selector" eType="#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Which instances of the class the box takes: OCL or JavaScript over the instance (self; true selects it), or a glob pattern on its identity (language http://eclipse.org/fennec/flow/glob, e.g. vplug:*). Empty: every instance of the class. Evaluated when an instance is added and when it changes."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="callTimeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="ISO-8601 duration: the time a call with one result (delivery ONCE) may take before it fails with a timeout (default 10 s)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
 </ecore:EPackage>

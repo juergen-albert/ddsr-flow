@@ -153,6 +153,12 @@ export class FlowPackage extends BasicEPackage {
     RULE__PRIORITY: null as unknown as EAttribute | EReference,
     RULE__ENABLED: null as unknown as EAttribute | EReference,
     RULE__AUTHOR: null as unknown as EAttribute | EReference,
+    INSTANCE_SOURCE: null as unknown as EClass,
+    INSTANCE_SOURCE__CLASSIFIER: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX: null as unknown as EClass,
+    INSTANCE_BOX__CLASSIFIER: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX__SELECTOR: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX__CALL_TIMEOUT: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
   };
@@ -1205,6 +1211,59 @@ export class FlowPackage extends BasicEPackage {
     ruleClass.getEStructuralFeatures().push(rule_author);
     FlowPackage.Literals.RULE__AUTHOR = rule_author;
 
+    // Create InstanceSource class
+    const instanceSourceClass = new BasicEClass();
+    instanceSourceClass.setName('InstanceSource');
+    instanceSourceClass.setAbstract(true);
+    instanceSourceClass.setInterface(false);
+    this.getEClassifiers().push(instanceSourceClass);
+    instanceSourceClass.setEPackage(this);
+    FlowPackage.Literals.INSTANCE_SOURCE = instanceSourceClass;
+
+    // Create classifier feature
+    const instanceSource_classifier = new BasicEReference();
+    instanceSource_classifier.setContainment(false);
+    instanceSource_classifier.setName('classifier');
+    instanceSource_classifier.setLowerBound(1);
+    instanceSource_classifier.setUpperBound(1);
+    instanceSourceClass.getEStructuralFeatures().push(instanceSource_classifier);
+    FlowPackage.Literals.INSTANCE_SOURCE__CLASSIFIER = instanceSource_classifier;
+
+    // Create InstanceBox class
+    const instanceBoxClass = new BasicEClass();
+    instanceBoxClass.setName('InstanceBox');
+    instanceBoxClass.setAbstract(false);
+    instanceBoxClass.setInterface(false);
+    this.getEClassifiers().push(instanceBoxClass);
+    instanceBoxClass.setEPackage(this);
+    FlowPackage.Literals.INSTANCE_BOX = instanceBoxClass;
+
+    // Create classifier feature
+    const instanceBox_classifier = new BasicEReference();
+    instanceBox_classifier.setContainment(false);
+    instanceBox_classifier.setName('classifier');
+    instanceBox_classifier.setLowerBound(1);
+    instanceBox_classifier.setUpperBound(1);
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_classifier);
+    FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER = instanceBox_classifier;
+
+    // Create selector feature
+    const instanceBox_selector = new BasicEReference();
+    instanceBox_selector.setContainment(true);
+    instanceBox_selector.setName('selector');
+    instanceBox_selector.setLowerBound(0);
+    instanceBox_selector.setUpperBound(1);
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_selector);
+    FlowPackage.Literals.INSTANCE_BOX__SELECTOR = instanceBox_selector;
+
+    // Create callTimeout feature
+    const instanceBox_callTimeout = new BasicEAttribute();
+    instanceBox_callTimeout.setName('callTimeout');
+    instanceBox_callTimeout.setLowerBound(0);
+    instanceBox_callTimeout.setUpperBound(1);
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_callTimeout);
+    FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT = instanceBox_callTimeout;
+
     // Create LifecycleKind enum
     const lifecycleKindEnumType = new BasicEEnum();
     lifecycleKindEnumType.setName('LifecycleKind');
@@ -1310,6 +1369,8 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_ELEMENTS_CONTAINER);
     (FlowPackage.Literals.RULE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SUB_PROCESS);
+    (FlowPackage.Literals.INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_NODE);
+    (FlowPackage.Literals.INSTANCE_BOX as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SUB_PROCESS);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -1390,6 +1451,10 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FlowPackage.Literals.RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FlowPackage.Literals.RULE__AUTHOR as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.INSTANCE_SOURCE__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.INSTANCE_BOX__SELECTOR as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

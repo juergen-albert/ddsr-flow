@@ -68,6 +68,8 @@ import type { SubProcess } from './SubProcess.js';
 import { SubProcessImpl } from './SubProcessImpl.js';
 import type { Rule } from './Rule.js';
 import { RuleImpl } from './RuleImpl.js';
+import type { InstanceBox } from './InstanceBox.js';
+import { InstanceBoxImpl } from './InstanceBoxImpl.js';
 
 /**
  * Factory for creating Flow model objects
@@ -300,6 +302,13 @@ export class FlowFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new InstanceBox instance
+   */
+  createInstanceBox(): InstanceBox {
+    return new InstanceBoxImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -364,6 +373,8 @@ export class FlowFactory extends BasicEFactory {
         return this.createSubProcess();
       case 'Rule':
         return this.createRule();
+      case 'InstanceBox':
+        return this.createInstanceBox();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

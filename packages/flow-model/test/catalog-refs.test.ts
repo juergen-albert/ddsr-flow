@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG_ANNOTATION, catalogReferences } from '../src/index.js';
 
 describe('catalog references', () => {
-  it('are the annotated references of ddsr.ecore', () => {
-    const ecore = readFileSync(new URL('../model/ddsr.ecore', import.meta.url), 'utf8');
+  it('are the annotated references of ddsr.ecore and flow.ecore', () => {
+    const ecore = ['ddsr', 'flow'].map((p) => readFileSync(new URL(`../model/${p}.ecore`, import.meta.url), 'utf8')).join('\n');
     const fromEcore: string[] = [];
     for (const cls of ecore.split('<eClassifiers ').slice(1)) {
       const className = /name="([^"]+)"/.exec(cls)![1];
@@ -16,6 +16,6 @@ describe('catalog references', () => {
     }
     const fromCode = [...catalogReferences()].map(([f, t]) => `${(f as unknown as { getEContainingClass(): { getName(): string } }).getEContainingClass().getName()}.${f.getName()}=${t}`);
     expect(fromCode.sort()).toEqual(fromEcore.sort());
-    expect(fromEcore).toHaveLength(9);
+    expect(fromEcore).toHaveLength(11);
   });
 });

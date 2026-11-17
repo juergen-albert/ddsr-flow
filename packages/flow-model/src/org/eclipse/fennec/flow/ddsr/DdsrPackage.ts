@@ -95,6 +95,9 @@ export class DdsrPackage extends BasicEPackage {
     DDSR_BROADCAST_EVENT_DEFINITION: null as unknown as EClass,
     DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER: null as unknown as EAttribute | EReference,
     DDSR_BROADCAST_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE_SOURCE: null as unknown as EClass,
+    DDSR_INSTANCE_SOURCE__BROKER: null as unknown as EAttribute | EReference,
+    DDSR_INSTANCE_SOURCE__POLL_INTERVAL: null as unknown as EAttribute | EReference,
     TRANSPORT: null as unknown as EEnum,
     REGISTRY_EVENTS: null as unknown as EEnum,
   };
@@ -532,6 +535,32 @@ export class DdsrPackage extends BasicEPackage {
     ddsrBroadcastEventDefinitionClass.getEStructuralFeatures().push(ddsrBroadcastEventDefinition_operation);
     DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION = ddsrBroadcastEventDefinition_operation;
 
+    // Create DdsrInstanceSource class
+    const ddsrInstanceSourceClass = new BasicEClass();
+    ddsrInstanceSourceClass.setName('DdsrInstanceSource');
+    ddsrInstanceSourceClass.setAbstract(false);
+    ddsrInstanceSourceClass.setInterface(false);
+    this.getEClassifiers().push(ddsrInstanceSourceClass);
+    ddsrInstanceSourceClass.setEPackage(this);
+    DdsrPackage.Literals.DDSR_INSTANCE_SOURCE = ddsrInstanceSourceClass;
+
+    // Create broker feature
+    const ddsrInstanceSource_broker = new BasicEReference();
+    ddsrInstanceSource_broker.setContainment(false);
+    ddsrInstanceSource_broker.setName('broker');
+    ddsrInstanceSource_broker.setLowerBound(1);
+    ddsrInstanceSource_broker.setUpperBound(1);
+    ddsrInstanceSourceClass.getEStructuralFeatures().push(ddsrInstanceSource_broker);
+    DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__BROKER = ddsrInstanceSource_broker;
+
+    // Create pollInterval feature
+    const ddsrInstanceSource_pollInterval = new BasicEAttribute();
+    ddsrInstanceSource_pollInterval.setName('pollInterval');
+    ddsrInstanceSource_pollInterval.setLowerBound(0);
+    ddsrInstanceSource_pollInterval.setUpperBound(1);
+    ddsrInstanceSourceClass.getEStructuralFeatures().push(ddsrInstanceSource_pollInterval);
+    DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__POLL_INTERVAL = ddsrInstanceSource_pollInterval;
+
     // Create Transport enum
     const transportEnumType = new BasicEEnum();
     transportEnumType.setName('Transport');
@@ -607,6 +636,7 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
+    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('InstanceSource')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -651,6 +681,8 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
+    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

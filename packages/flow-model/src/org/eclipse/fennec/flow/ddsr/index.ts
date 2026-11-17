@@ -20,6 +20,7 @@ export type { DdsrProvider } from './DdsrProvider.js';
 export type { DdsrOperationEventDefinition } from './DdsrOperationEventDefinition.js';
 export type { DdsrReplyEventDefinition } from './DdsrReplyEventDefinition.js';
 export type { DdsrBroadcastEventDefinition } from './DdsrBroadcastEventDefinition.js';
+export type { DdsrInstanceSource } from './DdsrInstanceSource.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { BrokerImpl } from './BrokerImpl.js';
@@ -32,6 +33,7 @@ export { DdsrProviderImpl } from './DdsrProviderImpl.js';
 export { DdsrOperationEventDefinitionImpl } from './DdsrOperationEventDefinitionImpl.js';
 export { DdsrReplyEventDefinitionImpl } from './DdsrReplyEventDefinitionImpl.js';
 export { DdsrBroadcastEventDefinitionImpl } from './DdsrBroadcastEventDefinitionImpl.js';
+export { DdsrInstanceSourceImpl } from './DdsrInstanceSourceImpl.js';
 
 // Enums
 export { Transport, getTransport, getTransportByLiteral } from './Transport.js';
