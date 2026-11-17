@@ -58,7 +58,14 @@ Es fehlt nur die Darstellung. Nichts davon gehört ins Modell; es ist Laufzeit-A
 - Editor: eine Schicht über der Fläche für Punkte und Animation; Zustand der Ansicht getrennt
   vom Modell.
 
-## 5. Fragen an Markus
+## 5. Entscheidungen Markus (2026-11-17)
+
+1. **Bewegung: ja**, Punkte wandern animiert über die Drähte.
+2. **Verlauf je Feld: später**, aber jetzt schon vorsehen (Ereignisse mit Zeit speichern).
+3. **Kein eigenes Abfragen durch die Engine**: lesende Operationen nur, wenn der Flow sie
+   auslöst; ggf. mit einem eigenen Draht dafür. Der innere Zustand zeigt, was dabei ankommt.
+
+## 6. Ursprüngliche Fragen
 
 1. Punkte animiert wandern lassen, oder reichen Punkte/Zähler an den Elementen?
 2. Innerer Zustand: nur der letzte bekannte Stand, oder auch Verlauf je Feld (kleine Kurve bei
