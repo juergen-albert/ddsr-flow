@@ -196,9 +196,12 @@ Sonderfall stehen, bis alle Beispiele umgestellt sind).
 **Stand der Umsetzung (17.11.):** `@ddsr-flow/engine` führt Instanzquellen und Boxen aus
 (Punkte 1, 3 und 4; Lieferarten ONCE/STREAM/NONE, Zeitlimit je Box, Abbruch per `AbortSignal`
 am Ende der Aktivierung). Punkt 5: die Engine prüft die Drahttypen streng gegen den Katalog
-(`validate` mit `types`); Serialisierer/Cast und Node-RED-Adapter (Punkt 2) fehlen noch. Der
-Server schickt Modelle mit Box an die Engine, alle anderen weiter an Node-RED. Ergebnis und
-Zeiten: `engine-results.md`.
+(`validate` mit `types`); Serialisierer/Cast fehlen noch. Der Server schickt Modelle mit Box an
+die Engine, alle anderen weiter an Node-RED. Ergebnis und Zeiten: `engine-results.md`.
+**Node-RED-Adapter (Punkt 2, 17.11.):** `RedTask` in Engine-Modellen läuft im eingebetteten
+Node-RED (Stück je Knoten, `msg._flowCall`, Lieferart `RedTask.delivery`, Zeitlimit
+`RedTask.timeout`, Quellen ohne Eingang); Ausgang untypisiert („Cast nötig“), Objekt hinein nur
+über Serialisierer. Details: `red-adapter.md`.
 
 **Folgen für den Bestand:** `node-red-contrib-ddsr` (`ddsr-call`, `ddsr-in`, `ddsr-registry`,
 Anbieter-Knoten) wandert in die Engine; `m2t` erzeugt nur noch die Node-RED-Stücke. Weiter

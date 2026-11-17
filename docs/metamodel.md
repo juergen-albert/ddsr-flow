@@ -51,7 +51,7 @@ eine einfache Transformation.
 | `ddsr:DdsrProvider` + `DdsrOperationEventDefinition` / `DdsrReplyEventDefinition` | – | `ddsr-provider` (Konfig) + `ddsr-provide` / `ddsr-reply` |
 | `IntermediateThrowEvent`/`EndEvent` + `ddsr:DdsrBroadcastEventDefinition` | – | `ddsr-broadcast` |
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
-| `red:RedTask` | – | beliebiger Knoten |
+| `red:RedTask` (`type`, `properties`, `outputs`; Engine: `delivery` ONCE/STREAM/NONE, `timeout`) | – | beliebiger Knoten (Engine: Stück im eingebetteten Node-RED, `red-adapter.md`) |
 | `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
 | `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
