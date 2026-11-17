@@ -36,7 +36,7 @@ export function typeChoice(d: ManualEventDefinition): string {
 }
 
 /** A reference to a class by its key (nsURI#//Name): a proxy, resolved when its package is loaded. */
-function classRef(key: string): EObject {
+export function classRef(key: string): EObject {
   const ecore = getEcorePackage() as unknown as { getEFactoryInstance(): { create(c: unknown): EObject }; getEClassifier(n: string): unknown };
   const c = ecore.getEFactoryInstance().create(ecore.getEClassifier('EClass'));
   (c as unknown as { eSetProxyURI(u: URI): void }).eSetProxyURI(URI.createURI(key));

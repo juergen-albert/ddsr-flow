@@ -110,7 +110,8 @@ export class FlowDocument {
 
   /** True when the model has instance sources, boxes, log nodes or manual starts (the server deploys it to the engine). */
   usesEngine(): boolean {
-    return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'FilterTask') || isA(o, 'ManualEventDefinition'));
+    return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'FilterTask') || isA(o, 'ManualEventDefinition')
+      || isA(o, 'SerializeTask') || isA(o, 'CastTask'));
   }
 
   processes(): Process[] {

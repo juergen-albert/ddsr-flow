@@ -16,6 +16,7 @@ import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type 
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { isManualStart, triggerText } from '../trigger';
 import { conditionLabel, cutText, filterCondition, isDefault } from '../wire-labels';
+import { codecText } from '../codec';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
 const props = defineProps<{
@@ -140,6 +141,7 @@ function subtitle(n: FlowNode): string {
   if (k === 'ExclusiveGateway') return 'Weiche';
   if (k === 'FilterTask') return conditionOf(n) || 'keine Bedingung';
   if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
+  if (k === 'SerializeTask' || k === 'CastTask') return codecText(n);
   const defs = (o.eventDefinitions?.toArray?.() ?? []) as EObject[];
   const words = defs.map((d) => {
     const x = d as unknown as Record<string, any>;

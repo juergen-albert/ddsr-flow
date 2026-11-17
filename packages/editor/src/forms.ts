@@ -21,6 +21,8 @@ const HIDDEN = new Set(['x', 'y']);
 const HIDDEN_IN: Record<string, Set<string>> = {
   RedTask: new Set(['delivery', 'timeout', 'type', 'module', 'moduleVersion', 'outputs']),
   RedConfig: new Set(['type', 'module', 'moduleVersion']),
+  // CodecPanel: format and target type
+  SerializeTask: new Set(['format']), CastTask: new Set(['format', 'type']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');

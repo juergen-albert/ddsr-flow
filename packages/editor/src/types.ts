@@ -2,8 +2,9 @@
 // an attribute of it, a declared exception, the values of a BROADCAST), passes unchanged through
 // gateways and waits, and must fit what the input it ends at takes (the parameter of the
 // operation). Scripts give and take anything. Node-RED is untyped (models-and-instances.md 7.5):
-// a primitive value or a string goes in, an object only through a serializer (later); what comes
-// out is untyped and needs a cast (later) before a typed input.
+// a primitive value or a string goes in, an object only through a serializer ("Serialisieren":
+// its output is string); what comes out is untyped and needs a cast ("Cast": its output is its
+// target type) before a typed input.
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
 import { get } from '@ddsr-flow/catalog';
@@ -11,6 +12,7 @@ import { containerOf, flowsOf, kind } from './document.js';
 import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
 import { manualDef } from './trigger.js';
+import { castTargetOf, keyName } from '@ddsr-flow/engine/codecs';
 
 /** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
 const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
@@ -20,7 +22,9 @@ export interface WireType {
    * value: a typed value; exception: a declared exception; signal: a call without value; any: unknown;
    * instances: the instance events of a class (from an instance source; name = the full class name).
    */
-  kind: 'value' | 'exception' | 'signal' | 'any' | 'instances' | 'untyped';
+  kind: 'value' | 'exception' | 'signal' | 'any' | 'instances' | 'untyped'
+    /** the input of a cast (untyped values or text) and of a serializer (any value) */
+    | 'castable' | 'serializable';
   name: string;
   many: boolean;
 }
@@ -31,6 +35,8 @@ const EXCEPTION: WireType = { kind: 'exception', name: 'Fehler', many: false };
 /** What comes out of a Node-RED node, and what goes into one. */
 export const UNTYPED: WireType = { kind: 'untyped', name: 'beliebig (Node-RED)', many: false };
 const isRed = (n: FlowNode | undefined) => !!n && kind(n as unknown as EObject) === 'RedTask';
+const CASTABLE: WireType = { kind: 'castable', name: 'Text oder beliebig (Node-RED)', many: false };
+const SERIALIZABLE: WireType = { kind: 'serializable', name: 'Objekt oder Wert', many: false };
 
 /** Same family, so that a value of one fits the other. */
 const FAMILY: Record<string, string> = {
@@ -101,6 +107,14 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
     return row ? rowOut(row) : ANY;
   }
   if (isRed(n)) return UNTYPED;
+  // a serializer gives text, a cast its target type
+  const k = kind(n as unknown as EObject);
+  if (k === 'SerializeTask') return { kind: 'value', name: 'string', many: false };
+  if (k === 'CastTask') {
+    const t = castTargetOf(n as unknown as EObject);
+    const name = t.type || (t.classKey ? keyName(t.classKey) : undefined);
+    return name ? { kind: 'value', name: family(name), many: false } : ANY;
+  }
   if (!PASS_THROUGH.has(kind(n as unknown as EObject)) || seen.has(n)) return ANY;
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
@@ -115,6 +129,8 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
 export function inputType(n: FlowNode, element?: EObject): WireType {
   if (isBox(n) && !element) return instancesOf(classNameOf(n));
   if (isRed(n)) return UNTYPED;
+  if (kind(n as unknown as EObject) === 'CastTask') return CASTABLE;
+  if (kind(n as unknown as EObject) === 'SerializeTask') return SERIALIZABLE;
   if (!hasPorts(n) || !element) return ANY;
   const key = portKey(element);
   const row = instanceRows(n).find((r) => r.key === key && r.input);
@@ -128,14 +144,19 @@ export function fits(out: WireType, into: WireType): true | string {
     return out.name === into.name ? true : `${text(out)} passen nicht zu einer Box der Klasse ${into.name.split('.').pop()}`;
   }
   if (out.kind === 'instances') return `${text(out)} gehen nur in den Eingang „Instanzen“ einer Box dieser Klasse`;
+  if (into.kind === 'serializable') return true;
+  if (into.kind === 'castable') {
+    if (out.kind !== 'value' || (out.name === 'string' && !out.many)) return true;
+    return `ein Cast nimmt untypisierte Werte (Node-RED) oder Text, nicht ${text(out)}: keine Casts zwischen typisierten Werten`;
+  }
   if (into.kind === 'untyped') {
     if (out.kind === 'exception') return `Serialisierer nötig: eine Exception (${out.name}) ist kein primitiver Wert für Node-RED`;
     if (out.kind === 'value' && (out.many || familyOf(out) === 'object')) {
-      return `Serialisierer nötig: ${text(out)} ist kein primitiver Wert; ein Objekt geht nur über einen Serialisierer nach Node-RED (kommt später)`;
+      return `Serialisierer nötig: ${text(out)} ist kein primitiver Wert; ein Objekt geht nur über einen Serialisierer nach Node-RED`;
     }
     return true;
   }
-  if (out.kind === 'untyped' && into.kind === 'value') return `Cast nötig: Node-RED liefert untypisierte Werte, der Eingang nimmt ${text(into)} (der Cast-Knoten kommt später)`;
+  if (out.kind === 'untyped' && into.kind === 'value') return `Cast nötig: Node-RED liefert untypisierte Werte, der Eingang nimmt ${text(into)}`;
   if (out.kind === 'untyped') return true;
   if (into.kind === 'signal' || into.kind === 'any' || out.kind === 'any') return true;
   if (out.kind === 'exception') return `eine Exception (${out.name}) ist kein Argument (${text(into)})`;

@@ -28,6 +28,9 @@ import ObjectEditor from './components/ObjectEditor.vue';
 import LogPanel from './components/LogPanel.vue';
 import TriggerPanel from './components/TriggerPanel.vue';
 import { classChoices, isManualStart } from './trigger';
+import CodecPanel from './components/CodecPanel.vue';
+import { insertCodec, isCodec, neededCodec } from './codec';
+import { inputType } from './types';
 import { EngineLog } from './engine-log';
 import { RED_DEFS, type RedNodeDef } from './red';
 
@@ -195,11 +198,25 @@ function onDrop({ key, container, x, y }: { key: string; container: FlowElements
   const n = place(container, item.create(doc.value), x, y);
   selected.value = n as unknown as EObject;
 }
+/** A wire refused for want of a cast or a serializer: the editor offers to insert the node between the ends. */
+const offer = shallowRef<{ what: 'cast' | 'serialize'; from: FlowNode; to: FlowNode; ports: Ports } | undefined>();
 function onConnect({ from, to, ports }: { from: FlowNode; to: FlowNode; ports: Ports }) {
   if (!doc.value) return;
   const r = connect(doc.value, from, to, ports);
+  const what = typeof r === 'string' ? neededCodec(r) : undefined;
+  offer.value = what ? { what, from, to, ports } : undefined;
   if (typeof r === 'string') status.value = r; else selected.value = r as unknown as EObject;
 }
+function acceptOffer() {
+  const o = offer.value;
+  offer.value = undefined;
+  if (!o || !doc.value) return;
+  const r = insertCodec(doc.value, o.from, o.to, o.ports, o.what, inputType(o.to, o.ports.targetElement), classes.value);
+  if (typeof r === 'string') { status.value = r; return; }
+  selected.value = r as unknown as EObject;
+  status.value = o.what === 'cast' ? 'Cast eingefügt – Zieltyp im Inspektor prüfen' : 'Serialisierer eingefügt (JSON)';
+}
+watch(rev, () => { if (offer.value && !doc.value?.all().includes(offer.value.to as unknown as EObject)) offer.value = undefined; });
 /** Contracts the model refers to (name, version, operation), on an element or in its event definitions. */
 interface ContractUse { name: string; version?: string; operation?: string }
 function usesOf(o: EObject): ContractUse[] {
@@ -404,6 +421,7 @@ watch(() => {
       <button :class="{ active: showLog }" title="Log-Einträge der Engine (Log-Knoten) unten einblenden" @click="showLog = !showLog">Log<span v-if="engineLog?.entries.value.length" class="log-count">{{ engineLog.entries.value.length }}</span></button>
       <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'läuft (Engine)' : 'läuft') : 'nicht deployt') : '' }}</span>
       <span class="status">{{ status }}</span>
+      <button v-if="offer" class="primary offer" :title="'Den Knoten zwischen die beiden Enden setzen und verdrahten'" @click="acceptOffer">{{ offer.what === 'cast' ? 'Cast einfügen' : 'Serialisierer einfügen' }}</button>
     </header>
 
     <div class="left">
@@ -485,6 +503,7 @@ watch(() => {
                     :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" />
           <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
                         :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
+          <CodecPanel v-if="isCodec(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes" />
           <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>

@@ -26,7 +26,9 @@ const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociation
 // a manual start: its definition (value, type, repeat) has its own panel (TriggerPanel)
 const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')
   && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))
-  && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))));
+  && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))
+  // a cast: its class is chosen in CodecPanel
+  && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')));
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));

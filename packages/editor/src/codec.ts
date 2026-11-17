@@ -1,0 +1,117 @@
+// Serializer ("Serialisieren", flow:SerializeTask) and cast ("Cast", flow:CastTask) in the editor
+// (decision 5: strict types, no implicit casts). A wire that needs one of them is refused with
+// "Cast nötig" / "Serialisierer nötig"; the editor offers to insert the node between the ends.
+import type { EObject } from '@emfts/core';
+import { CodecFormat, FlowFactory, type CastTask, type FlowNode, type SerializeTask } from '@ddsr-flow/model';
+import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine/codecs';
+import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
+import { containerOf, kind, type FlowDocument } from './document.js';
+import { boxOf, connect, NODE_W, type Ports } from './ops.js';
+import { classRef, type ClassChoice } from './trigger.js';
+
+export { PRIMITIVE_TYPES };
+
+export const isSerialize = (n: unknown): n is SerializeTask => !!n && kind(n as EObject) === 'SerializeTask';
+export const isCast = (n: unknown): n is CastTask => !!n && kind(n as EObject) === 'CastTask';
+export const isCodec = (n: unknown): boolean => isSerialize(n) || isCast(n);
+
+/** The format as the model holds it, with the defaults (Serialisieren: JSON, Cast: AUTO). */
+export const codecFormat = (n: SerializeTask | CastTask): 'JSON' | 'XMI' | 'AUTO' => formatOf(n as unknown as EObject);
+
+export function setFormat(n: SerializeTask | CastTask, format: 'JSON' | 'XMI' | 'AUTO'): void {
+  n.format = CodecFormat[format];
+}
+
+/** The name of the target type of a cast: a primitive, or the simple name of its class. */
+export function castTypeName(c: CastTask): string | undefined {
+  const t = castTargetOf(c as unknown as EObject);
+  return t.type || (t.classKey ? keyName(t.classKey) : undefined);
+}
+
+/** The target type as the inspector selects it: a primitive name, or class:<nsURI#//Name>. */
+export function castChoice(c: CastTask): string {
+  const t = castTargetOf(c as unknown as EObject);
+  return t.classKey ? `class:${t.classKey}` : t.type ?? '';
+}
+
+/** Sets the target type: a primitive name or class:<key>. */
+export function setCastChoice(c: CastTask, choice: string): void {
+  if (choice.startsWith('class:')) {
+    c.type = undefined;
+    c.classifier = classRef(choice.slice('class:'.length));
+  } else {
+    c.classifier = undefined;
+    c.type = choice || undefined;
+  }
+}
+
+/** Short text for the node: "→ boolean", "→ OnOff · JSON"; the serializer: its format. */
+export function codecText(n: FlowNode): string {
+  if (isSerialize(n)) return `→ Text · ${codecFormat(n) === 'XMI' ? 'XMI' : 'JSON'}`;
+  if (!isCast(n)) return '';
+  const t = castTypeName(n) ?? '?';
+  const f = codecFormat(n);
+  return n.classifier && f !== 'AUTO' ? `→ ${t} · ${f}` : `→ ${t}`;
+}
+
+export function newSerialize(newId: (prefix: string) => string, format: 'JSON' | 'XMI' = 'JSON'): FlowNode {
+  const s = FlowFactory.eINSTANCE.createSerializeTask();
+  s.id = newId('serialize');
+  s.name = 'Serialisieren';
+  setFormat(s, format);
+  return s as unknown as FlowNode;
+}
+
+export function newCast(newId: (prefix: string) => string, type = 'boolean'): FlowNode {
+  const c = FlowFactory.eINSTANCE.createCastTask();
+  c.id = newId('cast');
+  c.name = 'Cast';
+  setCastChoice(c, type);
+  return c as unknown as FlowNode;
+}
+
+/** What a refused wire needs, from the reason of connect(): a cast, a serializer, or nothing. */
+export function neededCodec(reason: string): 'cast' | 'serialize' | undefined {
+  if (reason.includes('Cast nötig')) return 'cast';
+  if (reason.includes('Serialisierer nötig')) return 'serialize';
+  return undefined;
+}
+
+/** The primitive target of a wire type name (boolean, string, integer → int, number → double), or undefined. */
+function primitiveOf(name: string): string | undefined {
+  if (name === 'integer') return 'int';
+  if (name === 'number') return 'double';
+  return (PRIMITIVE_TYPES as readonly string[]).includes(name) ? name : undefined;
+}
+
+/**
+ * Inserts a cast or a serializer between two nodes whose direct wire was refused, and wires
+ * from → node → to (the ports of the refused wire stay at their ends). The cast gets the type of
+ * the input (a primitive, or a class of classes by its name); the node sits between the ends.
+ * Returns the new node, or the reason why not.
+ */
+export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports, what: 'cast' | 'serialize',
+  target?: { name: string }, classes: ClassChoice[] = []): FlowNode | string {
+  const c = containerOf(from as unknown as EObject);
+  if (!c) return 'kein Prozess';
+  const n = what === 'cast' ? newCast((p) => doc.newId(p)) : newSerialize((p) => doc.newId(p));
+  if (what === 'cast' && target) {
+    const prim = primitiveOf(target.name);
+    const cls = prim ? undefined : classes.find((x) => x.name === target.name);
+    if (prim) setCastChoice(n as unknown as CastTask, prim);
+    else if (cls) setCastChoice(n as unknown as CastTask, `class:${cls.key}`);
+  }
+  const a = boxOf(from), b = boxOf(to);
+  n.x = Math.round((a.x + a.w + b.x) / 2 - NODE_W / 2);
+  n.y = Math.round((a.y + a.h / 2 + b.y + b.h / 2) / 2 - 23);
+  c.flowElements.add(n as never);
+  const first = connect(doc, from, n, { sourceElement: ports.sourceElement, sourceFeature: ports.sourceFeature, exception: ports.exception, sourcePort: ports.sourcePort });
+  if (typeof first === 'string') { c.flowElements.remove(n as never); return first; }
+  const second = connect(doc, n, to, { targetElement: ports.targetElement });
+  if (typeof second === 'string') {
+    c.flowElements.remove(first as never);
+    c.flowElements.remove(n as never);
+    return second;
+  }
+  return n;
+}

@@ -17,6 +17,7 @@ import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
 import { connect, SOURCE_W } from './ops.js';
 import { newManualStart } from './trigger.js';
+import { newCast, newSerialize } from './codec.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -129,6 +130,9 @@ export function basicItems(): PaletteItem[] {
         return l;
       },
     },
+    // decision 5 (strict types): an object into Node-RED only through a serializer, back only through a cast
+    { key: 'serialize', group: 'Ablauf', label: 'Serialisieren', hint: 'Objekt → Text (JSON, XMI)', create: (doc) => newSerialize((p) => doc.newId(p)) },
+    { key: 'cast', group: 'Ablauf', label: 'Cast', hint: 'beliebig/Text → Typ', create: (doc) => newCast((p) => doc.newId(p)) },
     {
       key: 'instance-source', group: 'Instanzen', label: 'Instanzquelle DDSR', hint: 'Klasse im Inspektor wählen', create: (doc) => {
         const s = withId(doc, d.createDdsrInstanceSource(), 'source', 'Instanzquelle');
