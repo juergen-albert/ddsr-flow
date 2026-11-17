@@ -20,7 +20,7 @@ Instanz-Boxen aus, nicht Node-RED. Vertrag: `models-and-instances.md` Abschnitte
 Selektor: `self` ist die Instanz als JSON (`id`, `name` = Implementierungs-ID, `label`,
 `provider`, `contracts`, `properties`); `name.startsWith('vplug')` geht in OCL.
 
-Tests: **155 grün** (vorher 138): 13 Engine-Unit-Tests mit Fake-Quelle, 1 Live-Abnahme,
+Tests: **156 grün** (main vorher 139): 13 Engine-Unit-Tests mit Fake-Quelle, 1 Live-Abnahme,
 1 Server-Test, Metamodell-Tests. Live-Tests werden ohne lokalen Stack übersprungen.
 
 ## Abnahme (live, lokal)
