@@ -43,7 +43,7 @@ export function boxOf(n: FlowNode): Box {
 function boxFrame(n: FlowNode): Box {
   const m = boxMetrics(n);
   const x0 = n.x ?? 0, y0 = n.y ?? 0;
-  let x1 = x0 + m.left + 150 + m.right, y1 = y0 + m.minH;
+  let x1 = x0 + m.left + 240 + m.right, y1 = y0 + m.minH;
   let left = x0, top = y0;
   const inner = nodesOf(n as unknown as FlowElementsContainer).filter((i) => !isBoxException(i)).map(boxOf);
   if (inner.length) {

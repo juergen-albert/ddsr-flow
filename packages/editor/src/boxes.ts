@@ -11,7 +11,7 @@ import { flowsOf, kind } from './document.js';
 import { instanceRows, isBox, shortClass, type InstanceRow } from './instance.js';
 import { outputType, rowIn, text } from './types.js';
 
-export const BOX_HEAD = 48;
+export const BOX_HEAD = 54;
 export const BOX_ROW = 20;
 /** Space between the input "Instanzen" and the value ports. */
 const GAP = 10;

@@ -10,7 +10,7 @@ import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, type Box, type Ports } from '../ops';
 import { INSTANCE_W, expandKey, expanded, instanceRows, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, targetOf, wiredPorts, type InstanceRow } from '../instance';
-import { BOX_HEAD, boxPorts, exceptionOf, isBoxException, selectorText, type BoxPort } from '../boxes';
+import { BOX_HEAD, boxMetrics, boxPorts, exceptionOf, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { FAMILY_LABEL, familyOf, fits, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
@@ -77,12 +77,15 @@ const edges = computed(() => {
       const wt = wireType(f);
       const type = wt.type.kind !== 'any' ? typeText(wt.type) : undefined;
       // the pill only where it fits between the nodes; else the colour (and the tooltip) tell the type
-      const room = back ? Infinity : tx - sx;
+      // at a box port the label column is not room for the pill
+      const lo = isBox(f.sourceRef) && f.sourceElement ? boxMetrics(f.sourceRef).left : 0;
+      const hi = isBox(f.targetRef) && f.targetElement ? boxMetrics(f.targetRef).right : 0;
+      const room = back ? Infinity : tx - hi - sx - lo;
       out.push({
         type, pill: !!type && room > 40, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
         // a condition only where it has room (it is in the tooltip anyway)
-        label: room > 90 ? f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined) : undefined, mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
+        label: room > 90 ? f.conditionExpression?.body ?? (isDefault(f) ? 'sonst' : undefined) : undefined, mx: (sx + lo + tx - hi) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -390,14 +393,14 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <title>Selektor: {{ selectorText(s.node) }} – klicken zum Bearbeiten</title>
         </g>
         <g v-for="p in portsOf(s.node).left" :key="'l' + p.key" class="bport" :class="{ instances: p.key === 'instances', exception: p.row?.exception }">
-          <text :x="s.box.x + 10" :y="s.box.y + p.y + 4" class="bport-label">{{ p.label.length > 34 ? p.label.slice(0, 33) + '…' : p.label }}<title>{{ p.title }}</title></text>
+          <text :x="s.box.x + 10" :y="s.box.y + p.y - 4" class="bport-label">{{ p.label.length > 34 ? p.label.slice(0, 33) + '…' : p.label }}<title>{{ p.title }}</title></text>
           <circle class="port" :class="['t-' + boxFamily(s.node, p), p.key === 'instances' ? 'in' : 'out', { wired: boxWired(s.node, p) }]" :cx="s.box.x" :cy="s.box.y + p.y" r="5"
                   @mousedown.stop="p.key !== 'instances' && onBoxPortDown(s.node, p, $event)" @mouseup.stop="p.key === 'instances' && onBoxPortUp(s.node, p)">
             <title>{{ p.title }}</title>
           </circle>
         </g>
         <g v-for="p in portsOf(s.node).right" :key="'r' + p.key" class="bport">
-          <text :x="s.box.x + s.box.w - 10" :y="s.box.y + p.y + 4" class="bport-label right">{{ p.label }}<title>{{ p.title }}</title></text>
+          <text :x="s.box.x + s.box.w - 10" :y="s.box.y + p.y - 4" class="bport-label right">{{ p.label }}<title>{{ p.title }}</title></text>
           <circle class="port in" :class="['t-' + boxFamily(s.node, p), boxFit(p), { wired: boxWired(s.node, p) }]" :cx="s.box.x + s.box.w" :cy="s.box.y + p.y" r="5" @mouseup.stop="onBoxPortUp(s.node, p)">
             <title>{{ p.title }}</title>
           </circle>

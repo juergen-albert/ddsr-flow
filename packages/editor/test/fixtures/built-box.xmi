@@ -20,12 +20,12 @@
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
       <selector body="name.startsWith(&apos;vplug-x&apos;)"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-1" name="VirtualPlug" x="40" y="80" broker="broker-1">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-1" name="VirtualPlug" x="-110" y="80" broker="broker-1">
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-1" sourceRef="source-1" targetRef="box-1"/>
     <flowElements xsi:type="flow:EndEvent" id="end-1" name="Ende" x="460" y="320"/>
-    <flowElements xsi:type="flow:BoundaryEvent" id="box-1-error" name="exception" x="269" y="234" attachedToRef="box-1" cancelActivity="false">
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-1-error" name="exception" x="269" y="240" attachedToRef="box-1" cancelActivity="false">
       <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-1-error-def"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-6" sourceRef="box-1-error" targetRef="end-1"/>

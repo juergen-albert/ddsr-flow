@@ -11,7 +11,7 @@ import { contractRef, fragmentOf, operationRef } from '@ddsr-flow/catalog';
 import type { CatalogView, NodeType } from './api.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
-import { connect } from './ops.js';
+import { connect, SOURCE_W } from './ops.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -217,7 +217,7 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
     source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
     source.broker = broker;
     source.classifier = ref();
-    source.x = Math.round(x) - 260;
+    source.x = Math.round(x) - SOURCE_W - 200;
     source.y = Math.round(y) + 20;
     process.flowElements.add(source);
   }
