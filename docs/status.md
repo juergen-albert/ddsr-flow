@@ -102,6 +102,13 @@ Editor:
   überleben den Neustart (Zustand neben dem Modell), Enum-Felder zeigen ihren Wert.
 - Befunde offen: (3) Weiche mit nur einem Ausgang ist eigentlich ein Filter; Vorschlag „Filter“-Baustein und
   sichtbare Bedingungen an Drähten (wartet auf Markus). (4) Live-Ansicht `live-view.md` (entschieden).
+- **17.11. „Auslösen“** (manueller Start mit ▶, typisierter Wert) und **Node-RED-Adapter** (`red-adapter.md`):
+  Felddefinitionen aus dem Node-HTML → Formular im Inspektor; RedTask läuft in der Engine über Node-RED
+  (Promise, Aufruf-ID); Quellen (`inject` mit ▶); „Cast nötig“/„Serialisierer nötig“. Deployments
+  überleben Neustart; Enum-Anzeige behoben. 220 Tests grün.
+- Offen: Serialisierer/Cast-Knoten; Palette zeigt Node-RED-Typen, die in Engine-Modellen nicht gehen
+  (catch, link, comment …); Inspektor zeigt bei RedTask zusätzlich die generischen Felder (type, module,
+  outputs); Filter-Baustein + sichtbare Bedingungen; Live-Ansicht (`live-view.md`).
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
