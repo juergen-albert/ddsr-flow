@@ -196,6 +196,7 @@ Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
 <flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?">
   <condition body="self.onOff = true"/>
 </flowElements>
+```
 
 ## Serialisierer und Cast (Engine, 2026-11-17)
 
