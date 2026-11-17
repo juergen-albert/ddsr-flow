@@ -95,6 +95,12 @@ Editor:
   nie ausgewählt. Befund: Docker gab dem lokalen Stack `192.168.48.0/20` → Pi unerreichbar; jetzt fest
   `10.250.48.0/24`. Rückgabetyp `OnOffCluster` unbekannt (Broker liefert Matter-Pakete nicht, T5) →
   „beliebig“; mehrfache `off`-Aufrufe durch überlappende Abfragen (harmlos).
+- **17.11. Log-Knoten** (`flow:LogTask`) + Log-Leiste im Editor + Ereignisstrom `/api/engine/events`
+  (SSE); „n aktiv“ kommt aus dem Strom. 176 Tests grün.
+- Befunde offen: (1) Deployments überleben keinen Server-Neustart (Modelle danach „nicht deployt“).
+  (2) Inspektor zeigt den gesetzten Wert von Enum-Feldern nicht an (Level, Broker transport/events).
+  (3) Weiche mit nur einem Ausgang ist eigentlich ein Filter; Vorschlag „Filter“-Baustein und
+  sichtbare Bedingungen an Drähten (wartet auf Markus). (4) Live-Ansicht `live-view.md` (entschieden).
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
 - Auto-Layout (ELK) für Modelle ohne Koordinaten.
