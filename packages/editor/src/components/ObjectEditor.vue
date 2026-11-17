@@ -9,6 +9,7 @@ import type { FlowDocument } from '../document';
 import { attributesOf, candidates, concreteSubtypes, deriveForm, instantiate, labelOf, referencesOf } from '../forms';
 import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-refs';
 import { isResolved, resolveRef } from '@ddsr-flow/catalog';
+import { isManualStart } from '../trigger';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -21,8 +22,10 @@ const form = computed(() => deriveForm(cls.value));
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 // an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
 const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociations', 'dataOutputAssociations']);
+// a manual start: its definition (value, type, repeat) has its own panel (TriggerPanel)
 const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')
-  && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))));
+  && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))
+  && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))));
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));

@@ -26,6 +26,8 @@ import PalettePanel from './components/PalettePanel.vue';
 import ModelsPanel from './components/ModelsPanel.vue';
 import ObjectEditor from './components/ObjectEditor.vue';
 import LogPanel from './components/LogPanel.vue';
+import TriggerPanel from './components/TriggerPanel.vue';
+import { classChoices, isManualStart } from './trigger';
 import { EngineLog } from './engine-log';
 
 const api = new Api();
@@ -56,6 +58,36 @@ const process = computed<Process | undefined>(() => { void rev.value; return doc
 // the live list of its instance source shows the instances
 const items = computed(() => [...basicItems(), ...providerItems(), ...redItems(nodeTypes.value)]);
 const deployed = computed(() => !!flows.value.find((f) => f.name === storedName.value)?.deployed);
+/** The classes of the model sources (catalog data types, Atlas, uploads): the types a manual start may declare. */
+const sourceModel = shallowRef<CatalogModel | undefined>();
+const classes = computed(() => classChoices(contracts.value, sourceModel.value));
+/** The engine runs the open model now: only then the button of a manual start works. */
+const engineRunning = computed(() => {
+  const f = flows.value.find((x) => x.name === storedName.value);
+  return !!f?.deployed && (f.running ?? !!isEngineModel.value);
+});
+const triggerReason = computed(() => {
+  const f = flows.value.find((x) => x.name === storedName.value);
+  if (!f?.deployed) return 'Nicht deployt: erst „Deploy“, dann auslösen';
+  if (f.running === false) return `Läuft nicht in der Engine${f.error ? `: ${f.error}` : ''}`;
+  return undefined;
+});
+/** The manual start triggered last (flash on the canvas). */
+const triggered = ref<{ id: string; at: number } | undefined>();
+async function trigger(n: FlowNode) {
+  if (!n.id) return;
+  if (!engineRunning.value) { status.value = triggerReason.value ?? 'nicht deployt'; return; }
+  try {
+    const r = await api.trigger(storedName.value, n.id);
+    if (r.token) {
+      triggered.value = { id: n.id, at: Date.now() };
+      status.value = `ausgelöst: ${n.name || n.id} (${r.token})`;
+    } else {
+      status.value = `Auslösen fehlgeschlagen: ${r.error ?? `HTTP ${r.status}`}`;
+      if (r.status === 404) await refresh();
+    }
+  } catch (err) { status.value = `Auslösen fehlgeschlagen: ${(err as Error).message}`; }
+}
 const roots = computed(() => { void rev.value; return doc.value ? doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process') as unknown as EObject[] : []; });
 
 // Live validation, debounced; the server's findings stay until the model changes again.
@@ -370,7 +402,7 @@ watch(() => {
         <button :class="{ active: leftTab === 'blocks' }" @click="leftTab = 'blocks'">Bausteine</button>
       </nav>
       <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
-                   @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" />
+                   @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
       <PalettePanel v-show="leftTab === 'blocks'" :items="items" @info="showContractNamed" />
     </div>
 
@@ -380,7 +412,8 @@ watch(() => {
         <button title="Prozess hinzufügen" @click="addProcess">+</button>
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
-                  :activity="activity" @selector="focusSelector" @ports="openPorts"
+                  :activity="activity" :triggerable="engineRunning" :trigger-reason="triggerReason" :triggered="triggered"
+                  @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
       <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" @select="selectElement" @close="showLog = false" />
@@ -440,6 +473,8 @@ watch(() => {
           <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
           <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus"
                     :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" />
+          <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
+                        :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
           <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>

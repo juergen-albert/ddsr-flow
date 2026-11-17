@@ -63,7 +63,40 @@ function createWidget(feat: EStructuralFeature): WidgetComponent {
   }
 }
 
-const PACKAGES = () => [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE];
+// Enums. The generated model keeps an enum value as the name of its literal ('WARN'); the default
+// enum editor of @emfts/vue-registry compares it with the literal's number (getValue()), so a set
+// value never showed as selected. EnumSelect.vue uses these instead.
+
+/** The literal names of an enum feature, in order. */
+export function enumNames(feat: EStructuralFeature): string[] {
+  const t = feat.getEType() as unknown as { getELiterals?(): { toArray?(): unknown[] } | unknown[] } | null;
+  const lits = t?.getELiterals?.();
+  const list = (Array.isArray(lits) ? lits : (lits as { toArray?(): unknown[] } | undefined)?.toArray?.() ?? []) as Array<{ getName?(): string | null; getLiteral?(): string | null }>;
+  return list.map((l) => l.getName?.() ?? l.getLiteral?.() ?? '').filter(Boolean);
+}
+
+/** The name of the literal a value of an enum feature stands for ('' when unset): a name, a literal object or its number. */
+export function enumName(feat: EStructuralFeature, v: unknown): string {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'object') {
+    const l = v as { getName?(): string | null; getLiteral?(): string | null };
+    return l.getName?.() ?? l.getLiteral?.() ?? String(v);
+  }
+  if (typeof v === 'number') {
+    const t = feat.getEType() as unknown as { getEEnumLiteral?(n: number): { getName(): string } | null } | null;
+    return t?.getEEnumLiteral?.(v)?.getName() ?? enumNames(feat)[v] ?? String(v);
+  }
+  return String(v);
+}
+
+/** Sets an enum feature by the name of a literal ('' unsets it). */
+export function setEnum(o: EObject, feat: EStructuralFeature, name: string): void {
+  if (!name) o.eUnset(feat);
+  else o.eSet(feat, name);
+}
+
+const PACKAGES = () =>[FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE];
 
 /** Concrete classes of the flow metamodels that can stand where type is expected. */
 export function concreteSubtypes(type: EClass): EClass[] {

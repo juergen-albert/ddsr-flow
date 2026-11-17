@@ -2,7 +2,8 @@
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 
-export interface StoredFlow { name: string; deployed: boolean }
+/** A stored model; a deployed engine model also says whether it runs now (and why not). */
+export interface StoredFlow { name: string; deployed: boolean; engine?: boolean; running?: boolean; error?: string }
 export interface NodeType { type: string; module: string; set: string; enabled: boolean }
 export interface CatalogView {
   contracts: Array<{ name: string; version?: string; description?: string; operations: string[] }>;
@@ -45,6 +46,13 @@ export class Api {
 
   undeploy(name: string): Promise<{ ok: boolean }> {
     return this.json(`/flows/${encodeURIComponent(name)}/deploy`, { method: 'DELETE' });
+  }
+
+  /** Triggers a manual start of a deployed engine model: one token; the reason when the server refuses. */
+  async trigger(deployment: string, element: string): Promise<{ token?: string; error?: string; status: number }> {
+    const r = await this.fetcher(`${this.base}/engine/${encodeURIComponent(deployment)}/trigger/${encodeURIComponent(element)}`, { method: 'POST' });
+    const body = await r.json().catch(() => ({})) as { token?: string; error?: string };
+    return { ...body, status: r.status };
   }
 
   preview(name: string): Promise<unknown[]> { return this.json(`/flows/${encodeURIComponent(name)}/preview`); }

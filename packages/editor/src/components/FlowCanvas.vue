@@ -4,7 +4,7 @@
 // flows, problems on the elements, everything read from and written to the model.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { refName } from '@ddsr-flow/catalog';
@@ -12,12 +12,18 @@ import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, type Box, type P
 import { INSTANCE_W, classNameOf, expandKey, expanded, instanceRows, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, targetOf, wiredPorts, type InstanceRow } from '../instance';
 import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
+import { isManualStart, triggerText } from '../trigger';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
 const props = defineProps<{
   doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
   /** Live state of the boxes when the engine runs the model: by box id, the ids of the active instances. */
   activity?: Record<string, string[]>;
+  /** Whether the engine runs the model now: the button of a manual start works only then (else: why not). */
+  triggerable?: boolean;
+  triggerReason?: string;
+  /** The manual start triggered last (for the flash). */
+  triggered?: { id: string; at: number };
 }>();
 const emit = defineEmits<{
   select: [EObject | undefined];
@@ -28,6 +34,8 @@ const emit = defineEmits<{
   open: [FlowNode];
   /** ⚙ in the head of a box: choose its ports in the class diagram. */
   ports: [FlowNode];
+  /** ▶ at a manual start: send one token. */
+  trigger: [FlowNode];
 }>();
 
 const svg = ref<SVGSVGElement | null>(null);
@@ -138,6 +146,7 @@ function subtitle(n: FlowNode): string {
       case 'DdsrReplyEventDefinition': return x.exception ? `Fehler ${x.exception}` : 'Antwort';
       case 'DdsrBroadcastEventDefinition': return `Broadcast ${opOf(x.operation) ?? ''}`;
       case 'ErrorEventDefinition': return `Fehler ${x.errorCode ?? ''}`;
+      case 'ManualEventDefinition': return `${x.timeCycle ? '⟳ ' : ''}${triggerText(d as unknown as ManualEventDefinition)}`;
       default: return kind(d);
     }
   });
@@ -457,6 +466,14 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <text class="name" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
           <text class="sub" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 19) }}</text>
         </template>
+        <!-- a manual start: the button at its left side (like the inject node of Node-RED) -->
+        <g v-if="isManualStart(s.node)" class="trigger-button" :class="{ off: !triggerable }" :transform="`translate(-16,${s.box.h / 2 - 11})`"
+           @mousedown.stop @click.stop="triggerable && emit('trigger', s.node)">
+          <rect width="22" height="22" rx="5" />
+          <path d="M 8 6 L 16 11 L 8 16 Z" />
+          <title>{{ triggerable ? 'Auslösen: ein Token mit dem Wert ' + subtitle(s.node) : triggerReason ?? 'Erst deployen' }}</title>
+        </g>
+        <rect v-if="isManualStart(s.node) && triggered?.id === s.node.id" :key="'tf' + triggered!.at" class="flash on" :width="s.box.w" :height="s.box.h" :rx="s.box.h / 2" />
         <circle v-if="!isA(s.node as any, 'EndEvent')" class="handle" :cx="s.box.w" :cy="s.box.h / 2" r="6" @mousedown.stop="onHandleDown(s.node, $event)">
           <title>ziehen zum Verbinden</title>
         </circle>
@@ -589,5 +606,12 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 .node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
 .node.source .handle { stroke: var(--t-instances); opacity: 1; }
 .out-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t-instances); text-anchor: end; }
+.trigger-button { cursor: pointer; }
+.trigger-button rect { fill: var(--start); stroke: var(--node-line); stroke-width: 1.2; }
+.trigger-button path { fill: var(--node); }
+.trigger-button:hover rect { filter: brightness(1.15); stroke-width: 2; }
+.trigger-button:active rect { transform: translate(1px, 1px); }
+.trigger-button.off { cursor: not-allowed; }
+.trigger-button.off rect { fill: var(--muted); opacity: 0.55; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

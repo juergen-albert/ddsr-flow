@@ -108,9 +108,9 @@ export class FlowDocument {
     return [...structure, ...typeProblems(this.all())];
   }
 
-  /** True when the model has instance sources, boxes or log nodes (the server deploys it to the engine). */
+  /** True when the model has instance sources, boxes, log nodes or manual starts (the server deploys it to the engine). */
   usesEngine(): boolean {
-    return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask'));
+    return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'ManualEventDefinition'));
   }
 
   processes(): Process[] {

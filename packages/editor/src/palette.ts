@@ -15,6 +15,7 @@ import type { NodeType } from './api.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
 import { connect, SOURCE_W } from './ops.js';
+import { newManualStart } from './trigger.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -91,6 +92,7 @@ export function basicItems(): PaletteItem[] {
         return s;
       },
     },
+    { key: 'trigger', group: 'Ereignisse', label: 'Auslösen', hint: 'von Hand (▶), Wert true : boolean', create: (doc) => newManualStart((p) => doc.newId(p)) },
     {
       key: 'wait', group: 'Ereignisse', label: 'Warten', hint: 'Timer', create: (doc) => {
         const s = withId(doc, f.createIntermediateCatchEvent(), 'wait', '1 s');

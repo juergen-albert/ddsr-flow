@@ -2,7 +2,7 @@
 // The "Modelle" view: model sources and their classes, separate from instances.
 // DDSR catalog (contracts of the model's broker), Model Atlas (metamodels by nsURI) and uploaded
 // .ecore files. ⓘ shows a contract or a package as class diagram over the canvas.
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { ATLAS_DEFAULT, AtlasSource, classKeys, modelOf, parseEcore, type PackageEntry } from '../models';
 import { CLASS_KEY } from '../palette';
@@ -11,6 +11,8 @@ const props = defineProps<{ contracts?: CatalogModel; contractsError?: string; b
 const emit = defineEmits<{
   contract: [string];
   classes: [{ title: string; model: CatalogModel; types: string[] }];
+  /** The classes of the loaded packages (Atlas, uploads), e.g. for the type of a manual start. */
+  loaded: [CatalogModel];
 }>();
 
 const STORE = 'ddsr-flow.models';
@@ -40,6 +42,7 @@ const uploadError = ref('');
 const tick = ref(0);
 
 for (const u of stored.uploads) addUpload(u.name, u.text, false);
+watch([atlas, uploads, tick], () => emit('loaded', modelOf([...atlas.value, ...uploads.value].filter((x) => x.pkg))), { immediate: true });
 
 const q = computed(() => filter.value.trim().toLowerCase());
 const match = (...parts: (string | undefined)[]) => !q.value || parts.join(' ').toLowerCase().includes(q.value);

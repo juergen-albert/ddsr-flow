@@ -7,6 +7,8 @@ import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/m
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
+import { declaredType } from '@ddsr-flow/engine/validate';
+import { manualDef } from './trigger.js';
 
 /** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
 const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
@@ -84,6 +86,9 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   if (isSource(n)) return instancesOf(classNameOf(n));
   // the exception output of a box: what failed (kind, message, operation, instance)
   if (isBoxException(n)) return EXCEPTION;
+  // a manual start: its declared type (a primitive or the name of a class)
+  const manual = manualDef(n);
+  if (manual) { const t = declaredType(manual); return t ? { kind: 'value', name: family(t), many: false } : ANY; }
   if (hasPorts(n)) {
     if (!element) return ANY;
     const key = portKey(element, feature);
