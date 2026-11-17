@@ -55,6 +55,7 @@ eine einfache Transformation.
 | `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
 | `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
+| `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
 - **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
@@ -167,6 +168,35 @@ Debug-Knoten in Node-RED, aber durchlässig):
 ```xml
 <flowElements xsi:type="flow:LogTask" id="log" name="Log" level="WARN">
   <message language="http://ecma-international.org/ecma-262" body="'plug ' + instance.name + ' is ' + payload"/>
+</flowElements>
+```
+
+## Manueller Start „Auslösen“ (Engine, 2026-11-17)
+
+BPMN kennt keinen manuellen Start: ein Start-Ereignis ohne Definition („None“) wird in den
+BPMN-Engines per API gestartet; in unserer Engine feuert es aber einmal beim Deploy. Darum eine
+eigene Definition, **Extension to BPMN**: `StartEvent` + `flow:ManualEventDefinition`.
+
+- `value` (`FormalExpression`): der Wert des Tokens. Sprache **Literal**
+  `http://eclipse.org/fennec/flow/literal` (Text, nach dem Typ gelesen: `true`/`false`, Zahl, Text
+  bei `string`, JSON-Objekt bei einer Klasse), **OCL** oder **JavaScript** (bei jedem Auslösen
+  ausgewertet).
+- Deklarierter Typ, genau eines von beiden: `type` (primitiv: `boolean`, `string`, `int`, `long`,
+  `double` – die Namen des Katalogs) oder `classifier` (Querverweis auf eine Klasse einer
+  Modellquelle, `href="nsURI#//Name"`, Typ `EObject` wie `InstanceBox.classifier`).
+- `timeCycle` (optional): `R[n]/<Dauer>`, dann zusätzlich wiederholt wie der Timer-Start.
+- **Strenge Typen:** der Ausgang des Starts hat den deklarierten Typ; Drähte nur an passende
+  Eingänge (Editor und `validate`). Ein Literal wird beim Deploy geprüft, ein OCL-/JS-Wert bei jedem
+  Auslösen (falscher Typ → abgelehnt, kein Cast).
+- Ausgelöst wird **von außen** (Knopf ▶ am Knoten, `POST /api/engine/:deployment/trigger/:element`):
+  ohne Herkunft, an einem Eingang einer Box also an **alle** ausgewählten Instanzen.
+- Ein Modell mit manuellem Start ist ein Engine-Modell; die Node-RED-Transformation kennt ihn nicht.
+
+```xml
+<flowElements xsi:type="flow:StartEvent" id="trigger" name="Auslösen">
+  <eventDefinitions xsi:type="flow:ManualEventDefinition" id="trigger-def" type="boolean">
+    <value language="http://eclipse.org/fennec/flow/literal" body="true"/>
+  </eventDefinitions>
 </flowElements>
 ```
 

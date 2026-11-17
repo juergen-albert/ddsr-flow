@@ -109,6 +109,40 @@ Browser-Prüfung mit dem von Hand gebauten Modell: `editor-boxes.md`.
 - Offen: Node-RED-Transformation kennt den Log-Knoten nicht; die Auswahlfelder für Enums im
   Inspektor zeigen den gesetzten Wert nicht an (betrifft alle Enums, auch Broker).
 
+## Manueller Start „Auslösen“ und Deployments über Neustarts (17.11.)
+
+- **Metamodell:** `StartEvent` + `flow:ManualEventDefinition` (Wert als Literal/OCL/JavaScript,
+  Typ primitiv oder Klasse, optional `timeCycle`), Details `metamodel.md`.
+- **Engine:** `Engine.trigger(deployment, element)` → Token-ID (`<deployment>/<element>#n`), Ereignis
+  `triggered` (Wert, Token). Fehler als `TriggerError`: `not-deployed`, `no-element`, `not-manual`,
+  `value` (Wert passt nicht zum Typ). Beim Deploy feuert ein manueller Start nicht; mit `timeCycle`
+  wiederholt er wie der Timer-Start. Der Token kommt von außen: an einer Box alle ausgewählten Instanzen.
+  Code in `engine/src/manual.ts`, in `engine.ts` nur die Anbindung.
+- **Server:** `POST /api/engine/:deployment/trigger/:element` → 200 `{ token }`, 404 (nicht deployt,
+  kein solches Element), 409 (kein manueller Start), 422 (Wert passt nicht); Konsolenzeile `triggered …`.
+- **Editor:** Palette „Ereignisse“ → „Auslösen“ (`true : boolean`); Knopf ▶ links am Knoten wie beim
+  Inject-Knoten von Node-RED, nur aktiv, wenn die Engine das Modell ausführt (sonst grau, Grund im
+  Tooltip); Klick → kurzes Aufleuchten, Statuszeile „ausgelöst: … (Token)“. Inspektor: Typ (primitiv
+  oder Klassen der Modellquellen), Wert (Wert/OCL/JavaScript), Wiederholen, Knopf „▶ auslösen“. Die
+  Typ-Pille am Draht zeigt den deklarierten Typ.
+- **Befund Neustart (behoben):** Deployments standen in einer Liste `deployed.json`. Startete ein
+  Engine-Modell beim Hochfahren nicht, nahm der Server es aus der Liste im Speicher; der nächste
+  Deploy/Undeploy schrieb die verkürzte Liste. Zwei Server auf demselben Datenverzeichnis
+  überschreiben sich eine solche Liste gegenseitig. Jetzt liegt der Zustand **neben dem Modell**
+  (`flows/<name>.deployed.json`); nur Deploy, Undeploy und Löschen ändern ihn; `deployed.json` wird
+  beim Start übernommen. Ein Engine-Modell, das nicht startet, bleibt deployt, `GET /api/flows` meldet
+  `running: false` und `error`, der Server versucht es erneut (5 s, verdoppelt bis 1 min).
+- **Befund Enum-Felder (behoben):** der Standard-Editor von `@emfts/vue-registry` vergleicht den Wert
+  mit der Nummer des Literals (`getValue()`), das generierte Modell hält aber den Namen (`'WARN'`).
+  Eigener `EnumSelect.vue` (für alle Enums registriert, `main.ts`) arbeitet mit dem Namen (`forms.ts`).
+- Tests: Engine (Modell, Typen, Auslösen, Fehlerarten, Wiederholen), Server (Endpunkt, Neustart,
+  Modell startet nicht, Übernahme von `deployed.json`), Editor (Palette, Typen, Klasse, Enums).
+- **Live** (eigener Server `:1895`, Vite `:5195`, `vplug-t:a`, `vplug-t:b`): Box VirtualPlug
+  (`name.startsWith('vplug-t')`), Auslösen `true` → `setOn`, Ergebnis → Log. Vor dem Deploy Knopf grau;
+  nach dem Deploy „2 aktiv“, Klick auf ▶ → beide Steckdosen an (Log `Ergebnis: true` je Instanz).
+  Server beendet und neu gestartet: Modell weiter deployt und läuft; erneut ausgelöst → beide an.
+  Inspektor zeigt `level = WARN`, Broker `transport = MESSAGING`, `events = MQTT`.
+
 ## Befunde
 
 - Der Katalog kann einem Registry-Ereignis nachlaufen: die Quelle liest nach jedem Ereignis
