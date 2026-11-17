@@ -1,0 +1,104 @@
+# ddsr-flow – Stand und Übergabe (2026-11-17)
+
+Zusammenstellung für den neuen Koordinator. Quellen: Git-Verlauf (30 Commits, 16.11.),
+`docs/*`, Startsitzung im Home-Verzeichnis (Konzept, Start des ersten Koordinators).
+Das Transkript des ersten Koordinators (`ddsr-flow-koordinator`, Sitzung `86e88273…`) ist
+nicht mehr vorhanden; nur seine Commits und Dokumente sind übrig.
+
+## 1. Herkunft
+
+- 16.11. 07:47: Markus wählt **Variante 3** (eigenes Flow-Modell + Editor auf EMF/EMFTs,
+  DDSR-Entitäten als Knoten, Ausführung durch eingebettetes Node-RED). Konzept `concept.md`,
+  Auftrag `coordinator-brief.md`.
+- 16.11. 08:52: erster Koordinator startet in eigenem CLI. Er arbeitet Phase 0–5 und danach
+  den Editor bis 20:23 ab. Danach keine Aktivität mehr.
+- 17.11.: neuer Koordinator (diese Übergabe), Startskript `dev/coordinator.sh`.
+
+## 2. Was erledigt ist
+
+| Phase | Ergebnis | Bericht |
+|---|---|---|
+| 0 Klärung & Spike | eingebettetes Node-RED gegen Pi-Broker, Wiederverwendung geprüft | `phase0-results.md` |
+| 1 Metamodell + M2T | `flow.ecore`/`ddsr.ecore`/`red.ecore` (BPMN-orientiert), `@ddsr-flow/m2t`, Golden-Files; Abnahme an `matter:2/1` | `phase1-results.md`, `metamodel.md` |
+| 2 DDSR-Kern | `@ddsr-flow/catalog`, `@ddsr-flow/ocl`, `node-red-contrib-ddsr`, `@ddsr-flow/server` | `phase2-results.md` |
+| 5 Messaging (vorgezogen) | lokaler Stack `dev/docker-compose.yml`, `@ddsr-flow/messaging` (FlowClient, Push/Abfrage, Registry-Ereignisse), virtuelle Steckdose | `phase5-results.md` |
+| 4 Anbieter-Seite | Flow bietet Vertrag über MQTT an (eigener oder Katalog-Vertrag), deklarierte Exceptions | `phase4-results.md` |
+| 3 Editor | Vue-Editor, Composer-Formulare, SVG-Fläche, Palette aus Katalog und Node-RED, Live-Prüfung, Deploy | `phase3-results.md` |
+| 6 Pi-Betrieb | entfällt vorerst (Entscheidung 7: Node-RED läuft lokal) | – |
+
+**Nach Phase 3 (16.11. 17:37–20:23, noch ohne eigenen Bericht):**
+
+- Vertragsansicht als Klassendiagramm (Vue Flow + ELK), später als Overlay über der Fläche
+  (ⓘ / Doppelklick, Esc schließt); kein eigener Reiter mehr.
+- Vertrag und Operation als **Querverweise in den Katalog** (`ddsr://contracts#name@version/op`)
+  statt Strings; `ContractRef` entfällt.
+- `POST /api/invoke`: eine Operation einer Implementierung aus dem Editor auslösen;
+  `scripts/virtual-plug.mjs` startet die virtuelle Steckdose am lokalen Stack.
+- **`DdsrInstance`**: eine Implementierung als ein Knoten mit Ein-/Ausgängen je Operation;
+  Drähte Port zu Port.
+- **Typisierte Drähte** (Laufzeit und Editor): Typ folgt aus dem Ausgang, Eingänge haben den
+  Parametertyp, Exception-Drähte rot gestrichelt, Typfarben und Legende, Typfehler in der Liste.
+- Palette nach Vertrag gruppiert mit seinen Instanzen; Einzel-Operationsbausteine entfernt
+  (alte Modelle laufen weiter).
+- **Live-Zustand**: `GET /api/live` streamt je Instanz Registrierung, Werte der lesenden
+  Operationen und Broadcasts (nie `toggle()`); Statuspunkt und Werte auf der Fläche.
+- Fläche: Verschieben, Zoom um den Mauszeiger, „alles zeigen“ beim Öffnen.
+
+Tests am 17.11.: **129 grün, 9 übersprungen** (die übersprungenen brauchen den lokalen Stack).
+
+## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
+
+Details in `concept.md` Abschnitt 6.
+
+1. Code bleibt in `ddsr-flow`; Lücken im DDSR-Client nur als Ticket melden.
+2. Eigener Editor mit EMFTs-Mitteln.
+3. Ausdrücke: OCL gesetzt, dazu JavaScript, JSONata optional.
+4. Flows dürfen eigene Verträge in den Katalog schreiben.
+5. Eigenes BPMN-orientiertes Metamodell, bis Mark sich zur Regelsprache festlegt.
+6. Messaging früh, lokal gegen emf.services-Broker.
+7. Node-RED lokal, nicht auf dem Pi.
+
+Weitere feste Regeln: Schalttests **nur `matter:2/1`**, **Node 5 nie schalten** (Fernseher);
+Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
+
+## 4. Tickets
+
+| Datei | Stand |
+|---|---|
+| `tickets-emfts-codegen.md` | angelegt: C1–C4 = #65–#68 in `eclipse-fennec/emf.ts.codegen` |
+| `tickets-ddsr-client.md` | Entwürfe T1, T2, T5, T6 – **nicht angelegt** („EMF-Services warten wir noch“) |
+| `tickets-ocl.md` | Entwürfe O1–O5 – **nicht angelegt** |
+
+## 5. Offene Punkte (aus den Berichten gesammelt)
+
+Editor:
+- Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
+- Auto-Layout (ELK) für Modelle ohne Koordinaten.
+- Ausdrucks-Editor mit OCL-Prüfung (`@emfts/ocl.lsp.worker`).
+- Vorschau des erzeugten `flows.json`; Rückgängig/Wiederholen (`emfts-command`).
+- Feldbeschriftungen aus dem Modell statt „name (EString)“.
+
+Laufzeit:
+- Full-Deploy startet alle Flows neu (Anbieter melden sich kurz ab) → nur geänderte Tabs neu.
+- Node-RED-4.0.9-Fehler beim Re-Deploy mit `catch`+`scope` upstream melden (Umgehung: zweistufig).
+- Anbieter über REST (`restDispatcher`); Fehler im Flow sofort beantworten statt Zeitlimit.
+- `STREAM`-Operationen anbieten; `STREAM` mit Argumenten an `ddsr-in`.
+- AMQP; Selektor-Filter (LDAP).
+- OCL-Typprüfung gegen eTypes (braucht T5 und O4); OCL arbeitet heute auf JSON.
+- Noch nicht abgebildete BPMN-Elemente (Message/Signal, ParallelGateway, …), siehe Phase 1.
+
+Betrieb / Klärung mit Markus:
+- Server ohne Authentifizierung, nur `127.0.0.1` – vor Netzbetrieb klären.
+- Pi: MQTT-Ereignisse (`DDSR_MQTT_URL`) nur auf Wunsch.
+- Mark: Metamodell zur Ansicht geben (`metamodel.md`, `rules-in-flow.md`).
+- Tickets T*/O* anlegen – wann?
+
+## 6. Starten und prüfen
+
+```sh
+docker compose -f dev/docker-compose.yml up -d     # lokaler Broker :18887, Mosquitto :18830
+pnpm -r build && pnpm --filter @ddsr-flow/server start   # http://127.0.0.1:1890/
+pnpm test
+```
+
+Koordinator wiederherstellen: `dev/coordinator.sh` (siehe `coordinator-brief.md`).

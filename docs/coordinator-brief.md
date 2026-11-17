@@ -27,3 +27,21 @@ Wichtige Orte:
 
 Regeln: siehe Abschnitt 7 des Konzepts. Gespräch mit Markus auf Deutsch, Agenten-Nachrichten
 in ASD-STE100, ein Arbeitsstrang parallel, Commits nur in diesem Repo, kein Push ohne Markus.
+
+---
+
+## Nachtrag 2026-11-17: Übergabe und Wiederherstellung
+
+Der erste Koordinator ist beendet (sein Transkript ist nicht mehr da). Der neue Koordinator
+liest zuerst **`docs/status.md`** (Stand, Entscheidungen, offene Punkte) und hält sie nach
+jedem Arbeitsschritt aktuell – sie ist das Gedächtnis für den nächsten Neustart.
+
+- **Wiederherstellen:** `dev/coordinator.sh` – nimmt die letzte Koordinator-Sitzung wieder auf
+  (`claude --resume`), sonst startet es eine neue mit diesem Auftrag. Neues Fenster
+  (gnome-terminal); `--here` im aktuellen Terminal, `--new` erzwingt eine neue Sitzung.
+- **Mitarbeiter:** `dev/coordinator.sh worker <name> --new` → Sitzung `ddsr-flow-<name>`,
+  meldet sich beim Koordinator und wartet auf eine Aufgabe. Höchstens zwei gleichzeitig.
+- **Sprache zwischen Agenten: ASD-STE100 Simplified Technical English** (kurze Sätze,
+  ein Gedanke je Satz, Aktiv, Imperativ für Anweisungen, Wörter aus dem STE-Wörterbuch,
+  feste Begriffe aus dem Projekt bleiben). Mit Markus auf Deutsch.
+- Die Sitzungs-IDs liegen in `.claude-sessions/` (nicht in Git).
