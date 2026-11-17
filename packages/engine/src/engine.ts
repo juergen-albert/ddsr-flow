@@ -45,10 +45,12 @@ export class EngineValidationError extends Error {
 export interface BoxStatus { id: string; name?: string; classifier?: string; active: string[]; instances: number }
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
-/** True when the model has elements that only the engine executes (instance sources, instance boxes). */
+/** Elements that only the engine executes. */
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask'];
+
+/** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
-  if (isA(definitions, 'InstanceSource') || isA(definitions, 'InstanceBox')) return true;
-  for (const o of definitions.eAllContents()) if (isA(o, 'InstanceSource') || isA(o, 'InstanceBox')) return true;
+  for (const o of [definitions, ...definitions.eAllContents()]) if (ENGINE_ONLY.some((k) => isA(o, k))) return true;
   return false;
 }
 

@@ -122,6 +122,65 @@ describe('flow server', () => {
     expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['toggle']);
   });
 
+  it('streams engine events (SSE) with filter; a log node writes its value and the console line', async () => {
+    const xmi = `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" id="logs" name="logs">
+  <rootElements xsi:type="flow:Process" id="p">
+    <flowElements xsi:type="flow:StartEvent" id="start"/>
+    <flowElements xsi:type="flow:ScriptTask" id="value" scriptFormat="http://ecma-international.org/ecma-262" script="({ on: true, n: 42 })"/>
+    <flowElements xsi:type="flow:LogTask" id="log" name="Wert" level="WARN"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="start" targetRef="value"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="value" targetRef="log"/>
+  </rootElements>
+</flow:Definitions>`;
+    expect((await (await put('logs', xmi)).json()).problems).toEqual([]);
+    const controller = new AbortController();
+    const res = await api('/api/engine/events?deployment=logs&type=log', { signal: controller.signal });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    const next = async (re: RegExp) => {
+      while (!re.test(text)) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(`stream ended; got ${text}`);
+        text += value;
+      }
+    };
+    await next(/event: status\ndata: \{"deployments":\[\]\}/);
+    const warn = console.warn;
+    const lines: string[] = [];
+    console.warn = (...a: unknown[]) => { lines.push(a.join(' ')); };
+    try {
+      const deployed = await api('/api/flows/logs/deploy', { method: 'POST' });
+      expect(deployed.status, await deployed.text()).toBe(200);
+      await next(/data: \{[^\n]*"type":"log"/);
+    } finally { console.warn = warn; }
+    const event = JSON.parse(/data: (\{[^\n]*"type":"log"[^\n]*)/.exec(text)![1]);
+    expect(event).toMatchObject({ type: 'log', deployment: 'logs', element: 'log', name: 'Wert', level: 'warn', value: { on: true, n: 42 }, message: '{"on":true,"n":42}' });
+    expect(event.seq).toBeGreaterThan(0);
+    expect(text).toContain(`id: ${event.seq}\n`);
+    expect(text).not.toMatch(/"type":"deployed"/); // filtered
+    expect(lines).toContain('log WARN  logs Wert: {"on":true,"n":42}');
+    controller.abort();
+
+    // a new stream replays the buffered events, after Last-Event-ID only newer ones
+    const replay = async (headers: Record<string, string>) => {
+      const c = new AbortController();
+      const r = (await api('/api/engine/events?deployment=logs&type=log', { signal: c.signal, headers })).body!.pipeThrough(new TextDecoderStream()).getReader();
+      let t = '';
+      const end = Date.now() + 300;
+      while (Date.now() < end) {
+        const chunk = await Promise.race([r.read(), new Promise<undefined>((res) => setTimeout(() => res(undefined), 100))]);
+        if (chunk?.value) t += chunk.value;
+      }
+      c.abort();
+      return t;
+    };
+    expect(await replay({})).toContain(`id: ${event.seq}\n`);
+    expect(await replay({ 'last-event-id': String(event.seq) })).not.toContain(`id: ${event.seq}\n`);
+    expect((await api('/api/flows/logs', { method: 'DELETE' })).status).toBe(200);
+  });
+
   it('rejects bad names and bodies', async () => {
     expect((await put('../x', 'x')).status).toBe(404);
     expect((await put('ok', 'not xml')).status).toBe(400);

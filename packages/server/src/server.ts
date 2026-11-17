@@ -19,6 +19,9 @@
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
 //   GET    /api/engine                   engine models: boxes with their active instances, and the latest engine events
+//   GET    /api/engine/events?deployment=&type=  engine events as they happen (SSE; the buffered ones first, after
+//                                        Last-Event-ID only the newer ones); "event: status" carries the boxes with
+//                                        their active instances (at the start and when they change)
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -57,14 +60,22 @@ function defaultEditorDir(): string | undefined {
   }
 }
 
+/** How many engine events the server keeps (GET /api/engine, replay of the stream). */
+const ENGINE_EVENTS = 500;
+/** Engine events after which the active instances of the boxes may have changed. */
+const STATUS_EVENTS = new Set(['deployed', 'undeployed', 'activation-started', 'activation-ended', 'instance-added', 'instance-removed']);
+
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export class FlowServer {
   readonly runtime = new NodeRedRuntime();
   /** Executes the models with instance boxes. */
   readonly engine = new Engine({ onEvent: (e) => this.engineEvent(e) });
-  /** The latest engine events (for GET /api/engine). */
-  private readonly engineEvents: EngineEvent[] = [];
+  /** The latest engine events (for GET /api/engine and the replay of the stream), with a sequence number. */
+  private readonly engineEvents: Array<EngineEvent & { seq: number }> = [];
+  private engineSeq = 0;
+  /** Listeners of GET /api/engine/events. */
+  private readonly engineListeners = new Set<(e: EngineEvent & { seq: number }) => void>();
   private readonly brokers = new Map<string, Broker>();
   /** Clients for calls from the editor (REST or MQTT, per broker settings). */
   private readonly clients = new Map<string, FlowClient>();
@@ -149,10 +160,17 @@ export class FlowServer {
     return usesEngine(this.model(name));
   }
 
-  private engineEvent(e: EngineEvent): void {
+  private engineEvent(event: EngineEvent): void {
+    const e = { ...event, seq: ++this.engineSeq };
     this.engineEvents.push(e);
-    if (this.engineEvents.length > 500) this.engineEvents.splice(0, this.engineEvents.length - 500);
-    if (e.type === 'unhandled') console.warn(`engine ${e.deployment}${e.box ? `/${e.box}` : ''}${e.instance ? ` [${e.instance}]` : ''}: ${e.message}`);
+    if (this.engineEvents.length > ENGINE_EVENTS) this.engineEvents.splice(0, this.engineEvents.length - ENGINE_EVENTS);
+    const where = `${e.deployment}${e.box ? `/${e.box}` : ''}${e.instance ? ` [${e.instance}]` : ''}`;
+    if (e.type === 'unhandled') console.warn(`engine ${where}: ${e.message}`);
+    if (e.type === 'log') {
+      const line = `log ${String(e.level ?? 'info').toUpperCase().padEnd(5)} ${where} ${e.name ?? e.element ?? ''}: ${e.message ?? ''}`;
+      (e.level === 'error' ? console.error : e.level === 'warn' ? console.warn : console.log)(line);
+    }
+    for (const l of this.engineListeners) l(e);
   }
 
   /** Types of the contracts the instance sources of a model use, from the catalogs of their brokers. */
@@ -286,7 +304,39 @@ export class FlowServer {
       res.json(toFlows(this.model(name) as never));
     }));
     app.get('/api/engine', (_req, res) => {
-      res.json({ deployments: this.engine.status(), events: this.engineEvents.slice(-200) });
+      res.json({ deployments: this.engine.status(), events: this.engineEvents.slice(-200).map(({ seq: _seq, ...e }) => e) });
+    });
+    // Engine events as they happen (server-sent events). Filter: deployment, type (comma separated).
+    // Each event has an id (its sequence number): after a reconnect (Last-Event-ID) only newer
+    // events are replayed. "event: status" carries the deployments (boxes, active instances).
+    app.get('/api/engine/events', (req, res) => {
+      const q = req.query as Record<string, string | undefined>;
+      const types = q.type ? new Set(q.type.split(',').map((t) => t.trim()).filter(Boolean)) : undefined;
+      const match = (e: EngineEvent) => (!q.deployment || e.deployment === q.deployment) && (!types || types.has(e.type));
+      const after = Number(req.headers['last-event-id'] ?? q.after ?? 0) || 0;
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      res.flushHeaders();
+      let statusTimer: ReturnType<typeof setTimeout> | undefined;
+      const status = () => {
+        statusTimer = undefined;
+        const deployments = this.engine.status().filter((d) => !q.deployment || d.name === q.deployment);
+        res.write(`event: status\ndata: ${JSON.stringify({ deployments })}\n\n`);
+      };
+      const send = (e: EngineEvent & { seq: number }) => {
+        if (match(e)) res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+        // a burst of activations: one status message
+        if (STATUS_EVENTS.has(e.type) && (!q.deployment || e.deployment === q.deployment) && !statusTimer) statusTimer = setTimeout(status, 100);
+      };
+      res.write('retry: 2000\n\n');
+      status();
+      for (const e of this.engineEvents) if (e.seq > after && match(e)) res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+      this.engineListeners.add(send);
+      const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), 25_000);
+      req.on('close', () => {
+        this.engineListeners.delete(send);
+        clearInterval(keepAlive);
+        clearTimeout(statusTimer);
+      });
     });
     app.post('/api/flows/:name/deploy', named(async (name, _req, res) => {
       if (!exists(name, res)) return;
