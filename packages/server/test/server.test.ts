@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,9 @@ const catalogXmi = readFileSync(new URL('../../catalog/test/fixtures/pi-catalog.
 const PLUG = 'http://192.168.60.106:8096/runtime/192.168.60.106:8094/nodes/2/1/OnOff';
 
 // Fake broker and Matter runtime; requests to the server itself go through.
+/** The models marked as deployed next to them (flows/<name>.deployed.json). */
+const deployedOnDisk = () => readdirSync(join(dataDir, 'flows')).filter((f) => f.endsWith('.deployed.json')).map((f) => f.slice(0, -'.deployed.json'.length)).sort();
+
 const realFetch = globalThis.fetch;
 const state = { onOff: false };
 const switched: string[] = [];
@@ -99,7 +102,7 @@ describe('flow server', () => {
     expect((await api('/api/flows/hallway/deploy', { method: 'DELETE' })).status).toBe(200);
     expect((await api('/api/flows/bad', { method: 'DELETE' })).status).toBe(200);
     expect(await (await api('/api/flows')).json()).toEqual([{ name: 'hallway', deployed: false }, { name: 'toggle', deployed: true }]);
-    expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['toggle']);
+    expect(deployedOnDisk()).toEqual(['toggle']);
   });
 
   it('deploys a model with instance boxes into the engine, next to the Node-RED model', async () => {
@@ -116,10 +119,10 @@ describe('flow server', () => {
     const engine = await (await api('/api/engine')).json();
     expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0 }] }]);
     expect(engine.events.map((e: { type: string }) => e.type)).toContain('deployed');
-    expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['plugs', 'toggle']);
+    expect(deployedOnDisk()).toEqual(['plugs', 'toggle']);
     expect((await api('/api/flows/plugs/deploy', { method: 'DELETE' })).status).toBe(200);
     expect((await (await api('/api/engine')).json()).deployments).toEqual([]);
-    expect(JSON.parse(readFileSync(join(dataDir, 'deployed.json'), 'utf8'))).toEqual(['toggle']);
+    expect(deployedOnDisk()).toEqual(['toggle']);
   });
 
   it('streams engine events (SSE) with filter; a log node writes its value and the console line', async () => {

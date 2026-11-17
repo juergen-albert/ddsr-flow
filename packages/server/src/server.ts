@@ -3,7 +3,8 @@
 //
 // REST (JSON unless noted):
 //   GET    /api/health
-//   GET    /api/flows                    stored models and whether they are deployed
+//   GET    /api/flows                    stored models and whether they are deployed (engine models: running, error);
+//                                        the deployed state is kept next to the model (flows/<name>.deployed.json)
 //   PUT    /api/flows/:name              body: XMI (application/xml) -> { problems }
 //   GET    /api/flows/:name              XMI
 //   DELETE /api/flows/:name              removes the model (undeploys it first)
@@ -22,6 +23,8 @@
 //   GET    /api/engine/events?deployment=&type=  engine events as they happen (SSE; the buffered ones first, after
 //                                        Last-Event-ID only the newer ones); "event: status" carries the boxes with
 //                                        their active instances (at the start and when they change)
+//   POST   /api/engine/:deployment/trigger/:element  a manual start: one token -> { token }; 404 not deployed or
+//                                        no such element, 409 not a manual start, 422 the value does not fit its type
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,7 +36,7 @@ import { Broker, catalogModel, get, implementationKey, all, liveOperations, serv
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
-import { Engine, EngineValidationError, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
+import { Engine, EngineValidationError, TriggerError, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 
@@ -66,6 +69,8 @@ const ENGINE_EVENTS = 500;
 const STATUS_EVENTS = new Set(['deployed', 'undeployed', 'activation-started', 'activation-ended', 'instance-added', 'instance-removed']);
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Suffix of the file that marks a model as deployed (next to <name>.xmi). */
+const DEPLOYED = '.deployed.json';
 
 export class FlowServer {
   readonly runtime = new NodeRedRuntime();
@@ -87,8 +92,60 @@ export class FlowServer {
   constructor(readonly options: ServerOptions) {}
 
   private get flowsDir() { return join(this.options.dataDir, 'flows'); }
-  private get deployedFile() { return join(this.options.dataDir, 'deployed.json'); }
   private file(name: string) { return join(this.flowsDir, `${name}.xmi`); }
+  /** The deployed state of a model, next to it: present = deployed (also over a restart). */
+  private deployedMarker(name: string) { return join(this.flowsDir, `${name}${DEPLOYED}`); }
+
+  private setDeployed(name: string, on: boolean): void {
+    if (on) {
+      this.deployed.add(name);
+      writeFileSync(this.deployedMarker(name), JSON.stringify({ deployedAt: new Date().toISOString() }));
+    } else {
+      this.deployed.delete(name);
+      rmSync(this.deployedMarker(name), { force: true });
+    }
+  }
+
+  /** Older data directories keep the deployed models in one list (deployed.json): move it to the models. */
+  private migrateDeployedList(): void {
+    const list = join(this.options.dataDir, 'deployed.json');
+    if (!existsSync(list)) return;
+    try {
+      for (const n of JSON.parse(readFileSync(list, 'utf8')) as string[]) if (NAME.test(n) && existsSync(this.file(n))) this.setDeployed(n, true);
+      rmSync(list);
+    } catch (err) {
+      console.error(`deployed.json not read: ${(err as Error).message}`);
+    }
+  }
+
+  private isEngineModelSafe(name: string): boolean {
+    try { return this.isEngineModel(name); } catch { return false; }
+  }
+
+  /** Why a deployed engine model does not run (it is tried again), by name. */
+  private readonly engineErrors = new Map<string, string>();
+  private readonly retries = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** Starts a deployed engine model at the start of the server; when it fails, again later (5 s, doubling up to 1 min). */
+  private async startEngineModel(name: string, delay = 5000): Promise<void> {
+    this.retries.delete(name);
+    if (!this.deployed.has(name)) return;
+    try {
+      await this.engine.deploy(this.model(name) as never, name);
+      this.engineErrors.delete(name);
+    } catch (err) {
+      const message = (err as Error).message;
+      this.engineErrors.set(name, message);
+      console.error(`engine model ${name} not started (again in ${delay / 1000} s): ${message}`);
+      this.retries.set(name, setTimeout(() => void this.startEngineModel(name, Math.min(delay * 2, 60_000)), delay));
+    }
+  }
+
+  private cancelRetry(name: string): void {
+    clearTimeout(this.retries.get(name));
+    this.retries.delete(name);
+    this.engineErrors.delete(name);
+  }
 
   broker(url: string, callBase?: string): Broker {
     const key = `${url}|${callBase ?? ''}`;
@@ -119,16 +176,16 @@ export class FlowServer {
     if (editor) app.use(express.static(editor));
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
-    if (existsSync(this.deployedFile)) {
-      for (const n of JSON.parse(readFileSync(this.deployedFile, 'utf8')) as string[]) if (existsSync(this.file(n))) this.deployed.add(n);
-      await this.redeploy();
-      for (const n of [...this.deployed].sort()) {
-        if (!this.isEngineModel(n)) continue;
-        await this.engine.deploy(this.model(n) as never, n).catch((err) => {
-          this.deployed.delete(n);
-          console.error(`engine model ${n} not started: ${(err as Error).message}`);
-        });
-      }
+    // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
+    // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
+    this.migrateDeployedList();
+    for (const f of readdirSync(this.flowsDir)) {
+      const n = f.endsWith(DEPLOYED) ? f.slice(0, -DEPLOYED.length) : undefined;
+      if (n && existsSync(this.file(n))) this.deployed.add(n);
+    }
+    if (this.deployed.size) {
+      await this.redeploy().catch((err) => console.error(`Node-RED models not started: ${(err as Error).message}`));
+      for (const n of [...this.deployed].sort()) if (this.isEngineModelSafe(n)) await this.startEngineModel(n);
     }
     await new Promise<void>((r) => this.http!.listen(this.options.port ?? 1890, this.options.host ?? '127.0.0.1', r));
     const address = this.http.address();
@@ -136,6 +193,8 @@ export class FlowServer {
   }
 
   async stop(): Promise<void> {
+    for (const t of this.retries.values()) clearTimeout(t);
+    this.retries.clear();
     await this.engine.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
     this.clients.clear();
@@ -168,6 +227,7 @@ export class FlowServer {
     if (this.engineEvents.length > ENGINE_EVENTS) this.engineEvents.splice(0, this.engineEvents.length - ENGINE_EVENTS);
     const where = `${e.deployment}${e.box ? `/${e.box}` : ''}${e.instance ? ` [${e.instance}]` : ''}`;
     if (e.type === 'unhandled') console.warn(`engine ${where}: ${e.message}`);
+    if (e.type === 'triggered') console.log(`triggered ${where} ${e.name ?? e.element ?? ''}: ${JSON.stringify(e.value)} (${e.token})`);
     if (e.type === 'log') {
       const line = `log ${String(e.level ?? 'info').toUpperCase().padEnd(5)} ${where} ${e.name ?? e.element ?? ''}: ${e.message ?? ''}`;
       (e.level === 'error' ? console.error : e.level === 'warn' ? console.warn : console.log)(line);
@@ -217,7 +277,6 @@ export class FlowServer {
   private async redeploy(): Promise<number> {
     const flows = this.flows();
     await this.runtime.deploy(flows);
-    writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
     return flows.length;
   }
 
@@ -232,26 +291,31 @@ export class FlowServer {
         if (err instanceof EngineValidationError) return { problems: err.problems };
         throw err;
       }
-      this.deployed.add(name);
-      writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
+      this.cancelRetry(name);
+      this.setDeployed(name, true);
       return { problems, nodes: 0, engine: true };
     }
+    const before = this.deployed.has(name);
     this.deployed.add(name);
     try {
-      return { problems, nodes: await this.redeploy() };
+      const nodes = await this.redeploy();
+      this.setDeployed(name, true);
+      return { problems, nodes };
     } catch (err) {
-      this.deployed.delete(name);
+      if (!before) this.deployed.delete(name);
       throw err;
     }
   }
 
   async undeploy(name: string): Promise<void> {
+    this.cancelRetry(name);
     if (await this.engine.undeploy(name)) {
-      this.deployed.delete(name);
-      writeFileSync(this.deployedFile, JSON.stringify([...this.deployed].sort(), null, 2));
+      this.setDeployed(name, false);
       return;
     }
-    if (this.deployed.delete(name)) await this.redeploy();
+    const was = this.deployed.has(name);
+    this.setDeployed(name, false);
+    if (was && !this.isEngineModelSafe(name)) await this.redeploy();
   }
 
   private routes(app: express.Express) {
@@ -274,7 +338,14 @@ export class FlowServer {
     app.get('/api/health', (_req, res) => { res.json({ ok: true }); });
     app.get('/api/flows', (_req, res) => {
       const names = readdirSync(this.flowsDir).filter((f) => f.endsWith('.xmi')).map((f) => f.slice(0, -4)).sort();
-      res.json(names.map((name) => ({ name, deployed: this.deployed.has(name) })));
+      // a deployed engine model also says whether it runs now (and why not, while it is tried again)
+      const running = new Set(this.engine.names());
+      res.json(names.map((name) => {
+        const deployed = this.deployed.has(name);
+        if (!deployed || !this.isEngineModelSafe(name)) return { name, deployed };
+        const error = this.engineErrors.get(name);
+        return { name, deployed, engine: true, running: running.has(name), ...(error ? { error } : {}) };
+      }));
     });
     app.put('/api/flows/:name', named(async (name, req, res) => {
       if (typeof req.body !== 'string' || !req.body.trim()) return res.status(400).json({ error: 'body must be XMI (application/xml)' });
@@ -341,6 +412,17 @@ export class FlowServer {
         clearInterval(keepAlive);
         clearTimeout(statusTimer);
       });
+    });
+    // A manual start of a deployed engine model (the button on the node): one token with its value.
+    app.post('/api/engine/:deployment/trigger/:element', async (req, res) => {
+      const { deployment, element } = req.params;
+      try {
+        res.json({ token: await this.engine.trigger(deployment, element) });
+      } catch (err) {
+        if (!(err instanceof TriggerError)) return res.status(500).json({ error: (err as Error).message });
+        const status = err.code === 'not-manual' ? 409 : err.code === 'value' ? 422 : 404;
+        res.status(status).json({ error: err.message, code: err.code });
+      }
     });
     app.post('/api/flows/:name/deploy', named(async (name, _req, res) => {
       if (!exists(name, res)) return;
