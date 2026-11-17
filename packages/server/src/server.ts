@@ -12,7 +12,9 @@
 //   GET    /api/flows/:name/preview      the generated flows.json (Node-RED models only)
 //   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
 //   DELETE /api/flows/:name/deploy       undeploys
-//   GET    /api/palette                  node types of the runtime
+//   GET    /api/palette                  node types of the runtime with their definitions (red-defs.ts)
+//   GET    /api/red/icon?module=&icon=   the icon of a Node-RED node type
+//   POST   /api/red/:deployment/inject/:element  the button of an inject node of a deployed engine model
 //   POST   /api/modules                  { module, version? } installs a Node-RED module
 //   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
 //   GET    /api/contracts?url=&callBase= the same in full: signatures, exceptions, offers, data types
@@ -39,6 +41,8 @@ import { FlowClient } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
+import { NodeRedAdapter, redProblems } from './red-adapter.js';
+import { RedDefinitions } from './red-defs.js';
 
 export interface ServerOptions {
   /** Directory for models (flows/*.xmi), the deployed set and the Node-RED user directory. */
@@ -74,8 +78,12 @@ const DEPLOYED = '.deployed.json';
 
 export class FlowServer {
   readonly runtime = new NodeRedRuntime();
+  /** Definitions of the Node-RED node types (palette, inspector, checks). */
+  readonly redDefs = new RedDefinitions(() => this.runtime.nodesApi);
+  /** Runs the Node-RED nodes of engine models in the embedded Node-RED. */
+  readonly red = new NodeRedAdapter(this.runtime, () => this.runtime.deployChanged(this.flows()));
   /** Executes the models with instance boxes. */
-  readonly engine = new Engine({ onEvent: (e) => this.engineEvent(e) });
+  readonly engine = new Engine({ onEvent: (e) => this.engineEvent(e), red: this.red });
   /** The latest engine events (for GET /api/engine and the replay of the stream), with a sequence number. */
   private readonly engineEvents: Array<EngineEvent & { seq: number }> = [];
   private engineSeq = 0;
@@ -260,18 +268,19 @@ export class FlowServer {
   async problems(name: string): Promise<Problem[]> {
     const defs = this.model(name);
     if (usesEngine(defs)) {
-      if (this.options.catalogCheck === false) return validateForEngine(defs as never);
+      const red = [...defs.eAllContents()].some((o) => o.eClass().getName() === 'RedTask') ? redProblems(defs, await this.redDefs.all()) : [];
+      if (this.options.catalogCheck === false) return [...validateForEngine(defs as never), ...red];
       const { types, problems } = await this.typesOf(defs);
-      return [...validateForEngine(defs as never, { types }), ...problems];
+      return [...validateForEngine(defs as never, { types }), ...red, ...problems];
     }
     const own = validate(defs as never);
     if (own.some((p) => p.severity === 'error') || this.options.catalogCheck === false) return own;
     return [...own, ...(await checkAgainstCatalog(defs, (u, c) => this.broker(u, c)))];
   }
 
-  /** Flows of all deployed Node-RED models, in one Node-RED configuration. */
+  /** Flows of all deployed Node-RED models and the Node-RED pieces of the engine models, in one Node-RED configuration. */
   private flows(): RedNode[] {
-    return [...this.deployed].sort().filter((n) => !this.isEngineModel(n)).flatMap((n) => toFlows(this.model(n) as never));
+    return [...[...this.deployed].sort().filter((n) => !this.isEngineModel(n)).flatMap((n) => toFlows(this.model(n) as never)), ...(this.red.flows() as RedNode[])];
   }
 
   private async redeploy(): Promise<number> {
@@ -433,7 +442,29 @@ export class FlowServer {
       await this.undeploy(name);
       res.json({ ok: true });
     }));
-    app.get('/api/palette', async (_req, res) => { res.json(await this.runtime.nodeTypes()); });
+    app.get('/api/palette', async (_req, res) => {
+      try {
+        res.json((await this.redDefs.all()).filter((d) => d.type !== 'flow-call-in' && d.type !== 'flow-call-out'));
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+    app.get('/api/red/icon', async (req, res) => {
+      const name = String(req.query.icon ?? '');
+      try {
+        const icon = await this.runtime.nodesApi.getIcon({ module: String(req.query.module ?? ''), icon: name });
+        if (!icon) return res.status(404).end();
+        res.type(name.endsWith('.svg') ? 'image/svg+xml' : 'image/png').set('cache-control', 'max-age=3600').send(icon);
+      } catch {
+        res.status(404).end();
+      }
+    });
+    // The button of an inject node in a deployed engine model: Node-RED makes its message (runtime API).
+    app.post('/api/red/:name/inject/:element', named((name, req, res) => {
+      const r = this.red.inject(name, String(req.params.element));
+      if (r === 'ok') return res.json({ ok: true });
+      res.status(r === 'not-deployed' ? 404 : 400).json({ error: r === 'not-deployed' ? `${req.params.element} does not run in ${name} (not deployed?)` : `${req.params.element} is not an inject node` });
+    }));
     app.post('/api/modules', async (req, res) => {
       const { module, version } = (req.body ?? {}) as { module?: string; version?: string };
       if (!module || !/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/.test(module)) return res.status(400).json({ error: 'invalid module name' });

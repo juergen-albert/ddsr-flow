@@ -3,6 +3,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
@@ -27,7 +28,8 @@ export class NodeRedRuntime {
     this.RED.init(server, {
       userDir: options.userDir,
       flowFile: join(options.userDir, 'flows.json'),
-      nodesDir: [contrib],
+      // red-nodes: entry and exit of the pieces the engine calls (red-adapter.ts)
+      nodesDir: [contrib, join(dirname(fileURLToPath(import.meta.url)), '..', 'red-nodes')],
       httpAdminRoot: false,
       httpNodeRoot: false,
       editorTheme: { projects: { enabled: false } },
@@ -65,6 +67,30 @@ export class NodeRedRuntime {
     };
     this.deploying = this.deploying.then(run, run);
     return this.deploying;
+  }
+
+  /**
+   * Replaces all flows, but restarts only the changed tabs (deploymentType flows): for the pieces
+   * of engine models, so that the other flows keep running. Serialised with deploy().
+   */
+  deployChanged(flows: object[]): Promise<void> {
+    const run = async () => {
+      const started = this.started();
+      await this.RED.runtime.flows.setFlows({ flows: { flows }, deploymentType: 'flows' });
+      await started;
+    };
+    this.deploying = this.deploying.then(run, run);
+    return this.deploying;
+  }
+
+  /** A running node (runtime API, not the admin HTTP API); undefined when it does not run. */
+  node(id: string): { receive(msg?: object): void; type: string } | undefined {
+    return this.RED.nodes.getNode(id) ?? undefined;
+  }
+
+  /** The nodes part of the runtime API (node list, node HTML, message catalogs, icons). */
+  get nodesApi() {
+    return this.RED.runtime.nodes;
   }
 
   /** Node types the runtime knows (palette). */
