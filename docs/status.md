@@ -293,3 +293,12 @@ an → Steckdose → 30 s RESTART → aus; nur vorhandene Elemente. Test `engine
 nach der letzten Bewegung, Küche ohne Wirkung. Anleitung und Lücken: `wires-and-messaging.md` §9 „Beispiel
 Bewegungsmelder“ (Strukturwerte nur als JSON-Text; `MessageEventDefinition` und Korrelation fehlen für die
 Ereignis-Weiche; Schlüssel von `timerMode` nicht einstellbar).
+
+**18.11. (Koordinator): Matter-Runtime auf dem Pi mit `stateChanges`.** `~/dev2/matter-model` (kein Git;
+Sicherung siehe oben) von matter-worker: neues `services.ecore` (Broker 15.11.), je Cluster
+`stateChanges(): BROADCAST <Cluster>` (DISCARD_OLDEST, upperBound -1), SSE `GET /nodes/<n>/<e>/<Cluster>/stateChanges`
+(CloudEvent broadcast, Daten = XMI ServiceInvocationResult; `?format=json` nur für curl). Deploy: `deploy/deploy.sh`,
+Container mit gleichen Optionen neu (`--network host --restart unless-stopped -v /opt/matter-shell:/root`, Env
+HTTP_PORT/DDSR_BROKER/DDSR_ADVERTISE). Alte Vertragsversionen (alter sd1) per DELETE `/catalog/<name>?fingerprint=`
+entfernt → 47/39 wie vorher. Melder 1/2 und 6/2 liefern `occupancy.occupied`. Offen: ddsr-flow liest BROADCAST nur über
+MQTT, nicht REST/SSE; Nutzlastmodell `clusters.ecore` (CSA-Lizenz, nicht ins Repo) → sse-worker.
