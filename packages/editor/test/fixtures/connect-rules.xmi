@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:codecs="http://eclipse.org/fennec/flow/codecs/1.0" xmlns:red="http://eclipse.org/fennec/flow/red/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="rules" name="connect rules">
+  <rootElements xsi:type="flow:Process" id="p" name="rules">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source" name="VirtualPlug">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box" name="VirtualPlug">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+      <inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/></inputs>
+      <outputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/changes"/></outputs>
+      <outputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/></outputs>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box2" name="Presence">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence@1.0.0"/>
+      <inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.Presence@1.0.0/setMode"/></inputs>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-error" name="exception" attachedToRef="box" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-error-def"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-deadline" name="Frist" attachedToRef="box" cancelActivity="true">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="box-deadline-timer" timeDuration="PT5S"/>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug">
+      <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+      <selector implementationId="vplug:accept"/>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrInstance" id="presence" name="presence">
+      <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence@1.0.0"/>
+      <selector implementationId="presence:1"/>
+    </flowElements>
+    <flowElements xsi:type="ops:FilterTask" id="filter" name="an?">
+      <condition body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="ops:FilterTask" id="filter2" name="frei">
+      <condition body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="ops:LogTask" id="log" name="Log"/>
+    <flowElements xsi:type="ops:AggregateTask" id="collect" name="sammeln" size="10"/>
+    <flowElements xsi:type="red:RedTask" id="red-none" name="out0" type="debug" outputs="0"/>
+    <flowElements xsi:type="red:RedTask" id="red-two" name="switch" type="switch" outputs="2"/>
+    <flowElements xsi:type="red:RedTask" id="red-one" name="change" type="change"/>
+    <flowElements xsi:type="codecs:CastTask" id="cast" name="Cast" type="boolean"/>
+    <flowElements xsi:type="codecs:SerializeTask" id="ser" name="Serialisieren"/>
+    <flowElements xsi:type="flow:ScriptTask" id="script" name="off" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>
+    <flowElements xsi:type="flow:StartEvent" id="start" name="Start"/>
+    <flowElements xsi:type="flow:StartEvent" id="manual" name="von Hand">
+      <eventDefinitions xsi:type="flow:ManualEventDefinition" id="manual-def" type="boolean"/>
+    </flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="end" name="Ende"/>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="gw" name="an?"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SubProcess" id="rule" name="Regel">
+      <flowElements xsi:type="flow:ScriptTask" id="inner" name="innen" scriptFormat="http://ecma-international.org/ecma-262" script="true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="filter" targetRef="log"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="start" targetRef="script"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="box" targetRef="gw">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/changes"/>
+    </flowElements>
+  </rootElements>
+</flow:Definitions>
