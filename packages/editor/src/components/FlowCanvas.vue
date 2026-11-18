@@ -15,7 +15,7 @@ import { INSTANCE_W, classNameOf, expandKey, expanded, instanceRows, instanceTit
 import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type BoxPort } from '../boxes';
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { isManualStart, triggerText } from '../trigger';
-import { conditionLabel, cutText, filterCondition, isDefault } from '../wire-labels';
+import { conditionLabel, cutText, filterCondition, isDefault, placeLabels, wirePoint } from '../wire-labels';
 import { codecText } from '../codec';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 
@@ -71,7 +71,7 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number; lx: number; ly: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
@@ -98,15 +98,24 @@ const edges = computed(() => {
       const room = back ? Infinity : tx - sx;
       // the condition of a wire after a gateway, or "sonst" on its default: always shown (clicking it selects the wire)
       const condition = conditionLabel(f);
+      // the condition near the end of the wire (wires out of one gateway part there), the pill in the middle
+      const at = back ? { x: (sx + tx) / 2, y: low + 10 } : wirePoint(sx, sy, tx, ty, 0.72);
       out.push({
         type, pill: !!type && room > pillWidth(type) + 16, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
-        label: condition, otherwise: isDefault(f), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6,
+        label: condition, otherwise: isDefault(f), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
   };
   walk(props.process as unknown as FlowElementsContainer);
+  // conditions must not cover the type pills or each other (gateways with 3 and more outputs)
+  const labelled = out.filter((e) => e.label);
+  const ys = placeLabels(
+    out.filter((e) => e.pill).map((e) => ({ x: e.mx, y: e.my - 1, w: pillWidth(e.type!), h: 16 })),
+    labelled.map((e) => ({ x: e.lx, y: e.ly, w: labelWidth(e.label!), h: 15 })),
+  );
+  labelled.forEach((e, i) => { e.ly = ys[i]; });
   return out;
 });
 
@@ -531,7 +540,7 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
       <!-- conditions on the wires after a gateway ("sonst" on the default): on top, a click selects the wire -->
       <g class="labels">
         <g v-for="e in edges.filter((x) => x.label)" :key="'c' + e.flow.id" class="edge-label" :class="{ otherwise: e.otherwise, selected: selected === (e.flow as unknown) }"
-           :transform="`translate(${e.mx},${e.my + (e.pill ? 9 : 0)})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+           :transform="`translate(${e.lx},${e.ly})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-labelWidth(e.label!) / 2" y="-8" :width="labelWidth(e.label!)" height="15" rx="3" />
           <text y="3">{{ e.label }}</text>
           <title>{{ e.otherwise ? 'sonst: wenn keine andere Bedingung gilt' : 'wenn ' + e.flow.conditionExpression?.body }} – klicken wählt den Draht</title>
@@ -540,7 +549,7 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
       <g class="pills">
         <g v-for="e in edges.filter((x) => x.pill)" :key="'p' + e.flow.id" class="type-pill" :class="'t-' + e.family"
-           :transform="`translate(${e.mx},${e.my - (e.label ? 9 : 0)})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+           :transform="`translate(${e.mx},${e.my})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-((e.type ?? '').length * 3.3 + 7)" y="-9" :width="(e.type ?? '').length * 6.6 + 14" height="16" rx="8" />
           <text y="3">{{ e.type }}</text>
           <title>Typ {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>

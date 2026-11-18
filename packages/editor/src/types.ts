@@ -84,10 +84,15 @@ export function rowIn(row: InstanceRow): WireType {
 /** The instances of a class (the output of a source, the input "Instanzen" of a box). */
 export const instancesOf = (className: string | undefined): WireType => ({ kind: 'instances', name: className ?? '?', many: false });
 
+/** The short name shown for a type family (the names the catalog uses for parameters). */
+const SHORT: Record<string, string> = { integer: 'int', number: 'double' };
+/** The name of a type as the editor shows it: int, double, boolean, string, or the class name. */
+export const shortName = (name: string): string => SHORT[name] ?? name;
+
 export function text(t: WireType): string {
   if (t.kind === 'exception') return `⚡ ${t.name}`;
   if (t.kind === 'instances') return `Instanzen von ${t.name.split('.').pop()}`;
-  return `${t.name}${t.many ? '[*]' : ''}`;
+  return `${t.kind === 'value' ? shortName(t.name) : t.name}${t.many ? '[*]' : ''}`;
 }
 
 const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);

@@ -23,3 +23,36 @@ export const cutText = (t: string, n: number): string => (t.length > n ? `${t.sl
 
 /** The condition of a filter (flow:FilterTask), as text ('' when there is none). */
 export const filterCondition = (n: unknown): string => ((n as { condition?: { body?: string } } | undefined)?.condition?.body ?? '').trim();
+
+/** A point of the wire curve from (sx, sy) to (tx, ty) (the cubic Bézier the canvas draws), at t in 0..1. */
+export function wirePoint(sx: number, sy: number, tx: number, ty: number, t: number): { x: number; y: number } {
+  const dx = Math.max(30, Math.abs(tx - sx) / 2);
+  const u = 1 - t;
+  const b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+  return { x: b0 * sx + b1 * (sx + dx) + b2 * (tx - dx) + b3 * tx, y: (b0 + b1) * sy + (b2 + b3) * ty };
+}
+
+/** A box on the canvas, by its centre. */
+export interface LabelBox { x: number; y: number; w: number; h: number }
+
+const overlaps = (a: LabelBox, b: LabelBox, gap: number) =>
+  Math.abs(a.x - b.x) * 2 < a.w + b.w + 2 * gap && Math.abs(a.y - b.y) * 2 < a.h + b.h + 2 * gap;
+
+/**
+ * Places the condition labels so that they do not cover the type pills or each other: each label
+ * stays where it is if it is free, else it moves down or up in steps of its height (the nearest
+ * free place first). Returns the y of each label, in the order given.
+ */
+export function placeLabels(pills: LabelBox[], labels: LabelBox[], gap = 3, tries = 8): number[] {
+  const placed: LabelBox[] = [...pills];
+  return labels.map((l) => {
+    const step = l.h + gap;
+    for (let i = 0; i <= 2 * tries; i++) {
+      const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+      const at = { ...l, y: l.y + k * step };
+      if (!placed.some((p) => overlaps(at, p, gap))) { placed.push(at); return at.y; }
+    }
+    placed.push(l);
+    return l.y;
+  });
+}
