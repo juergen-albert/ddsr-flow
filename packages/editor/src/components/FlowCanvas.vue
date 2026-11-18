@@ -24,6 +24,8 @@ import { waypointsOf, setWaypoints } from '@ddsr-flow/model/core';
 import { isBackwards, lowLine, middleOf, sourcePoint, wireEnds, wirePath, withWaypoint, type Point, type WireEnds } from '../wire-path';
 import type { LiveSelection, LiveView } from '../live-view';
 import { flowFocus } from '../live-overlay';
+import Icon from './Icon.vue';
+import { nodeIcon } from '../node-icons';
 
 const props = defineProps<{
   doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
@@ -41,6 +43,8 @@ const props = defineProps<{
   liveSelection?: LiveSelection;
   /** The instance the live view highlights. */
   liveFocus?: string;
+  /** The nodes selected together (Shift+click, frame with Shift+drag); copy, duplicate and delete take them. */
+  selection?: readonly EObject[];
 }>();
 const emit = defineEmits<{
   select: [EObject | undefined];
@@ -55,10 +59,20 @@ const emit = defineEmits<{
   trigger: [FlowNode];
   /** A click on a token dot or an instance chip of the live view. */
   live: [LiveSelection];
+  /** Several nodes selected (frame with Shift+drag); toggle: Shift+click on one node. */
+  selectMany: [FlowNode[]];
+  toggle: [FlowNode];
+  /** Right click: on a node (selected first) or on the background, at a screen point and a model point. */
+  menu: [{ clientX: number; clientY: number; x: number; y: number; node?: FlowNode }];
 }>();
 
 const svg = ref<SVGSVGElement | null>(null);
-const moving = shallowRef<{ node: FlowNode; x: number; y: number } | undefined>();
+/** The nodes that move with the mouse (one node, or the selected ones). */
+const moving = shallowRef<{ nodes: FlowNode[]; x: number; y: number } | undefined>();
+/** The frame drawn with Shift+drag on the background (model points). */
+const band = shallowRef<{ x0: number; y0: number; x1: number; y1: number } | undefined>();
+/** The last mouse point over the canvas (model), for a paste at the mouse; undefined: the mouse is outside. */
+const pointer = shallowRef<{ x: number; y: number } | undefined>();
 const linking = shallowRef<{ node: FlowNode; ports: Ports } | undefined>();
 const mouse = ref({ x: 0, y: 0 });
 /** The view on the flow: model point p shows at p * k + (x, y). */
@@ -192,7 +206,7 @@ function shapeClass(s: Shape): string[] {
   const k = kind(s.node as unknown as EObject);
   const cls = [isA(s.node as unknown as EObject, 'Event') ? 'event' : isA(s.node as unknown as EObject, 'Gateway') ? 'gateway' : 'task', k];
   if (isUnknown(s.node)) cls.push('unknown');
-  if (props.selected === (s.node as unknown)) cls.push('selected');
+  if (props.selected === (s.node as unknown) || props.selection?.includes(s.node as unknown as EObject)) cls.push('selected');
   const sev = severity(s.node);
   if (sev) cls.push(sev);
   return cls;
@@ -233,7 +247,33 @@ watch(() => props.process, () => fit(), { flush: 'post' });
 onMounted(fit);
 function onBackgroundDown(e: MouseEvent) {
   if (e.button !== 0 && e.button !== 1) return;
+  if (e.button === 0 && e.shiftKey) {
+    const p = point(e);
+    band.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    return;
+  }
   panning.value = { x: e.clientX, y: e.clientY, moved: false };
+}
+/** The frame of the band as a rectangle. */
+const bandBox = computed(() => {
+  const b = band.value;
+  return b ? { x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), w: Math.abs(b.x1 - b.x0), h: Math.abs(b.y1 - b.y0) } : undefined;
+});
+/** The nodes whose frame is inside the band (not the boundary events: they come with their host). */
+function inBand(): FlowNode[] {
+  const r = bandBox.value;
+  if (!r) return [];
+  return shapes.value.filter((s) => !s.attached && s.box.x >= r.x && s.box.y >= r.y && s.box.x + s.box.w <= r.x + r.w && s.box.y + s.box.h <= r.y + r.h).map((s) => s.node);
+}
+/** The node under a model point: the smallest frame that holds it (a node in a rule before the rule). */
+function nodeAt(p: Point): FlowNode | undefined {
+  const hits = shapes.value.filter((s) => !s.attached && p.x >= s.box.x && p.x <= s.box.x + s.box.w && p.y >= s.box.y && p.y <= s.box.y + s.box.h);
+  hits.sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h);
+  return hits[0]?.node;
+}
+function onContextMenu(e: MouseEvent) {
+  const p = point(e);
+  emit('menu', { clientX: e.clientX, clientY: e.clientY, x: p.x, y: p.y, node: nodeAt(p) });
 }
 function onDrop(e: DragEvent) {
   const key = e.dataTransfer?.getData('application/x-ddsr-flow');
@@ -243,9 +283,22 @@ function onDrop(e: DragEvent) {
   emit('drop', { key, container: containerAt(props.process as unknown as FlowElementsContainer, p.x, p.y), x, y });
 }
 function onNodeDown(node: FlowNode, e: MouseEvent) {
-  emit('select', node as unknown as EObject);
+  if (e.button === 2) return;
+  if (e.shiftKey) { emit('toggle', node); return; }
+  const group = props.selection ?? [];
+  const inGroup = group.length > 1 && group.includes(node as unknown as EObject);
+  if (!inGroup) emit('select', node as unknown as EObject);
   const p = point(e);
-  moving.value = { node, x: p.x, y: p.y };
+  // the selected nodes move together; a node in a selected rule moves with the rule
+  const nodes = inGroup ? (group as unknown as FlowNode[]).filter((n) => !insideOf(n, group)) : [node];
+  props.doc.begin(nodes.length > 1 ? `Move ${nodes.length} nodes` : 'Move');
+  moving.value = { nodes, x: p.x, y: p.y };
+}
+/** True when a container of n (a rule) is in the list. */
+function insideOf(n: FlowNode, list: readonly EObject[]): boolean {
+  let c = (n as unknown as EObject).eContainer();
+  while (c) { if (list.includes(c)) return true; c = c.eContainer(); }
+  return false;
 }
 /** The type families on this canvas, for the legend. */
 const families = computed(() => [...new Set(edges.value.map((e) => e.family))].sort());
@@ -261,9 +314,11 @@ function onMove(e: MouseEvent) {
     return;
   }
   const p = point(e);
+  pointer.value = p;
+  if (band.value) { band.value = { ...band.value, x1: p.x, y1: p.y }; return; }
   if (bending.value) { bend(p); return; }
   if (moving.value) {
-    moveBy(moving.value.node, p.x - moving.value.x, p.y - moving.value.y);
+    for (const n of moving.value.nodes) moveBy(n, p.x - moving.value.x, p.y - moving.value.y);
     moving.value = { ...moving.value, x: p.x, y: p.y };
   } else if (linking.value) {
     mouse.value = p;
@@ -277,19 +332,22 @@ function onEdgeDown(e: EdgeView, ev: MouseEvent) {
   emit('select', e.flow as unknown as EObject);
   if (ev.button !== 0) return;
   const p = point(ev);
+  props.doc.begin('Bend point');
   bending.value = { flow: e.flow, ends: e.ends, wps: e.wps, x: p.x, y: p.y };
 }
 function onEdgeDouble(e: EdgeView, ev: MouseEvent) {
-  setWaypoints(e.flow as unknown as EObject, withWaypoint(e.ends, e.wps, point(ev)).points);
+  props.doc.change('Bend point', () => setWaypoints(e.flow as unknown as EObject, withWaypoint(e.ends, e.wps, point(ev)).points));
 }
 function onWaypointDown(e: EdgeView, index: number, ev: MouseEvent) {
   emit('select', e.flow as unknown as EObject);
   const p = point(ev);
+  props.doc.begin('Bend point');
   bending.value = { flow: e.flow, ends: e.ends, wps: e.wps, index, x: p.x, y: p.y };
 }
 function removeWaypoint(e: EdgeView, index: number) {
   bending.value = undefined;
-  setWaypoints(e.flow as unknown as EObject, e.wps.filter((_, i) => i !== index));
+  props.doc.commit();
+  props.doc.change('Remove bend point', () => setWaypoints(e.flow as unknown as EObject, e.wps.filter((_, i) => i !== index)));
 }
 /** While a wire or a bend point is dragged: add the point (first move), then move it. */
 function bend(p: Point) {
@@ -313,6 +371,13 @@ function onNodeUp(node: FlowNode) {
 }
 function onUp() {
   if (panning.value && !panning.value.moved) emit('select', undefined);
+  if (band.value) {
+    const r = bandBox.value!;
+    if (r.w > 3 || r.h > 3) emit('selectMany', inBand());
+    band.value = undefined;
+  }
+  // a move or a bend is one step of the undo history
+  if (moving.value || bending.value) props.doc.commit();
   panning.value = undefined;
   moving.value = undefined;
   bending.value = undefined;
@@ -394,13 +459,27 @@ const liveWire = (f: SequenceFlow) => {
 const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) => ({ id: s.node.id!, ...s.box })));
 /** Shapes with a part in the live layer (the instance chips of a box). */
 const liveShapes = computed(() => shapes.value.filter((s) => s.node.id && s.def?.live));
+
+/** The icon in the head of a node in the generic shape (none: the name starts at the left). */
+const iconOf = (n: FlowNode) => (isUnknown(n) ? undefined : nodeIcon(n));
+
+defineExpose({
+  /** The mouse point over the canvas (model), or undefined when the mouse is outside. */
+  pointer: () => pointer.value,
+  /** The middle of the visible part of the canvas (model). */
+  center: () => {
+    const r = svg.value?.getBoundingClientRect();
+    return r ? point({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }) : { x: 0, y: 0 };
+  },
+  fit,
+});
 </script>
 
 <template>
   <div class="scroller flow-canvas">
     <svg ref="svg" class="canvas" :class="{ panning: panning?.moved }"
-         @dragover.prevent @drop.prevent="onDrop" @mousemove="onMove" @mouseup="onUp" @mouseleave="onUp"
-         @mousedown.self="onBackgroundDown" @wheel.prevent="onWheel">
+         @dragover.prevent @drop.prevent="onDrop" @mousemove="onMove" @mouseup="onUp" @mouseleave="onUp(); pointer = undefined"
+         @mousedown.self="onBackgroundDown" @wheel.prevent="onWheel" @contextmenu.prevent="onContextMenu">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" class="arrowhead" />
@@ -453,6 +532,12 @@ Drag or double-click: insert a bend point</title>
         </template>
         <!-- the inside a bundle draws (filter: funnel; log: sheet) -->
         <component :is="component(s.def.inner)" v-else-if="s.def?.inner" v-bind="shapeProps(s)" />
+        <template v-else-if="iconOf(s.node)">
+          <!-- the icon of the kind in the head (the same as in the palette) -->
+          <Icon class="node-icon" :name="iconOf(s.node)!" :x="isA(s.node as any, 'Event') ? 12 : 9" :y="7" :size="15" />
+          <text class="name" :x="isA(s.node as any, 'Event') ? 31 : 28" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 15) }}</text>
+          <text class="sub" :x="isA(s.node as any, 'Event') ? 31 : 28" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 16) }}</text>
+        </template>
         <template v-else>
           <text class="name" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
           <text class="sub" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 19) }}</text>
@@ -487,6 +572,8 @@ Drag or double-click: insert a bend point</title>
           <title>Type {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
         </g>
       </g>
+      <!-- the frame of Shift+drag: the nodes inside it are selected -->
+      <rect v-if="bandBox" class="band" :x="bandBox.x" :y="bandBox.y" :width="bandBox.w" :height="bandBox.h" />
       <LiveOverlay v-if="liveView" v-slot="{ now }" :live="liveView" :paths="livePaths" :nodes="liveNodes" :focus="liveFocus" :selection="liveSelection" @select="emit('live', $event)">
         <!-- the live parts of the shapes (instance chips of the boxes) -->
         <component :is="component(s.def!.live)" v-for="s in liveShapes" :key="'l' + s.node.id" :node="s.node" :box="s.box" :live="liveView" :now="now"
@@ -494,10 +581,10 @@ Drag or double-click: insert a bend point</title>
       </LiveOverlay>
       </g>
     </svg>
-    <div class="zoom">
-      <button title="Zoom in" @click="zoomButton(1.25)">+</button>
-      <button title="Zoom out" @click="zoomButton(0.8)">−</button>
-      <button title="Show all" @click="fit">⤢</button>
+    <div class="zoom" role="toolbar" aria-label="Zoom">
+      <button class="icon-button" title="Zoom in" aria-label="Zoom in" @click="zoomButton(1.25)"><Icon name="zoom_in" /></button>
+      <button class="icon-button" title="Zoom out" aria-label="Zoom out" @click="zoomButton(0.8)"><Icon name="zoom_out" /></button>
+      <button class="icon-button" title="Show all (fit)" aria-label="Show all" @click="fit"><Icon name="fit_screen" /></button>
       <span>{{ Math.round(view.k * 100) }} %</span>
     </div>
     <div v-if="families.length" class="legend">
@@ -512,7 +599,7 @@ Drag or double-click: insert a bend point</title>
    with .flow-canvas (the root of the canvas), so nothing outside the canvas is touched. */
 .flow-canvas { overflow: hidden; height: 100%; min-height: 0; background: var(--canvas); position: relative; }
 .flow-canvas .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; align-items: center; padding: 3px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.flow-canvas .zoom button { padding: 1px 7px; }
+.flow-canvas .zoom button { padding: 2px 5px; display: inline-flex; }
 .flow-canvas .zoom span { min-width: 38px; text-align: right; padding-right: 4px; }
 /* type families: wire, arrowhead, ports, pill, legend */
 .flow-canvas .t-boolean { --t: var(--t-boolean); } .flow-canvas .t-string { --t: var(--t-string); } .flow-canvas .t-number { --t: var(--t-number); }
@@ -575,5 +662,8 @@ Drag or double-click: insert a bend point</title>
 .flow-canvas .edge.live-on .line { stroke-width: 3.6; }
 .flow-canvas .waypoint { fill: var(--panel); stroke: var(--accent); stroke-width: 2; cursor: move; }
 .flow-canvas .waypoint:hover { stroke-width: 3; }
+.flow-canvas .node-icon { fill: var(--muted); pointer-events: none; }
+.flow-canvas .node.selected .node-icon { fill: var(--accent); }
+.flow-canvas .band { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 1; pointer-events: none; }
 .flow-canvas .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>
