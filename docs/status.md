@@ -46,6 +46,14 @@ nicht mehr vorhanden; nur seine Commits und Dokumente sind übrig.
 
 Tests am 17.11.: **129 grün, 9 übersprungen** (die übersprungenen brauchen den lokalen Stack).
 
+**18.11.:** Kleinkram (Log-Zeilen für gefiltert/cast-failed/Exception, Bedingung als OCL/JS-Wahl,
+Etiketten an der Weiche, kurze Typnamen, Warnung „Schleife möglich“) und **Live-Ansicht**
+(Token-IDs, `token-moved`/`token-ended`, `live.ts`, `GET /api/engine/live`, `LiveOverlay.vue`,
+`LivePanel.vue`; `live-view.md`) übernommen. Konzept **`wires-and-messaging.md`** (Drähte,
+Messaging, Zeit, Modelltrennung, SPI, Regeln): 8 Fragen an Markus offen; Umsetzung Schritt 1–4
+erst nach seiner Antwort. TSM gefunden: `~/dev2/EMFTs/tsm`. DDSR nutzt Gecko Messaging Zweig
+`osgitech`. Tests: **275 grün**.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
