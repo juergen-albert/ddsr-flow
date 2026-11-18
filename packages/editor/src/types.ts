@@ -12,7 +12,7 @@
 // bundles say (EditorBundle.wires: outputType, inputType, passThrough; docs/engine-spi.md §6).
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
-import { get } from '@ddsr-flow/catalog';
+import { dataTypeName, get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
@@ -35,6 +35,8 @@ export interface WireType {
    * model source, an EEnum, an EDataType): a get or set node offers its features as the steps of a path.
    */
   classifier?: EObject;
+  /** The own name of a data type of a model that stands for a known family (Uint16 for integer): shown, not checked. */
+  label?: string;
 }
 
 /**
@@ -69,19 +71,32 @@ const FAMILY: Record<string, string> = {
   int: 'integer', long: 'integer', short: 'integer', byte: 'integer', integer: 'integer',
   EInt: 'integer', ELong: 'integer', EShort: 'integer', EByte: 'integer', EIntegerObject: 'integer', ELongObject: 'integer', EBigInteger: 'integer',
   double: 'number', float: 'number', number: 'number', decimal: 'number',
+  EShortObject: 'integer', EByteObject: 'integer',
   EDouble: 'number', EFloat: 'number', EDoubleObject: 'number', EFloatObject: 'number', EBigDecimal: 'number',
 };
 /** The family of a type name (EBoolean → boolean, int → integer, …; a class: its name). */
 export const family = (name: string) => FAMILY[name] ?? name;
 
+/**
+ * The name and label of a value type from its classifier (also a proxy) or else a name. An own data
+ * type of a model (an EDataType Uint16 with instanceClassName java.lang.Integer) has the family of
+ * its Java type (integer) and keeps its own name as the label; any other type: family(name).
+ */
+export function valueTypeName(t: unknown, fallback?: string): { name: string; label?: string } {
+  const c = t as { getName?(): string | null; eIsProxy?(): boolean; eProxyURI?(): unknown } | null | undefined;
+  const own = c?.getName?.() || (c?.eIsProxy?.() ? String(c.eProxyURI?.() ?? '').split('/').pop() : undefined) || fallback || 'beliebig';
+  const base = dataTypeName(classifierOf(t) ?? t) ?? own;
+  const name = family(base);
+  return base !== own && FAMILY[base] ? { name, label: own } : { name };
+}
+
 /** The type of a Parameter (also a return value): its eType or type, many by upperBound. */
 export function typeOfParameter(p: EObject | undefined): WireType {
   if (!p) return SIGNAL;
-  const t = get(p, 'eType') as { getName?(): string | null; eIsProxy?(): boolean; eProxyURI?(): unknown } | undefined;
-  const name = t?.getName?.() || (t?.eIsProxy?.() ? String(t.eProxyURI?.() ?? '').split('/').pop() : undefined) || (get(p, 'type') as string | undefined) || 'beliebig';
+  const t = get(p, 'eType') as unknown;
   const upper = Number(get(p, 'upperBound') ?? 1);
   const classifier = classifierOf(t);
-  return { kind: 'value', name: family(name), many: upper === -1 || upper > 1, ...(classifier ? { classifier } : {}) };
+  return { kind: 'value', ...valueTypeName(t, get(p, 'type') as string | undefined), many: upper === -1 || upper > 1, ...(classifier ? { classifier } : {}) };
 }
 
 /** What an output row of an instance gives: the result, an attribute of it, a declared exception, a value of a BROADCAST. */
@@ -90,7 +105,7 @@ export function rowOut(row: InstanceRow): WireType {
   if (row.feature) {
     const t = (row.feature as unknown as { getEType?(): { getName(): string } | null }).getEType?.();
     const classifier = classifierOf(t);
-    return t ? { kind: 'value', name: family(t.getName()), many: (row.feature as unknown as { isMany(): boolean }).isMany(), ...(classifier ? { classifier } : {}) } : ANY;
+    return t ? { kind: 'value', ...valueTypeName(t), many: (row.feature as unknown as { isMany(): boolean }).isMany(), ...(classifier ? { classifier } : {}) } : ANY;
   }
   const ret = get(row.op, 'returnValue') as EObject | undefined;
   if (!ret) return row.delivery === '?' ? ANY : SIGNAL;
@@ -120,8 +135,12 @@ export const shortName = (name: string): string => SHORT[name] ?? name;
 export function text(t: WireType): string {
   if (t.kind === 'exception') return `⚡ ${t.name}`;
   if (t.kind === 'instances') return `Instanzen von ${t.name.split('.').pop()}`;
-  return `${t.kind === 'value' ? shortName(t.name) : t.name}${t.many ? '[*]' : ''}`;
+  const name = t.kind === 'value' ? (t.label ? `${t.label} (${shortName(t.name)})` : shortName(t.name)) : t.name;
+  return `${name}${t.many ? '[*]' : ''}`;
 }
+
+/** Whether two types are the same for the checks (the label is only shown). */
+export const sameType = (a: WireType, b: WireType): boolean => a.kind === b.kind && a.name === b.name && a.many === b.many;
 
 /** BPMN nodes that give what they take; the bundles add theirs (WireContribution.passThrough). */
 const PASS_THROUGH = ['ExclusiveGateway', 'EventBasedGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent'];
@@ -168,7 +187,7 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   const types = incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen));
   const known = types.filter((t) => t.kind !== 'any');
   if (!known.length) return ANY;
-  return known.every((t) => text(t) === text(known[0])) ? known[0] : ANY;
+  return known.every((t) => sameType(t, known[0])) ? known[0] : ANY;
 }
 
 /** The type an input takes (its bundle says; else any). */

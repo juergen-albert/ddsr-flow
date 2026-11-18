@@ -20,3 +20,4 @@ export {
 export {
   CONTRACTS_URI, ContractsResource, contractRef, operationRef, parameterRef, exceptionRef, refName, resolveRef, isResolved, fragmentOf, parseFragment, type RefName,
 } from './refs.js';
+export { dataTypeName } from './datatypes.js';

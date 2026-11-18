@@ -10,7 +10,7 @@ import {
   type EObject, type EPackage, type EStructuralFeature,
 } from '@emfts/core';
 import type { Codec, CodecOptions } from '@ddsr-flow/engine-spi';
-import { FlowFailure, PRIMITIVE_TYPES, type ClassResolver, type CodecLookup } from '@ddsr-flow/engine';
+import { FlowFailure, PRIMITIVE_TYPES, dataTypeName, type ClassResolver, type CodecLookup } from '@ddsr-flow/engine';
 
 export type { ClassResolver, CodecLookup } from '@ddsr-flow/engine';
 
@@ -229,8 +229,10 @@ function attributeProblem(v: unknown, f: EStructuralFeature, path: string): stri
     const e = t as unknown as { getEEnumLiteral(n: string): unknown; getEEnumLiteralByLiteral(n: string): unknown };
     return typeof v === 'string' && (e.getEEnumLiteral(v) || e.getEEnumLiteralByLiteral(v)) ? undefined : `${path}: ${shown(v)} is not a literal of ${tn}`;
   }
-  const kind = /Boolean/.test(tn) ? 'boolean' : /^E(Int|Long|Short|Byte|BigInteger|Integer)/.test(tn) ? 'int'
-    : /^E(Double|Float|BigDecimal)/.test(tn) ? 'number' : /^E(String|Char)/.test(tn) ? 'string' : undefined;
+  // an own data type (Uint16, instanceClassName java.lang.Integer): the check of its Java type
+  const base = dataTypeName(t) ?? tn;
+  const kind = /Boolean/.test(base) ? 'boolean' : /^E(Int|Long|Short|Byte|BigInteger|Integer)/.test(base) ? 'int'
+    : /^E(Double|Float|BigDecimal)/.test(base) ? 'number' : /^E(String|Char)/.test(base) ? 'string' : undefined;
   if (kind === 'boolean' && typeof v !== 'boolean') return `${path}: ${shown(v)} is not a boolean`;
   if (kind === 'int' && !Number.isInteger(v)) return `${path}: ${shown(v)} is not a whole number`;
   if (kind === 'number' && (typeof v !== 'number' || !Number.isFinite(v))) return `${path}: ${shown(v)} is not a number`;

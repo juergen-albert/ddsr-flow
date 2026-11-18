@@ -42,7 +42,7 @@ export function contractNamed(model: CatalogModel, name: string, version?: strin
 }
 
 export function typeText(t: TypeUse): string {
-  return `${t.name}${t.many ? '[*]' : ''}`;
+  return `${t.label ? `${t.label} (${t.name})` : t.name}${t.many ? '[*]' : ''}`;
 }
 
 export function signature(op: OperationInfo): string {

@@ -19,3 +19,4 @@ export { PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, cycleOf, durat
 export { applyLive, emptyLive, mergeState, LIVE_EVENTS_MAX, LIVE_PATH_MAX, LIVE_GONE_MAX, type LiveState, type LiveToken, type LiveInstance, type LiveEntry, type LiveField, type LiveStep, type ElementCounts } from './live.js';
 export { realClock, VirtualClock, type Clock, type TimerHandle } from './clock.js';
 export { registeredObject } from './registered.js';
+export { dataTypeName } from '@ddsr-flow/catalog';

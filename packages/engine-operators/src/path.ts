@@ -3,7 +3,7 @@
 // features of the steps (PathStep.feature) give the editor the types and the set node the type of
 // its literal. A list on the path (a many feature) takes the step on each element, in order.
 import { URI, type EObject } from '@emfts/core';
-import { parseLiteral, registeredObject } from '@ddsr-flow/engine';
+import { dataTypeName, parseLiteral, registeredObject } from '@ddsr-flow/engine';
 
 /** One step of a path (PathStep): the name, and the feature when the type is known. */
 export interface StepLike { name?: string | null; feature?: EObject | null }
@@ -143,7 +143,8 @@ export function literalType(feature: EObject | null | undefined): LiteralType {
     const literals = ((t.getELiterals?.()?.toArray?.() ?? []) as Array<{ getName(): string }>).map((l) => l.getName());
     return { kind: 'enum', literals };
   }
-  const p = PRIMITIVE[name];
+  // an own data type (Uint16, instanceClassName java.lang.Integer): the primitive of its Java type
+  const p = PRIMITIVE[name] ?? PRIMITIVE[dataTypeName(t) ?? ''];
   return p ? { kind: 'primitive', type: p } : { kind: 'json', type: name };
 }
 

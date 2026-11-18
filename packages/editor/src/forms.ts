@@ -5,6 +5,7 @@
 import { UimodelFactory, UimodelPackage, type FormView, type WidgetComponent } from '@emfts/uimodel-composer';
 import type { EClass, EObject, EReference, EStructuralFeature } from '@emfts/core';
 import { FlowPackage } from '@ddsr-flow/model/core';
+import { dataTypeName } from '@ddsr-flow/catalog';
 import { editorBundles } from './editor-bundles.js';
 
 void UimodelPackage.eINSTANCE; // the composer's metamodel must exist before its factory is used
@@ -69,7 +70,11 @@ function createWidget(feat: EStructuralFeature): WidgetComponent {
   const eType = feat.getEType();
   if (eType?.eClass().getName() === 'EEnum') return f.createSelectWidget();
   if (LONG_TEXT.has(feat.getName() ?? '')) return f.createTextAreaWidget();
-  switch (eType?.getName()) {
+  // an own data type (Uint16, instanceClassName java.lang.Integer): the widget of its Java type
+  const name = eType?.getName();
+  const base = dataTypeName(eType);
+  const key = base && base !== name ? base.replace(/^EIntegerObject$/, 'EInt').replace(/^(E\w+)Object$/, '$1') : name;
+  switch (key) {
     case 'EInt': case 'ELong': case 'EShort': case 'EDouble': case 'EFloat': case 'EBigDecimal':
       return f.createNumberWidget();
     case 'EBoolean':

@@ -18,7 +18,7 @@ export {
   type InstanceRow,
 } from './instance';
 export {
-  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, outputType, rowIn, rowInputType, rowOutputType, text as typeText,
+  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, outputType, rowIn, rowInputType, rowOutputType, sameType, text as typeText, valueTypeName,
   type TypeFamily, type WireType,
 } from './types';
 export { clock, live, short as shortValue, valueOf } from './live';

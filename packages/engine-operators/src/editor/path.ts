@@ -5,7 +5,7 @@
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
 import { OperatorsFactory, type PathStep } from '@ddsr-flow/model/operators';
-import { ANY, classifierOf, containerOf, family, flowsOf, kind, outputType, typeText, type WireType } from '@ddsr-flow/editor/sdk';
+import { ANY, classifierOf, containerOf, flowsOf, kind, outputType, sameType, valueTypeName, type WireType } from '@ddsr-flow/editor/sdk';
 import { featureName, featureRef, literalType, pathText, resolveFeature, type LiteralType } from '../path.js';
 
 export const isGet = (n: unknown): boolean => !!n && kind(n as EObject) === 'GetTask';
@@ -28,7 +28,7 @@ export function pathInputType(n: FlowNode): WireType {
     const types = (c ? flowsOf(c) : []).filter((f) => f.targetRef === n).map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature));
     const known = types.filter((t) => t.kind !== 'any');
     if (!known.length) return ANY;
-    return known.every((t) => typeText(t) === typeText(known[0])) ? known[0] : ANY;
+    return known.every((t) => sameType(t, known[0])) ? known[0] : ANY;
   } finally {
     visiting.delete(n);
   }
@@ -47,10 +47,9 @@ export function featureType(feature: EObject): WireType {
   const f = feature as unknown as FeatureLike;
   if (f.eIsProxy?.()) return ANY;
   const t = f.getEType?.() as unknown as { getName?(): string | null } | null;
-  const name = t?.getName?.();
-  if (!name) return ANY;
+  if (!t?.getName?.()) return ANY;
   const classifier = classifierOf(t);
-  return { kind: 'value', name: family(name), many: f.isMany(), ...(classifier ? { classifier } : {}) };
+  return { kind: 'value', ...valueTypeName(t), many: f.isMany(), ...(classifier ? { classifier } : {}) };
 }
 
 /**

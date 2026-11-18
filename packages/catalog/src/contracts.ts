@@ -6,6 +6,7 @@
 import type { EClass, EClassifier, EObject, EPackage, EStructuralFeature } from '@emfts/core';
 import { implementationKey, type Catalog } from './catalog.js';
 import { all, className, get, text } from './model.js';
+import { dataTypeName } from './datatypes.js';
 
 export type Delivery = 'VALUE' | 'PROMISE' | 'STREAM' | 'BROADCAST';
 export type TransportKind = 'REST' | 'MESSAGING';
@@ -17,6 +18,8 @@ export interface TypeUse {
   ref?: string;
   many: boolean;
   optional: boolean;
+  /** The own name of a data type of a model that stands for a primitive (Uint16 for int): shown, not checked. */
+  label?: string;
 }
 export interface ParameterInfo { name: string; type: TypeUse; description?: string; defaultValue?: string }
 export interface OperationInfo {
@@ -47,7 +50,7 @@ export interface ImplementationInfo {
   /** Operation name -> transports it is offered over (by the flavors of the implementation). */
   offers: Record<string, TransportKind[]>;
 }
-export interface FeatureInfo { name: string; type: string; ref?: string; many: boolean; containment?: boolean }
+export interface FeatureInfo { name: string; type: string; ref?: string; many: boolean; containment?: boolean; label?: string }
 export interface TypeInfo {
   key: string;
   name: string;
@@ -74,8 +77,10 @@ export interface CatalogModel {
 const PRIMITIVES: Record<string, string> = {
   EString: 'string', EBoolean: 'boolean', EBooleanObject: 'boolean', EInt: 'int', EIntegerObject: 'int',
   ELong: 'long', ELongObject: 'long', EDouble: 'double', EDoubleObject: 'double', EFloat: 'float', EFloatObject: 'float',
-  EShort: 'short', EByte: 'byte', EDate: 'date', EBigDecimal: 'decimal', EBigInteger: 'integer', EJavaObject: 'object',
+  EShort: 'short', EShortObject: 'short', EByte: 'byte', EByteObject: 'byte', EDate: 'date', EBigDecimal: 'decimal', EBigInteger: 'integer', EJavaObject: 'object',
 };
+
+const labelOf = (t: { label?: string } | undefined) => (t?.label ? { label: t.label } : {});
 
 function proxyKey(o: EObject): string | undefined {
   const p = o as unknown as { eIsProxy?(): boolean; eProxyURI?(): unknown };
@@ -97,7 +102,7 @@ class Types {
   readonly map: Record<string, TypeInfo> = {};
 
   /** The key of a classifier (registering it and what it refers to), or undefined for a primitive. */
-  use(c: EClassifier | EObject | null | undefined): { name: string; ref?: string } | undefined {
+  use(c: EClassifier | EObject | null | undefined): { name: string; ref?: string; label?: string } | undefined {
     if (!c) return undefined;
     const proxied = proxyKey(c as EObject);
     if (proxied) {
@@ -114,7 +119,11 @@ class Types {
     const name = cl.getName() ?? '?';
     const meta = (cl as unknown as EObject).eClass().getName();
     const nsURI = cl.getEPackage()?.getNsURI() ?? '';
-    if (meta === 'EDataType' || nsURI === 'http://www.eclipse.org/emf/2002/Ecore') return { name: PRIMITIVES[name] ?? name };
+    if (meta === 'EDataType' || nsURI === 'http://www.eclipse.org/emf/2002/Ecore') {
+      // an own data type (Uint16, instanceClassName java.lang.Integer): the primitive of its Java type
+      const primitive = PRIMITIVES[dataTypeName(cl) ?? name];
+      return primitive ? { name: primitive, ...(PRIMITIVES[name] ? {} : { label: name }) } : { name };
+    }
     const key = `${nsURI}#//${name}`;
     if (!this.map[key]) {
       const info: TypeInfo = {
@@ -137,16 +146,16 @@ class Types {
               parameters: all(o, 'eParameters').map((p) => {
                 const t = this.use(get(p, 'eType') as EObject | undefined);
                 const many = Number(get(p, 'upperBound') ?? 1) === -1;
-                return { name: get(p, 'name') ?? '?', type: { name: t?.name ?? '?', ref: t?.ref, many, optional: false } };
+                return { name: get(p, 'name') ?? '?', type: { name: t?.name ?? '?', ref: t?.ref, many, optional: false, ...labelOf(t) } };
               }),
-              returns: ret ? { name: 'return', type: { name: ret.name, ref: ret.ref, many: Number(get(o, 'upperBound') ?? 1) === -1, optional: false } } : undefined,
+              returns: ret ? { name: 'return', type: { name: ret.name, ref: ret.ref, many: Number(get(o, 'upperBound') ?? 1) === -1, optional: false, ...labelOf(ret) } } : undefined,
               delivery: 'VALUE', exceptions: all(o, 'eExceptions').map((e) => get(e, 'name') ?? '?'),
             };
           });
         }
         for (const f of ec.getEStructuralFeatures().toArray() as EStructuralFeature[]) {
           const t = this.use(f.getEType());
-          const fi: FeatureInfo = { name: f.getName() ?? '?', type: t?.name ?? '?', ref: t?.ref, many: f.isMany() };
+          const fi: FeatureInfo = { name: f.getName() ?? '?', type: t?.name ?? '?', ref: t?.ref, many: f.isMany(), ...labelOf(t) };
           if (f.eClass().getName() === 'EReference') {
             fi.containment = (f as unknown as { isContainment(): boolean }).isContainment();
             info.references.push(fi);
@@ -165,7 +174,7 @@ function typeOf(types: Types, p: EObject): TypeUse {
   const many = upper === -1 || upper > 1;
   const optional = !!get(p, 'optional') || Number(get(p, 'lowerBound') ?? 1) === 0 && get(p, 'lowerBound') !== undefined;
   const used = types.use(get(p, 'eType'));
-  return { name: used?.name ?? (get(p, 'type') as string | undefined) ?? 'void', ref: used?.ref, many, optional };
+  return { name: used?.name ?? (get(p, 'type') as string | undefined) ?? 'void', ref: used?.ref, many, optional, ...labelOf(used) };
 }
 
 function parameter(types: Types, p: EObject): ParameterInfo {

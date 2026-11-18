@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Own test model (not from Matter): data types with a Java type, as types.ecore of a device model has them. -->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="owntypes" nsURI="http://example.org/owntypes/1.0" nsPrefix="ot">
+  <eClassifiers xsi:type="ecore:EDataType" name="Small" instanceClassName="java.lang.Integer"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Ratio" instanceClassName="int"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Bits" instanceClassName="java.lang.Long"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Huge" instanceClassName="java.math.BigInteger"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Amount" instanceClassName="java.math.BigDecimal"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Level" instanceClassName="double"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Flag" instanceClassName="java.lang.Boolean"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Label" instanceClassName="java.lang.String"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Octets" instanceClassName="byte[]"/>
+  <eClassifiers xsi:type="ecore:EDataType" name="Derived">
+    <eAnnotations source="http:///org/eclipse/emf/ecore/util/ExtendedMetaData">
+      <details key="baseType" value="Small"/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Meter">
+    <eOperations name="setLevel" eType="#//Flag">
+      <eParameters name="level" eType="#//Small"/>
+    </eOperations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="small" eType="#//Small"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="ratio" eType="#//Ratio"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="bits" eType="#//Bits"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="amount" eType="#//Amount"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" eType="#//Level"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="flag" eType="#//Flag"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="label" eType="#//Label"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="octets" eType="#//Octets"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="derived" eType="#//Derived"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="plain" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+</ecore:EPackage>

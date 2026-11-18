@@ -5,7 +5,7 @@
 import { computed, reactive } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, type FlowNode } from '@ddsr-flow/model/core';
-import { all, get, refName } from '@ddsr-flow/catalog';
+import { all, dataTypeName, get, refName } from '@ddsr-flow/catalog';
 import type { Api } from '@ddsr-flow/editor/sdk';
 import { contractOfInstance, instanceRows } from '@ddsr-flow/editor/sdk';
 
@@ -16,13 +16,17 @@ const props = defineProps<{ node: FlowNode; rev: number; api: Api }>();
 
 type Kind = 'boolean' | 'number' | 'string' | 'json';
 interface Param { name: string; type: string; kind: Kind; optional: boolean }
-const NUMBERS = new Set(['int', 'long', 'short', 'byte', 'double', 'float', 'integer', 'decimal', 'EInt', 'ELong', 'EDouble', 'EFloat', 'EShort']);
+const NUMBERS = new Set(['int', 'long', 'short', 'byte', 'double', 'float', 'integer', 'decimal', 'EInt', 'ELong', 'EDouble', 'EFloat', 'EShort', 'EByte',
+  'EIntegerObject', 'ELongObject', 'EDoubleObject', 'EFloatObject', 'EShortObject', 'EByteObject', 'EBigInteger', 'EBigDecimal']);
 
 function paramsOf(op: EObject): Param[] {
   return all(op, 'parameters').map((p) => {
-    const t = (get(p, 'eType') as { getName?(): string } | undefined)?.getName?.() ?? (get(p, 'type') as string | undefined) ?? 'string';
+    const eType = get(p, 'eType') as { getName?(): string } | undefined;
+    const t = eType?.getName?.() ?? (get(p, 'type') as string | undefined) ?? 'string';
+    // an own data type (Uint16, instanceClassName java.lang.Integer) is the type of its Java type
+    const base = dataTypeName(eType) ?? t;
     const many = Number(get(p, 'upperBound') ?? 1) !== 1;
-    const kind: Kind = many ? 'json' : /^(boolean|EBoolean)$/.test(t) ? 'boolean' : NUMBERS.has(t) ? 'number' : /^(string|EString)$/.test(t) ? 'string' : 'json';
+    const kind: Kind = many ? 'json' : /^(boolean|EBoolean(Object)?)$/.test(base) ? 'boolean' : NUMBERS.has(base) ? 'number' : /^(string|EString)$/.test(base) ? 'string' : 'json';
     return { name: get(p, 'name') as string, type: `${t}${many ? '[*]' : ''}`, kind, optional: !!get(p, 'optional') };
   });
 }
