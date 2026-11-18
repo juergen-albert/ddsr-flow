@@ -122,6 +122,8 @@ export interface ShapeDef {
 /** The editor part of a bundle. */
 export interface EditorBundle {
   contribution: EditorContribution;
+  /** The bundles it needs (contribution.bundle ids): without one of them it is not used (ddsr needs instances). */
+  requires?: string[];
   /** The EPackages of the bundle: the editor registry knows their classes. */
   epackages?: EPackage[];
   /** Palette entries (by key) whose element needs more than the data of the entry. */
@@ -165,9 +167,24 @@ let shapeCache = new WeakMap<EClass, ShapeDef | null>();
 /** The editor parts of the bundles, as loaded (the order of the server). Reactive. */
 export const editorBundles = loaded;
 
-/** Sets the editor parts of the bundles (bundle-loader.ts; tests). */
+/**
+ * The editor parts that can be used: each whose required bundles are there (and usable themselves).
+ * A bundle that goes (TSM) takes the bundles that need it with it.
+ */
+export function usable(list: readonly EditorBundle[]): EditorBundle[] {
+  let out = [...list];
+  for (let changed = true; changed;) {
+    const ids = new Set(out.map((b) => b.contribution.bundle));
+    const next = out.filter((b) => (b.requires ?? []).every((r) => ids.has(r)));
+    changed = next.length !== out.length;
+    out = next;
+  }
+  return out;
+}
+
+/** Sets the editor parts of the bundles (bundle-loader.ts; tests); a part without the bundles it needs is left out. */
 export function useEditorBundles(list: readonly EditorBundle[]): void {
-  loaded.value = [...list];
+  loaded.value = usable(list);
   registry = undefined;
   packages = undefined;
   shapeCache = new WeakMap();

@@ -40,7 +40,14 @@ export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
 ];
 
 /** The manifest of a TSM module (tsm.json): id, version, entry (URL of its module). */
-export interface BundleManifest { id: string; version: string; entry: string; name?: string; provides?: Array<{ id: string }> }
+export interface BundleManifest {
+  id: string; version: string; entry: string; name?: string; provides?: Array<{ id: string }>;
+  /** The bundles (TSM module ids) this one needs: without them it is not loaded (e.g. ddsr needs instances). */
+  dependencies?: string[];
+}
+
+/** A bundle the server did not load, and why (GET /api/bundles: skipped). */
+export interface SkippedBundle { id: string; reason: string; requires: string[] }
 
 /** A bundle as the editor sees it (GET /api/bundles). */
 export interface BundleInfo {
@@ -49,6 +56,8 @@ export interface BundleInfo {
   name?: string;
   /** The module of its editor part (package export "./editor"), when it has one. */
   editor?: string;
+  /** The bundles it needs (tsm.json dependencies); the editor loads their editor parts first. */
+  requires?: string[];
 }
 
 /** The bundles of the server without the given ones (package name, or its last part: operators, lang-js). */
@@ -57,12 +66,41 @@ export function serverBundles(without: readonly string[] = []): typeof SERVER_BU
   return SERVER_BUNDLES.filter((b) => !out.has(b.pkg));
 }
 
-/** Id, version and editor part of a bundle (its tsm.json; the export "./editor" of its package). */
+/** The manifest of a bundle (its tsm.json). */
+export async function manifestOf(pkg: string): Promise<BundleManifest> {
+  return (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
+}
+
+/** Id, version, editor part and dependencies of a bundle (its tsm.json; the export "./editor" of its package). */
 export async function bundleInfo(pkg: string): Promise<BundleInfo> {
-  const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
+  const manifest = await manifestOf(pkg);
   let editor: string | undefined;
   try { import.meta.resolve(`${pkg}/editor`); editor = `${pkg}/editor`; } catch { editor = undefined; }
-  return { id: manifest.id, version: manifest.version, name: manifest.name, editor };
+  return { id: manifest.id, version: manifest.version, name: manifest.name, editor, ...(manifest.dependencies?.length ? { requires: [...manifest.dependencies] } : {}) };
+}
+
+/**
+ * The bundles whose dependencies (tsm.json) are there, in their order, and those left out with the
+ * reason (German, for the log and GET /api/bundles). A bundle whose dependency is left out is left
+ * out too (ddsr needs instances: without instances there is no ddsr).
+ */
+export async function withDependencies(bundles: typeof SERVER_BUNDLES): Promise<{ load: typeof SERVER_BUNDLES; skipped: SkippedBundle[] }> {
+  const deps = new Map<string, string[]>();
+  for (const b of bundles) deps.set(b.pkg, (await manifestOf(b.pkg)).dependencies ?? []);
+  const kept = new Set(bundles.map((b) => b.pkg));
+  const skipped: SkippedBundle[] = [];
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const b of bundles) {
+      if (!kept.has(b.pkg)) continue;
+      const missing = deps.get(b.pkg)!.filter((d) => !kept.has(d));
+      if (!missing.length) continue;
+      kept.delete(b.pkg);
+      changed = true;
+      skipped.push({ id: b.pkg, requires: deps.get(b.pkg)!, reason: `Bundle ${b.pkg} nicht geladen: es braucht ${missing.join(', ')} (fehlt)` });
+    }
+  }
+  return { load: bundles.filter((b) => kept.has(b.pkg)), skipped };
 }
 
 /** A service of the engine came or went (a bundle started or stopped). */
@@ -73,6 +111,8 @@ export interface LoadedBundles {
   mode: 'tsm' | 'plain';
   /** The ids of the loaded bundles (TSM modules). */
   bundles: string[];
+  /** Bundles not loaded because a bundle they need is not there (FLOW_BUNDLES_WITHOUT), with the reason. */
+  skipped: SkippedBundle[];
   /** The loaded bundles as the editor sees them (GET /api/bundles); with TSM only the active ones. */
   info(): Promise<BundleInfo[]>;
   /** Why TSM was not used, when it was asked for. */
@@ -96,19 +136,19 @@ const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] 
 
 /** Loads the bundles into the engine registry: with TSM (default) or plain. */
 export async function loadBundles(registry: EngineRegistry, options: { mode?: 'tsm' | 'plain'; red: RedAdapter; without?: readonly string[] }): Promise<LoadedBundles> {
-  const bundles = serverBundles(options.without);
+  const { load: bundles, skipped } = await withDependencies(serverBundles(options.without));
   if (options.mode !== 'plain') {
     try {
-      return await loadWithTsm(registry, options.red, bundles);
+      return { ...await loadWithTsm(registry, options.red, bundles), skipped };
     } catch (err) {
       const reason = `TSM: ${(err as Error)?.message ?? err}`;
-      return { ...plain(registry, options.red, bundles), reason };
+      return { ...plain(registry, options.red, bundles), reason, skipped };
     }
   }
-  return plain(registry, options.red, bundles);
+  return { ...plain(registry, options.red, bundles), skipped };
 }
 
-function plain(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): LoadedBundles {
+function plain(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Omit<LoadedBundles, 'skipped'> {
   for (const b of bundles) b.bundle.register(registry);
   const without = () => Promise.reject(new Error('bundles start and stop only with TSM'));
   return {
@@ -120,15 +160,15 @@ function plain(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER
   };
 }
 
-async function loadWithTsm(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Promise<LoadedBundles> {
+async function loadWithTsm(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Promise<Omit<LoadedBundles, 'skipped'>> {
   const { ModuleLoader } = await import('@eclipse-daanse/tsm');
   const loader = new ModuleLoader({ logger: quiet, continueOnError: false });
   const services = loader.getServiceRegistry();
   services.register(RED_ADAPTER, red, { providedBy: 'ddsr-flow-server' });
   const manifests: BundleManifest[] = [];
   for (const { pkg } of bundles) {
-    const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
-    manifests.push({ ...manifest, entry: import.meta.resolve(`${pkg}/tsm`) });
+    // the dependencies stay in the manifest: TSM starts a bundle after the bundles it needs
+    manifests.push({ ...await manifestOf(pkg), entry: import.meta.resolve(`${pkg}/tsm`) });
   }
   // the services of the engine follow the TSM registry: registered at the start of a module,
   // unregistered at its stop (also later, while the server runs)

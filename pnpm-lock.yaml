@@ -181,6 +181,9 @@ importers:
       '@ddsr-flow/engine':
         specifier: workspace:*
         version: link:../engine
+      '@ddsr-flow/engine-instances':
+        specifier: workspace:*
+        version: link:../engine-instances
       '@ddsr-flow/engine-spi':
         specifier: workspace:*
         version: link:../engine-spi

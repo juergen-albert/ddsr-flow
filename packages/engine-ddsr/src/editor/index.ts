@@ -3,18 +3,22 @@
 // arrives, reply, broadcast), the panels of an instance source (live list of instances), of an
 // instance and of the binding (which broker an element uses) and the texts of its event
 // definitions on the canvas, and the shapes of its classes: a DDSR instance (rows of its contract
-// with ports and live values), a service task in the colour of DDSR; its instance source uses the
-// shape of the bundle instances (with the kind "Instanzquelle DDSR"). TSM module: activate publishes it.
+// with ports and live values), a service task in the colour of DDSR; its instance source has the
+// shape of the bundle instances (with the kind "Instanzquelle DDSR"). The bundle needs the bundle
+// instances (tsm.json dependencies): without it, it does not load and its elements are unknown.
+// TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
 import { DdsrBindPackage, DdsrFactory, DdsrPackage, FlowFactory, type DdsrProvider } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import {
   EDITOR_BUNDLE_SERVICE, bindBroker, brokerOf, defId, isInstance, isSource, kind, withId, type EditorBundle, type FlowDocument,
 } from '@ddsr-flow/editor/sdk';
+import { editorBundle as instances } from '@ddsr-flow/engine-instances/editor';
 import { contribution } from '../contribution.js';
 import { DDSR_NS } from '../validation.js';
 import { instanceShape, serviceTaskShape } from './geometry.js';
 
+const INSTANCES_NS = 'http://eclipse.org/fennec/flow/instances/1.0';
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
 
@@ -41,6 +45,7 @@ const opOf = (o: EObject | undefined) => refName(o)?.operation;
 
 export const editorBundle: EditorBundle = {
   contribution,
+  requires: ['@ddsr-flow/engine-instances'],
   epackages: [DdsrPackage.eINSTANCE, DdsrBindPackage.eINSTANCE],
   create: {
     'instance-source': (doc) => {
@@ -76,12 +81,14 @@ export const editorBundle: EditorBundle = {
   shapes: {
     [`${DDSR_NS}#DdsrInstance`]: { ...instanceShape, body: () => import('./InstanceShape.vue') },
     [`${DDSR_NS}#DdsrServiceTask`]: serviceTaskShape,
+    // the instance source of DDSR: the shape of the source of the bundle instances (which it needs)
+    [`${DDSR_NS}#DdsrInstanceSource`]: instances.shapes![`${INSTANCES_NS}#InstanceSource`],
   },
   subtitle(node) {
     const o = node as unknown as { contract?: EObject; operation?: EObject };
     switch (kind(node as unknown as EObject)) {
       case 'DdsrServiceTask': return `${short(o.contract) ?? '?'}.${opOf(o.operation) ?? '?'}()`;
-      // the kind of source in the shape of the bundle instances
+      // the kind of source, shown by the shape of the source (bundle instances)
       case 'DdsrInstanceSource': return 'Instanzquelle DDSR';
       default: return undefined;
     }

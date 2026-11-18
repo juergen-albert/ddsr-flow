@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engine bundle DDSR: the connector of ddsr:DdsrInstanceSource (instances = implementations of a contract at a broker, calls over FlowClient); the broker comes from the binding model (brokerOf); TSM module entry dist/tsm.js, manifest tsm.json",
+  "description": "Engine bundle DDSR (needs the bundle instances): the connector of ddsr:DdsrInstanceSource (instances = implementations of a contract at a broker, calls over FlowClient); the broker comes from the binding model (brokerOf); TSM module entry dist/tsm.js, manifest tsm.json",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -33,6 +33,7 @@
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/engine": "workspace:*",
+    "@ddsr-flow/engine-instances": "workspace:*",
     "@ddsr-flow/engine-spi": "workspace:*",
     "@ddsr-flow/messaging": "workspace:*",
     "@ddsr-flow/model": "workspace:*",

@@ -36,9 +36,9 @@ describe('shape registry', () => {
     expect(shapeFor(`${OPS}#FilterTask`)?.inner).toBeTypeOf('function');
     expect(shapeFor(`${OPS}#LogTask`)?.size?.(undefined as never)).toEqual({ w: 92, h: NODE_H });
     expect(shapeFor(`${RED}#RedTask`)?.outputs).toBeTypeOf('function');
-    // the core shapes (BPMN) have none; the source of DDSR has no own one
+    // the core shapes (BPMN) have none; the source of DDSR has the shape of the source of instances (ddsr needs instances)
     expect(shapeFor('http://eclipse.org/fennec/flow/1.0#StartEvent')).toBeUndefined();
-    expect(shapeFor(`${DDSR}#DdsrInstanceSource`)).toBeUndefined();
+    expect(shapeFor(`${DDSR}#DdsrInstanceSource`) === shapeFor(`${INST}#InstanceSource`)).toBe(true);
   });
 
   it('a node takes the shape of its class, else of its nearest superclass; BPMN nodes take none', () => {

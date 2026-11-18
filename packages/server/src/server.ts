@@ -313,6 +313,7 @@ export class FlowServer {
     const without = this.options.without ?? process.env.FLOW_BUNDLES_WITHOUT?.split(',') ?? [];
     this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
+    for (const b of this.bundles.skipped) console.warn(b.reason);
     this.bundles.onChange(() => this.bundlesChanged());
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
     // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
@@ -514,7 +515,8 @@ export class FlowServer {
     // the engine bundles the server has: the editor loads their editor parts (palette, inspector, validation)
     app.get('/api/bundles', async (_req, res) => {
       try {
-        res.json({ mode: this.bundles?.mode ?? 'plain', bundles: (await this.bundles?.info()) ?? [] });
+        // skipped: bundles not loaded because a bundle they need is missing (with the reason)
+        res.json({ mode: this.bundles?.mode ?? 'plain', bundles: (await this.bundles?.info()) ?? [], skipped: this.bundles?.skipped ?? [] });
       } catch (err) { res.status(500).json({ error: (err as Error).message }); }
     });
     app.get('/api/flows', (_req, res) => {

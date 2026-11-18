@@ -20,6 +20,8 @@ export interface ServerBundle {
   name?: string;
   /** The module of its editor part (a package export like @ddsr-flow/engine-operators/editor, or a URL). */
   editor?: string;
+  /** The bundles it needs (ids; tsm.json dependencies): their editor parts load first; without them it does not load. */
+  requires?: string[];
 }
 
 /** The module of an editor part. */
@@ -39,7 +41,31 @@ export const BUILT_EDITORS: Readonly<Record<string, () => Promise<EditorModule>>
 /** The editor parts of all workspace bundles, in the order of the server (tests; the plain fallback of a server without /api/bundles). */
 export const WORKSPACE_BUNDLES: readonly ServerBundle[] = [
   'instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red',
-].map((x) => ({ id: `@ddsr-flow/engine-${x}`, version: '0.0.0', editor: `@ddsr-flow/engine-${x}/editor` }));
+].map((x) => ({
+  id: `@ddsr-flow/engine-${x}`, version: '0.0.0', editor: `@ddsr-flow/engine-${x}/editor`,
+  // ddsr needs instances (its classes extend inst:InstanceSource; its source has the shape of instances)
+  ...(x === 'ddsr' ? { requires: ['@ddsr-flow/engine-instances'] } : {}),
+}));
+
+/**
+ * The bundles whose editor part can load: those with an editor part whose required bundles are in
+ * the list (and can load themselves); the others with the reason (German).
+ */
+export function loadable(list: readonly ServerBundle[]): { ok: ServerBundle[]; failed: LoadResult['failed'] } {
+  const ok = new Map(list.filter((b) => b.editor).map((b) => [b.id, b]));
+  const failed: LoadResult['failed'] = [];
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const b of [...ok.values()]) {
+      const missing = (b.requires ?? []).filter((r) => !ok.has(r));
+      if (!missing.length) continue;
+      ok.delete(b.id);
+      failed.push({ id: b.id, reason: `braucht ${missing.join(', ')} (fehlt)` });
+      changed = true;
+    }
+  }
+  return { ok: list.filter((b) => ok.has(b.id)), failed };
+}
 
 export interface LoadResult {
   mode: 'tsm' | 'plain';
@@ -62,8 +88,8 @@ async function importEditor(b: ServerBundle): Promise<EditorModule> {
 /** Plain: the editor parts directly, in the order of the server. */
 export async function loadPlain(list: readonly ServerBundle[], reason?: string): Promise<LoadResult> {
   const out: EditorBundle[] = [];
-  const failed: LoadResult['failed'] = [];
-  for (const b of list.filter((x) => x.editor)) {
+  const { ok, failed } = loadable(list);
+  for (const b of ok) {
     try { out.push((await importEditor(b)).editorBundle); } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
   }
   useEditorBundles(out);
@@ -82,9 +108,12 @@ export async function loadWithTsm(list: readonly ServerBundle[]): Promise<LoadRe
   };
   const observable = services as unknown as { addListener?(l: { onServiceEvent(e: { serviceId: string }): void }): void };
   observable.addListener?.({ onServiceEvent: (e) => { if (e.serviceId === EDITOR_BUNDLE_SERVICE) take(); } });
-  const failed: LoadResult['failed'] = [];
-  for (const b of list.filter((x) => x.editor)) {
-    const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }] };
+  const { ok, failed } = loadable(list);
+  const editorOf = new Map(list.map((b) => [b.id, b.editor]));
+  for (const b of ok) {
+    // TSM starts the editor part after the editor parts of the bundles it needs
+    const dependencies = (b.requires ?? []).map((r) => editorOf.get(r)!).filter(Boolean);
+    const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }], ...(dependencies.length ? { dependencies } : {}) };
     try {
       const container = BUILT_EDITORS[b.editor!] ? await BUILT_EDITORS[b.editor!]() : undefined;
       loader.register([manifest] as never);

@@ -408,7 +408,10 @@ async function loadBundles() {
   const r = await loadEditorBundles(server?.bundles ?? WORKSPACE_BUNDLES, mode);
   bundleInfo.value = `Bundles (${r.mode}): ${r.loaded.map((b) => b.replace('@ddsr-flow/engine-', '')).join(', ') || '–'}`;
   if (r.reason) console.warn(`editor bundles without TSM (${r.reason})`);
-  if (r.failed.length) status.value = `Bundle nicht geladen: ${r.failed.map((f) => `${f.id} (${f.reason})`).join(', ')}`;
+  // the server says which bundles it left out (a bundle they need is missing), the loader which editor parts did not load
+  const failed = [...(server?.skipped ?? []).map((s) => s.reason), ...r.failed.map((f) => `${f.id} (${f.reason})`)];
+  if (server?.skipped?.length) bundleInfo.value += ` · nicht geladen: ${server.skipped.map((s) => s.id.replace('@ddsr-flow/engine-', '')).join(', ')}`;
+  if (failed.length) status.value = `Bundle nicht geladen: ${failed.join(', ')}`;
 }
 
 onMounted(async () => {

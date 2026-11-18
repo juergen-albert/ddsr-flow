@@ -115,7 +115,11 @@ describe('bundles that start or stop later (TSM service events)', () => {
       // GET /api/bundles: what the editor loads (id, version, its editor part)
       const listed = async () => ((await (await api('/api/bundles')).json()) as { mode: string; bundles: Array<{ id: string; version: string; editor?: string }> });
       const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
-      expect(await listed()).toEqual({ mode: 'tsm', bundles: all.map((id) => ({ id, version: '0.0.0', name: expect.any(String), editor: `${id}/editor` })) });
+      // ddsr names the bundle it needs (requires); nothing is skipped
+      expect(await listed()).toEqual({
+        mode: 'tsm', skipped: [],
+        bundles: all.map((id) => ({ id, version: '0.0.0', name: expect.any(String), editor: `${id}/editor`, ...(id.endsWith('ddsr') ? { requires: ['@ddsr-flow/engine-instances'] } : {}) })),
+      });
       await api('/api/flows/send', { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: MODEL });
       // without the bundle the model is not valid and is not started
       const refused = await (await api('/api/flows/send/deploy', { method: 'POST' })).json();
@@ -166,6 +170,29 @@ describe('bundles that start or stop later (TSM service events)', () => {
     } finally {
       await loaded.close();
     }
+  });
+
+  it('ddsr needs instances (tsm.json): without instances ddsr is not loaded either, and the server says why', async () => {
+    const registry = coreRegistry();
+    const loaded = await loadBundles(registry, { red, without: ['instances'] });
+    try {
+      expect(loaded.mode).toBe('tsm');
+      expect(loaded.bundles).not.toContain('@ddsr-flow/engine-ddsr');
+      expect(loaded.skipped).toEqual([{
+        id: '@ddsr-flow/engine-ddsr', requires: ['@ddsr-flow/engine-instances'],
+        reason: 'Bundle @ddsr-flow/engine-ddsr nicht geladen: es braucht @ddsr-flow/engine-instances (fehlt)',
+      }]);
+      expect(registry.connectors.has(DDSR_SOURCE)).toBe(false);
+      expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'red'].map((x) => `@ddsr-flow/engine-${x}`));
+    } finally {
+      await loaded.close();
+    }
+    // with all bundles: nothing skipped, ddsr names what it needs (the editor loads instances first)
+    const full = await loadBundles(coreRegistry(), { mode: 'plain', red });
+    expect(full.skipped).toEqual([]);
+    expect((await full.info()).find((b) => b.id === '@ddsr-flow/engine-ddsr')?.requires).toEqual(['@ddsr-flow/engine-instances']);
+    const plain = await loadBundles(coreRegistry(), { mode: 'plain', red, without: ['instances'] });
+    expect(plain.skipped.map((s) => s.id)).toEqual(['@ddsr-flow/engine-ddsr']);
   });
 
   it('plain: the same list, and without one bundle', async () => {

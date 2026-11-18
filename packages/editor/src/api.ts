@@ -33,7 +33,7 @@ export class Api {
   flows(): Promise<StoredFlow[]> { return this.json('/flows'); }
 
   /** The engine bundles of the server and how it loaded them (the editor loads their editor parts). */
-  bundles(): Promise<{ mode: 'tsm' | 'plain'; bundles: ServerBundle[] }> { return this.json('/bundles'); }
+  bundles(): Promise<{ mode: 'tsm' | 'plain'; bundles: ServerBundle[]; skipped?: Array<{ id: string; reason: string }> }> { return this.json('/bundles'); }
 
   async load(name: string): Promise<string> {
     const r = await this.fetcher(`${this.base}/flows/${encodeURIComponent(name)}`);

@@ -5,5 +5,6 @@
   "description": "Connector of ddsr:DdsrInstanceSource (http://eclipse.org/fennec/flow/ddsr/1.0#DdsrInstanceSource): instances and calls over FlowClient; broker from the binding model",
   "entry": "./dist/tsm.js",
   "exports": {},
+  "dependencies": ["@ddsr-flow/engine-instances"],
   "provides": [{ "id": "flow.engine.InstanceSourceConnector" }]
 }
