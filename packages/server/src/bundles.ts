@@ -97,7 +97,7 @@ export async function withDependencies(bundles: typeof SERVER_BUNDLES): Promise<
       if (!missing.length) continue;
       kept.delete(b.pkg);
       changed = true;
-      skipped.push({ id: b.pkg, requires: deps.get(b.pkg)!, reason: `Bundle ${b.pkg} nicht geladen: es braucht ${missing.join(', ')} (fehlt)` });
+      skipped.push({ id: b.pkg, requires: deps.get(b.pkg)!, reason: `bundle ${b.pkg} is not loaded: it needs ${missing.join(', ')} (missing)` });
     }
   }
   return { load: bundles.filter((b) => kept.has(b.pkg)), skipped };

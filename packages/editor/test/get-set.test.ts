@@ -43,13 +43,13 @@ function fresh(key: 'get' | 'set') {
   return { doc, p, start, node };
 }
 
-describe('get ("Holen"): typed path and output type', () => {
-  it('comes from the palette ("Ablauf"); without a path it gives what comes in', () => {
-    expect(item('get')).toMatchObject({ group: 'Ablauf', label: 'Holen' });
+describe('get ("Get"): typed path and output type', () => {
+  it('comes from the palette ("Flow"); without a path it gives what comes in', () => {
+    expect(item('get')).toMatchObject({ group: 'Flow', label: 'Get' });
     const { node } = fresh('get');
     expect(text(pathInputType(node))).toBe('ServiceInterface');
     expect(text(outputType(node))).toBe('ServiceInterface');
-    expect(pathSubtitle(node)).toBe('kein Pfad');
+    expect(pathSubtitle(node)).toBe('no path');
   });
 
   it('offers only the features of the type before each step; the output has the type of the last feature', () => {
@@ -83,7 +83,7 @@ describe('get ("Holen"): typed path and output type', () => {
     const { box } = dropClass(doc, p, 'flow.test.VirtualPlug', 500, 60);
     choosePort(box as unknown as FlowNode, 'inputs', 'setOn', true);
     const setOn = instanceRows(box as unknown as FlowNode).find((r) => r.name === 'setOn' && !r.feature && !r.parameter)!;
-    expect(connect(doc, node, box as unknown as FlowNode, { targetElement: setOn.op })).toBe('Typ: string passt nicht zu boolean');
+    expect(connect(doc, node, box as unknown as FlowNode, { targetElement: setOn.op })).toBe('Type: string does not match boolean');
     const log = place(p, item('log').create(doc), 500, 300);
     expect(typeof connect(doc, node, log)).not.toBe('string');
     expect(text(outputType(log))).toBe('string');
@@ -96,7 +96,7 @@ describe('get ("Holen"): typed path and output type', () => {
     expect(choicesAt(node, 0)).toBeUndefined();
     setStep(node, 0, 'occupancy');
     setStep(node, 1, 'occupied');
-    expect(text(outputType(node))).toBe('beliebig');
+    expect(text(outputType(node))).toBe('any');
     expect(pathSubtitle(node)).toBe('.occupancy.occupied');
     const xmi = doc.toFiles('get-free').xmi;
     expect(xmi).toContain('xsi:type="ops:GetTask"');
@@ -131,9 +131,9 @@ describe('get ("Holen"): typed path and output type', () => {
   });
 });
 
-describe('set ("Setzen"): output = input, the literal by the type of the last feature', () => {
+describe('set ("Set"): output = input, the literal by the type of the last feature', () => {
   it('gives the type of its input; the literal is read by the feature type', () => {
-    expect(item('set')).toMatchObject({ group: 'Ablauf', label: 'Setzen' });
+    expect(item('set')).toMatchObject({ group: 'Flow', label: 'Set' });
     const { node } = fresh('set');
     expect(text(outputType(node))).toBe('ServiceInterface');
     setStep(node, 0, feature(choicesAt(node, 0), 'name'));
@@ -196,7 +196,7 @@ describe('payload models from the server (DDSR #256): the classes the catalog na
     expect(choicesAt(node, 0)).toBeUndefined();
     setStep(node, 0, 'occupancy');
     setStep(node, 1, 'occupied');
-    expect(text(outputType(node))).toBe('beliebig');
+    expect(text(outputType(node))).toBe('any');
 
     // the editor asks the server for the packages the catalog refers to; one that the server does not have stays unknown
     const asked: string[] = [];

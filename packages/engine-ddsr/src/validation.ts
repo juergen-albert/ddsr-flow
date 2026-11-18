@@ -32,9 +32,9 @@ export function brokerOf(source: InstanceSource, bindings: BindingResolver = def
 export function validateDdsrSource(at: EObject, ctx: ValidationContext): void {
   const d = at as unknown as DdsrInstanceSource;
   const b = brokerIn((ctx.bindings ?? defaultBindings)(at));
-  if (!b) ctx.error(at, 'Broker fehlt (Bindungsmodell .flowbind)');
-  if (d.pollInterval && durationMs(d.pollInterval) === undefined) ctx.error(at, `„${d.pollInterval}“ ist keine ISO-8601-Dauer`);
-  if (b && String(b.events ?? 'NONE') === 'NONE') ctx.warning(at, `Broker ${b.id} hat keine Registry-Ereignisse: der Katalog wird alle ${d.pollInterval || 'PT5S'} gelesen`);
+  if (!b) ctx.error(at, 'Broker is missing (binding model .flowbind)');
+  if (d.pollInterval && durationMs(d.pollInterval) === undefined) ctx.error(at, `"${d.pollInterval}" is not an ISO 8601 duration`);
+  if (b && String(b.events ?? 'NONE') === 'NONE') ctx.warning(at, `Broker ${b.id} has no registry events: the engine reads the catalog every ${d.pollInterval || 'PT5S'}`);
 }
 
 /** The connector of ddsr:DdsrInstanceSource for validation only (create: not here; the full bundle has it). */

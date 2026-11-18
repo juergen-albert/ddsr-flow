@@ -39,7 +39,7 @@ describe('engine and binding model', () => {
   it('refuses an instance source without a broker in the binding', async () => {
     const texts = migrateFlow(BOX, 'box')!;
     const alone = loadFlow(texts.xmi, undefined, { name: 'box' }).defs as unknown as Definitions;
-    expect(validate(alone, { registry: registryWith(...ENGINE_BUNDLES, ddsrBundle) }).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('Broker fehlt (Bindungsmodell .flowbind)');
+    expect(validate(alone, { registry: registryWith(...ENGINE_BUNDLES, ddsrBundle) }).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('Broker is missing (binding model .flowbind)');
     engine = new Engine({ registry: registryWith(...ENGINE_BUNDLES, ddsrBundle), connector: () => new FakeConnector() });
     await expect(engine.deploy(alone, 'box')).rejects.toBeInstanceOf(EngineValidationError);
     expect(() => brokerOf(source(alone))).toThrow(/no broker/);

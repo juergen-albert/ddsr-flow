@@ -45,13 +45,13 @@ export function redProblems(defs: EObject, types: RedNodeDef[]): Array<{ severit
     const def = types.find((d) => d.type === t.type);
     const incoming = all.filter((f) => f.eClass().getName() === 'SequenceFlow' && (f as unknown as { targetRef?: unknown }).targetRef === o).length;
     if (!t.type) continue; // the engine reports it
-    if (!def) { problems.push({ severity: 'error', element: id, message: `Node-RED kennt den Knotentyp „${t.type}“ nicht (sein Modul installieren)` }); continue; }
-    if (!def.enabled) problems.push({ severity: 'error', element: id, message: `der Knotentyp „${t.type}“ ist in Node-RED abgeschaltet` });
-    if (def.config) problems.push({ severity: 'error', element: id, message: `„${t.type}“ ist ein Konfigurationsknoten (eine Wurzel des Modells, RedConfig), kein Knoten des Flows` });
-    else if (UNSUPPORTED[t.type]) problems.push({ severity: 'error', element: id, message: `„${t.type}“ geht nicht in Engine-Modellen: ${UNSUPPORTED[t.type]}` });
-    else if (OWN.test(t.type)) problems.push({ severity: 'error', element: id, message: `„${t.type}“ ist ein Knoten von node-red-contrib-ddsr: in Engine-Modellen die Box, die Weiche oder das Skript der Engine nehmen` });
-    if (incoming && def.inputs === 0) problems.push({ severity: 'error', element: id, message: `„${t.type}“ hat keinen Eingang: eine Quelle, kein Draht führt hinein` });
-    if (def.error) problems.push({ severity: 'warning', element: id, message: `Definition von „${t.type}“ nicht ganz gelesen: ${def.error}` });
+    if (!def) { problems.push({ severity: 'error', element: id, message: `Node-RED does not know the node type "${t.type}" (install its module)` }); continue; }
+    if (!def.enabled) problems.push({ severity: 'error', element: id, message: `the node type "${t.type}" is disabled in Node-RED` });
+    if (def.config) problems.push({ severity: 'error', element: id, message: `"${t.type}" is a configuration node (a root of the model, RedConfig), not a flow node` });
+    else if (UNSUPPORTED[t.type]) problems.push({ severity: 'error', element: id, message: `"${t.type}" is not possible in engine models: ${UNSUPPORTED[t.type]}` });
+    else if (OWN.test(t.type)) problems.push({ severity: 'error', element: id, message: `"${t.type}" is a node of node-red-contrib-ddsr: in engine models, use the box, the gateway or the script of the engine` });
+    if (incoming && def.inputs === 0) problems.push({ severity: 'error', element: id, message: `"${t.type}" has no input: it is a source, no wire goes into it` });
+    if (def.error) problems.push({ severity: 'warning', element: id, message: `the definition of "${t.type}" was not read completely: ${def.error}` });
   }
   return problems;
 }

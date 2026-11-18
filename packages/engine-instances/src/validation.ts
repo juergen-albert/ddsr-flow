@@ -34,7 +34,7 @@ function opTypes(ctx: ValidationContext, f: SequenceFlow, box: InstanceBox, elem
   const key = `${cls}/${name}`;
   if (!memo.has(key)) {
     memo.set(key, contract.operation(name));
-    if (!memo.get(key)) ctx.error(f, `${cls} hat keine Operation ${name}`);
+    if (!memo.get(key)) ctx.error(f, `${cls} has no operation ${name}`);
   }
   return memo.get(key);
 }
@@ -43,38 +43,38 @@ function opTypes(ctx: ValidationContext, f: SequenceFlow, box: InstanceBox, elem
 export function validateSource(n: EObject, ctx: ValidationContext): void {
   const s = n as unknown as InstanceSource;
   const c = ctx as Partial<CoreValidationContext>;
-  if (!classOf(s.classifier)) ctx.error(n, 'Klasse fehlt (classifier: die Klasse der Instanzen)');
+  if (!classOf(s.classifier)) ctx.error(n, 'Class is missing (classifier: the class of the instances)');
   const connector = c.connectorFor?.(n);
-  if (!connector && !c.anyConnector) ctx.error(n, `${n.eClass().getName()}: kein Connector für ${classKeyOf(n.eClass())} registriert (fehlt ein Bundle?)`);
+  if (!connector && !c.anyConnector) ctx.error(n, `${n.eClass().getName()}: no connector is registered for ${classKeyOf(n.eClass())} (is a bundle missing?)`);
   else connector?.validate?.(n, ctx);
   const out = ctx.outgoing(n);
-  if (!out.length) ctx.warning(n, 'Die Instanzquelle speist keine Instanz-Box');
-  for (const f of out) if (!isA(f.targetRef as unknown as EObject, 'InstanceBox') || f.targetElement) ctx.error(f, 'Eine Instanzquelle speist nur den Eingang „Instanzen“ einer Instanz-Box');
-  for (const f of ctx.incoming(n)) ctx.error(f, 'Eine Instanzquelle hat keinen Eingang');
+  if (!out.length) ctx.warning(n, 'The instance source feeds no instance box');
+  for (const f of out) if (!isA(f.targetRef as unknown as EObject, 'InstanceBox') || f.targetElement) ctx.error(f, 'An instance source feeds only the input "Instances" of an instance box');
+  for (const f of ctx.incoming(n)) ctx.error(f, 'An instance source has no input');
 }
 
 /** An instance box: class, selector, timeout, sources, chosen ports; the wires at its ports; with types the types at its ports. */
 export function validateBox(n: EObject, ctx: ValidationContext): void {
   const b = n as unknown as InstanceBox;
   const cls = classOf(b.classifier);
-  if (!cls) ctx.error(n, 'Klasse fehlt (classifier: die Klasse der Instanzen)');
+  if (!cls) ctx.error(n, 'Class is missing (classifier: the class of the instances)');
   if (b.selector) ctx.expression(n, b.selector, 'Selektor', 'SELECTOR');
-  if (b.callTimeout && durationMs(b.callTimeout) === undefined) ctx.error(n, `„${b.callTimeout}“ ist keine ISO-8601-Dauer`);
+  if (b.callTimeout && durationMs(b.callTimeout) === undefined) ctx.error(n, `"${b.callTimeout}" is not an ISO 8601 duration`);
   const incoming = ctx.incoming(n);
   const sources = incoming.filter((f) => isA(f.sourceRef as unknown as EObject, 'InstanceSource'));
-  if (!sources.length) ctx.error(n, 'Die Instanz-Box bekommt keine Instanzen (eine Instanzquelle an ihren Eingang „Instanzen“ anschließen)');
+  if (!sources.length) ctx.error(n, 'The instance box gets no instances (connect an instance source to its input "Instances")');
   for (const f of sources) {
     const from = classOf((f.sourceRef as unknown as InstanceSource).classifier);
     // Strict: the class of the source must be the class of the box (subclasses: with EClasses, later).
-    if (from && cls && from !== cls) ctx.error(f, `Instanzen von ${from} passen nicht zur Box für ${cls}`);
+    if (from && cls && from !== cls) ctx.error(f, `Instances of ${from} do not match the box for ${cls}`);
   }
-  for (const [what, list] of [['Eingang', b.inputs], ['Ausgang', b.outputs]] as const) {
+  for (const [what, list] of [['input', b.inputs], ['output', b.outputs]] as const) {
     const names = new Set<string>();
     for (const p of list.toArray()) {
       const r = refName(p.operation ?? undefined);
-      if (!r?.operation) { ctx.error(n, `Ein ${what} der Box nennt keine Operation`); continue; }
-      if (cls && r.contract !== cls) ctx.error(n, `${what} ${r.operation} gehört zu ${r.contract}, nicht zur Klasse der Box ${cls}`);
-      if (names.has(r.operation)) ctx.warning(n, `${what} ${r.operation} ist doppelt gewählt`);
+      if (!r?.operation) { ctx.error(n, `A box ${what} names no operation`); continue; }
+      if (cls && r.contract !== cls) ctx.error(n, `${what} ${r.operation} belongs to ${r.contract}, not to the class of the box ${cls}`);
+      if (names.has(r.operation)) ctx.warning(n, `${what} ${r.operation} is selected two times`);
       names.add(r.operation);
     }
   }
@@ -90,10 +90,10 @@ export function validateBox(n: EObject, ctx: ValidationContext): void {
     if (!f.sourceElement) continue;
     const o = opTypes(ctx, f, b, f.sourceElement);
     const exception = refName(f.sourceFeature ?? undefined)?.exception;
-    if (o && exception && !o.exceptions.includes(exception)) ctx.error(f, `${opName(f.sourceElement)} deklariert ${exception} nicht`);
+    if (o && exception && !o.exceptions.includes(exception)) ctx.error(f, `${opName(f.sourceElement)} does not declare ${exception}`);
     const called = incoming.some((x) => opName(x.targetElement) === opName(f.sourceElement));
     if (o && !called && o.delivery !== 'STREAM' && o.delivery !== 'BROADCAST') {
-      ctx.warning(f, `${opName(f.sourceElement)} wird an der Box nicht aufgerufen: Ergebnisse kommen nur, wenn es ein Strom ist`);
+      ctx.warning(f, `the box does not call ${opName(f.sourceElement)}: results come only if it is a stream`);
     }
   }
   loops(b, ctx);
@@ -104,20 +104,20 @@ function port(f: SequenceFlow, element: EObject | null | undefined, side: 'sourc
   const box = (side === 'source' ? f.sourceRef : f.targetRef) as unknown as InstanceBox;
   const cls = classOf(box.classifier);
   if (!element) {
-    if (side === 'source') ctx.error(f, 'Ein Draht aus einer Instanz-Box beginnt an einem Ausgang (sourceElement) oder an ihrem Exception-Ausgang');
-    else if (!isA(f.sourceRef as unknown as EObject, 'InstanceSource')) ctx.error(f, 'Der Eingang „Instanzen“ nimmt nur Instanzen einer Instanzquelle (ein Aufruf nennt seine Operation: targetElement)');
+    if (side === 'source') ctx.error(f, 'A wire from an instance box starts at an output (sourceElement) or at its exception output');
+    else if (!isA(f.sourceRef as unknown as EObject, 'InstanceSource')) ctx.error(f, 'The input "Instances" accepts only instances of an instance source (a call names its operation: targetElement)');
     return;
   }
   const r = refName(element);
   const what = element.eClass().getName();
-  if (side === 'target' && what === 'Parameter') { if (!r?.parameter) ctx.error(f, 'Der Parameter-Verweis nennt keinen Parameter'); }
-  else if (what !== 'ServiceOperation') return ctx.error(f, `${side}Element verweist auf ${what}, nicht auf eine Operation`);
-  if (!r?.operation) return ctx.error(f, `${side}Element nennt keine Operation`);
-  if (cls && r.contract !== cls) ctx.error(f, `Operation ${r.operation} gehört zu ${r.contract}, nicht zur Klasse der Box ${cls}`);
+  if (side === 'target' && what === 'Parameter') { if (!r?.parameter) ctx.error(f, 'The parameter reference names no parameter'); }
+  else if (what !== 'ServiceOperation') return ctx.error(f, `${side}Element refers to ${what}, not to an operation`);
+  if (!r?.operation) return ctx.error(f, `${side}Element names no operation`);
+  if (cls && r.contract !== cls) ctx.error(f, `Operation ${r.operation} belongs to ${r.contract}, not to the class of the box ${cls}`);
   // a declared exception comes from a call: its operation is an input
   const input = side === 'target' || !!refName(f.sourceFeature ?? undefined)?.exception;
   if (!chosenPorts(box, input ? 'inputs' : 'outputs').has(r.operation)) {
-    ctx.error(f, `${r.operation} ist kein ${input ? 'Eingang' : 'Ausgang'} der Box ${box.id} (mit ⚙ wählen)`);
+    ctx.error(f, `${r.operation} is not an ${input ? 'input' : 'output'} of the box ${box.id} (select it with ⚙)`);
   }
 }
 
@@ -128,14 +128,14 @@ function port(f: SequenceFlow, element: EObject | null | undefined, side: 'sourc
 export function validatePortsElsewhere(n: EObject, ctx: ValidationContext): void {
   const isBox = isA(n, 'InstanceBox');
   for (const f of ctx.outgoing(n)) {
-    if (f.sourceElement && !isBox) ctx.error(f, 'sourceElement gibt es nur an den Anschlüssen einer Instanz-Box');
+    if (f.sourceElement && !isBox) ctx.error(f, 'sourceElement is possible only on the ports of an instance box');
     if (f.sourceFeature) {
-      if (!f.sourceElement) ctx.error(f, 'sourceFeature braucht sourceElement (die Operation, deren Ergebnis oder Exception es ist)');
+      if (!f.sourceElement) ctx.error(f, 'sourceFeature needs sourceElement (the operation that gives the result or the exception)');
       const c = f.sourceFeature.eClass().getName();
-      if (c !== 'ServiceException' && c !== 'EAttribute') ctx.error(f, `sourceFeature verweist auf ${c}, nicht auf ein Attribut oder eine Exception`);
+      if (c !== 'ServiceException' && c !== 'EAttribute') ctx.error(f, `sourceFeature refers to ${c}, not to an attribute or an exception`);
     }
   }
-  if (!isBox) for (const f of ctx.incoming(n)) if (f.targetElement) ctx.error(f, 'targetElement gibt es nur an den Anschlüssen einer Instanz-Box');
+  if (!isBox) for (const f of ctx.incoming(n)) if (f.targetElement) ctx.error(f, 'targetElement is possible only on the ports of an instance box');
 }
 
 /** The type of the values out of a port of a box: the result or a pushed value of its operation, or an exception. */
@@ -156,15 +156,15 @@ export function boxInputProblem(n: EObject, f: SequenceFlow, actual: string, ctx
   let expected = ANY;
   if (parameter) {
     const p = o.parameters.find((x) => x.name === parameter);
-    if (!p) return `${opName(f.targetElement)} hat keinen Parameter ${parameter}`;
+    if (!p) return `${opName(f.targetElement)} has no parameter ${parameter}`;
     expected = p.type;
   } else if (o.parameters.length === 1) expected = o.parameters[0].type;
   else if (o.parameters.length > 1) expected = 'object';
   if (actual === UNTYPED && expected !== ANY) {
-    return `Cast nötig: die Ausgabe von Node-RED ist untypisiert (beliebig), ${opName(f.targetElement)} nimmt ${expected}; einen Cast einfügen (Cast → ${expected})`;
+    return `Cast necessary: the output of Node-RED is untyped (any), ${opName(f.targetElement)} accepts ${expected}; insert a cast (Cast → ${expected})`;
   }
   if (!fits(actual, expected)) {
-    return `Typen passen nicht: ${actual} passt nicht zu ${opName(f.targetElement)}(${parameter ?? o.parameters[0]?.name ?? ''}: ${expected}); keine impliziten Casts (ein Skript einfügen, das umwandelt)`;
+    return `Types do not match: ${actual} does not match ${opName(f.targetElement)}(${parameter ?? o.parameters[0]?.name ?? ''}: ${expected}); no implicit casts (insert a script that converts)`;
   }
   return undefined;
 }
@@ -195,8 +195,8 @@ function loops(box: InstanceBox, ctx: ValidationContext): void {
         const key = `${box.id}|${out}|${input}`;
         if (input && !reported.has(key)) {
           reported.add(key);
-          ctx.warning(start, `Schleife möglich: ${out} der Box ${box.id} erreicht ohne Filter oder Weiche ihren Eingang ${input}. `
-            + `Ändert ${input} den Zustand, kommt ein neuer Wert aus ${out} – ohne Ende. Einen Filter oder eine Weiche einfügen.`);
+          ctx.warning(start, `Possible loop: ${out} of the box ${box.id} reaches its input ${input} without a filter or a gateway. `
+            + `If ${input} changes the state, a new value comes from ${out}, without end. Insert a filter or a gateway.`);
         }
         continue;
       }

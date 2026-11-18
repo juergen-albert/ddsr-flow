@@ -73,7 +73,7 @@ describe('definitions of the Node-RED node types', () => {
 
   it('debug, function, change, delay', () => {
     expect(def('debug')).toMatchObject({ inputs: 1, outputs: 0 });
-    expect(field('debug', 'console')).toMatchObject({ kind: 'boolean', label: 'Systemkonsole' });
+    expect(field('debug', 'console')).toMatchObject({ kind: 'boolean', label: 'system console' });
     expect(def('function').error).toBeUndefined();
     expect(def('function')).toMatchObject({ inputs: 1, outputs: 1, category: 'function' });
     expect(field('function', 'func')).toMatchObject({ kind: 'code' });
@@ -132,9 +132,9 @@ describe('Node-RED nodes in engine models', () => {
       .replace('<flowElements xsi:type="flow:SequenceFlow" id="w2"', '<flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="log" targetRef="i2"/><flowElements xsi:type="flow:SequenceFlow" id="w2"');
     const problems = (await (await put('red-bad', xmi)).json()).problems as Array<{ element: string; message: string; severity: string }>;
     expect(problems.filter((p) => p.severity === 'error').map((p) => [p.element, p.message])).toEqual(expect.arrayContaining([
-      ['task', 'Node-RED kennt den Knotentyp „no-such-node“ nicht (sein Modul installieren)'],
-      ['c', expect.stringContaining('„catch“ geht nicht in Engine-Modellen')],
-      ['i2', '„inject“ hat keinen Eingang: eine Quelle, kein Draht führt hinein'],
+      ['task', 'Node-RED does not know the node type "no-such-node" (install its module)'],
+      ['c', expect.stringContaining('"catch" is not possible in engine models')],
+      ['i2', '"inject" has no input: it is a source, no wire goes into it'],
     ]));
     expect((await deploy('red-bad')).status).toBe(422);
   });

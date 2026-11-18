@@ -131,7 +131,7 @@ export function extractUnknown(xml: string, known: (nsURI: string) => boolean): 
     if (!ty || (ty.nsURI && (known(ty.nsURI) || ALWAYS.has(ty.nsURI)))) continue;
     const place = PLACEHOLDER[t.name];
     if (!place) {
-      throw new Error(`Das Modell enthält ein Element der unbekannten Klasse ${ty.type} in „${t.name}“ (fehlt ein Bundle?) – es kann ohne dieses Bundle nicht geöffnet werden.`);
+      throw new Error(`The model contains an element of the unknown class ${ty.type} in "${t.name}" (is a bundle missing?) – it cannot open without this bundle.`);
     }
     const end = elementEnd(xml, t);
     let id = t.attrs.get('id');
@@ -222,7 +222,7 @@ export function lossesOf(stored: string, saved: string): Losses {
     const left = [...now.hrefs];
     for (const h of o.hrefs) {
       const i = left.indexOf(h);
-      if (i >= 0) left.splice(i, 1); else lost.push(`Verweis ${h} an ${id}`);
+      if (i >= 0) left.splice(i, 1); else lost.push(`reference ${h} on ${id}`);
     }
   }
   return { attributes, lost };

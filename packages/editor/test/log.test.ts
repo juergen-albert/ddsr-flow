@@ -20,11 +20,11 @@ const item = (key: string) => basicItems().find((i) => i.key === key)!;
 const VP = 'flow.test.VirtualPlug';
 
 describe('log node', () => {
-  it('comes from the palette ("Ablauf" → "Log"), is small, valid for the engine and passes the type of its input on', () => {
+  it('comes from the palette ("Flow" → "Log"), is small, valid for the engine and passes the type of its input on', () => {
     const doc = FlowDocument.create('logs');
     doc.useCatalog(localCatalog);
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
-    expect(item('log')).toMatchObject({ group: 'Ablauf', label: 'Log' });
+    expect(item('log')).toMatchObject({ group: 'Flow', label: 'Log' });
     const log = place(p, item('log').create(doc), 600, 60);
     expect(kind(log as unknown as EObject)).toBe('LogTask');
     expect(log).toMatchObject({ name: 'Log', level: 'INFO' });
@@ -60,7 +60,7 @@ describe('log entries', () => {
     expect(preview({ a: 'x'.repeat(200) }).length).toBeLessThanOrEqual(81);
   });
 
-  it('drop replayed entries, also after "leeren"; start again with another run of the server', () => {
+  it('drop replayed entries, also after "clear"; start again with another run of the server', () => {
     const log = new EngineLog('d'); // no EventSource in node: no stream
     log.status({ boot: 1, deployments: [{ name: 'd', boxes: [{ id: 'box', active: ['vplug-z1'] }] }] });
     expect(log.activity.value).toEqual({ box: ['vplug-z1'] });
@@ -93,7 +93,7 @@ describe('log line names', () => {
 });
 
 describe('loop warning in the editor', () => {
-  it('"Schleife möglich" comes live with the types of the catalog, not only from the server after saving', () => {
+  it('"Possible loop" comes live with the types of the catalog, not only from the server after saving', () => {
     const doc = FlowDocument.create('loop');
     doc.useCatalog(localCatalog);
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
@@ -106,7 +106,7 @@ describe('loop warning in the editor', () => {
     const setOn = instanceRows(b).find((r) => r.name === 'setOn' && r.input && !r.parameter)!;
     expect(typeof connect(doc, b, log, { sourceElement: changes })).not.toBe('string');
     expect(typeof connect(doc, log, b, { targetElement: setOn.op })).not.toBe('string');
-    const loop = (ps: Array<{ message: string }>) => ps.filter((x) => x.message.startsWith('Schleife möglich'));
+    const loop = (ps: Array<{ message: string }>) => ps.filter((x) => x.message.startsWith('Possible loop'));
     // without the catalog's types: no warning (as before)
     expect(loop(doc.problems())).toEqual([]);
     const types = oracleFromCatalog(catalogModel(readCatalog(localCatalog)));

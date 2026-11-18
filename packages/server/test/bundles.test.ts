@@ -123,7 +123,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
       await api('/api/flows/send', { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: MODEL });
       // without the bundle the model is not valid and is not started
       const refused = await (await api('/api/flows/send/deploy', { method: 'POST' })).json();
-      expect(refused.problems.map((p: { message: string }) => p.message)).toContain(`SendTask führt die Engine nicht aus: kein Handler für ${SEND_TASK} registriert (fehlt ein Bundle?)`);
+      expect(refused.problems.map((p: { message: string }) => p.message)).toContain(`The engine does not run SendTask: no handler is registered for ${SEND_TASK} (is a bundle missing?)`);
 
       await server.bundles!.start(FAKE, fakeModule());
       await server.bundlesFollowed();
@@ -139,7 +139,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
       await server.bundlesFollowed();
       expect(await flows()).toEqual([{
         name: 'send', deployed: true, engine: true, running: false,
-        error: `send-it: SendTask führt die Engine nicht aus: kein Handler für ${SEND_TASK} registriert (fehlt ein Bundle?)`,
+        error: `send-it: The engine does not run SendTask: no handler is registered for ${SEND_TASK} (is a bundle missing?)`,
       }]);
       expect((await api('/api/engine/send/trigger/go', { method: 'POST' })).status).toBe(404);
 
@@ -180,7 +180,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
       expect(loaded.bundles).not.toContain('@ddsr-flow/engine-ddsr');
       expect(loaded.skipped).toEqual([{
         id: '@ddsr-flow/engine-ddsr', requires: ['@ddsr-flow/engine-instances'],
-        reason: 'Bundle @ddsr-flow/engine-ddsr nicht geladen: es braucht @ddsr-flow/engine-instances (fehlt)',
+        reason: 'bundle @ddsr-flow/engine-ddsr is not loaded: it needs @ddsr-flow/engine-instances (missing)',
       }]);
       expect(registry.connectors.has(DDSR_SOURCE)).toBe(false);
       expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'red'].map((x) => `@ddsr-flow/engine-${x}`));

@@ -31,14 +31,14 @@ function onBody(v: string) {
 <template>
   <div class="expression-field">
     <label class="row">
-      <small>Sprache</small>
+      <small>Language</small>
       <select :value="language" @change="onLanguage(($event.target as HTMLSelectElement).value)">
         <option v-for="l in choices" :key="l.value" :value="l.value">{{ l.label }}</option>
         <option v-if="!offered" :value="language" disabled>{{ otherLanguageLabel(language) }}</option>
       </select>
     </label>
     <label class="col">
-      <small>Ausdruck <span class="muted">{{ language === 'js' ? '(msg, payload, instance)' : '(self = Wert; msg, previous, instance)' }}</span></small>
+      <small>Expression <span class="muted">{{ language === 'js' ? '(msg, payload, instance)' : '(self = value; msg, previous, instance)' }}</span></small>
       <textarea class="body" rows="3" spellcheck="false" :value="body"
                 :placeholder="CONDITION_PLACEHOLDER[language as ConditionLanguage] ?? ''"
                 @change="onBody(($event.target as HTMLTextAreaElement).value)" />

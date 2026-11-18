@@ -85,7 +85,7 @@ describe('Node-RED node types in the editor', () => {
     setProperty(t, row('once').field, true);
     setProperty(t, row('onceDelay').field, 'abc');
     expect(propertyOf(t, 'payload')!.value).toBe('"true"');
-    expect(formRows(t, INJECT, doc).find((r) => r.field.name === 'onceDelay')!.problem).toBe('keine Zahl');
+    expect(formRows(t, INJECT, doc).find((r) => r.field.name === 'onceDelay')!.problem).toBe('not a number');
     setProperty(t, row('onceDelay').field, '0.5');
     place(doc.processes()[0] as unknown as FlowElementsContainer, t as unknown as FlowNode, 10, 10);
     const node = toFlows(loadXmi(saveXmi(doc.defs))[0] as never).find((n) => n.type === 'inject')!;
@@ -144,7 +144,7 @@ describe('the border to Node-RED on the canvas', () => {
   it('a boolean goes into a Node-RED node; what comes out is untyped and needs a cast before a typed input', () => {
     const { doc, p, b, row, fn } = setup();
     expect(typeof connect(doc, b, fn, { sourceElement: row('changes', false).op })).not.toBe('string');
-    expect(connect(doc, fn, b, { targetElement: row('setOn', true).op })).toMatch(/^Typ: Cast nötig: Node-RED liefert untypisierte Werte, der Eingang nimmt boolean/);
+    expect(connect(doc, fn, b, { targetElement: row('setOn', true).op })).toMatch(/^Type: Cast necessary: Node-RED gives untyped values, the input accepts boolean/);
     // into a log (untyped input) it is fine
     const log = place(p, basicItems().find((i) => i.key === 'log')!.create(doc), 800, 60);
     const w = connect(doc, fn, log) as SequenceFlow;
@@ -163,7 +163,7 @@ describe('the border to Node-RED on the canvas', () => {
     const w = connect(doc, fn, log, { sourcePort: '1' }) as SequenceFlow;
     expect(w.sourcePort).toBe('1');
     expect(typeof connect(doc, fn, log, { sourcePort: '0' })).not.toBe('string');
-    expect(connect(doc, fn, log, { sourcePort: '1' })).toBe('diese Verbindung gibt es schon');
-    expect(text(wireType(w).type)).toBe('beliebig (Node-RED)');
+    expect(connect(doc, fn, log, { sourcePort: '1' })).toBe('this connection exists already');
+    expect(text(wireType(w).type)).toBe('any (Node-RED)');
   });
 });

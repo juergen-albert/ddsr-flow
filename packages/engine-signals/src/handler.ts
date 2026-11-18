@@ -34,8 +34,8 @@ export function signalNameOf(e: EObject): string | undefined {
 function validateSignal(def: EObject, ctx: ValidationContext): void {
   const event = def.eContainer() ?? def;
   const d = def as unknown as { signalRef?: { name?: string | null } | null };
-  if (!d.signalRef) ctx.error(event, 'Signal fehlt: die Signal-Definition nennt kein Signal');
-  else if (!d.signalRef.name?.trim()) ctx.error(event, 'Signal ohne Namen: Signale passen über den Namen zusammen');
+  if (!d.signalRef) ctx.error(event, 'Signal is missing: the signal definition names no signal');
+  else if (!d.signalRef.name?.trim()) ctx.error(event, 'Signal without a name: signals match by their name');
 }
 
 interface Wait { token: Token; take(m: SignalMessage): void }

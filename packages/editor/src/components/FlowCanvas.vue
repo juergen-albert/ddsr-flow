@@ -147,7 +147,7 @@ const tooltip = (n: FlowNode) => (problemsById.value.get(n.id ?? '') ?? []).map(
 
 
 /** The text of an element whose bundle is not there (unknown.ts). */
-const UNKNOWN = 'unbekannt (fehlt ein Bundle?)';
+const UNKNOWN = 'unknown (is a bundle missing?)';
 const isUnknown = (n: FlowNode) => !!props.doc.unknownOf(n);
 const redDefs = inject(RED_DEFS, undefined);
 const canvasContext = { redLabel: (type: string) => redDefs?.value.get(type)?.label, redColor: (type: string) => redDefs?.value.get(type)?.color };
@@ -159,21 +159,21 @@ function subtitle(n: FlowNode): string {
   const k = kind(n as unknown as EObject);
   const own = bundleSubtitle(n, canvasContext);
   if (own !== undefined) return own;
-  if (k === 'ScriptTask') return 'Skript';
-  if (k === 'ExclusiveGateway') return 'Weiche';
+  if (k === 'ScriptTask') return 'Script';
+  if (k === 'ExclusiveGateway') return 'Gateway';
   const op = operatorText(n);
   if (op) return op;
   if (k === 'ParallelGateway') return `parallel${o.timeout ? ` ⏱ ${o.timeout}` : ''}`;
   const defs = (o.eventDefinitions?.toArray?.() ?? []) as EObject[];
   const words = defs.map((d) => {
     const x = d as unknown as Record<string, any>;
-    if (props.doc.unknownOf(d)) return 'unbekannt';
+    if (props.doc.unknownOf(d)) return 'unknown';
     const text = bundleDefinitionText(d, n);
     if (text !== undefined) return text;
     switch (kind(d)) {
       case 'TimerEventDefinition': return `⏱ ${x.timeDuration ?? x.timeCycle ?? x.timeDate ?? ''}`;
-      case 'ConditionalEventDefinition': return `wenn ${x.condition?.body ?? ''}`;
-      case 'ErrorEventDefinition': return `Fehler ${x.errorCode ?? ''}`;
+      case 'ConditionalEventDefinition': return `when ${x.condition?.body ?? ''}`;
+      case 'ErrorEventDefinition': return `Error ${x.errorCode ?? ''}`;
       case 'ManualEventDefinition': return `${x.timeCycle ? '⟳ ' : ''}${triggerText(d as unknown as ManualEventDefinition)}`;
       default: return kind(d);
     }
@@ -181,9 +181,9 @@ function subtitle(n: FlowNode): string {
   // a wait: its timer mode and throttle (per instance)
   if (k === 'IntermediateCatchEvent') {
     const mode = String(o.timerMode ?? 'DELAY');
-    if (mode === 'RESTART') words.push('entprellen');
-    if (mode === 'KEEP_FIRST') words.push('erster bleibt');
-    if (o.throttle) words.push(`drosseln ${o.throttle}`);
+    if (mode === 'RESTART') words.push('debounce');
+    if (mode === 'KEEP_FIRST') words.push('keep first');
+    if (o.throttle) words.push(`throttle ${o.throttle}`);
   }
   return words.join(' · ') || k.replace(/Event$/, '');
 }
@@ -423,14 +423,14 @@ const liveShapes = computed(() => shapes.value.filter((s) => s.node.id && s.def?
            @mousedown.stop="onEdgeDown(e, $event)" @dblclick.stop="onEdgeDouble(e, $event)">
           <path :d="e.d" class="hit" />
           <path :d="e.d" class="line" :marker-end="`url(#arrow-${e.family})`" />
-          <title>{{ e.problem ?? (e.type ? 'Typ ' + e.type : 'untypisiert') }}{{ e.flow.conditionExpression?.body ? ' · wenn ' + e.flow.conditionExpression.body : '' }}
-Ziehen oder Doppelklick: Knickpunkt einfügen</title>
+          <title>{{ e.problem ?? (e.type ? 'Type ' + e.type : 'untyped') }}{{ e.flow.conditionExpression?.body ? ' · when ' + e.flow.conditionExpression.body : '' }}
+Drag or double-click: insert a bend point</title>
         </g>
         <!-- the bend points of the selected wire: drag to move, double-click to remove -->
         <g v-if="bentEdge" class="waypoints">
           <circle v-for="(w, i) in bentEdge.wps" :key="i" class="waypoint" :cx="w.x" :cy="w.y" r="5"
                   @mousedown.stop="onWaypointDown(bentEdge, i, $event)" @dblclick.stop="removeWaypoint(bentEdge, i)">
-            <title>Knickpunkt – ziehen zum Verschieben, Doppelklick entfernt ihn</title>
+            <title>Bend point – drag to move, double-click removes it</title>
           </circle>
         </g>
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
@@ -448,8 +448,8 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
         <template v-if="isUnknown(s.node)">
           <!-- an element of a missing bundle: name and "unbekannt", kept as it is on save -->
           <text class="name" x="10" y="16" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
-          <text class="sub unknown-text" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">unbekannt<tspan x="10" dy="11">(fehlt ein Bundle?)</tspan>
-            <title>{{ doc.unknownOf(s.node)?.type }}: {{ subtitle(s.node) }} – kein geladenes Bundle kennt diese Klasse; das Element bleibt beim Speichern unverändert</title></text>
+          <text class="sub unknown-text" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">unknown<tspan x="10" dy="11">(bundle missing?)</tspan>
+            <title>{{ doc.unknownOf(s.node)?.type }}: {{ subtitle(s.node) }} – no loaded bundle knows this class; save keeps the element unchanged</title></text>
         </template>
         <!-- the inside a bundle draws (filter: funnel; log: sheet) -->
         <component :is="component(s.def.inner)" v-else-if="s.def?.inner" v-bind="shapeProps(s)" />
@@ -457,25 +457,25 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
           <text class="name" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="20" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
           <text class="sub" :x="isA(s.node as any, 'Gateway') ? 42 : 14" y="36" @mousedown.stop="onNodeDown(s.node, $event)">{{ subtitle(s.node).slice(0, 19) }}</text>
         </template>
-        <!-- the ▶ at the left side: a manual start ("Auslösen") or an inject node (like in Node-RED) -->
+        <!-- the ▶ at the left side: a manual start ("Trigger") or an inject node (like in Node-RED) -->
         <TriggerButton v-if="isManualStart(s.node)" :x="-16" :y="s.box.h / 2 - 11" :disabled="!triggerable"
-                       :title="triggerable ? 'Auslösen: ein Token mit dem Wert ' + subtitle(s.node) : triggerReason ?? 'Erst deployen'" :run="() => emit('trigger', s.node)" />
+                       :title="triggerable ? 'Trigger: a token with the value ' + subtitle(s.node) : triggerReason ?? 'Deploy first'" :run="() => emit('trigger', s.node)" />
         <rect v-if="isManualStart(s.node) && triggered?.id === s.node.id" :key="'tf' + triggered!.at" class="flash on" :width="s.box.w" :height="s.box.h" :rx="s.box.h / 2" />
         <TriggerButton v-if="isInject(s.node)" :x="-16" :y="s.box.h / 2 - 11" :disabled="!injectRed"
-                       :title="injectRed ? 'inject auslösen: Node-RED erzeugt die Nachricht' : triggerReason ?? 'Erst deployen'" :run="() => injectRed?.(s.node)" />
+                       :title="injectRed ? 'Trigger inject: Node-RED makes the message' : triggerReason ?? 'Deploy first'" :run="() => injectRed?.(s.node)" />
         <template v-if="!isA(s.node as any, 'EndEvent')">
           <circle v-for="h in outHandles(s.node)" :key="h.port ?? 'out'" class="handle" :cx="s.box.w" :cy="h.y" :r="h.port ? 5 : 6" @mousedown.stop="onHandleOut(s.node, h.port, $event)">
             <title>{{ h.title }}</title>
           </circle>
         </template>
       </g>
-      <!-- conditions on the wires after a gateway ("sonst" on the default): on top, a click selects the wire -->
+      <!-- conditions on the wires after a gateway ("else" on the default): on top, a click selects the wire -->
       <g class="labels">
         <g v-for="e in edges.filter((x) => x.label)" :key="'c' + e.flow.id" class="edge-label" :class="{ otherwise: e.otherwise, selected: selected === (e.flow as unknown) }"
            :transform="`translate(${e.lx},${e.ly})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-labelWidth(e.label!) / 2" y="-8" :width="labelWidth(e.label!)" height="15" rx="3" />
           <text y="3">{{ e.label }}</text>
-          <title>{{ e.otherwise ? 'sonst: wenn keine andere Bedingung gilt' : 'wenn ' + e.flow.conditionExpression?.body }} – klicken wählt den Draht</title>
+          <title>{{ e.otherwise ? 'else: when no other condition is true' : 'when ' + e.flow.conditionExpression?.body }} – click to select the wire</title>
         </g>
       </g>
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
@@ -484,7 +484,7 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
            :transform="`translate(${e.mx},${e.my})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-((e.type ?? '').length * 3.3 + 7)" y="-9" :width="(e.type ?? '').length * 6.6 + 14" height="16" rx="8" />
           <text y="3">{{ e.type }}</text>
-          <title>Typ {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
+          <title>Type {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
         </g>
       </g>
       <LiveOverlay v-if="liveView" v-slot="{ now }" :live="liveView" :paths="livePaths" :nodes="liveNodes" :focus="liveFocus" :selection="liveSelection" @select="emit('live', $event)">
@@ -495,9 +495,9 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
       </g>
     </svg>
     <div class="zoom">
-      <button title="Vergrößern" @click="zoomButton(1.25)">+</button>
-      <button title="Verkleinern" @click="zoomButton(0.8)">−</button>
-      <button title="Alles zeigen" @click="fit">⤢</button>
+      <button title="Zoom in" @click="zoomButton(1.25)">+</button>
+      <button title="Zoom out" @click="zoomButton(0.8)">−</button>
+      <button title="Show all" @click="fit">⤢</button>
       <span>{{ Math.round(view.k * 100) }} %</span>
     </div>
     <div v-if="families.length" class="legend">

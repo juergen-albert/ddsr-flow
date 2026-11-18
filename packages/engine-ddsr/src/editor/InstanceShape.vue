@@ -22,7 +22,7 @@ const liveOf = (r: PlacedRow) => {
   const attr = r.feature ? r.key.split('/')[1] : undefined;
   return valueOf(live.get(props.node.id ?? ''), r.name, attr);
 };
-const STATUS_TEXT: Record<string, string> = { registered: 'registriert', absent: 'nicht registriert', connecting: 'verbinde …', offline: 'keine Verbindung zum Server' };
+const STATUS_TEXT: Record<string, string> = { registered: 'registered', absent: 'not registered', connecting: 'connecting …', offline: 'no connection to the server' };
 const status = computed(() => live.get(props.node.id ?? ''));
 /** Recently changed (for the flash). */
 const fresh = (at: number | undefined) => !!at && Date.now() - at < 2000;
@@ -36,15 +36,15 @@ function toggleAttributes(r: PlacedRow) {
 const outFamily = (r: PlacedRow) => familyOf(outputType(props.node, r.op, r.feature));
 const inFamily = (r: PlacedRow) => familyOf(rowIn(r));
 const fitClass = (r: PlacedRow) => (!c.linkType ? '' : fits(c.linkType, rowIn(r)) === true ? 'fit' : 'nofit');
-const inTitle = (r: PlacedRow) => `Eingang ${r.parameter ? 'Parameter ' + r.label.trim().slice(2) : r.name}: nimmt ${typeText(rowIn(r))}`;
+const inTitle = (r: PlacedRow) => `Input ${r.parameter ? 'parameter ' + r.label.trim().slice(2) : r.name}: accepts ${typeText(rowIn(r))}`;
 const label = (r: PlacedRow) => { const l = liveOf(r) ? 30 : 44; return r.label.length > l ? r.label.slice(0, l - 1) + '…' : r.label; };
-const name = computed(() => (props.node.name && props.node.name !== props.node.id ? props.node.name : 'Instanz').slice(0, 30));
+const name = computed(() => (props.node.name && props.node.name !== props.node.id ? props.node.name : 'Instance').slice(0, 30));
 </script>
 
 <template>
   <g class="node instance" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)" @dblclick.stop="c.emit('open', node)">
     <rect class="body" :width="box.w" :height="box.h" rx="6" @mousedown.stop="c.nodeDown(node, $event)">
-      <title>{{ c.tooltip(node) || 'Doppelklick: Vertrag als Klassendiagramm' }}</title>
+      <title>{{ c.tooltip(node) || 'Double-click: contract as a class diagram' }}</title>
     </rect>
     <rect class="head" :width="box.w" height="34" rx="6" @mousedown.stop="c.nodeDown(node, $event)" />
     <text class="name" x="10" y="15" @mousedown.stop="c.nodeDown(node, $event)">{{ instanceTitle(node).slice(0, 34) }}</text>
@@ -56,7 +56,7 @@ const name = computed(() => (props.node.name && props.node.name !== props.node.i
       <rect v-if="liveOf(r)" :key="'flash' + liveOf(r)!.at" class="flash" :class="{ on: fresh(liveOf(r)!.at) }" x="2" :y="r.y - 9" :width="INSTANCE_W - 4" height="18" rx="3" />
       <text v-if="liveOf(r)" class="live-value" :class="liveOf(r)!.source" :x="INSTANCE_W - 12" :y="r.y + 4">
         {{ shortValue(liveOf(r)!.value) }}{{ liveOf(r)!.source === 'push' ? ' ' + clock(liveOf(r)!.at) : '' }}
-        <title>{{ liveOf(r)!.source === 'push' ? 'gepusht' : 'gelesen' }} {{ clock(liveOf(r)!.at) }}: {{ JSON.stringify(liveOf(r)!.value) }}</title>
+        <title>{{ liveOf(r)!.source === 'push' ? 'pushed' : 'read' }} {{ clock(liveOf(r)!.at) }}: {{ JSON.stringify(liveOf(r)!.value) }}</title>
       </text>
       <text class="op" x="12" :y="r.y + 4" @mousedown.stop="c.nodeDown(node, $event)" @click.stop="toggleAttributes(r)">{{ label(r) }}<title>{{ r.label }}{{ r.delivery !== 'VALUE' && r.delivery !== '?' ? ' · ' + r.delivery : '' }}</title></text>
       <circle v-if="r.input" class="port in" :class="['t-' + inFamily(r), fitClass(r), { wired: wired.in.has(r.key) }]" cx="0" :cy="r.y" r="5" @mouseup.stop="c.endWire(node, { targetElement: r.parameter ?? r.op })">
@@ -64,7 +64,7 @@ const name = computed(() => (props.node.name && props.node.name !== props.node.i
       </circle>
       <circle v-if="!r.parameter" class="port out" :class="['t-' + outFamily(r), { wired: wired.out.has(r.key), exception: r.exception }]" :cx="INSTANCE_W" :cy="r.y" r="5"
               @mousedown.stop="c.startWire(node, { sourceElement: r.op, sourceFeature: r.feature }, $event)">
-        <title>Ausgang {{ r.exception ? 'Exception ' + r.exception + ' von ' + r.name : r.feature ? 'Attribut ' + r.key.slice(3) : r.input ? 'Ergebnis von ' + r.name : 'Werte von ' + r.name + ' (' + r.delivery + ')' }}: {{ typeText(outputType(node, r.op, r.feature)) }}</title>
+        <title>Output {{ r.exception ? 'exception ' + r.exception + ' of ' + r.name : r.feature ? 'attribute ' + r.key.slice(3) : r.input ? 'result of ' + r.name : 'values of ' + r.name + ' (' + r.delivery + ')' }}: {{ typeText(outputType(node, r.op, r.feature)) }}</title>
       </circle>
     </g>
   </g>

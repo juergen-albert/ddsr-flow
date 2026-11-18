@@ -18,8 +18,8 @@ export function redPortPoint(n: FlowNode, port: number, size: Size): Point {
 /** Output handles: one per output of a node with several (or none), else the one handle. */
 export function redHandles(n: FlowNode, size: Size): OutHandle[] {
   const count = redOutputs(n);
-  if (count === 1) return [{ y: size.h / 2, title: 'ziehen zum Verbinden' }];
-  return Array.from({ length: count }, (_, i) => ({ y: (size.h * (i + 1)) / (count + 1), port: String(i), title: `Ausgang ${i + 1} – ziehen zum Verbinden` }));
+  if (count === 1) return [{ y: size.h / 2, title: 'drag to connect' }];
+  return Array.from({ length: count }, (_, i) => ({ y: (size.h * (i + 1)) / (count + 1), port: String(i), title: `Output ${i + 1} – drag to connect` }));
 }
 
 /** The shape of a Node-RED node (generic task, drawn by the core). */

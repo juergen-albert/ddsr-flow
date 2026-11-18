@@ -33,7 +33,7 @@
     <flowElements xsi:type="flow:SequenceFlow" id="flow-5" sourceRef="script-1" targetRef="box-1">
       <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
     </flowElements>
-    <flowElements xsi:type="flow:EndEvent" id="end-1" name="Ende"/>
+    <flowElements xsi:type="flow:EndEvent" id="end-1" name="End"/>
     <flowElements xsi:type="flow:BoundaryEvent" id="box-1-error" name="exception" attachedToRef="box-1" cancelActivity="false">
       <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-1-error-def"/>
     </flowElements>

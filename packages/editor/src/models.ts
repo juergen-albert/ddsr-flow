@@ -23,7 +23,7 @@ export function parseEcore(text: string, uri = 'upload.ecore'): EPackage {
   registerEcorePackage();
   const resource = loadXmi(new EResourceSetImpl(), uri, text);
   const root = resource.getContents().get(0) as EObject | undefined;
-  if (!root || root.eClass().getName() !== 'EPackage') throw new Error('keine EPackage-Wurzel');
+  if (!root || root.eClass().getName() !== 'EPackage') throw new Error('no EPackage root');
   return root as unknown as EPackage;
 }
 

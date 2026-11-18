@@ -114,13 +114,13 @@ describe('event-based gateway: the first catch event wins, per token', () => {
   it('the validation: catch events with one timer or one signal after it, two ways at least', () => {
     const one = RACE.replace(flow('f3', 'race', 'late'), '');
     expect(validate(model(one), { registry: testRegistry }).map((p) => p.message))
-      .toContain('Eine Ereignis-Weiche braucht mindestens zwei ausgehende Drähte (zu Warte- oder Signal-Ereignissen)');
+      .toContain('An event gateway needs at least two outgoing wires (to wait events or signal events)');
     const toLog = RACE.replace(flow('f3', 'race', 'late'), flow('f3', 'race', 'too-late'));
     expect(validate(model(toLog), { registry: testRegistry }).map((p) => p.message))
-      .toContain('Nach einer Ereignis-Weiche folgt ein Zwischenereignis (Warten oder Auf Signal warten)');
+      .toContain('After an event gateway, an intermediate event must follow (Wait or Wait for signal)');
     const throttled = RACE.replace('<flowElements xsi:type="flow:IntermediateCatchEvent" id="late">', '<flowElements xsi:type="flow:IntermediateCatchEvent" id="late" timerMode="RESTART">');
     expect(validate(model(throttled), { registry: testRegistry }).map((p) => p.message))
-      .toContain('Nach einer Ereignis-Weiche: kein Drosseln und keine Zeitart (nur Warten)');
+      .toContain('After an event gateway: no throttle and no timer mode (only Wait)');
   });
 });
 
@@ -165,7 +165,7 @@ describe('join "latest per input" (joinMode LATEST, combine latest)', () => {
     });
     expect(trace[0]).toBe('0 token-ended box=box inst=vplug:a el=join reason=joined');
     const warn = validate(model(LATEST.replace('joinMode="LATEST"', 'joinMode="LATEST" timeout="PT1S"')), { registry: testRegistry });
-    expect(warn.filter((p) => p.severity === 'warning').map((p) => p.message)).toContain('Das Zeitlimit gilt nur bei joinMode BARRIER');
+    expect(warn.filter((p) => p.severity === 'warning').map((p) => p.message)).toContain('The timeout applies only with joinMode BARRIER');
   });
 });
 
@@ -175,7 +175,7 @@ const collect = (attrs: string, key = '') => doc(`
     ${log('list')}
     ${flow('f1', 'box', 'collect', REF('changes', 'source'))}${flow('f2', 'collect', 'list')}`);
 
-describe('aggregate (Sammeln): a window per key to a list', () => {
+describe('aggregate (Collect): a window per key to a list', () => {
   it('size: every n values one list, per instance; the other tokens end (joined)', async () => {
     const xmi = collect('size="2"');
     expect(validate(model(xmi), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
@@ -244,6 +244,6 @@ describe('aggregate (Sammeln): a window per key to a list', () => {
 
   it('needs a size or a timeout', () => {
     expect(validate(model(collect('')), { registry: testRegistry }).map((p) => p.message))
-      .toContain('Sammeln braucht eine Größe oder ein Zeitlimit (sonst wird das Fenster nie fertig)');
+      .toContain('Collect needs a size or a timeout (if not, the window never completes)');
   });
 });

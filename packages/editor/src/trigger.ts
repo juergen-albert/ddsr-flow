@@ -1,4 +1,4 @@
-// The manual start ("Auslösen", flow:ManualEventDefinition) in the editor: its declared type
+// The manual start ("Trigger", flow:ManualEventDefinition) in the editor: its declared type
 // (a primitive or a class of a model source), its value (literal, OCL, JavaScript) and its
 // optional repeat. The engine sends a token when the button on the node is clicked.
 import { URI, getEcorePackage, type EObject } from '@emfts/core';
@@ -68,7 +68,7 @@ export function defaultLiteral(type: string): string {
 
 export type ValueLanguage = 'literal' | 'ocl' | 'js';
 const URIS: Record<ValueLanguage, string> = { literal: LITERAL, ocl: OCL, js: JAVASCRIPT };
-export const LANGUAGE_LABEL: Record<ValueLanguage, string> = { literal: 'Wert', ocl: 'OCL', js: 'JavaScript' };
+export const LANGUAGE_LABEL: Record<ValueLanguage, string> = { literal: 'Value', ocl: 'OCL', js: 'JavaScript' };
 
 export function languageOf(uri: string | undefined | null): ValueLanguage | 'unknown' {
   return uri === LITERAL ? 'literal' : !uri || uri === OCL ? 'ocl' : uri === JAVASCRIPT ? 'js' : 'unknown';
@@ -88,12 +88,12 @@ export function setValue(d: ManualEventDefinition, body: string, language: Value
 /** Why the literal value does not fit the declared type (German, for the inspector), or undefined. */
 export function valueProblem(d: ManualEventDefinition): string | undefined {
   const type = declaredType(d);
-  if (!type) return 'Typ fehlt';
+  if (!type) return 'Type is missing';
   const v = d.value;
-  if (!v) return 'Wert fehlt';
-  if (languageOf(v.language) !== 'literal') return v.body?.trim() ? undefined : 'Ausdruck fehlt';
+  if (!v) return 'Value is missing';
+  if (languageOf(v.language) !== 'literal') return v.body?.trim() ? undefined : 'Expression is missing';
   const r = parseLiteral(v.body ?? '', type);
-  return 'error' in r ? `passt nicht zum Typ ${type}` : undefined;
+  return 'error' in r ? `does not match the type ${type}` : undefined;
 }
 
 /** Short text for the node: the value and its type, e.g. "true : boolean". */
@@ -108,7 +108,7 @@ export function triggerText(d: ManualEventDefinition): string {
 export function newManualStart(newId: (prefix: string) => string): FlowNode {
   const s = FlowFactory.eINSTANCE.createStartEvent();
   s.id = newId('trigger');
-  s.name = 'Auslösen';
+  s.name = 'Trigger';
   const d = FlowFactory.eINSTANCE.createManualEventDefinition();
   d.id = newId('trigger-def');
   d.type = 'boolean';

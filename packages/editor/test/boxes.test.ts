@@ -49,7 +49,7 @@ describe('instance boxes (draft 2)', () => {
     expect(selectorText(box)).toBe("name.startsWith('vplug')");
     // inputs on the left (Instanzen, calls), outputs on the right (results, values)
     const ports = boxPorts(box);
-    expect(ports.left.map((p) => p.label)).toEqual(['Instanzen', 'setOn(on)']);
+    expect(ports.left.map((p) => p.label)).toEqual(['Instances', 'setOn(on)']);
     expect(ports.right.map((p) => p.label)).toEqual(['setOn → boolean', 'changes ⇉ boolean']);
     expect(wiredPorts(box)).toEqual({ in: new Set(['op:setOn']), out: new Set(['op:changes']) });
     const b = boxOf(box);
@@ -67,16 +67,16 @@ describe('instance boxes (draft 2)', () => {
     expect(boxOf(err).y).toBe(b.y + b.h);
     // typed wires: source to box (own colour), the values outside, the exception output
     const w1 = wireType(doc.byId('w1') as unknown as SequenceFlow).type;
-    expect([text(w1), familyOf(w1)]).toEqual(['Instanzen von VirtualPlug', 'instances']);
+    expect([text(w1), familyOf(w1)]).toEqual(['Instances of VirtualPlug', 'instances']);
     expect(text(wireType(doc.byId('b2') as unknown as SequenceFlow).type)).toBe('boolean');
     expect(familyOf(wireType(doc.byId('w2') as unknown as SequenceFlow).type)).toBe('exception');
   });
 
-  it('come from a class drop: box (all instances, only "Instanzen") and source of the broker, wired; a second box reuses the source', () => {
+  it('come from a class drop: box (all instances, only "Instances") and source of the broker, wired; a second box reuses the source', () => {
     const { doc, p } = fresh();
     const { box, source, wire } = dropClass(doc, p, VP, 300, 60);
     expect(kind(box as unknown as EObject)).toBe('InstanceBox');
-    expect(selectorText(box as unknown as FlowNode)).toBe('alle');
+    expect(selectorText(box as unknown as FlowNode)).toBe('all');
     expect(boxPorts(box as unknown as FlowNode)).toMatchObject({ left: [{ key: 'instances' }], right: [] });
     expect(wire && [wire.sourceRef, wire.targetRef]).toEqual([source, box]);
     expect(brokerFor(source as unknown as EObject)?.url).toBe('http://localhost:18887/ddsr/rest');
@@ -91,13 +91,13 @@ describe('instance boxes (draft 2)', () => {
   it('choose their ports: ticking adds a port, unticking a port with wires is refused unless forced (then the wires go too)', () => {
     const { doc, p } = fresh();
     const b = dropClass(doc, p, VP, 300, 60).box as unknown as FlowNode;
-    expect(choosePort(b, 'inputs', 'changes', true)).toBe('changes wird gepusht (BROADCAST) und kann nicht aufgerufen werden');
-    expect(choosePort(b, 'inputs', 'nothing', true)).toBe('VirtualPlug hat keine Operation nothing');
+    expect(choosePort(b, 'inputs', 'changes', true)).toBe('changes is pushed (BROADCAST) and cannot be called');
+    expect(choosePort(b, 'inputs', 'nothing', true)).toBe('VirtualPlug has no operation nothing');
     expect(choosePort(b, 'inputs', 'setOn', true)).toBe(true);
     expect(choosePort(b, 'inputs', 'setOn', true)).toBe(true); // once only
     expect(choosePort(b, 'outputs', 'changes', true)).toBe(true);
     expect([...chosen(b, 'inputs')]).toEqual(['setOn']);
-    expect(boxPorts(b).left.map((x) => x.label)).toEqual(['Instanzen', 'setOn(on)']);
+    expect(boxPorts(b).left.map((x) => x.label)).toEqual(['Instances', 'setOn(on)']);
     expect(boxPorts(b).right.map((x) => x.label)).toEqual(['changes ⇉ boolean']);
     const gw = place(p, item('gateway').create(doc), 700, 60);
     const w = connect(doc, b, gw, { sourceElement: row(b, 'changes').op }) as SequenceFlow;
@@ -116,29 +116,29 @@ describe('instance boxes (draft 2)', () => {
     const { doc, p } = fresh();
     const { box, source } = dropClass(doc, p, VP, 300, 60);
     const other = dropClass(doc, p, 'flow.test.Presence', 300, 500);
-    expect(connect(doc, source, other.box)).toBe('Typ: Instanzen von VirtualPlug passen nicht zu einer Box der Klasse Presence');
-    expect(connect(doc, source, box)).toBe('diese Verbindung gibt es schon');
+    expect(connect(doc, source, other.box)).toBe('Type: Instances of VirtualPlug do not match a box of the class Presence');
+    expect(connect(doc, source, box)).toBe('this connection exists already');
     const end = place(p, item('end').create(doc), 900, 60);
-    expect(connect(doc, source, end)).toBe('Typ: Instanzen von VirtualPlug gehen nur in den Eingang „Instanzen“ einer Box dieser Klasse');
+    expect(connect(doc, source, end)).toBe('Type: Instances of VirtualPlug go only into the input "Instances" of a box of this class');
     const start = place(p, item('start').create(doc), 0, 400);
-    expect(connect(doc, start, box)).toBe('Typ: der Eingang „Instanzen“ nimmt nur Instanzen von VirtualPlug (aus einer Instanzquelle)');
-    expect(connect(doc, start, source)).toBe('eine Instanzquelle hat keinen Eingang');
+    expect(connect(doc, start, box)).toBe('Type: the input "Instances" accepts only Instances of VirtualPlug (from an instance source)');
+    expect(connect(doc, start, source)).toBe('an instance source has no input');
     const b = box as unknown as FlowNode;
     // a box is no container: an element dropped on it goes into the process
     const bb = boxOf(b);
     expect(containerAt(p, bb.x + bb.w / 2, bb.y + bb.h / 2)).toBe(p);
     const gw = place(p, item('gateway').create(doc), 700, 60);
-    expect(connect(doc, b, gw, { sourceElement: row(b, 'changes').op })).toBe('changes ist kein gewählter Ausgang der Box (⚙ im Kopf der Box)');
-    expect(connect(doc, gw, b, { targetElement: row(b, 'setOn').op })).toBe('setOn ist kein gewählter Eingang der Box (⚙ im Kopf der Box)');
+    expect(connect(doc, b, gw, { sourceElement: row(b, 'changes').op })).toBe('changes is not a selected output of the box (⚙ in the head of the box)');
+    expect(connect(doc, gw, b, { targetElement: row(b, 'setOn').op })).toBe('setOn is not a selected input of the box (⚙ in the head of the box)');
     choosePort(b, 'outputs', 'changes', true);
     expect(choosePort(b, 'inputs', 'setOn', true)).toBe(true);
     // outside the box: the logic
     const w = connect(doc, b, gw, { sourceElement: row(b, 'changes').op });
     expect(typeof w).not.toBe('string');
     expect(flowsOf(p)).toContain(w);
-    expect(connect(doc, b, gw, {})).toBe('an einer Box an einem Ausgang (rechter Rand) beginnen');
+    expect(connect(doc, b, gw, {})).toBe('on a box, start at an output (right edge)');
     // strict types: the instances of the source are no argument of setOn
-    expect(connect(doc, source, b, { targetElement: row(b, 'setOn').op })).toBe('Typ: Instanzen von VirtualPlug gehen nur in den Eingang „Instanzen“ einer Box dieser Klasse');
+    expect(connect(doc, source, b, { targetElement: row(b, 'setOn').op })).toBe('Type: Instances of VirtualPlug go only into the input "Instances" of a box of this class');
     expect(typeof connect(doc, gw, b, { targetElement: row(b, 'setOn').op })).not.toBe('string');
     // exception output: created on the first wire from it
     expect(exceptionOf(b, nodesOf(p))).toBeUndefined();
@@ -172,7 +172,7 @@ describe('instance boxes (draft 2)', () => {
     setSelector(box, '  ');
     expect(previewSelector(box, data('vplug:accept'))).toBe(true);
     expect((box as unknown as InstanceBox).selector).toBeFalsy();
-    expect(selectorText(box)).toBe('alle');
+    expect(selectorText(box)).toBe('all');
   });
 
   it('build the acceptance model by hand (ports with ⚙, logic outside) and write it in the fixture style', () => {

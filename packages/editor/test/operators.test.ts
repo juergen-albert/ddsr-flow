@@ -28,12 +28,12 @@ function fresh() {
 }
 const errorsAt = (doc: FlowDocument, ids: string[]) => validateForEngine(doc.defs).filter((x) => x.severity === 'error' && ids.some((id) => x.element.startsWith(id)));
 
-describe('palette: Ereignis-Weiche, Sammeln', () => {
-  it('Ereignis-Weiche: an event-based gateway; with a wait and a signal wait after it the engine runs it', () => {
+describe('palette: event gateway, collect', () => {
+  it('Event gateway: an event-based gateway; with a wait and a signal wait after it the engine runs it', () => {
     const { doc, p, box, changes } = fresh();
     const race = place(p, item('event-gateway').create(doc), 600, 60);
     expect(race.eClass().getName()).toBe('EventBasedGateway');
-    expect(operatorText(race)).toBe('erstes Ereignis');
+    expect(operatorText(race)).toBe('first event');
     const wait = place(p, item('wait').create(doc), 800, 20);
     const signal = place(p, item('signal-wait').create(doc), 800, 120);
     for (const [a, b, ports] of [[box, race, { sourceElement: changes.op }], [race, wait, {}], [race, signal, {}]] as const) {
@@ -44,29 +44,29 @@ describe('palette: Ereignis-Weiche, Sammeln', () => {
     expect(outputType(race).kind).not.toBe('exception');
   });
 
-  it('Sammeln: an aggregate with size and timeout (valid); without both it is a validation error (German)', () => {
+  it('Collect: an aggregate with size and timeout (valid); without both it is a validation error', () => {
     const { doc, p, box, changes } = fresh();
     const collect = place(p, item('aggregate').create(doc), 600, 60) as unknown as FlowNode & { size: number; timeout?: string };
     expect(collect.eClass().getName()).toBe('AggregateTask');
     expect([collect.size, collect.timeout]).toEqual([10, 'PT5S']);
-    expect(operatorText(collect)).toBe('Sammeln 10 Werte / ⏱ 5 s');
+    expect(operatorText(collect)).toBe('Collect 10 values / ⏱ 5 s');
     expect(typeof connect(doc, box, collect, { sourceElement: changes.op })).not.toBe('string');
     expect(errorsAt(doc, ['collect'])).toEqual([]);
     collect.size = 0;
     collect.timeout = '';
-    expect(errorsAt(doc, ['collect']).map((x) => x.message)).toContain('Sammeln braucht eine Größe oder ein Zeitlimit (sonst wird das Fenster nie fertig)');
+    expect(errorsAt(doc, ['collect']).map((x) => x.message)).toContain('Collect needs a size or a timeout (if not, the window never completes)');
   });
 
-  it('a join "neuester je Eingang" shows on the canvas', () => {
+  it('a join "newest for each input" shows on the canvas', () => {
     const { doc } = fresh();
     const g = item('parallel').create(doc) as unknown as FlowNode & { joinMode: string };
     expect(operatorText(g)).toBeUndefined();
     g.joinMode = 'LATEST';
-    expect(operatorText(g)).toBe('neuester je Eingang');
+    expect(operatorText(g)).toBe('newest for each input');
   });
 });
 
-describe('Frist: a deadline on a box', () => {
+describe('Deadline: a deadline on a box', () => {
   it('the box panel adds a timer boundary event; it sits on the bottom border, right of the exception output; a wire starts there', () => {
     const { doc, p, box } = fresh();
     const d = addDeadline(doc, box);

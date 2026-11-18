@@ -67,49 +67,49 @@ function setLiteral(v: string) { set.value.value = v; }
 
 <template>
   <div class="contract-card path-panel">
-    <div class="contract-card-head"><span>{{ get ? 'Holen' : 'Setzen' }} <b>{{ typeText(input) }} → {{ typeText(output) }}</b></span></div>
+    <div class="contract-card-head"><span>{{ get ? 'Get' : 'Set' }} <b>{{ typeText(input) }} → {{ typeText(output) }}</b></span></div>
     <div class="field">
-      <small>Pfad <span class="muted">(ab dem Wert des Tokens: {{ typeText(input) }})</span></small>
+      <small>Path <span class="muted">(from the value of the token: {{ typeText(input) }})</span></small>
       <div v-for="row in rows" :key="row.index" class="step">
         <span class="dot">.</span>
         <select v-if="row.choices" :value="row.name" @change="choose(row, ($event.target as HTMLSelectElement).value)">
-          <option value="">{{ row.index < stepsOf(node).length ? '(Schritt entfernen)' : 'Eigenschaft wählen …' }}</option>
-          <option v-if="row.name && !row.choices.some((c) => featureName(c) === row.name)" :value="row.name">{{ row.name }} (unbekannt)</option>
+          <option value="">{{ row.index < stepsOf(node).length ? '(remove step)' : 'Select a property …' }}</option>
+          <option v-if="row.name && !row.choices.some((c) => featureName(c) === row.name)" :value="row.name">{{ row.name }} (unknown)</option>
           <option v-for="c in row.choices" :key="featureName(c)" :value="featureName(c)">{{ label(c) }}</option>
         </select>
-        <input v-else :value="row.name" placeholder="Name (Typ unbekannt)" @change="typeName(row, ($event.target as HTMLInputElement).value)" />
+        <input v-else :value="row.name" placeholder="Name (type unknown)" @change="typeName(row, ($event.target as HTMLInputElement).value)" />
         <small v-if="row.type" class="muted type">{{ row.type }}</small>
       </div>
     </div>
     <label class="field">
-      <small>Fehlt ein Wert auf dem Pfad</small>
+      <small>If a value on the path is missing</small>
       <select :value="onMissing" @change="setOnMissing(($event.target as HTMLSelectElement).value)">
-        <option value="DROP">Token verwerfen (Ereignis „filtered“)</option>
-        <option value="EXCEPTION">Fehler (Art path) an den Exception-Ausgang</option>
+        <option value="DROP">Discard the token (event "filtered")</option>
+        <option value="EXCEPTION">Error (kind path) to the exception output</option>
       </select>
     </label>
     <template v-if="!get">
       <label class="field">
-        <small>Neuer Wert <span class="muted">{{ hasExpression ? '(unten steht ein Ausdruck: er gilt)' : '' }}</span></small>
+        <small>New value <span class="muted">{{ hasExpression ? '(an expression is below: it applies)' : '' }}</span></small>
         <select v-if="literalType.kind === 'enum'" :value="literal" :disabled="hasExpression" @change="setLiteral(($event.target as HTMLSelectElement).value)">
-          <option value="" disabled>Literal wählen …</option>
+          <option value="" disabled>Select a literal …</option>
           <option v-for="l in literalType.literals" :key="l" :value="l">{{ l }}</option>
         </select>
         <select v-else-if="literalType.kind === 'primitive' && literalType.type === 'boolean'" :value="literal" :disabled="hasExpression"
                 @change="setLiteral(($event.target as HTMLSelectElement).value)">
-          <option value="" disabled>wählen …</option>
+          <option value="" disabled>select …</option>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
-        <input v-else :value="literal" :disabled="hasExpression" :placeholder="literalType.kind === 'json' ? 'JSON' : 'Wert'"
+        <input v-else :value="literal" :disabled="hasExpression" :placeholder="literalType.kind === 'json' ? 'JSON' : 'Value'"
                @change="setLiteral(($event.target as HTMLInputElement).value)" />
       </label>
       <p v-if="literalProblem" class="desc problem">{{ literalProblem }}</p>
     </template>
-    <p class="desc muted" v-if="get">Kommt ein Token, geht es mit dem Wert am Pfad weiter. Ein Attribut ist kein Ereignis: das Token ist der Auslöser.
-      Eine Liste auf dem Pfad gibt die Werte aller Elemente.</p>
-    <p class="desc muted" v-else>Das Token geht mit einer Kopie seines Werts weiter, in der die Eigenschaft am Pfad den neuen Wert hat.
-      Der Wert des Tokens selbst bleibt gleich.</p>
+    <p class="desc muted" v-if="get">When a token comes, it continues with the value at the path. An attribute is not an event: the token is the trigger.
+      A list on the path gives the values of all elements.</p>
+    <p class="desc muted" v-else>The token continues with a copy of its value, in which the property at the path has the new value.
+      The value of the token itself does not change.</p>
   </div>
 </template>
 

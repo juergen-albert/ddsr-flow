@@ -5,5 +5,5 @@ import { classKeyOf } from '@ddsr-flow/engine-spi';
 /** German: why an element (or event definition) is not executed (no handler for its class). */
 export function missingHandler(o: EObject): string {
   const c = o.eClass();
-  return `${c.getName()} führt die Engine nicht aus: kein Handler für ${classKeyOf(c)} registriert (fehlt ein Bundle?)`;
+  return `The engine does not run ${c.getName()}: no handler is registered for ${classKeyOf(c)} (is a bundle missing?)`;
 }

@@ -76,7 +76,7 @@ function catalogOptions(r: EReference) {
   const labels = list.map((o) => o.label);
   return list.map((o, i) => {
     const same = labels.filter((l) => l === o.label).length;
-    return same > 1 ? { ...o, label: `${o.label} (Fassung ${labels.slice(0, i + 1).filter((l) => l === o.label).length}/${same})` } : o;
+    return same > 1 ? { ...o, label: `${o.label} (variant ${labels.slice(0, i + 1).filter((l) => l === o.label).length}/${same})` } : o;
   });
 }
 function catalogValue(r: EReference): string {
@@ -115,7 +115,7 @@ const title = (o: EObject) => o.eClass().getName();
     <FormViewComposer v-else :key="cls.getName() ?? ''" :component="form" :model="obj" />
 
     <div v-for="a in manyAttributes" :key="a.getName() ?? ''" class="field">
-      <label>{{ a.getName() }} <small>(eine Zeile je Wert)</small></label>
+      <label>{{ a.getName() }} <small>(one line for each value)</small></label>
       <textarea rows="2" :value="linesOf(a)" @change="setLines(a, ($event.target as HTMLTextAreaElement).value)" />
     </div>
 
@@ -129,7 +129,7 @@ const title = (o: EObject) => o.eClass().getName();
 
     <div v-for="r in catalogRefs" :key="r.getName() ?? ''" class="field">
       <label>{{ r.getName() }}<span v-if="r.getLowerBound() > 0"> *</span>
-        <small v-if="catalogCurrent(r) && !isResolved(catalogCurrent(r))" class="unresolved"> – nicht im geladenen Katalog</small></label>
+        <small v-if="catalogCurrent(r) && !isResolved(catalogCurrent(r))" class="unresolved"> – not in the loaded catalog</small></label>
       <select :value="catalogValue(r)" @change="setCatalog(r, ($event.target as HTMLSelectElement).value)">
         <option value="">—</option>
         <option v-if="catalogValue(r) === 'current'" value="current">{{ labelOfRef(catalogCurrent(r)) }}</option>
@@ -143,19 +143,19 @@ const title = (o: EObject) => o.eClass().getName();
         <template v-if="(r.isMany() || !get(r)) && typesFor(r).length">
           <button v-if="typesFor(r).length === 1" class="add" @click="add(r, typesFor(r)[0])">+ {{ typesFor(r)[0].getName() }}</button>
           <select v-else class="add" value="" @change="addNamed(r, $event)">
-            <option value="" disabled>+ hinzufügen …</option>
+            <option value="" disabled>+ add …</option>
             <option v-for="t in typesFor(r)" :key="t.getName() ?? ''" :value="t.getName() ?? ''">{{ t.getName() }}</option>
           </select>
         </template>
       </div>
       <template v-if="r.isMany()">
         <div v-for="(child, i) in items(r)" :key="i" class="child">
-          <div class="child-head"><b>{{ title(child) }}</b><button class="remove" title="entfernen" @click="removeChild(r, child)">✕</button></div>
+          <div class="child-head"><b>{{ title(child) }}</b><button class="remove" title="remove" @click="removeChild(r, child)">✕</button></div>
           <ObjectEditor :obj="child" :doc="doc" :rev="rev" :depth="(depth ?? 0) + 1" />
         </div>
       </template>
       <div v-else-if="get(r)" class="child">
-        <div class="child-head"><b>{{ title(get(r)) }}</b><button class="remove" title="entfernen" @click="removeChild(r, get(r))">✕</button></div>
+        <div class="child-head"><b>{{ title(get(r)) }}</b><button class="remove" title="remove" @click="removeChild(r, get(r))">✕</button></div>
         <ObjectEditor :obj="get(r)" :doc="doc" :rev="rev" :depth="(depth ?? 0) + 1" />
       </div>
     </div>

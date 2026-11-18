@@ -117,13 +117,13 @@ function check(f: RedField, value: unknown, set: boolean): string | undefined {
   if (f.required && f.kind !== 'boolean' && empty) return 'Pflichtfeld';
   if (empty) return undefined;
   if (f.validate?.kind === 'number' || f.kind === 'number') {
-    if (Number.isNaN(Number(value))) return 'keine Zahl';
+    if (Number.isNaN(Number(value))) return 'not a number';
   }
   if (f.validate?.kind === 'regex' && f.validate.pattern) {
-    try { if (!new RegExp(f.validate.pattern).test(String(value))) return `passt nicht zu /${f.validate.pattern}/`; } catch { /* pattern of another dialect */ }
+    try { if (!new RegExp(f.validate.pattern).test(String(value))) return `does not match /${f.validate.pattern}/`; } catch { /* pattern of another dialect */ }
   }
   if (f.kind === 'json' && set) {
-    try { JSON.parse(String(value)); } catch { return 'kein gültiges JSON'; }
+    try { JSON.parse(String(value)); } catch { return 'not valid JSON'; }
   }
   return undefined;
 }

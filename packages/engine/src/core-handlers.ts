@@ -76,11 +76,11 @@ export function bound(handler: ElementHandler, arrive: (ctx: CoreHost, e: EObjec
 const startEvent: ElementHandler = {
   classKey: key('StartEvent'),
   validate(n, ctx) {
-    if (ctx.incoming(n).length) ctx.error(n, 'Ein Start-Ereignis hat keinen eingehenden Draht');
+    if (ctx.incoming(n).length) ctx.error(n, 'A start event has no incoming wire');
     const defs = definitionsOf(n);
     if (!defs.length) return; // once at the deploy
     if (defs.some((d) => kind(d) === 'ManualEventDefinition')) {
-      if (defs.length !== 1) ctx.error(n, 'Ein Auslöser hat keine weiteren Ereignis-Definitionen');
+      if (defs.length !== 1) ctx.error(n, 'A trigger has no other event definitions');
       validateManual(n, manualOf(n)!, ctx);
       return;
     }
@@ -89,10 +89,10 @@ const startEvent: ElementHandler = {
       if (role !== 'wrong') return; // a start of a bundle (signal): its handler checks the definition
     }
     const t = defs[0] as TimerEventDefinition;
-    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'Ein Start-Ereignis der Engine hat keine Definition (einmal beim Deploy), einen Timer oder ein Signal');
-    else if (t.timeDate) ctx.error(n, 'Die Engine kennt Start-Timer nur mit timeDuration oder timeCycle');
-    else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) ctx.error(n, `„${t.timeDuration}“ ist keine ISO-8601-Dauer`); }
-    else if (!cycleOf(t.timeCycle)) ctx.error(n, `„${t.timeCycle ?? ''}“ ist kein Wiederholungsintervall R[n]/<Dauer>`);
+    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'An engine start event has no definition (one time at deploy), a timer or a signal');
+    else if (t.timeDate) ctx.error(n, 'The engine supports start timers only with timeDuration or timeCycle');
+    else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) ctx.error(n, `"${t.timeDuration}" is not an ISO 8601 duration`); }
+    else if (!cycleOf(t.timeCycle)) ctx.error(n, `"${t.timeCycle ?? ''}" is not a repeat interval R[n]/<duration>`);
   },
   // started by the deployment (start events, manual starts) or the runtime of its definition (signal starts)
 };
@@ -102,9 +102,9 @@ const endEvent: ElementHandler = bound({
   validate(n, ctx) {
     const defs = definitionsOf(n);
     if (defs.length && !(defs.length === 1 && definitionRole(n, defs[0], ctx, 'throws') !== 'wrong')) {
-      ctx.error(n, 'Ein End-Ereignis der Engine hat keine Ereignis-Definition oder ein Signal');
+      ctx.error(n, 'An engine end event has no event definition or a signal');
     }
-    if (ctx.outgoing(n).length) ctx.error(n, 'Ein End-Ereignis hat keinen ausgehenden Draht');
+    if (ctx.outgoing(n).length) ctx.error(n, 'An end event has no outgoing wire');
   },
 }, (d, e, _flow, token) => {
   d.throwEvent(e as unknown as FlowNode, token);
@@ -115,7 +115,7 @@ const throwEvent: ElementHandler = bound({
   classKey: key('IntermediateThrowEvent'),
   validate(n, ctx) {
     const defs = definitionsOf(n);
-    if (defs.length !== 1 || definitionRole(n, defs[0], ctx, 'throws') === 'wrong') ctx.error(n, 'Ein Zwischenereignis (senden) der Engine hat eine Signal-Definition');
+    if (defs.length !== 1 || definitionRole(n, defs[0], ctx, 'throws') === 'wrong') ctx.error(n, 'An engine intermediate event (send) has a signal definition');
   },
 }, (d, e, _flow, token) => {
   d.throwEvent(e as unknown as FlowNode, token);
@@ -129,20 +129,20 @@ const catchEvent: ElementHandler = bound({
     const defs = definitionsOf(n);
     const c = n as unknown as { throttle?: string | null; timerMode?: string | null };
     const throttle = c.throttle?.trim();
-    if (throttle && durationMs(throttle) === undefined) ctx.error(n, `Drosseln „${throttle}“ ist keine ISO-8601-Dauer`);
+    if (throttle && durationMs(throttle) === undefined) ctx.error(n, `Throttle "${throttle}" is not an ISO 8601 duration`);
     if (defs.length === 1 && !CORE_DEFINITIONS.has(kind(defs[0]))) {
       const role = definitionRole(n, defs[0], ctx, 'catches');
-      if (role === 'ok' && throttle) ctx.error(n, 'Ein Signal-Empfang hat kein Drosseln');
+      if (role === 'ok' && throttle) ctx.error(n, 'A signal receive has no throttle');
       if (role !== 'wrong') return;
     }
     if (!defs.length && throttle) {
-      if (String(c.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(n, 'Eine Zeitart braucht einen Timer');
+      if (String(c.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(n, 'A timer mode needs a timer');
       return;
     }
     const t = defs[0] as TimerEventDefinition | undefined;
-    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'Ein Zwischenereignis braucht genau einen Timer oder ein Signal (oder nur Drosseln)');
-    else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) ctx.error(n, 'Die Engine kennt Timer nur mit timeDuration');
-    else if (durationMs(t!.timeDuration) === undefined) ctx.error(n, `„${t!.timeDuration}“ ist keine ISO-8601-Dauer`);
+    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'An intermediate event needs exactly one timer or one signal (or only a throttle)');
+    else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) ctx.error(n, 'The engine supports timers only with timeDuration');
+    else if (durationMs(t!.timeDuration) === undefined) ctx.error(n, `"${t!.timeDuration}" is not an ISO 8601 duration`);
   },
 }, (d, e, _flow, token) => d.wait(e as unknown as IntermediateCatchEvent, token));
 
@@ -152,12 +152,12 @@ const parallelGateway: ElementHandler = bound({
     const g = n as unknown as { timeout?: string | null; joinMode?: string | null };
     const join = ctx.incoming(n).length >= 2;
     const latest = String(g.joinMode ?? 'BARRIER') === 'LATEST';
-    if (!ctx.incoming(n).length) ctx.error(n, 'Eine Parallel-Weiche braucht einen eingehenden Draht');
-    if (latest && !join) ctx.warning(n, 'joinMode LATEST gilt nur an einem Zusammenführen (mehrere eingehende Drähte)');
+    if (!ctx.incoming(n).length) ctx.error(n, 'A parallel gateway needs an incoming wire');
+    if (latest && !join) ctx.warning(n, 'joinMode LATEST applies only at a join (more than one incoming wire)');
     if (g.timeout?.trim()) {
-      if (durationMs(g.timeout) === undefined) ctx.error(n, `Zeitlimit „${g.timeout}“ ist keine ISO-8601-Dauer`);
-      else if (!join) ctx.warning(n, 'Das Zeitlimit gilt nur an einem Zusammenführen (mehrere eingehende Drähte)');
-      else if (latest) ctx.warning(n, 'Das Zeitlimit gilt nur bei joinMode BARRIER');
+      if (durationMs(g.timeout) === undefined) ctx.error(n, `Timeout "${g.timeout}" is not an ISO 8601 duration`);
+      else if (!join) ctx.warning(n, 'The timeout applies only at a join (more than one incoming wire)');
+      else if (latest) ctx.warning(n, 'The timeout applies only with joinMode BARRIER');
     }
   },
 }, (d, e, flow, token) => d.parallel(e as unknown as ParallelGateway, flow, token));
@@ -166,22 +166,22 @@ const eventBasedGateway: ElementHandler = bound({
   classKey: key('EventBasedGateway'),
   validate(n, ctx) {
     const out = ctx.outgoing(n);
-    if (!ctx.incoming(n).length) ctx.error(n, 'Eine Ereignis-Weiche braucht einen eingehenden Draht');
-    if (out.length < 2) ctx.error(n, 'Eine Ereignis-Weiche braucht mindestens zwei ausgehende Drähte (zu Warte- oder Signal-Ereignissen)');
+    if (!ctx.incoming(n).length) ctx.error(n, 'An event gateway needs an incoming wire');
+    if (out.length < 2) ctx.error(n, 'An event gateway needs at least two outgoing wires (to wait events or signal events)');
     for (const f of out) {
       const c = f.targetRef as unknown as EObject | undefined;
       if (!c || kind(c) !== 'IntermediateCatchEvent') {
-        ctx.error(f, 'Nach einer Ereignis-Weiche folgt ein Zwischenereignis (Warten oder Auf Signal warten)');
+        ctx.error(f, 'After an event gateway, an intermediate event must follow (Wait or Wait for signal)');
         continue;
       }
       const defs = definitionsOf(c);
       const e = c as unknown as { throttle?: string | null; timerMode?: string | null };
-      if (defs.some((d) => kind(d) === 'MessageEventDefinition')) ctx.error(c, 'Nachrichten-Ereignisse führt die Engine noch nicht aus');
+      if (defs.some((d) => kind(d) === 'MessageEventDefinition')) ctx.error(c, 'The engine does not run message events yet');
       else if (defs.length !== 1 || (kind(defs[0]) !== 'TimerEventDefinition' && definitionRole(c, defs[0], ctx, 'catches') === 'wrong')) {
-        ctx.error(c, 'Nach einer Ereignis-Weiche: genau ein Timer oder ein Signal');
+        ctx.error(c, 'After an event gateway: exactly one timer or one signal');
       }
-      if (e.throttle?.trim() || String(e.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(c, 'Nach einer Ereignis-Weiche: kein Drosseln und keine Zeitart (nur Warten)');
-      if (ctx.incoming(c).length !== 1) ctx.error(c, 'Ein Ereignis nach einer Ereignis-Weiche hat nur den Draht von der Weiche');
+      if (e.throttle?.trim() || String(e.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(c, 'After an event gateway: no throttle and no timer mode (only Wait)');
+      if (ctx.incoming(c).length !== 1) ctx.error(c, 'An event after an event gateway has only the wire from the gateway');
     }
   },
 }, (d, e, _flow, token) => d.eventGateway(e, token));
@@ -191,11 +191,11 @@ const exclusiveGateway: ElementHandler = {
   validate(n, ctx) {
     const g = n as unknown as ExclusiveGateway;
     const out = ctx.outgoing(n);
-    if (g.default && !out.includes(g.default)) ctx.error(n, 'Der Standard-Draht muss ein ausgehender Draht der Weiche sein');
+    if (g.default && !out.includes(g.default)) ctx.error(n, 'The default wire must be an outgoing wire of the gateway');
     for (const f of out) {
       if (f === g.default) continue;
-      if (!f.conditionExpression) ctx.error(f, 'Ein Draht nach einer exklusiven Weiche braucht eine Bedingung oder ist der Standard-Draht');
-      else ctx.expression(f, f.conditionExpression, 'Bedingung', 'CONDITION');
+      if (!f.conditionExpression) ctx.error(f, 'A wire after an exclusive gateway needs a condition or must be the default wire');
+      else ctx.expression(f, f.conditionExpression, 'Condition', 'CONDITION');
     }
   },
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
@@ -215,8 +215,8 @@ const scriptTask: ElementHandler = {
   classKey: key('ScriptTask'),
   validate(n, ctx) {
     const s = n as unknown as ScriptTask;
-    if (!s.script?.trim()) ctx.error(n, 'Das Skript ist leer');
-    else ctx.expression(n, { language: s.scriptFormat, body: s.script } as never, 'Skriptformat', 'VALUE');
+    if (!s.script?.trim()) ctx.error(n, 'The script is empty');
+    else ctx.expression(n, { language: s.scriptFormat, body: s.script } as never, 'Script format', 'VALUE');
   },
   compile: (elements, ctx) => perElement(elements, ctx, (e) => {
     const s = e as unknown as ScriptTask;
@@ -235,16 +235,16 @@ const boundaryEvent: ElementHandler = {
     const defs = definitionsOf(n);
     const at = b.attachedToRef as unknown as EObject | null | undefined;
     // the activity it is attached to runs it: the exception output and the deadline of a box (bundle instances)
-    if (!at || !((ctx as CoreValidationContext).handlerFor?.(at) as ActivityHandler | undefined)?.boundaryEvents) ctx.error(n, 'Die Engine kennt Rand-Ereignisse nur an Instanz-Boxen (der Exception-Ausgang)');
+    if (!at || !((ctx as CoreValidationContext).handlerFor?.(at) as ActivityHandler | undefined)?.boundaryEvents) ctx.error(n, 'The engine supports boundary events only on instance boxes (the exception output)');
     if (defs.length === 1 && kind(defs[0]) === 'TimerEventDefinition') {
       // a deadline for each call into the box
       const t = defs[0] as TimerEventDefinition;
-      if (!t.timeDuration || t.timeDate || t.timeCycle) ctx.error(n, 'Ein Timer an einer Box ist eine Frist: nur timeDuration');
-      else if (durationMs(t.timeDuration) === undefined) ctx.error(n, `„${t.timeDuration}“ ist keine ISO-8601-Dauer`);
+      if (!t.timeDuration || t.timeDate || t.timeCycle) ctx.error(n, 'A timer on a box is a deadline: only timeDuration');
+      else if (durationMs(t.timeDuration) === undefined) ctx.error(n, `"${t.timeDuration}" is not an ISO 8601 duration`);
     } else if (defs.length !== 1 || kind(defs[0]) !== 'ErrorEventDefinition') {
-      ctx.error(n, 'Ein Rand-Ereignis einer Box hat eine Fehler-Definition (der Exception-Ausgang) oder einen Timer (die Frist eines Aufrufs)');
+      ctx.error(n, 'A boundary event of a box has an error definition (the exception output) or a timer (the deadline of a call)');
     }
-    if (ctx.incoming(n).length) ctx.error(n, 'Ein Rand-Ereignis hat keinen eingehenden Draht');
+    if (ctx.incoming(n).length) ctx.error(n, 'A boundary event has no incoming wire');
   },
   // started by the activity it is attached to (exception output, deadline)
 };

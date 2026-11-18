@@ -39,11 +39,11 @@ function setup() {
   return { doc, p, b, row, fn };
 }
 
-describe('palette "Ablauf": Serialisieren and Cast', () => {
+describe('palette "Flow": Serialize and Cast', () => {
   it('create valid nodes that show their format and target type', () => {
     const doc = FlowDocument.create('codec');
-    expect(item('serialize')).toMatchObject({ group: 'Ablauf', label: 'Serialisieren' });
-    expect(item('cast')).toMatchObject({ group: 'Ablauf', label: 'Cast' });
+    expect(item('serialize')).toMatchObject({ group: 'Flow', label: 'Serialize' });
+    expect(item('cast')).toMatchObject({ group: 'Flow', label: 'Cast' });
     const s = item('serialize').create(doc) as unknown as SerializeTask;
     const c = item('cast').create(doc) as unknown as CastTask;
     expect(kind(s as never)).toBe('SerializeTask');
@@ -84,17 +84,17 @@ describe('wires through serializer and cast', () => {
     expect(out.map((f) => [f.targetRef.id, wireType(f)])).toEqual([[b.id, { type: { kind: 'value', name: 'boolean', many: false } }]]);
     expect(errors(doc)).toEqual([]);
     // a cast takes no typed value (no casts between typed values)
-    expect(connect(doc, b, cast, { sourceElement: row('changes', false).op })).toMatch(/^Typ: ein Cast nimmt untypisierte Werte \(Node-RED\) oder Text, nicht boolean/);
+    expect(connect(doc, b, cast, { sourceElement: row('changes', false).op })).toMatch(/^Type: a cast accepts untyped values \(Node-RED\) or text, not boolean/);
   });
 
-  it('an object → Node-RED is refused ("Serialisierer nötig"); the inserted serializer gives text', () => {
+  it('an object → Node-RED is refused ("Serializer necessary"); the inserted serializer gives text', () => {
     const { doc, p, fn } = setup();
     const go = place(p, item('trigger').create(doc), 40, 300);
     const d = manualDef(go)!;
     setTypeChoice(d, 'class:http://x.org/plug#//OnOff');
     setValue(d, '{"on":true}', 'literal');
     const refused = connect(doc, go, fn);
-    expect(refused).toMatch(/^Typ: Serialisierer nötig: OnOff ist kein primitiver Wert/);
+    expect(refused).toMatch(/^Type: Serializer necessary: OnOff is not a primitive value/);
     expect(neededCodec(refused as string)).toBe('serialize');
     const n = insertCodec(doc, go, fn, {}, 'serialize') as FlowNode;
     expect(kind(n as never)).toBe('SerializeTask');
@@ -126,6 +126,6 @@ describe('wires through serializer and cast', () => {
   });
 
   it('other refusals offer nothing', () => {
-    expect(neededCodec('Typ: boolean passt nicht zu int')).toBeUndefined();
+    expect(neededCodec('Type: boolean does not match int')).toBeUndefined();
   });
 });

@@ -20,7 +20,7 @@ export const editorBundle: EditorBundle = {
     if (kind(def) !== 'SignalEventDefinition') return undefined;
     const k = kind(owner as unknown as EObject);
     const name = (def as unknown as { signalRef?: { name?: string } }).signalRef?.name ?? '?';
-    return `${k === 'StartEvent' || k === 'IntermediateCatchEvent' ? '⚑ empfangen' : '⚑ senden'} ${name}`;
+    return `${k === 'StartEvent' || k === 'IntermediateCatchEvent' ? '⚑ receive' : '⚑ send'} ${name}`;
   },
 };
 

@@ -80,7 +80,7 @@ function toggle(key: string) {
 function only(keys: string[]) { selected.value = new Set(keys); types.value = new Set(); }
 
 const STYLE: Record<DiagramEdge['kind'], Partial<Edge>> = {
-  implements: { style: { strokeDasharray: '6 4' }, markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 }, label: 'implementiert' },
+  implements: { style: { strokeDasharray: '6 4' }, markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 }, label: 'implements' },
   uses: { style: { strokeDasharray: '2 3' }, markerEnd: { type: MarkerType.Arrow, width: 16, height: 16 } },
   extends: { markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 } },
   refers: { markerEnd: { type: MarkerType.Arrow, width: 16, height: 16 } },
@@ -106,20 +106,20 @@ watch([() => props.model, selected, types, usedTypes, implementations, () => !!p
   <div class="contracts">
     <aside v-if="!compact" class="side">
       <div class="side-head">
-        <input v-model="filter" placeholder="Verträge suchen …" />
-        <button title="Katalog neu vom Broker lesen" @click="emit('refresh')">⟳</button>
+        <input v-model="filter" placeholder="Search contracts …" />
+        <button title="Read the catalog from the broker again" @click="emit('refresh')">⟳</button>
       </div>
       <div class="opts">
-        <label><input v-model="usedTypes" type="checkbox" /> Datentypen</label>
-        <label><input v-model="implementations" type="checkbox" /> Implementierungen</label>
+        <label><input v-model="usedTypes" type="checkbox" /> Data types</label>
+        <label><input v-model="implementations" type="checkbox" /> Implementations</label>
       </div>
       <div class="opts">
-        <button @click="only(list.map((x) => x.key))">alle</button>
-        <button @click="only([])">keine</button>
-        <button v-if="types.size" @click="types = new Set()">Typen schließen</button>
+        <button @click="only(list.map((x) => x.key))">all</button>
+        <button @click="only([])">none</button>
+        <button v-if="types.size" @click="types = new Set()">Close types</button>
       </div>
       <p v-if="error" class="err">{{ error }}</p>
-      <p v-else-if="!model" class="muted">Katalog wird geladen …</p>
+      <p v-else-if="!model" class="muted">Loading the catalog …</p>
       <label v-for="{ c, key } in list" :key="key" class="entry" :title="c.description">
         <input type="checkbox" :checked="selected.has(key)" @change="toggle(key)" />
         <span><b>{{ c.name }}</b> <small>{{ c.version }} · {{ c.operations.length }} Op.</small></span>
@@ -127,16 +127,16 @@ watch([() => props.model, selected, types, usedTypes, implementations, () => !!p
     </aside>
     <div class="diagram">
       <div v-if="compact" class="corner">
-        <label><input v-model="usedTypes" type="checkbox" /> Datentypen</label>
-        <label><input v-model="implementations" type="checkbox" /> Implementierungen</label>
-        <button v-if="types.size" @click="types = new Set()">Typen schließen</button>
+        <label><input v-model="usedTypes" type="checkbox" /> Data types</label>
+        <label><input v-model="implementations" type="checkbox" /> Implementations</label>
+        <button v-if="types.size" @click="types = new Set()">Close types</button>
       </div>
       <VueFlow id="contracts" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :nodes-connectable="false" :edges-updatable="false"
                :min-zoom="0.2" :max-zoom="2" class="flow">
         <Background :gap="18" />
         <Controls :show-interactive="false" />
       </VueFlow>
-      <p v-if="model && !nodes.length" class="hint">{{ compact ? 'Nichts zu zeigen.' : 'Links Verträge wählen.' }}</p>
+      <p v-if="model && !nodes.length" class="hint">{{ compact ? 'Nothing to show.' : 'Select contracts on the left.' }}</p>
     </div>
   </div>
 </template>

@@ -72,13 +72,13 @@ function classesOf(e: PackageEntry) {
 
 async function loadAtlas() {
   writeStore();
-  atlasState.value = 'lädt …';
+  atlasState.value = 'loading …';
   try {
     atlas.value = await new AtlasSource(atlasUrl.value, atlasScope.value).list();
-    atlasState.value = `${atlas.value.length} Pakete`;
+    atlasState.value = `${atlas.value.length} packages`;
   } catch (err) {
     atlas.value = [];
-    atlasState.value = `nicht erreichbar: ${(err as Error).message}`;
+    atlasState.value = `cannot reach: ${(err as Error).message}`;
   }
 }
 async function toggle(e: PackageEntry, fromAtlas: boolean) {
@@ -95,7 +95,7 @@ function showPackage(e: PackageEntry, focus?: string) {
   if (!e.pkg) return;
   const all = [...atlas.value, ...uploads.value];
   const model = modelOf(all.filter((x) => x.pkg));
-  emit('classes', { title: `Paket ${e.name}`, model, types: focus ? [focus] : classKeys(model, e.nsUri) });
+  emit('classes', { title: `Package ${e.name}`, model, types: focus ? [focus] : classKeys(model, e.nsUri) });
 }
 
 function addUpload(name: string, text: string, persist = true) {
@@ -125,40 +125,40 @@ function removeUpload(e: PackageEntry) {
 
 <template>
   <div class="models">
-    <input v-model="filter" class="filter" placeholder="Klassen suchen …" />
+    <input v-model="filter" class="filter" placeholder="Search classes …" />
 
     <details open>
-      <summary>DDSR-Katalog <small v-if="brokerUrl">{{ brokerUrl.replace(/^https?:\/\//, '') }}</small></summary>
+      <summary>DDSR catalog <small v-if="brokerUrl">{{ brokerUrl.replace(/^https?:\/\//, '') }}</small></summary>
       <p v-if="contractsError" class="err">{{ contractsError }}</p>
-      <p v-else-if="!contracts" class="muted">Katalog nicht geladen.</p>
-      <p v-if="ddsrClasses.length" class="muted hint">Klasse auf die Fläche ziehen: Instanz-Box (alle Instanzen) mit Instanzquelle.</p>
-      <div v-for="c in ddsrClasses" :key="c.name" class="cls drag" :title="(c.description ? c.description + ' – ' : '') + 'ziehen: Instanz-Box für ' + c.name"
+      <p v-else-if="!contracts" class="muted">Catalog not loaded.</p>
+      <p v-if="ddsrClasses.length" class="muted hint">Drag a class onto the canvas: instance box (all instances) with an instance source.</p>
+      <div v-for="c in ddsrClasses" :key="c.name" class="cls drag" :title="(c.description ? c.description + ' – ' : '') + 'drag: instance box for ' + c.name"
            draggable="true" @dragstart="onDragClass($event, c.name)">
         <span>{{ c.name.split('.').pop() }}<small> {{ c.operations.length }} Op.</small></span>
-        <button class="info" title="Klassendiagramm" @click="emit('contract', c.name)">ⓘ</button>
+        <button class="info" title="Class diagram" @click="emit('contract', c.name)">ⓘ</button>
       </div>
     </details>
 
     <details open>
       <summary>Model-Atlas</summary>
-      <div class="row"><input v-model="atlasUrl" title="REST-Basis des Atlas" /></div>
+      <div class="row"><input v-model="atlasUrl" title="REST base of the atlas" /></div>
       <div class="row">
-        <input v-model="atlasScope" class="scope" title="Scope (Mandant)" />
-        <button @click="loadAtlas">Pakete laden</button>
+        <input v-model="atlasScope" class="scope" title="Scope (tenant)" />
+        <button @click="loadAtlas">Load packages</button>
       </div>
       <p v-if="atlasState" class="muted">{{ atlasState }}</p>
       <template v-for="e in atlas" :key="e.nsUri">
         <div v-if="match(e.name, e.nsUri) || open.has(e.nsUri)" class="pkg" :title="e.nsUri">
           <button class="twisty" @click="toggle(e, true)">{{ open.has(e.nsUri) ? '▾' : '▸' }}</button>
           <span @click="toggle(e, true)">{{ e.name }}<small v-if="e.version"> {{ e.version }}</small></span>
-          <button v-if="e.pkg" class="info" title="Paket als Klassendiagramm" @click="showPackage(e)">ⓘ</button>
+          <button v-if="e.pkg" class="info" title="Package as a class diagram" @click="showPackage(e)">ⓘ</button>
         </div>
         <template v-if="open.has(e.nsUri)">
           <p v-if="e.error" class="err sub">{{ e.error }}</p>
-          <p v-else-if="!e.pkg" class="muted sub">lädt …</p>
+          <p v-else-if="!e.pkg" class="muted sub">loading …</p>
           <div v-for="t in classesOf(e)" :key="t.key" class="cls sub" :title="t.description">
-            <span>{{ t.name }}<small> {{ t.kind === 'enum' ? 'enum' : t.abstract ? 'abstrakt' : '' }}</small></span>
-            <button class="info" title="Klassendiagramm" @click="showPackage(e, t.key)">ⓘ</button>
+            <span>{{ t.name }}<small> {{ t.kind === 'enum' ? 'enum' : t.abstract ? 'abstract' : '' }}</small></span>
+            <button class="info" title="Class diagram" @click="showPackage(e, t.key)">ⓘ</button>
           </div>
         </template>
       </template>
@@ -166,19 +166,19 @@ function removeUpload(e: PackageEntry) {
 
     <details open>
       <summary>Upload</summary>
-      <label class="upload">.ecore wählen <input type="file" accept=".ecore,.xmi,application/xml" multiple @change="onFiles" /></label>
+      <label class="upload">Select .ecore <input type="file" accept=".ecore,.xmi,application/xml" multiple @change="onFiles" /></label>
       <p v-if="uploadError" class="err">{{ uploadError }}</p>
       <template v-for="e in uploads" :key="e.nsUri">
         <div class="pkg" :title="e.nsUri">
           <button class="twisty" @click="toggle(e, false)">{{ open.has(e.nsUri) ? '▾' : '▸' }}</button>
           <span @click="toggle(e, false)">{{ e.name }}</span>
-          <button class="info" title="Paket als Klassendiagramm" @click="showPackage(e)">ⓘ</button>
-          <button class="info" title="entfernen" @click="removeUpload(e)">✕</button>
+          <button class="info" title="Package as a class diagram" @click="showPackage(e)">ⓘ</button>
+          <button class="info" title="remove" @click="removeUpload(e)">✕</button>
         </div>
         <template v-if="open.has(e.nsUri)">
           <div v-for="t in classesOf(e)" :key="t.key" class="cls sub" :title="t.description">
             <span>{{ t.name }}</span>
-            <button class="info" title="Klassendiagramm" @click="showPackage(e, t.key)">ⓘ</button>
+            <button class="info" title="Class diagram" @click="showPackage(e, t.key)">ⓘ</button>
           </div>
         </template>
       </template>

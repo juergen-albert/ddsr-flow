@@ -170,7 +170,7 @@ describe('serializer and cast in the engine', () => {
     expect(logs('log')).toHaveLength(1);
   });
 
-  it('Auslösen (object) → Serialize JSON → Node-RED: the node gets text; XMI too', async () => {
+  it('Trigger (object) → Serialize JSON → Node-RED: the node gets text; XMI too', async () => {
     const red = new FakeRed();
     const { engine, events, logs } = start(red);
     await engine.deploy(model(PIECES('type="boolean"')), 'c');
@@ -248,15 +248,15 @@ describe('validation through serializer and cast', () => {
 
   it('Node-RED → Cast(boolean) → setOn is accepted; a cast to another type is a type mismatch', () => {
     expect(errors(viaCast('type="boolean"'))).toEqual([]);
-    expect(errors(viaCast('type="int"'))).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('Typen passen nicht: int passt nicht zu setOn') })]);
+    expect(errors(viaCast('type="int"'))).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('Types do not match: int does not match setOn') })]);
   });
 
   it('a cast needs one primitive type or a class, and takes only untyped values or text', () => {
-    expect(errors(viaCast(''))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('Ein Cast braucht einen Zieltyp') }));
-    expect(errors(viaCast('type="bool"'))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('„bool“ ist kein einfacher Typ') }));
+    expect(errors(viaCast(''))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('A cast needs a target type') }));
+    expect(errors(viaCast('type="bool"'))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('"bool" is not a simple type') }));
     // the boolean of changes straight into a cast: no casts between typed values
     const typed = viaCast('type="boolean"').replace('<flowElements xsi:type="flow:SequenceFlow" id="c1" sourceRef="off" targetRef="cast"/>', '<flowElements xsi:type="flow:SequenceFlow" id="c1" sourceRef="is-on" targetRef="cast"/>');
-    expect(errors(typed)).toContainEqual(expect.objectContaining({ element: 'c1', message: 'Ein Cast nimmt untypisierte Werte (Node-RED) oder Text, nicht boolean: keine Casts zwischen typisierten Werten' }));
+    expect(errors(typed)).toContainEqual(expect.objectContaining({ element: 'c1', message: 'A cast accepts untyped values (Node-RED) or text, not boolean: no casts between typed values' }));
   });
 
   it('an object goes into Node-RED through Serialize (string); XMI of a primitive is refused', () => {
@@ -266,22 +266,22 @@ describe('validation through serializer and cast', () => {
       .replace('<conditionExpression body="self = true"/>', '');
     expect(errors(viaSerialize('JSON'))).toEqual([]);
     expect(errors(viaSerialize('XMI'))).toEqual([]);
-    expect(errors(viaSerialize('XMI', 'changes'))).toContainEqual(expect.objectContaining({ element: 'b1', message: 'XMI nimmt ein Objekt, nicht boolean (JSON nehmen)' }));
+    expect(errors(viaSerialize('XMI', 'changes'))).toContainEqual(expect.objectContaining({ element: 'b1', message: 'XMI accepts an object, not boolean (use JSON)' }));
     // the direct wire is still refused with the hint
     const direct = BOX.replaceAll('VirtualPlug/changes"', 'VirtualPlug/state"')
       .replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="red:RedTask" id="is-on" type="debug"/>')
       .replace('<conditionExpression body="self = true"/>', '');
-    expect(errors(direct)).toContainEqual(expect.objectContaining({ element: 'b1', message: expect.stringContaining('Serialisierer nötig') }));
+    expect(errors(direct)).toContainEqual(expect.objectContaining({ element: 'b1', message: expect.stringContaining('Serializer necessary') }));
   });
 
   it('a direct loop (changes → … → setOn of the same box, no filter or gateway) is a warning', () => {
-    const warnings = (xmi: string) => validate(model(xmi), { types: oracle, registry }).filter((p) => p.severity === 'warning' && p.message.startsWith('Schleife'));
+    const warnings = (xmi: string) => validate(model(xmi), { types: oracle, registry }).filter((p) => p.severity === 'warning' && p.message.startsWith('Possible loop'));
     // the fixture has the gateway "an?" between: no warning
     expect(warnings(BOX)).toEqual([]);
     const direct = BOX.replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="flow:LogTask" id="is-on" name="log"/>')
       .replace('<conditionExpression body="self = true"/>', '');
     expect(warnings(direct)).toEqual([expect.objectContaining({
-      element: 'b1', message: expect.stringContaining('Schleife möglich: changes der Box box erreicht ohne Filter oder Weiche ihren Eingang setOn'),
+      element: 'b1', message: expect.stringContaining('Possible loop: changes of the box box reaches its input setOn without a filter or a gateway'),
     })]);
     expect(errors(direct)).toEqual([]);
     // a filter between: no warning

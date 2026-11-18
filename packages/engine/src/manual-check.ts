@@ -34,15 +34,15 @@ export function declaredType(d: ManualEventDefinition | undefined): string | und
 
 /** A manual start: one declared type (primitive or class), a value of that type, an optional repeat. */
 export function validateManual(n: EObject, d: ManualEventDefinition, ctx: ValidationContext): void {
-  if (d.type && d.classifier) ctx.error(n, 'Ein Auslöser deklariert einen Typ oder eine Klasse, nicht beides');
+  if (d.type && d.classifier) ctx.error(n, 'A trigger declares a type or a class, not both');
   const type = declaredType(d);
-  if (!type) ctx.error(n, `Ein Auslöser braucht einen deklarierten Typ (${PRIMITIVE_TYPES.join(', ')} oder eine Klasse)`);
-  else if (!d.classifier && !isPrimitive(type)) ctx.error(n, `Typ „${type}“ ist kein einfacher Typ (${PRIMITIVE_TYPES.join(', ')}); eine Klasse ist ein Verweis classifier`);
+  if (!type) ctx.error(n, `A trigger needs a declared type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
+  else if (!d.classifier && !isPrimitive(type)) ctx.error(n, `Type "${type}" is not a simple type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
   const v = d.value;
-  if (!v) ctx.error(n, 'Ein Auslöser braucht einen Wert');
+  if (!v) ctx.error(n, 'A trigger needs a value');
   else if (v.language === LITERAL) {
     const parsed = type ? parseLiteral(v.body ?? '', type) : undefined;
-    if (parsed && 'error' in parsed) ctx.error(n, `Wert: ${parsed.error}`);
+    if (parsed && 'error' in parsed) ctx.error(n, `Value: ${parsed.error}`);
   } else ctx.expression(n, v, 'value', 'VALUE');
-  if (d.timeCycle && !cycleOf(d.timeCycle)) ctx.error(n, `„${d.timeCycle}“ ist kein Wiederholungsintervall R[n]/<Dauer>`);
+  if (d.timeCycle && !cycleOf(d.timeCycle)) ctx.error(n, `"${d.timeCycle}" is not a repeat interval R[n]/<duration>`);
 }

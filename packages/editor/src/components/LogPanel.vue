@@ -21,7 +21,7 @@ const shown = computed(() => filterLog(entries.value, { level: level.value, inst
 
 const time = (at: number) => {
   const d = new Date(at);
-  return `${d.toLocaleTimeString('de-DE')}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+  return `${d.toLocaleTimeString('en-GB')}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 };
 function toggle(seq: number) {
   const next = new Set(open.value);
@@ -47,23 +47,23 @@ watch(() => shown.value.length, async () => {
   <section class="log-panel">
     <header>
       <b>Log</b>
-      <span class="dot" :class="{ on: log?.connected.value }" :title="log?.connected.value ? 'verbunden mit der Engine' : 'nicht verbunden'" />
-      <label>Level ab
+      <span class="dot" :class="{ on: log?.connected.value }" :title="log?.connected.value ? 'connected to the engine' : 'not connected'" />
+      <label>Level from
         <select v-model="level"><option v-for="l in LEVELS" :key="l" :value="l">{{ l }}</option></select>
       </label>
-      <label>Instanz
+      <label>Instance
         <select v-model="instance">
-          <option value="">alle</option>
+          <option value="">all</option>
           <option v-for="i in instances" :key="i" :value="i">{{ i }}</option>
         </select>
       </label>
       <span class="count">{{ shown.length }} / {{ entries.length }}</span>
-      <button @click="clear">leeren</button>
-      <button title="Log schließen" @click="emit('close')">✕</button>
+      <button @click="clear">clear</button>
+      <button title="Close the log" @click="emit('close')">✕</button>
     </header>
     <div ref="list" class="entries" @scroll="onScroll">
-      <p v-if="!log" class="hint">Log-Einträge kommen von der Engine: Modelle mit Log-Knoten (Palette „Ablauf“ → „Log“) speichern und deployen.</p>
-      <p v-else-if="!entries.length" class="hint">{{ deployed ? 'Noch keine Einträge – Werte erscheinen, sobald ein Token einen Log-Knoten passiert.' : 'Das Modell ist nicht deployt.' }}</p>
+      <p v-if="!log" class="hint">Log entries come from the engine: save and deploy models with log nodes (palette "Flow" → "Log").</p>
+      <p v-else-if="!entries.length" class="hint">{{ deployed ? 'No entries yet – values show when a token goes through a log node.' : 'The model is not deployed.' }}</p>
       <div v-for="e in shown" :key="e.seq" class="entry" :class="'lvl-' + (e.level ?? 'info')" @click="(e.element || e.box) && emit('select', (e.element || e.box) as string)">
         <div class="line">
           <span class="time">{{ time(e.at) }}</span>
@@ -72,11 +72,11 @@ watch(() => shown.value.length, async () => {
           <span v-if="e.instance" class="instance" :title="e.box ? `Box ${e.box}${e.operation ? ', ' + e.operation : ''}` : ''">{{ e.instance }}</span>
           <span class="message">{{ e.message }}</span>
         </div>
-        <div class="value" :class="{ open: open.has(e.seq) }" title="Wert auf- und zuklappen" @click.stop="toggle(e.seq)">
+        <div class="value" :class="{ open: open.has(e.seq) }" title="Expand or collapse the value" @click.stop="toggle(e.seq)">
           <span class="caret">{{ open.has(e.seq) ? '▾' : '▸' }}</span>
           <pre v-if="open.has(e.seq)">{{ pretty(e.value) }}</pre>
           <code v-else>{{ preview(e.value) }}</code>
-          <small v-if="e.truncated"> (gekürzt)</small>
+          <small v-if="e.truncated"> (truncated)</small>
         </div>
       </div>
     </div>

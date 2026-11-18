@@ -17,7 +17,7 @@ export const OCL = 'http://www.omg.org/spec/OCL';
 export const JAVASCRIPT = 'http://ecma-international.org/ecma-262';
 export const GLOB = 'http://eclipse.org/fennec/flow/glob';
 export const SELECTOR_LANGUAGES: Array<{ uri: string; label: string }> = [
-  { uri: OCL, label: 'OCL' }, { uri: JAVASCRIPT, label: 'JavaScript' }, { uri: GLOB, label: 'Muster (Glob auf die ID)' },
+  { uri: OCL, label: 'OCL' }, { uri: JAVASCRIPT, label: 'JavaScript' }, { uri: GLOB, label: 'Pattern (glob on the ID)' },
 ];
 
 export type PortSide = 'inputs' | 'outputs';
@@ -74,8 +74,8 @@ export function choosePort(box: FlowNode, side: PortSide, operation: string, on:
   if (on) {
     if (existing.length) return true;
     const row = instanceRows(box).find((r) => r.name === operation && !r.parameter && !r.feature && !r.exception);
-    if (!row) return `${shortClass(box) ?? 'die Klasse'} hat keine Operation ${operation}`;
-    if (side === 'inputs' && !row.input) return `${operation} wird gepusht (${row.delivery}) und kann nicht aufgerufen werden`;
+    if (!row) return `${shortClass(box) ?? 'the class'} has no operation ${operation}`;
+    if (side === 'inputs' && !row.input) return `${operation} is pushed (${row.delivery}) and cannot be called`;
     const port = newObject<InstancePort>(INSTANCE_PORT);
     port.operation = row.op;
     list.add(port);

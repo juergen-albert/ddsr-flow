@@ -139,8 +139,8 @@ describe('wait: timer modes and throttle (per key)', () => {
 
   it('validation: a timer mode needs a timer; throttle must be a duration', () => {
     const noTimer = withWait('throttle="PT1S" timerMode="RESTART"').replace('<eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>', '');
-    expect(validate(model(noTimer), { registry: testRegistry }).map((p) => p.message)).toContain('Eine Zeitart braucht einen Timer');
-    expect(validate(model(withWait('throttle="soon"')), { registry: testRegistry }).map((p) => p.message)).toContain('Drosseln „soon“ ist keine ISO-8601-Dauer');
+    expect(validate(model(noTimer), { registry: testRegistry }).map((p) => p.message)).toContain('A timer mode needs a timer');
+    expect(validate(model(withWait('throttle="soon"')), { registry: testRegistry }).map((p) => p.message)).toContain('Throttle "soon" is not an ISO 8601 duration');
   });
 });
 
@@ -216,8 +216,8 @@ describe('parallel gateway: fork and join (barrier per instance)', () => {
     expect(validate(model(JOIN), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const ebg = JOIN.replace('xsi:type="flow:ParallelGateway" id="fork"', 'xsi:type="flow:EventBasedGateway" id="fork"');
     const messages = validate(model(ebg), { registry: testRegistry }).map((p) => p.message);
-    expect(messages.some((m) => m.includes('kein Handler'))).toBe(false);
-    expect(messages).toContain('Nach einer Ereignis-Weiche folgt ein Zwischenereignis (Warten oder Auf Signal warten)');
+    expect(messages.some((m) => m.includes('no handler'))).toBe(false);
+    expect(messages).toContain('After an event gateway, an intermediate event must follow (Wait or Wait for signal)');
   });
 });
 

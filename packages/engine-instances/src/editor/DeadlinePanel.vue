@@ -19,17 +19,17 @@ const box = computed(() => (props.node as unknown as { attachedToRef?: FlowNode 
 
 <template>
   <div class="contract-card deadline-panel">
-    <div class="contract-card-head"><span>Frist an <b>{{ box ? shortClass(box) ?? box.id : '?' }}</b></span></div>
+    <div class="contract-card-head"><span>Deadline on <b>{{ box ? shortClass(box) ?? box.id : '?' }}</b></span></div>
     <label class="field">
-      <small>Dauer <span class="muted">(ISO-8601, z. B. PT5S = 5 s)</span></small>
+      <small>Duration <span class="muted">(ISO 8601, for example PT5S = 5 s)</span></small>
       <input :value="duration" placeholder="PT5S" @change="setDeadlineDuration(node, ($event.target as HTMLInputElement).value)" />
     </label>
     <label class="check">
       <input type="checkbox" :checked="cancel" @change="event.cancelActivity = ($event.target as HTMLInputElement).checked" />
-      Aufruf abbrechen, wenn die Frist um ist
+      Cancel the call when the deadline is over
     </label>
-    <p class="desc">Gilt für jeden Aufruf in die Box. Ist ein Aufruf nach {{ durationText(duration) || 'der Dauer' }} nicht fertig, geht das
-      Token über diesen Ausgang weiter{{ cancel ? ' und der Aufruf endet (kein Fehler timeout)' : '; der Aufruf läuft weiter' }}.</p>
+    <p class="desc">Applies to each call into the box. If a call is not complete after {{ durationText(duration) || 'the duration' }}, the
+      token continues through this output{{ cancel ? ' and the call ends (no error timeout)' : '; the call continues' }}.</p>
   </div>
 </template>
 

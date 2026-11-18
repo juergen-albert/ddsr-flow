@@ -105,7 +105,7 @@ describe('Node-RED adapter of the engine', () => {
     red.source('inject', { on: true });
     await until('exception', () => events.some((e) => e.type === 'exception'));
     expect(red.calls).toEqual([]);
-    expect(events.find((e) => e.type === 'exception')?.message).toContain('nur über einen Serialisierer');
+    expect(events.find((e) => e.type === 'exception')?.message).toContain('only through a serializer');
   });
 
   it('STREAM: every answer to the call leaves; NONE: no answer is waited for', async () => {
@@ -142,7 +142,7 @@ describe('Node-RED adapter of the engine', () => {
     await engine.deploy(model(RED), 'r');
     red.source('inject', 1);
     await until('unhandled', () => events.some((e) => e.type === 'unhandled' && e.element === 'change'));
-    expect(events.find((e) => e.type === 'unhandled')?.message).toContain('ohne Aufruf-ID');
+    expect(events.find((e) => e.type === 'unhandled')?.message).toContain('without a call ID');
   });
 
   it('without a Node-RED adapter a model with Node-RED nodes is refused', async () => {
@@ -177,21 +177,21 @@ describe('validation at the border to Node-RED', () => {
     expect(errors(xmi)).toEqual([]);
   });
 
-  it('refuses the untyped output of Node-RED at a typed input: "Cast nötig"', () => {
+  it('refuses the untyped output of Node-RED at a typed input: "Cast necessary"', () => {
     const xmi = BOX.replace('<flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="1040" y="80" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>',
       '<flowElements xsi:type="red:RedTask" id="off" name="off" x="1040" y="80" type="change"/>');
-    expect(errors(xmi)).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('Cast nötig') })]);
+    expect(errors(xmi)).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('Cast necessary') })]);
   });
 
-  it('refuses an object-typed wire into a RedTask: "Serialisierer nötig"', () => {
+  it('refuses an object-typed wire into a RedTask: "Serializer necessary"', () => {
     const xmi = BOX.replaceAll('VirtualPlug/changes"', 'VirtualPlug/state"')
       .replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="red:RedTask" id="is-on" name="debug" x="720" y="80" type="debug"/>')
       .replace('<conditionExpression body="self = true"/>', '');
-    expect(errors(xmi).map((p) => [p.element, p.message.split(':')[0]])).toContainEqual(['b1', 'Serialisierer nötig']);
+    expect(errors(xmi).map((p) => [p.element, p.message.split(':')[0]])).toContainEqual(['b1', 'Serializer necessary']);
   });
 
   it('reports a wire from an output the node does not have', () => {
-    expect(errors(RED.replace('sourcePort="1"', 'sourcePort="2"'))).toEqual([expect.objectContaining({ element: 'w3', message: 'Node-RED change hat 2 Ausgang/Ausgänge, keinen Ausgang „2“' })]);
+    expect(errors(RED.replace('sourcePort="1"', 'sourcePort="2"'))).toEqual([expect.objectContaining({ element: 'w3', message: 'Node-RED change has 2 output(s), no output "2"' })]);
   });
 
   it('rejects a deploy with these errors', async () => {

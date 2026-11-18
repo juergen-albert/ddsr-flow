@@ -62,7 +62,7 @@ export function oracleFromCatalog(model: CatalogModel): TypeOracle {
   };
 }
 
-const ROLE_TEXT: Record<ExpressionRole, string> = { VALUE: 'als Wert', CONDITION: 'als Bedingung', SELECTOR: 'als Selektor' };
+const ROLE_TEXT: Record<ExpressionRole, string> = { VALUE: 'as a value', CONDITION: 'as a condition', SELECTOR: 'as a selector' };
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 
@@ -89,17 +89,17 @@ export function validate(defs: Definitions, options: ValidateOptions = {}): Prob
   for (const o of [defs as EObject, ...defs.eAllContents()]) {
     if (!isA(o, 'BaseElement')) continue;
     const id = (o as { id?: string }).id;
-    if (!id) { if (o === (defs as EObject) || isA(o, 'RootElement') || isA(o, 'FlowElement')) error(o, `${kind(o)} hat keine id`); }
-    else if (seen.has(id)) error(o, `id „${id}“ ist doppelt vergeben`);
+    if (!id) { if (o === (defs as EObject) || isA(o, 'RootElement') || isA(o, 'FlowElement')) error(o, `${kind(o)} has no id`); }
+    else if (seen.has(id)) error(o, `id "${id}" is used two times`);
     else seen.add(id);
   }
 
   const expression = (owner: EObject, e: FormalExpression | undefined | null, what: string, role: ExpressionRole) => {
-    if (!e) return error(owner, `${what} fehlt`);
-    if (!e.body?.trim()) return error(owner, `${what} ist leer`);
+    if (!e) return error(owner, `${what} is missing`);
+    if (!e.body?.trim()) return error(owner, `${what} is empty`);
     const lang = registry.language(e.language);
-    if (!lang) return error(owner, `${what}: Ausdruckssprache „${e.language || 'http://www.omg.org/spec/OCL'}“ ist in der Engine nicht registriert (fehlt ein Bundle?)`);
-    if (!lang.supports(role)) return error(owner, `${what}: ${lang.label} ist ${ROLE_TEXT[role]} nicht erlaubt`);
+    if (!lang) return error(owner, `${what}: the expression language "${e.language || 'http://www.omg.org/spec/OCL'}" is not registered in the engine (is a bundle missing?)`);
+    if (!lang.supports(role)) return error(owner, `${what}: ${lang.label} is not permitted ${ROLE_TEXT[role]}`);
     const bad = lang.check?.(e.body, role);
     if (bad) error(owner, `${what}: ${bad}`);
   };
@@ -137,10 +137,10 @@ export function validate(defs: Definitions, options: ValidateOptions = {}): Prob
     }
 
     for (const f of flows) {
-      if (!f.sourceRef || !f.targetRef) { error(f, 'Ein Draht braucht eine Quelle und ein Ziel'); continue; }
-      if (!nodes.includes(f.sourceRef) || !nodes.includes(f.targetRef)) error(f, 'Quelle und Ziel müssen im selben Prozess liegen wie der Draht');
+      if (!f.sourceRef || !f.targetRef) { error(f, 'A wire needs a source and a target'); continue; }
+      if (!nodes.includes(f.sourceRef) || !nodes.includes(f.targetRef)) error(f, 'The source and the target must be in the same process as the wire');
       // the gateway checks the condition itself
-      if (f.conditionExpression && kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'Eine Bedingung ist nur nach einer exklusiven Weiche erlaubt');
+      if (f.conditionExpression && kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'A condition is permitted only after an exclusive gateway');
     }
     if (oracle) {
       // what the handler of the target takes (e.g. Node-RED: a primitive value; an object only through a serializer)

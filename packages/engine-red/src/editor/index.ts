@@ -18,7 +18,7 @@ const wires: WireContribution = {
   inputType: (n) => (isRed(n) ? UNTYPED : undefined),
   rules: [{
     stage: 'outputs', order: 10,
-    check: ({ from, handles }) => (isRed(from) && handles(from).length === 0 ? 'dieser Node-RED-Knoten hat keinen Ausgang' : undefined),
+    check: ({ from, handles }) => (isRed(from) && handles(from).length === 0 ? 'this Node-RED node has no output' : undefined),
   }],
 };
 

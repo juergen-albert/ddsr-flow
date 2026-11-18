@@ -24,11 +24,11 @@ function onDrag(e: DragEvent, item: PaletteItem) {
 
 <template>
   <aside class="palette">
-    <input v-model="filter" class="filter" placeholder="Suchen …" />
+    <input v-model="filter" class="filter" placeholder="Search …" />
     <details v-for="[group, list] in groups" :key="group" open>
       <summary :title="group">
         <span class="group">{{ contractOf(list) ? group.split('.').pop() : group }}<small v-if="contractOf(list) && group.includes('.')"> {{ group.slice(0, group.lastIndexOf('.')) }}</small></span>
-        <button v-if="contractOf(list)" class="info" title="Vertrag als Klassendiagramm" @click.prevent.stop="emit('info', contractOf(list)!)">ⓘ</button>
+        <button v-if="contractOf(list)" class="info" title="Contract as a class diagram" @click.prevent.stop="emit('info', contractOf(list)!)">ⓘ</button>
       </summary>
       <div v-for="i in list" :key="i.key" class="item" :class="{ disabled: i.disabled }" :draggable="!i.disabled" :title="i.hint" @dragstart="onDrag($event, i)">
         {{ i.label }}<small v-if="i.hint"> · {{ i.hint }}</small>

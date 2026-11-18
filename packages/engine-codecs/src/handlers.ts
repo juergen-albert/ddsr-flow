@@ -15,13 +15,13 @@ function codecHandler(name: 'SerializeTask' | 'CastTask'): ElementHandler {
     classKey: `${CODECS_NS}#${name}`,
     validate(n, ctx) {
       const raw = (n as unknown as { format?: unknown }).format;
-      if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) ctx.error(n, `Format „${raw}“ ist unbekannt (JSON, XMI, AUTO)`);
+      if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) ctx.error(n, `Format "${raw}" is unknown (JSON, XMI, AUTO)`);
       if (!cast) return;
       const c = n as unknown as { type?: string | null; classifier?: EObject | null };
-      if (c.type && c.classifier) ctx.error(n, 'Ein Cast hat einen einfachen Typ oder eine Klasse, nicht beides');
+      if (c.type && c.classifier) ctx.error(n, 'A cast has a simple type or a class, not both');
       const t = castTargetOf(n);
-      if (!targetName(t)) ctx.error(n, `Ein Cast braucht einen Zieltyp (${PRIMITIVE_TYPES.join(', ')} oder eine Klasse)`);
-      else if (t.type && !isPrimitive(t.type)) ctx.error(n, `„${t.type}“ ist kein einfacher Typ (${PRIMITIVE_TYPES.join(', ')}); eine Klasse ist ein Verweis classifier`);
+      if (!targetName(t)) ctx.error(n, `A cast needs a target type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
+      else if (t.type && !isPrimitive(t.type)) ctx.error(n, `"${t.type}" is not a simple type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
     },
     compile: (_elements, ctx) => ({
       arrive(e, _flow, token) {
@@ -42,11 +42,11 @@ function codecHandler(name: 'SerializeTask' | 'CastTask'): ElementHandler {
     }),
     outputType: (n) => (cast ? targetName(castTargetOf(n)) ?? ANY : 'string'),
     inputProblem(n, _flow, t) {
-      if (t === 'instances') return `Instanz-Ereignisse gehen nicht in ${cast ? 'einen Cast' : 'einen Serialisierer'}`;
+      if (t === 'instances') return `Instance events cannot go into ${cast ? 'a cast' : 'a serializer'}`;
       if (cast && t !== ANY && t !== UNTYPED && t !== 'string' && t !== 'EString') {
-        return `Ein Cast nimmt untypisierte Werte (Node-RED) oder Text, nicht ${t}: keine Casts zwischen typisierten Werten`;
+        return `A cast accepts untyped values (Node-RED) or text, not ${t}: no casts between typed values`;
       }
-      if (!cast && formatOf(n) === 'XMI' && (PRIMITIVE_TYPE_NAMES.has(t) || t.endsWith('[]'))) return `XMI nimmt ein Objekt, nicht ${t} (JSON nehmen)`;
+      if (!cast && formatOf(n) === 'XMI' && (PRIMITIVE_TYPE_NAMES.has(t) || t.endsWith('[]'))) return `XMI accepts an object, not ${t} (use JSON)`;
       return undefined;
     },
   };

@@ -52,7 +52,7 @@ const restRows = computed(() => (form.value?.sections.length ? rows.value.filter
 const events = computed(() => (void version.value, instance.value ? [...instance.value.events].reverse() : []));
 /** The box of the token's origin, to open its instance. */
 const originBox = computed(() => (void version.value, token.value?.box));
-const STATUS: Record<LiveInstance['status'], string> = { registered: 'registriert', gone: 'weg', error: 'Fehler' };
+const STATUS: Record<LiveInstance['status'], string> = { registered: 'registered', gone: 'gone', error: 'error' };
 const field = (d: Record<string, unknown> | undefined, ...keys: string[]) => {
   for (const k of keys) if (d && typeof d[k] === 'string' && d[k]) return d[k] as string;
   return undefined;
@@ -64,37 +64,37 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
 <template>
   <section class="live-panel">
     <header>
-      <b v-if="selection.kind === 'instance'">Instanz</b>
+      <b v-if="selection.kind === 'instance'">Instance</b>
       <b v-else>Token</b>
       <small>live</small>
-      <button title="Live-Ansicht schließen (zurück zum Inspektor)" @click="emit('close')">×</button>
+      <button title="Close the live view (back to the inspector)" @click="emit('close')">×</button>
     </header>
 
     <!-- an instance -->
     <template v-if="selection.kind === 'instance'">
-      <p v-if="!cur.instance" class="empty">Die Instanz ist nicht mehr bekannt.</p>
+      <p v-if="!cur.instance" class="empty">The instance is not known any more.</p>
       <template v-else>
         <div class="head" :style="{ borderColor: instanceColor(cur.instance.id) }">
           <div class="title"><i :style="{ background: instanceColor(cur.instance.id) }" />{{ chipLabel(cur.instance, 24) }}
-            <span class="status" :class="'st-' + cur.instance.status">{{ STATUS[cur.instance.status] }}{{ cur.instance.active ? ' · aktiv' : '' }}</span></div>
+            <span class="status" :class="'st-' + cur.instance.status">{{ STATUS[cur.instance.status] }}{{ cur.instance.active ? ' · active' : '' }}</span></div>
           <dl>
             <dt>ID</dt><dd><code>{{ cur.instance.id }}</code></dd>
             <template v-if="field(cur.instance.data, 'name')"><dt>Name</dt><dd>{{ field(cur.instance.data, 'name') }}</dd></template>
-            <template v-if="field(cur.instance.data, 'provider', 'providerId', 'provider_id')"><dt>Anbieter</dt><dd>{{ field(cur.instance.data, 'provider', 'providerId', 'provider_id') }}</dd></template>
-            <template v-if="classOf(cur.instance.box)"><dt>Klasse</dt><dd>{{ classOf(cur.instance.box) }}</dd></template>
+            <template v-if="field(cur.instance.data, 'provider', 'providerId', 'provider_id')"><dt>Provider</dt><dd>{{ field(cur.instance.data, 'provider', 'providerId', 'provider_id') }}</dd></template>
+            <template v-if="classOf(cur.instance.box)"><dt>Class</dt><dd>{{ classOf(cur.instance.box) }}</dd></template>
             <dt>Box</dt><dd><a href="#" @click.prevent="emit('element', cur.instance.box)">{{ nameOf(cur.instance.box) }}</a></dd>
-            <dt>bekannt seit</dt><dd>{{ clockMs(cur.instance.since) }}</dd>
+            <dt>known since</dt><dd>{{ clockMs(cur.instance.since) }}</dd>
           </dl>
         </div>
 
-        <h4>Innerer Zustand <small>zuletzt bekannt, aus Ergebnissen lesender Aufrufe und gepushten Werten</small></h4>
-        <p v-if="!rows.length" class="empty">Noch nichts angekommen. Der Zustand zeigt nur, was der Flow abfragt oder was gepusht wird.</p>
+        <h4>Internal state <small>last known, from results of read calls and pushed values</small></h4>
+        <p v-if="!rows.length" class="empty">Nothing arrived yet. The state shows only what the flow reads or what is pushed.</p>
         <template v-if="rows.length && form?.sections.length">
           <!-- a form per result class (read-only, typed like the inspector), from the catalog or a model source -->
           <fieldset v-for="sec in form.sections" :key="sec.title" class="form">
-            <legend>{{ sec.title }} <small>aus {{ sec.operations.join(', ') }}</small></legend>
+            <legend>{{ sec.title }} <small>from {{ sec.operations.join(', ') }}</small></legend>
             <label v-for="f in sec.fields" :key="f.name" :class="{ fresh: f.fresh, unset: !f.set }"
-                   :title="f.set ? `${f.source ?? ''} durch ${f.operation ?? '?'} um ${f.at ? clockMs(f.at) : '?'}` : 'noch kein Wert angekommen'">
+                   :title="f.set ? `${f.source ?? ''} by ${f.operation ?? '?'} at ${f.at ? clockMs(f.at) : '?'}` : 'no value arrived yet'">
               <span class="fname">{{ f.name }} <small>{{ f.type }}</small></span>
               <input v-if="f.widget === 'checkbox'" type="checkbox" :checked="f.value === true" disabled />
               <input v-else-if="f.widget === 'number' || f.widget === 'text' || f.widget === 'enum'" :type="f.widget === 'number' ? 'number' : 'text'"
@@ -105,7 +105,7 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
           </fieldset>
         </template>
         <p v-if="rows.length && form?.unknown.length" class="hint">
-          Klasse {{ form.unknown.join(', ') }}: Paket nicht geladen (der Broker liefert es nicht; in „Modelle“ aus dem Atlas oder als .ecore laden) – Werte als JSON.
+          Class {{ form.unknown.join(', ') }}: package not loaded (the broker does not supply it; load it in "Models" from the atlas or as .ecore) – values as JSON.
         </p>
         <table v-if="restRows.length" class="state">
           <tr v-for="r in restRows" :key="r.name" :class="{ fresh: r.fresh }">
@@ -114,21 +114,21 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
               <details v-if="isObject(r.value)"><summary><code>{{ preview(r.value, 32) }}</code></summary><pre>{{ pretty(r.value) }}</pre></details>
               <code v-else>{{ preview(r.value, 40) }}</code>
             </td>
-            <td class="meta" :title="`${r.source} durch ${r.operation} um ${clockMs(r.at)}`">{{ r.source }} {{ clockMs(r.at).slice(0, 8) }}</td>
+            <td class="meta" :title="`${r.source} by ${r.operation} at ${clockMs(r.at)}`">{{ r.source }} {{ clockMs(r.at).slice(0, 8) }}</td>
           </tr>
         </table>
 
-        <h4>Laufende Tokens <small>{{ tokensOf.length }}</small></h4>
-        <p v-if="!tokensOf.length" class="empty">keine</p>
+        <h4>Running tokens <small>{{ tokensOf.length }}</small></h4>
+        <p v-if="!tokensOf.length" class="empty">none</p>
         <ul v-else class="tokens">
           <li v-for="t in tokensOf" :key="t.id" @click="emit('select', { kind: 'token', id: t.id })">
             <i :style="{ background: instanceColor(t.instance) }" />{{ nameOf(t.element) }}
             <code>{{ preview(t.value, 24) }}</code>
-            <small v-if="timerLeft(t.timer, now)">noch {{ timerLeft(t.timer, now)!.seconds }} s</small>
+            <small v-if="timerLeft(t.timer, now)">{{ timerLeft(t.timer, now)!.seconds }} s left</small>
           </li>
         </ul>
 
-        <h4>Verlauf <small>die letzten {{ events.length }}</small></h4>
+        <h4>History <small>the last {{ events.length }}</small></h4>
         <ol class="events">
           <li v-for="(e, k) in events" :key="k" :class="e.type">
             <span class="at">{{ clockMs(e.at) }}</span>
@@ -142,22 +142,22 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
 
     <!-- a token -->
     <template v-else>
-      <p v-if="!cur.token" class="empty">Das Token ist beendet.</p>
+      <p v-if="!cur.token" class="empty">The token has ended.</p>
       <template v-else>
         <dl class="head" :style="{ borderColor: instanceColor(cur.token.instance) }">
           <dt>Token</dt><dd><code>{{ cur.token.id }}</code></dd>
-          <dt>Herkunft</dt>
+          <dt>Origin</dt>
           <dd>
             <a v-if="cur.token.instance && originBox" href="#" @click.prevent="emit('select', { kind: 'instance', box: originBox, id: cur.token.instance })">
               <i :style="{ background: instanceColor(cur.token.instance) }" />{{ cur.token.instance }}</a>
-            <span v-else>von außen</span>
+            <span v-else>from outside</span>
           </dd>
           <dt>Element</dt><dd><a href="#" @click.prevent="emit('element', cur.token.element)">{{ nameOf(cur.token.element) }}</a></dd>
-          <template v-if="timerLeft(cur.token.timer, now)"><dt>Restzeit</dt><dd>{{ timerLeft(cur.token.timer, now)!.seconds }} s</dd></template>
+          <template v-if="timerLeft(cur.token.timer, now)"><dt>Time left</dt><dd>{{ timerLeft(cur.token.timer, now)!.seconds }} s</dd></template>
         </dl>
-        <h4>Wert</h4>
+        <h4>Value</h4>
         <pre class="value">{{ pretty(cur.token.value) ?? 'undefined' }}</pre>
-        <h4>Weg</h4>
+        <h4>Path</h4>
         <ol class="path">
           <li v-for="(p, k) in cur.token.path" :key="k" @click="emit('element', p.element)">
             <span class="at">{{ clockMs(p.at) }}</span> {{ nameOf(p.element) }}

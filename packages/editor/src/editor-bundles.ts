@@ -279,7 +279,7 @@ export function classOf(classKey: string): EClass | undefined {
  */
 export function newObject<T = EObject>(classKey: string): T {
   const c = classOf(classKey);
-  if (!c) throw new Error(`Klasse ${classKey} ist im Editor nicht bekannt (fehlt ein Bundle?)`);
+  if (!c) throw new Error(`Class ${classKey} is not known in the editor (is a bundle missing?)`);
   return c.getEPackage()!.getEFactoryInstance()!.create(c) as unknown as T;
 }
 

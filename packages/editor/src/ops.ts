@@ -63,7 +63,7 @@ export function portPoint(n: FlowNode, key: string, side: 'in' | 'out'): { x: nu
 /** The output handles of a node (relative): from its shape, else one in the middle of the right side. */
 export function handlesOf(n: FlowNode): OutHandle[] {
   const b = boxOf(n);
-  return shapeOf(n)?.outputs?.(n, { w: b.w, h: b.h }) ?? [{ y: b.h / 2, title: 'ziehen zum Verbinden' }];
+  return shapeOf(n)?.outputs?.(n, { w: b.w, h: b.h }) ?? [{ y: b.h / 2, title: 'drag to connect' }];
 }
 
 /** The innermost rule whose frame contains the point, else the process. */
@@ -147,7 +147,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
     if (r) return connect(doc, r.from, to, r.ports);
   }
   const portSelf = from === to && wires.some((w) => w.selfWire?.(from, ports));
-  if (from === to && !portSelf) return 'ein Element kann nicht mit sich selbst verbunden werden';
+  if (from === to && !portSelf) return 'an element cannot connect to itself';
   const rules = wires.flatMap((w) => w.rules ?? []).sort((a, b) => a.order - b.order);
   const stage = (s: 'ports' | 'outputs') => {
     for (const r of rules) {
@@ -160,17 +160,17 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const atPorts = stage('ports');
   if (atPorts) return atPorts;
   const c = containerOf(from as unknown as EObject);
-  if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
-  if (isA(to as unknown as EObject, 'StartEvent')) return 'ein Start-Ereignis hat keinen Eingang';
-  if (isA(from as unknown as EObject, 'EndEvent')) return 'ein End-Ereignis hat keinen Ausgang';
+  if (!c || c !== containerOf(to as unknown as EObject)) return 'connect only elements in the same process or rule';
+  if (isA(to as unknown as EObject, 'StartEvent')) return 'a start event has no input';
+  if (isA(from as unknown as EObject, 'EndEvent')) return 'an end event has no output';
   const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));
-  if (t !== true) return `Typ: ${t}`;
+  if (t !== true) return `Type: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
   const atOutputs = stage('outputs');
   if (atOutputs) return atOutputs;
-  if (handlesOf(from).length === 0) return 'dieser Knoten hat keinen Ausgang';
+  if (handlesOf(from).length === 0) return 'this node has no output';
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
-    && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';
+    && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'this connection exists already';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();
   s.id = doc.newId('flow');
   s.sourceRef = from;

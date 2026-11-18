@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Inspector part of a signal event ("Signal senden", "Signal empfangen", "Auf Signal warten"):
+// Inspector part of a signal event ("Send signal", "Receive signal", "Wait for signal"):
 // the name of the signal. Signals match by name across the deployed models of the engine.
 import { computed, ref, watch } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
@@ -20,9 +20,9 @@ function commit() {
 }
 
 const HELP: Record<string, string> = {
-  senden: 'Wirft das Signal mit dem Wert des Tokens; das Token läuft weiter. Läuft das Token für eine Instanz, geht sie mit (Korrelation).',
-  empfangen: 'Jedes Signal dieses Namens startet ein Token mit seinem Wert – auch aus anderen Modellen der Engine. Kam das Signal von einer Instanz, ruft das Token an einer Box nur diese Instanz.',
-  warten: 'Ein Token wartet hier, bis das Signal kommt, und läuft mit dessen Wert weiter. Ein Token einer Instanz nimmt nur ein Signal ohne Instanz oder derselben Instanz.',
+  send: 'Throws the signal with the value of the token; the token continues. If the token runs for an instance, the instance goes with it (correlation).',
+  receive: 'Each signal with this name starts a token with its value – also from other models of the engine. If the signal came from an instance, the token calls only this instance on a box.',
+  wait: 'A token waits here until the signal comes, then continues with the value of the signal. A token of an instance accepts only a signal without an instance or with the same instance.',
 };
 </script>
 
@@ -30,9 +30,9 @@ const HELP: Record<string, string> = {
   <div class="contract-card signal-panel">
     <div class="contract-card-head"><span>Signal <b>{{ role }}</b></span></div>
     <label class="field">
-      <small>Name des Signals</small>
-      <input v-model="name" placeholder="z. B. alarm" @change="commit" @keydown.enter="commit" />
+      <small>Name of the signal</small>
+      <input v-model="name" placeholder="for example alarm" @change="commit" @keydown.enter="commit" />
     </label>
-    <p class="desc muted">{{ role ? HELP[role] : '' }} Signale gelten in der Engine (LOCAL), nicht zwischen Engines.</p>
+    <p class="desc muted">{{ role ? HELP[role] : '' }} Signals apply in the engine (LOCAL), not between engines.</p>
   </div>
 </template>

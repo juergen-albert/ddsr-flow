@@ -45,11 +45,11 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 
 <template>
   <div class="contract-card box-panel">
-    <div class="contract-card-head"><span>Instanz-Box <b>{{ shortClass(node) ?? '?' }}</b></span></div>
+    <div class="contract-card-head"><span>Instance box <b>{{ shortClass(node) ?? '?' }}</b></span></div>
     <label class="field">
-      <small>Selektor <span class="muted">(leer = alle Instanzen; <code>self</code> = Instanz, <code>name</code> = Implementierungs-ID)</span></small>
+      <small>Selector <span class="muted">(empty = all instances; <code>self</code> = instance, <code>name</code> = implementation ID)</span></small>
       <div class="sel-row">
-        <select :value="lang" title="Sprache des Selektors" @change="onLanguage(($event.target as HTMLSelectElement).value)">
+        <select :value="lang" title="Language of the selector" @change="onLanguage(($event.target as HTMLSelectElement).value)">
           <option v-for="l in SELECTOR_LANGUAGES" :key="l.uri" :value="l.uri">{{ l.label }}</option>
         </select>
         <input ref="input" class="selector-input" :value="body" :placeholder="PLACEHOLDER[lang] ?? ''" spellcheck="false"
@@ -57,20 +57,20 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
       </div>
     </label>
     <div class="ports">
-      <div><small>Eingänge</small> Instanzen<span v-for="i in inputs" :key="i">, {{ i }}</span></div>
-      <div><small>Ausgänge</small> <span v-if="!outputs.length" class="muted">keine</span>{{ outputs.join(', ') }}</div>
-      <button title="Klassendiagramm der Klasse: Eingänge und Ausgänge anhaken" @click="emit('ports')">⚙ Anschlüsse wählen</button>
+      <div><small>Inputs</small> Instances<span v-for="i in inputs" :key="i">, {{ i }}</span></div>
+      <div><small>Outputs</small> <span v-if="!outputs.length" class="muted">none</span>{{ outputs.join(', ') }}</div>
+      <button title="Class diagram of the class: tick the inputs and outputs" @click="emit('ports')">⚙ Select ports</button>
     </div>
     <div class="ports">
-      <div><small>Fristen</small> <span v-if="!deadlines.length" class="muted">keine</span>
+      <div><small>Deadlines</small> <span v-if="!deadlines.length" class="muted">none</span>
         <a v-for="(d, i) in deadlines" :key="d.id ?? i" href="#" @click.prevent="emit('select', d)">{{ i ? ', ' : '' }}⏱ {{ durationText(deadlineDuration(d)) }}</a></div>
-      <button v-if="doc" title="Eine Frist für jeden Aufruf in die Box: ist er nicht rechtzeitig fertig, geht das Token über den Ausgang der Frist (unterer Rand) weiter"
-              @click="newDeadline">⏱ Frist hinzufügen</button>
+      <button v-if="doc" title="A deadline for each call into the box: if the call is not complete in time, the token continues through the output of the deadline (bottom edge)"
+              @click="newDeadline">⏱ Add deadline</button>
     </div>
     <p v-if="active" class="desc">
-      <b>{{ active.length }}</b> aktiv<span v-if="active.length">: {{ active.join(', ') }}</span>
+      <b>{{ active.length }}</b> active<span v-if="active.length">: {{ active.join(', ') }}</span>
     </p>
-    <p v-else class="desc muted">Aktivierungen erscheinen, wenn die Engine das Modell ausführt (Deploy).</p>
+    <p v-else class="desc muted">Activations show when the engine runs the model (deploy).</p>
   </div>
 </template>
 

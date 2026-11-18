@@ -17,10 +17,10 @@ export function signalDefOf(n: unknown): SignalEventDefinition | undefined {
 export const isSignalEvent = (n: unknown): boolean => !!signalDefOf(n);
 
 /** What the event does with its signal: throw (senden) or catch (empfangen, warten). */
-export function signalRole(n: unknown): 'senden' | 'empfangen' | 'warten' | undefined {
+export function signalRole(n: unknown): 'send' | 'receive' | 'wait' | undefined {
   if (!signalDefOf(n)) return undefined;
   const k = kind(n as EObject);
-  return k === 'StartEvent' ? 'empfangen' : k === 'IntermediateCatchEvent' ? 'warten' : 'senden';
+  return k === 'StartEvent' ? 'receive' : k === 'IntermediateCatchEvent' ? 'wait' : 'send';
 }
 
 /** The name of the signal of an event ('' when it has none). */

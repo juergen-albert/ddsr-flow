@@ -31,7 +31,7 @@ const target = computed<EObject | undefined>(() => {
 });
 const brokers = computed(() => { void props.rev; return props.doc.brokers(); });
 const current = computed<Broker | undefined>(() => { void props.rev; return target.value ? brokerFor(target.value, props.doc.binding) : undefined; });
-const label = (b: Broker) => `${b.name || b.id} – ${b.url || 'ohne URL'}`;
+const label = (b: Broker) => `${b.name || b.id} – ${b.url || 'no URL'}`;
 
 function choose(value: string) {
   if (!target.value) return;
@@ -57,29 +57,29 @@ function setTransport(field: 'mqttUrl' | 'channel', value: string) {
 
 <template>
   <section v-if="target" class="binding">
-    <h4>Bindung <small>(.flowbind)</small></h4>
+    <h4>Binding <small>(.flowbind)</small></h4>
     <label>Broker
       <select :value="current?.id ?? ''" @change="choose(($event.target as HTMLSelectElement).value)">
-        <option value="">– keiner –</option>
+        <option value="">– none –</option>
         <option v-for="b in brokers" :key="b.id" :value="b.id">{{ label(b) }}</option>
-        <option value="+">+ neuer Broker (lokaler Stack)</option>
+        <option value="+">+ new broker (local stack)</option>
       </select>
     </label>
-    <p v-if="!current" class="bad">Ohne Broker läuft das Element nicht.</p>
+    <p v-if="!current" class="bad">The element does not run without a broker.</p>
     <template v-else>
-      <p v-if="users > 1" class="hint">Diesen Broker nutzen {{ users }} Elemente; Änderungen gelten für alle.</p>
+      <p v-if="users > 1" class="hint">{{ users }} elements use this broker; changes apply to all of them.</p>
       <component :is="ObjectEditor" :key="'broker-' + current.id" :obj="current as unknown as EObject" :doc="doc" :rev="rev" :depth="1" />
     </template>
     <template v-if="isProvider">
-      <h4>Transport des Anbieters</h4>
-      <label>MQTT-URL
-        <input :value="endpoint?.mqttUrl ?? ''" :placeholder="current?.mqttUrl ? `vom Broker: ${current.mqttUrl}` : 'mqtt://host:1883'"
+      <h4>Transport of the provider</h4>
+      <label>MQTT URL
+        <input :value="endpoint?.mqttUrl ?? ''" :placeholder="current?.mqttUrl ? `from the broker: ${current.mqttUrl}` : 'mqtt://host:1883'"
                @change="setTransport('mqttUrl', ($event.target as HTMLInputElement).value)" />
       </label>
-      <label>Kanal (Topic-Präfix)
+      <label>Channel (topic prefix)
         <input :value="endpoint?.channel ?? ''" :placeholder="defaultChannel" @change="setTransport('channel', ($event.target as HTMLInputElement).value)" />
       </label>
-      <p class="hint">Leer: MQTT-URL des Brokers bzw. {{ defaultChannel }}. Gespeichert in der Bindung, nicht im Modell.</p>
+      <p class="hint">Empty: the MQTT URL of the broker, or {{ defaultChannel }}. Saved in the binding, not in the model.</p>
     </template>
   </section>
 </template>

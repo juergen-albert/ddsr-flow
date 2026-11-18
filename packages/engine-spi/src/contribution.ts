@@ -21,7 +21,7 @@ export interface PaletteContribution {
   group: string;
   /** Place in the palette (the core entries are 10, 20, …; groups show in the order of their first entry). */
   order?: number;
-  /** Label and hint (German). */
+  /** Label and hint (English). */
   label: string;
   hint?: string;
   /** The class of the new element: nsURI#Name. */

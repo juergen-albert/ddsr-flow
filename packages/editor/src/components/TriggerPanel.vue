@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Inspector part of a manual start ("Auslösen"): the declared type (primitive or a class of the
+// Inspector part of a manual start ("Trigger"): the declared type (primitive or a class of the
 // model sources), the value (Wert, OCL, JavaScript), the optional repeat, and the button.
 import { computed } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
@@ -31,25 +31,25 @@ const LANGS: ValueLanguage[] = ['literal', 'ocl', 'js'];
 <template>
   <div class="contract-card trigger-panel">
     <div class="contract-card-head">
-      <span>Auslösen <b>{{ body && lang === 'literal' ? body : LANGUAGE_LABEL[lang] }}</b> : {{ type || '?' }}</span>
-      <button class="go" :disabled="!running" :title="running ? 'Jetzt auslösen: ein Token mit diesem Wert' : reason" @click="emit('trigger')">▶ auslösen</button>
+      <span>Trigger <b>{{ body && lang === 'literal' ? body : LANGUAGE_LABEL[lang] }}</b> : {{ type || '?' }}</span>
+      <button class="go" :disabled="!running" :title="running ? 'Trigger now: a token with this value' : reason" @click="emit('trigger')">▶ trigger</button>
     </div>
     <label class="field">
-      <small>Typ</small>
+      <small>Type</small>
       <select :value="choice" @change="setTypeChoice(def, ($event.target as HTMLSelectElement).value)">
-        <optgroup label="primitiv">
+        <optgroup label="primitive">
           <option v-for="p in PRIMITIVE_TYPES" :key="p" :value="p">{{ p }}</option>
         </optgroup>
-        <optgroup v-if="classes.length || unknownClass" label="Klassen der Modellquellen">
-          <option v-if="unknownClass" :value="choice">{{ type }} (nicht geladen)</option>
+        <optgroup v-if="classes.length || unknownClass" label="Classes of the model sources">
+          <option v-if="unknownClass" :value="choice">{{ type }} (not loaded)</option>
           <option v-for="c in classes" :key="c.key" :value="'class:' + c.key" :title="c.key">{{ c.name }}</option>
         </optgroup>
       </select>
     </label>
     <label class="field">
-      <small>Wert</small>
+      <small>Value</small>
       <div class="row">
-        <select :value="lang" title="Wert oder Ausdruck" @change="onLanguage(($event.target as HTMLSelectElement).value as ValueLanguage)">
+        <select :value="lang" title="Value or expression" @change="onLanguage(($event.target as HTMLSelectElement).value as ValueLanguage)">
           <option v-for="l in LANGS" :key="l" :value="l">{{ LANGUAGE_LABEL[l] }}</option>
         </select>
         <select v-if="lang === 'literal' && type === 'boolean'" class="value" :value="body" @change="onBody(($event.target as HTMLSelectElement).value)">
@@ -60,14 +60,14 @@ const LANGS: ValueLanguage[] = ['literal', 'ocl', 'js'];
                @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
       </div>
       <small v-if="problem" class="bad">{{ problem }}</small>
-      <small v-else-if="lang !== 'literal'" class="muted">wird bei jedem Auslösen ausgewertet; das Ergebnis muss vom Typ {{ type }} sein</small>
+      <small v-else-if="lang !== 'literal'" class="muted">evaluated at each trigger; the result must be of the type {{ type }}</small>
     </label>
     <label class="field">
-      <small>Wiederholen <span class="muted">(leer = nur von Hand; z. B. R/PT10S, R3/PT1M)</span></small>
+      <small>Repeat <span class="muted">(empty = only manual; for example R/PT10S, R3/PT1M)</span></small>
       <input :value="def.timeCycle ?? ''" placeholder="R/PT10S" spellcheck="false"
              @change="onRepeat(($event.target as HTMLInputElement).value)" @keydown.enter="onRepeat(($event.target as HTMLInputElement).value)" />
     </label>
-    <p class="desc muted">Ein Wert von außen: an einem Eingang einer Box geht er an alle Instanzen, die der Selektor wählt.</p>
+    <p class="desc muted">A value from outside: on an input of a box, it goes to all instances that the selector selects.</p>
   </div>
 </template>
 

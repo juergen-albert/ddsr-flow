@@ -29,13 +29,13 @@ const classOf = (key: string) => {
 /** The palette before the split (key, group, class of the new element), in its order. */
 // get and set (bundle operators, 2026-11-18) are new; the other entries are those of before the split
 const BEFORE: Array<[string, string, string]> = [
-  ['start', 'Ereignisse', 'StartEvent'], ['start-timer', 'Ereignisse', 'StartEvent'], ['trigger', 'Ereignisse', 'StartEvent'],
-  ['wait', 'Ereignisse', 'IntermediateCatchEvent'], ['debounce', 'Ereignisse', 'IntermediateCatchEvent'], ['throttle', 'Ereignisse', 'IntermediateCatchEvent'],
-  ['end', 'Ereignisse', 'EndEvent'], ['signal-throw', 'Ereignisse', 'IntermediateThrowEvent'], ['signal-start', 'Ereignisse', 'StartEvent'],
-  ['signal-wait', 'Ereignisse', 'IntermediateCatchEvent'], ['gateway', 'Ablauf', 'ExclusiveGateway'], ['event-gateway', 'Ablauf', 'EventBasedGateway'],
-  ['aggregate', 'Ablauf', 'AggregateTask'], ['parallel', 'Ablauf', 'ParallelGateway'], ['filter', 'Ablauf', 'FilterTask'], ['script', 'Ablauf', 'ScriptTask'],
-  ['get', 'Ablauf', 'GetTask'], ['set', 'Ablauf', 'SetTask'], ['log', 'Ablauf', 'LogTask'], ['serialize', 'Ablauf', 'SerializeTask'], ['cast', 'Ablauf', 'CastTask'], ['instance-source', 'Instanzen', 'DdsrInstanceSource'],
-  ['rule', 'Ablauf', 'Rule'], ['provide', 'Anbieter', 'StartEvent'], ['reply', 'Anbieter', 'EndEvent'], ['broadcast', 'Anbieter', 'IntermediateThrowEvent'],
+  ['start', 'Events', 'StartEvent'], ['start-timer', 'Events', 'StartEvent'], ['trigger', 'Events', 'StartEvent'],
+  ['wait', 'Events', 'IntermediateCatchEvent'], ['debounce', 'Events', 'IntermediateCatchEvent'], ['throttle', 'Events', 'IntermediateCatchEvent'],
+  ['end', 'Events', 'EndEvent'], ['signal-throw', 'Events', 'IntermediateThrowEvent'], ['signal-start', 'Events', 'StartEvent'],
+  ['signal-wait', 'Events', 'IntermediateCatchEvent'], ['gateway', 'Flow', 'ExclusiveGateway'], ['event-gateway', 'Flow', 'EventBasedGateway'],
+  ['aggregate', 'Flow', 'AggregateTask'], ['parallel', 'Flow', 'ParallelGateway'], ['filter', 'Flow', 'FilterTask'], ['script', 'Flow', 'ScriptTask'],
+  ['get', 'Flow', 'GetTask'], ['set', 'Flow', 'SetTask'], ['log', 'Flow', 'LogTask'], ['serialize', 'Flow', 'SerializeTask'], ['cast', 'Flow', 'CastTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
+  ['rule', 'Flow', 'Rule'], ['provide', 'Provider', 'StartEvent'], ['reply', 'Provider', 'EndEvent'], ['broadcast', 'Provider', 'IntermediateThrowEvent'],
 ];
 
 /** A model with start → Filter → end (the filter: a class of the bundle operators). */
@@ -145,7 +145,7 @@ describe('editor parts of the bundles', () => {
       (w as unknown as { sourceRef: FlowNode }).sourceRef.id, (w as unknown as { targetRef: FlowNode }).targetRef.id,
     ])).toEqual([['start-1', 'filter-1'], ['filter-1', 'end-1']]);
     const problems = doc.problems();
-    expect(problems.filter((x) => x.element === 'filter-1').map((x) => x.message)).toEqual(['FilterTask: unbekannt (fehlt ein Bundle?) – bleibt beim Speichern unverändert']);
+    expect(problems.filter((x) => x.element === 'filter-1').map((x) => x.message)).toEqual(['FilterTask: unknown (is a bundle missing?) – save keeps it unchanged']);
     // an edit elsewhere: the filter comes back as it was
     (doc.byId('end-1') as unknown as { name: string }).name = 'fertig';
     const saved = doc.toFiles('mit-filter');
@@ -241,7 +241,7 @@ describe('editor parts of the bundles', () => {
   it('an unknown element where no placeholder can stand: the model does not open (no silent loss)', () => {
     const xmi = `<flow:Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:x="urn:x" id="d">
   <imports xsi:type="x:Import"/></flow:Definitions>`;
-    expect(() => FlowDocument.parse(xmi)).toThrow(/unbekannten Klasse x:Import .*fehlt ein Bundle/);
+    expect(() => FlowDocument.parse(xmi)).toThrow(/unknown class x:Import .*is a bundle missing/);
   });
 
   it('TSM in the editor: each editor part a module; a module that stops takes its entries with it', async () => {

@@ -8,11 +8,11 @@ export const contribution: EditorContribution = {
   packages: [{ nsURI: CODECS_NS, prefix: 'codecs', classes: ['SerializeTask', 'CastTask'] }],
   palette: [
     {
-      key: 'serialize', group: 'Ablauf', order: 180, label: 'Serialisieren', hint: 'Objekt → Text (JSON, XMI)',
-      classKey: `${CODECS_NS}#SerializeTask`, id: 'serialize', name: 'Serialisieren', attributes: { format: 'JSON' },
+      key: 'serialize', group: 'Flow', order: 180, label: 'Serialize', hint: 'object → text (JSON, XMI)',
+      classKey: `${CODECS_NS}#SerializeTask`, id: 'serialize', name: 'Serialize', attributes: { format: 'JSON' },
     },
     {
-      key: 'cast', group: 'Ablauf', order: 190, label: 'Cast', hint: 'beliebig/Text → Typ',
+      key: 'cast', group: 'Flow', order: 190, label: 'Cast', hint: 'any/text → type',
       classKey: `${CODECS_NS}#CastTask`, id: 'cast', name: 'Cast', attributes: { type: 'boolean' },
     },
   ],

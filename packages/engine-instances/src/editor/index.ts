@@ -35,8 +35,8 @@ const wires: WireContribution = {
   },
   redirect({ doc, from, to, ports }) {
     if (!isBox(from) || !ports.exception) return undefined;
-    if (containerOf(to as unknown as EObject) !== containerOf(from as unknown as EObject)) return 'der Exception-Ausgang verbindet nur mit Elementen im selben Prozess';
-    if (isBox(to) || isSource(to)) return 'der Exception-Ausgang führt zu einem Element, nicht zu einer Box oder Quelle';
+    if (containerOf(to as unknown as EObject) !== containerOf(from as unknown as EObject)) return 'the exception output connects only to elements in the same process';
+    if (isBox(to) || isSource(to)) return 'the exception output goes to an element, not to a box or a source';
     return { from: exceptionOutput(doc, from), ports: {} };
   },
   selfWire: (n, ports) => isBox(n) && !!ports.sourceElement && !!ports.targetElement,
@@ -44,14 +44,14 @@ const wires: WireContribution = {
     // after the rules of DDSR instances (order 10)
     stage: 'ports', order: 20,
     check({ from, to, ports }) {
-      if (isSource(to)) return 'eine Instanzquelle hat keinen Eingang';
-      if (isBox(from) && !ports.sourceElement) return 'an einer Box an einem Ausgang (rechter Rand) beginnen';
+      if (isSource(to)) return 'an instance source has no input';
+      if (isBox(from) && !ports.sourceElement) return 'on a box, start at an output (right edge)';
       // only the ports chosen at the box (⚙)
       if (isBox(from) && ports.sourceElement && !refName(ports.sourceFeature)?.exception && !chosen(from, 'outputs').has(opName(ports.sourceElement))) {
-        return `${opName(ports.sourceElement)} ist kein gewählter Ausgang der Box (⚙ im Kopf der Box)`;
+        return `${opName(ports.sourceElement)} is not a selected output of the box (⚙ in the head of the box)`;
       }
       if (isBox(to) && ports.targetElement && !chosen(to, 'inputs').has(opName(ports.targetElement))) {
-        return `${opName(ports.targetElement)} ist kein gewählter Eingang der Box (⚙ im Kopf der Box)`;
+        return `${opName(ports.targetElement)} is not a selected input of the box (⚙ in the head of the box)`;
       }
       return undefined;
     },
@@ -70,7 +70,7 @@ export const editorBundle: EditorBundle = {
     // a concrete source (e.g. ddsr:DdsrInstanceSource) names its kind by the subtitle of its bundle
     [`${INSTANCES_NS}#InstanceSource`]: { ...sourceShape, body: () => import('./SourceShape.vue') },
   },
-  subtitle: (node) => (kind(node as unknown as EObject) === 'InstanceSource' ? 'Instanzquelle' : undefined),
+  subtitle: (node) => (kind(node as unknown as EObject) === 'InstanceSource' ? 'Instance source' : undefined),
   wires,
 };
 

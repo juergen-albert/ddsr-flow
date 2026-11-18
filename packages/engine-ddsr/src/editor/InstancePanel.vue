@@ -47,7 +47,7 @@ async function call(op: string, params: Param[]) {
   const b = brokerFor(props.node as unknown as EObject);
   const contract = refName(n.contract)?.contract;
   const implementationId = n.selector?.implementationId;
-  if (!b?.url || !contract || !implementationId) { answers[op] = { ok: false, text: 'Broker, Vertrag und Implementierung angeben' }; return; }
+  if (!b?.url || !contract || !implementationId) { answers[op] = { ok: false, text: 'Give the broker, the contract and the implementation' }; return; }
   const args: Record<string, unknown> = {};
   try {
     for (const p of params) {
@@ -55,7 +55,7 @@ async function call(op: string, params: Param[]) {
       if (p.optional && (v === '' || v === undefined)) continue;
       args[p.name] = p.kind === 'number' ? Number(v) : p.kind === 'json' ? JSON.parse(String(v || 'null')) : v;
     }
-  } catch (err) { answers[op] = { ok: false, text: `Argument ist kein JSON: ${(err as Error).message}` }; return; }
+  } catch (err) { answers[op] = { ok: false, text: `Argument is not JSON: ${(err as Error).message}` }; return; }
   answers[op] = { ok: true, text: '…', busy: true };
   try {
     const r = await props.api.invoke({
@@ -64,19 +64,19 @@ async function call(op: string, params: Param[]) {
     });
     answers[op] = r.results
       ? { ok: true, text: r.results.map((x) => JSON.stringify(x.result)).join('\n') }
-      : { ok: false, text: r.exception ? `${r.exception}: ${r.error}` : r.error ?? 'Fehler' };
+      : { ok: false, text: r.exception ? `${r.exception}: ${r.error}` : r.error ?? 'error' };
   } catch (err) { answers[op] = { ok: false, text: (err as Error).message }; }
 }
 </script>
 
 <template>
   <section class="instance-panel">
-    <h4>Operationen auslösen</h4>
-    <p v-if="!resolved" class="muted">Vertrag nicht im geladenen Katalog – „Katalog laden“.</p>
+    <h4>Trigger operations</h4>
+    <p v-if="!resolved" class="muted">The contract is not in the loaded catalog – use "Load catalog".</p>
     <div v-for="{ row, params } in ops" :key="row.key" class="op">
       <div class="op-head">
         <code>{{ row.label }}</code>
-        <button :disabled="answers[row.name]?.busy" @click="call(row.name, params)">{{ params.length ? 'Aufrufen' : 'Lesen' }}</button>
+        <button :disabled="answers[row.name]?.busy" @click="call(row.name, params)">{{ params.length ? 'Call' : 'Read' }}</button>
       </div>
       <label v-for="p in params" :key="p.name" class="param">
         <span>{{ p.name }}<small>: {{ p.type }}{{ p.optional ? ' (optional)' : '' }}</small></span>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The ▶ button at the left side of a node on the canvas (SVG), like the button of the inject node
-// in Node-RED: for a manual start ("Auslösen") and for an inject node. (x, y) is its top left
+// in Node-RED: for a manual start ("Trigger") and for an inject node. (x, y) is its top left
 // corner. Grey and without effect while disabled (the title tells why). run may return a promise:
 // the button waits for it before it takes the next click and shows a short flash (ok or error).
 import { ref } from 'vue';
@@ -25,7 +25,7 @@ async function click() {
   <g class="trigger-button" :class="[state, { off: disabled }]" :transform="`translate(${x},${y})`" @mousedown.stop @click.stop="click">
     <rect width="22" height="22" rx="5" />
     <path d="M 8 6 L 16 11 L 8 16 Z" />
-    <title>{{ title ?? 'auslösen' }}</title>
+    <title>{{ title ?? 'trigger' }}</title>
   </g>
 </template>
 

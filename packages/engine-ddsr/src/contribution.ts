@@ -9,17 +9,17 @@ export const contribution: EditorContribution = {
   bundle: '@ddsr-flow/engine-ddsr',
   packages: [{ nsURI: DDSR_NS, prefix: 'ddsr', classes: ['DdsrInstanceSource'] }],
   palette: [
-    { key: 'instance-source', group: 'Instanzen', order: 200, label: 'Instanzquelle DDSR', hint: 'Klasse im Inspektor wählen', classKey: `${DDSR_NS}#DdsrInstanceSource`, id: 'source', name: 'Instanzquelle' },
+    { key: 'instance-source', group: 'Instances', order: 200, label: 'Instance source DDSR', hint: 'select the class in the inspector', classKey: `${DDSR_NS}#DdsrInstanceSource`, id: 'source', name: 'Instance source' },
     {
-      key: 'provide', group: 'Anbieter', order: 220, label: 'Aufruf kommt an', hint: 'Start', classKey: `${FLOW}#StartEvent`, id: 'called', name: 'Aufruf',
+      key: 'provide', group: 'Provider', order: 220, label: 'Call arrives', hint: 'start', classKey: `${FLOW}#StartEvent`, id: 'called', name: 'Call',
       definitions: [{ classKey: `${DDSR_NS}#DdsrOperationEventDefinition` }],
     },
     {
-      key: 'reply', group: 'Anbieter', order: 230, label: 'Antwort', hint: 'Ende', classKey: `${FLOW}#EndEvent`, id: 'reply', name: 'Antwort',
+      key: 'reply', group: 'Provider', order: 230, label: 'Reply', hint: 'end', classKey: `${FLOW}#EndEvent`, id: 'reply', name: 'Reply',
       definitions: [{ classKey: `${DDSR_NS}#DdsrReplyEventDefinition` }],
     },
     {
-      key: 'broadcast', group: 'Anbieter', order: 240, label: 'Broadcast senden', hint: 'Wurf', classKey: `${FLOW}#IntermediateThrowEvent`, id: 'broadcast', name: 'Broadcast',
+      key: 'broadcast', group: 'Provider', order: 240, label: 'Send broadcast', hint: 'throw', classKey: `${FLOW}#IntermediateThrowEvent`, id: 'broadcast', name: 'Broadcast',
       definitions: [{ classKey: `${DDSR_NS}#DdsrBroadcastEventDefinition` }],
     },
   ],

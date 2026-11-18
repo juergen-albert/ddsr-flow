@@ -127,7 +127,7 @@ describe('model to flows.json', () => {
     const p = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'typed-process') as unknown as FlowElementsContainer;
     const t2 = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 't2') as unknown as SequenceFlow;
     p.flowElements.remove(t2 as never);
-    expect(validate(defs).map((x) => x.message)).toContain('Exception UnknownMode von setMode: der Flow ruft setMode an dieser Instanz nicht auf');
+    expect(validate(defs).map((x) => x.message)).toContain('exception UnknownMode of setMode: the flow does not call setMode on this instance');
   });
 
   it('wants the operation at both ends of a wire at an instance', () => {
@@ -135,18 +135,18 @@ describe('model to flows.json', () => {
     const p = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'plug-process') as unknown as FlowElementsContainer;
     const w4 = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 'w4') as unknown as SequenceFlow;
     w4.targetElement = operationRef('flow.test.Presence', 'setPresent');
-    expect(validate(defs).map((x) => x.message)).toContain('Operation setPresent gehört zu flow.test.Presence, nicht zum Vertrag flow.test.VirtualPlug');
+    expect(validate(defs).map((x) => x.message)).toContain('operation setPresent belongs to flow.test.Presence, not to the contract flow.test.VirtualPlug');
     w4.targetElement = undefined as unknown as EObject;
-    expect(validate(defs).map((x) => x.message)).toContain('ein Draht in eine DDSR-Instanz nennt seine Operation (targetElement)');
+    expect(validate(defs).map((x) => x.message)).toContain('a wire into a DDSR instance names its operation (targetElement)');
   });
 
   it('reports registry events without a source and MQTT without a URL', () => {
     const defs = autoOff();
     const b = brokersOf(defs as unknown as EObject).find((e) => e.id === 'broker-local') as unknown as { events: string; mqttUrl?: string };
     b.mqttUrl = undefined;
-    expect(validate(defs).map((x) => x.message)).toContain('Registry-Ereignisse über MQTT brauchen mqttUrl');
+    expect(validate(defs).map((x) => x.message)).toContain('registry events over MQTT need mqttUrl');
     b.events = 'NONE';
-    expect(validate(defs).map((x) => x.message)).toContain('Broker broker-local hat keine Registry-Ereignisse (events auf SSE oder MQTT setzen)');
+    expect(validate(defs).map((x) => x.message)).toContain('broker broker-local has no registry events (set events to SSE or MQTT)');
   });
 
   it('maps the provider side: config with its own contract, calls, broadcast, replies', () => {
@@ -166,10 +166,10 @@ describe('model to flows.json', () => {
     const prov = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'presence-provider') as unknown as EObject;
     brokerFor(prov)!.mqttUrl = undefined;
     const messages = validate(defs).map((x) => x.message);
-    expect(messages).toContain('ein Anbieter läuft über MQTT: mqttUrl in seiner Bindung (Endpunkt) oder an seinem Broker setzen');
+    expect(messages).toContain('a provider runs over MQTT: set mqttUrl in its binding (endpoint) or on its broker');
     // the transport of the provider is in the binding model (ddsrbind:ProviderEndpoint)
     setProviderTransport(prov, { mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/hall/' });
-    expect(validate(defs).map((x) => x.message)).not.toContain('ein Anbieter läuft über MQTT: mqttUrl in seiner Bindung (Endpunkt) oder an seinem Broker setzen');
+    expect(validate(defs).map((x) => x.message)).not.toContain('a provider runs over MQTT: set mqttUrl in its binding (endpoint) or on its broker');
     const node = toFlows(defs).find((n) => n.type === 'ddsr-provider')!;
     expect(node).toMatchObject({ mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/hall/' });
     expect(brokerFor(prov)?.id).toBe('broker-local');
@@ -183,7 +183,7 @@ describe('model to flows.json', () => {
     start.eventDefinitions.add(f.createSignalEventDefinition());
     expect(() => toFlows(defs)).toThrow(TransformError);
     const messages = validate(defs).map((x) => x.message);
-    expect(messages).toContain('id „start“ kommt zweimal vor');
-    expect(messages.some((m) => m.includes('SignalEventDefinition kann die Transformation noch nicht'))).toBe(true);
+    expect(messages).toContain('id "start" occurs two times');
+    expect(messages.some((m) => m.includes('SignalEventDefinition: the transformation does not support this yet'))).toBe(true);
   });
 });

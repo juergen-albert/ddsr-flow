@@ -49,7 +49,7 @@ async function run(xmi: string, values: unknown[], types = ['log', 'filtered', '
   });
 }
 
-describe('get ("Holen"): the value at a path, when a token comes', () => {
+describe('get ("Get"): the value at a path, when a token comes', () => {
   it('a nested path: occupancy → occupied', async () => {
     const { trace } = await run(doc(get(['occupancy', 'occupied'])), [{ occupancy: { occupied: true, sensorType: 'PIR' } }, { occupancy: { occupied: false } }]);
     expect(trace).toEqual([
@@ -69,10 +69,10 @@ describe('get ("Holen"): the value at a path, when a token comes', () => {
       '200 log box=box inst=vplug:a el=out op=changes value=true',
       '200 token-ended box=box inst=vplug:a el=out reason=end',
     ]);
-    expect(events.find((e) => e.type === 'filtered')?.message).toBe('Pfad occupancy.occupied: kein Wert bei occupancy');
+    expect(events.find((e) => e.type === 'filtered')?.message).toBe('Path occupancy.occupied: no value at occupancy');
   });
 
-  const FAILURE = '{"kind":"path","message":"Pfad occupancy.occupied: kein Wert bei occupancy.occupied","element":"node"}';
+  const FAILURE = '{"kind":"path","message":"Path occupancy.occupied: no value at occupancy.occupied","element":"node"}';
   it('a missing step: EXCEPTION goes to the exception output of the box (kind path)', async () => {
     const { trace, events } = await run(doc(get(['occupancy', 'occupied'], 'onMissing="EXCEPTION"')), [{ occupancy: {} }]);
     expect(trace).toEqual([
@@ -91,11 +91,11 @@ describe('get ("Holen"): the value at a path, when a token comes', () => {
   it('an empty path gives the value itself; a step without a name is a validation error', () => {
     expect(getAt(5, [])).toEqual({ value: 5 });
     const problems = validate(model(doc(get(['occupancy', '']))), { registry: testRegistry }).map((p) => p.message);
-    expect(problems).toContain('Holen: Schritt 2 des Pfads hat keinen Namen');
+    expect(problems).toContain('Get: step 2 of the path has no name');
   });
 });
 
-describe('set ("Setzen"): a copy of the value with a new value at a path', () => {
+describe('set ("Set"): a copy of the value with a new value at a path', () => {
   it('a nested path, a literal: the copy goes on, the value of the token is not changed', async () => {
     const value = { occupancy: { occupied: true, sensorType: 'PIR' }, name: 'hall' };
     const { trace } = await run(doc(set(['occupancy', 'occupied'], 'value="false"')), [value], ['log']);
@@ -116,7 +116,7 @@ describe('set ("Setzen"): a copy of the value with a new value at a path', () =>
     expect(ex.trace).toHaveLength(1);
     expect(ex.trace[0]).toContain('"kind":"path"');
     const problems = validate(model(doc(set([], 'value="1"'))), { registry: testRegistry }).map((p) => p.message);
-    expect(problems).toContain('Setzen braucht einen Pfad (welche Eigenschaft den neuen Wert bekommt)');
+    expect(problems).toContain('Set needs a path (the property that gets the new value)');
   });
 
   it('setAt copies the objects on the path only; lists on the path: each element', () => {
@@ -149,7 +149,7 @@ describe('set ("Setzen"): a copy of the value with a new value at a path', () =>
     expect(readLiteral('42', literalType(attr(t('EInt'))))).toEqual({ value: 42 });
     expect(readLiteral('42', literalType(attr(t('EString'))))).toEqual({ value: '42' });
     expect(readLiteral('PIR', literalType(attr(en)))).toEqual({ value: 'PIR' });
-    expect(readLiteral('LASER', literalType(attr(en)))).toEqual({ error: '„LASER“ ist kein Literal (PIR, ULTRASONIC)' });
+    expect(readLiteral('LASER', literalType(attr(en)))).toEqual({ error: '"LASER" is not a literal (PIR, ULTRASONIC)' });
     expect(readLiteral('[1,2]', literalType(attr(t('EInt'), true)))).toEqual({ value: [1, 2] });
     expect(readLiteral('7', literalType(undefined))).toEqual({ value: 7 });
     expect(readLiteral('hello', literalType(undefined))).toEqual({ value: 'hello' });

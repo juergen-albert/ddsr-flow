@@ -60,7 +60,7 @@ export function loadable(list: readonly ServerBundle[]): { ok: ServerBundle[]; f
       const missing = (b.requires ?? []).filter((r) => !ok.has(r));
       if (!missing.length) continue;
       ok.delete(b.id);
-      failed.push({ id: b.id, reason: `braucht ${missing.join(', ')} (fehlt)` });
+      failed.push({ id: b.id, reason: `needs ${missing.join(', ')} (missing)` });
       changed = true;
     }
   }

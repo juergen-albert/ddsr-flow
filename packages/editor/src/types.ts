@@ -53,16 +53,16 @@ export function classifierOf(t: unknown): EObject | undefined {
   return found && /^E(Class|Enum|DataType)$/.test(found.eClass().getName()) ? found as unknown as EObject : undefined;
 }
 
-export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
-export const SIGNAL: WireType = { kind: 'signal', name: 'Auslöser', many: false };
+export const ANY: WireType = { kind: 'any', name: 'any', many: false };
+export const SIGNAL: WireType = { kind: 'signal', name: 'trigger', many: false };
 /** What a failure carries (the exception output of a box). */
-export const EXCEPTION: WireType = { kind: 'exception', name: 'Fehler', many: false };
+export const EXCEPTION: WireType = { kind: 'exception', name: 'error', many: false };
 /** What comes out of a Node-RED node, and what goes into one. */
-export const UNTYPED: WireType = { kind: 'untyped', name: 'beliebig (Node-RED)', many: false };
+export const UNTYPED: WireType = { kind: 'untyped', name: 'any (Node-RED)', many: false };
 /** The input of a cast: untyped values or text. */
-export const CASTABLE: WireType = { kind: 'castable', name: 'Text oder beliebig (Node-RED)', many: false };
+export const CASTABLE: WireType = { kind: 'castable', name: 'text or any (Node-RED)', many: false };
 /** The input of a serializer: any value. */
-export const SERIALIZABLE: WireType = { kind: 'serializable', name: 'Objekt oder Wert', many: false };
+export const SERIALIZABLE: WireType = { kind: 'serializable', name: 'object or value', many: false };
 
 /** Same family, so that a value of one fits the other. */
 const FAMILY: Record<string, string> = {
@@ -84,7 +84,7 @@ export const family = (name: string) => FAMILY[name] ?? name;
  */
 export function valueTypeName(t: unknown, fallback?: string): { name: string; label?: string } {
   const c = t as { getName?(): string | null; eIsProxy?(): boolean; eProxyURI?(): unknown } | null | undefined;
-  const own = c?.getName?.() || (c?.eIsProxy?.() ? String(c.eProxyURI?.() ?? '').split('/').pop() : undefined) || fallback || 'beliebig';
+  const own = c?.getName?.() || (c?.eIsProxy?.() ? String(c.eProxyURI?.() ?? '').split('/').pop() : undefined) || fallback || 'any';
   const base = dataTypeName(classifierOf(t) ?? t) ?? own;
   const name = family(base);
   return base !== own && FAMILY[base] ? { name, label: own } : { name };
@@ -134,7 +134,7 @@ export const shortName = (name: string): string => SHORT[name] ?? name;
 
 export function text(t: WireType): string {
   if (t.kind === 'exception') return `⚡ ${t.name}`;
-  if (t.kind === 'instances') return `Instanzen von ${t.name.split('.').pop()}`;
+  if (t.kind === 'instances') return `Instances of ${t.name.split('.').pop()}`;
   const name = t.kind === 'value' ? (t.label ? `${t.label} (${shortName(t.name)})` : shortName(t.name)) : t.name;
   return `${name}${t.many ? '[*]' : ''}`;
 }
@@ -202,30 +202,30 @@ export function inputType(n: FlowNode, element?: EObject): WireType {
 /** Whether a value of type out may arrive at an input of type into; else why not. */
 export function fits(out: WireType, into: WireType): true | string {
   if (into.kind === 'instances') {
-    if (out.kind !== 'instances') return `der Eingang „Instanzen“ nimmt nur ${text(into)} (aus einer Instanzquelle)`;
-    return out.name === into.name ? true : `${text(out)} passen nicht zu einer Box der Klasse ${into.name.split('.').pop()}`;
+    if (out.kind !== 'instances') return `the input "Instances" accepts only ${text(into)} (from an instance source)`;
+    return out.name === into.name ? true : `${text(out)} do not match a box of the class ${into.name.split('.').pop()}`;
   }
-  if (out.kind === 'instances') return `${text(out)} gehen nur in den Eingang „Instanzen“ einer Box dieser Klasse`;
+  if (out.kind === 'instances') return `${text(out)} go only into the input "Instances" of a box of this class`;
   if (into.kind === 'serializable') return true;
   if (into.kind === 'castable') {
     if (out.kind !== 'value' || (out.name === 'string' && !out.many)) return true;
-    return `ein Cast nimmt untypisierte Werte (Node-RED) oder Text, nicht ${text(out)}: keine Casts zwischen typisierten Werten`;
+    return `a cast accepts untyped values (Node-RED) or text, not ${text(out)}: no casts between typed values`;
   }
   if (into.kind === 'untyped') {
-    if (out.kind === 'exception') return `Serialisierer nötig: eine Exception (${out.name}) ist kein primitiver Wert für Node-RED`;
+    if (out.kind === 'exception') return `Serializer necessary: an exception (${out.name}) is not a primitive value for Node-RED`;
     if (out.kind === 'value' && (out.many || familyOf(out) === 'object')) {
-      return `Serialisierer nötig: ${text(out)} ist kein primitiver Wert; ein Objekt geht nur über einen Serialisierer nach Node-RED`;
+      return `Serializer necessary: ${text(out)} is not a primitive value; an object goes into Node-RED only through a serializer`;
     }
     return true;
   }
-  if (out.kind === 'untyped' && into.kind === 'value') return `Cast nötig: Node-RED liefert untypisierte Werte, der Eingang nimmt ${text(into)}`;
+  if (out.kind === 'untyped' && into.kind === 'value') return `Cast necessary: Node-RED gives untyped values, the input accepts ${text(into)}`;
   if (out.kind === 'untyped') return true;
   if (into.kind === 'signal' || into.kind === 'any' || out.kind === 'any') return true;
-  if (out.kind === 'exception') return `eine Exception (${out.name}) ist kein Argument (${text(into)})`;
-  if (out.kind === 'signal') return `hier kommt kein Wert an, ${text(into)} erwartet`;
-  if (into.name.startsWith('{')) return out.kind === 'value' && !FAMILY[out.name] ? true : `${text(out)} passt nicht zu ${text(into)} (ein Objekt mit diesen Namen erwartet)`;
+  if (out.kind === 'exception') return `an exception (${out.name}) is not an argument (${text(into)})`;
+  if (out.kind === 'signal') return `no value arrives here, ${text(into)} expected`;
+  if (into.name.startsWith('{')) return out.kind === 'value' && !FAMILY[out.name] ? true : `${text(out)} does not match ${text(into)} (an object with these names expected)`;
   const same = out.name === into.name || (out.name === 'integer' && into.name === 'number');
-  if (!same || out.many !== into.many) return `${text(out)} passt nicht zu ${text(into)}`;
+  if (!same || out.many !== into.many) return `${text(out)} does not match ${text(into)}`;
   return true;
 }
 
@@ -240,7 +240,7 @@ export function wireType(f: SequenceFlow): { type: WireType; problem?: string } 
 export function typeProblems(all: EObject[]): Array<{ severity: 'error'; element: string; message: string }> {
   return all.filter((o) => kind(o) === 'SequenceFlow').flatMap((o) => {
     const { problem } = wireType(o as unknown as SequenceFlow);
-    return problem ? [{ severity: 'error' as const, element: (o as unknown as { id?: string }).id ?? '?', message: `Typ: ${problem}` }] : [];
+    return problem ? [{ severity: 'error' as const, element: (o as unknown as { id?: string }).id ?? '?', message: `Type: ${problem}` }] : [];
   });
 }
 
@@ -257,5 +257,5 @@ export function familyOf(t: WireType): TypeFamily {
 }
 
 export const FAMILY_LABEL: Record<TypeFamily, string> = {
-  boolean: 'boolean', string: 'string', number: 'Zahl', object: 'Klasse', instances: 'Instanzen', exception: 'Exception', any: 'beliebig / Auslöser',
+  boolean: 'boolean', string: 'string', number: 'number', object: 'class', instances: 'instances', exception: 'exception', any: 'any / trigger',
 };

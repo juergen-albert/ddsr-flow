@@ -22,8 +22,8 @@ function fresh() {
   return { doc, p: doc.processes()[0] as unknown as FlowElementsContainer };
 }
 
-describe('palette: Entprellen, Drosseln, Parallel', () => {
-  it('Entprellen creates a wait with restart; Drosseln a wait with throttle only; both run in the engine', () => {
+describe('palette: debounce, throttle, parallel', () => {
+  it('Debounce creates a wait with restart; Throttle a wait with throttle only; both run in the engine', () => {
     const { doc, p } = fresh();
     const b = dropClass(doc, p, 'flow.test.VirtualPlug', 300, 60).box as unknown as FlowNode;
     const debounce = place(p, item('debounce').create(doc), 600, 60) as unknown as Record<string, unknown> & FlowNode;
@@ -48,10 +48,10 @@ describe('inspector: German words for the new literals', () => {
   it('shows the timer mode and the concurrency in German', () => {
     const { doc } = fresh();
     const wait = item('debounce').create(doc) as unknown as EObject;
-    expect(literalLabel(feature(wait, 'timerMode'), 'KEEP_FIRST')).toBe('erster bleibt, neue verwerfen (KEEP_FIRST)');
+    expect(literalLabel(feature(wait, 'timerMode'), 'KEEP_FIRST')).toBe('keep the first, discard new ones (KEEP_FIRST)');
     const { doc: d2, p } = fresh();
     const box = dropClass(d2, p, 'flow.test.VirtualPlug', 300, 60).box as unknown as EObject;
-    expect(literalLabel(feature(box, 'concurrency'), 'SERIAL')).toBe('seriell je Instanz (SERIAL)');
+    expect(literalLabel(feature(box, 'concurrency'), 'SERIAL')).toBe('serial for each instance (SERIAL)');
     expect(literalLabel(feature(box, 'callTimeout'), 'X')).toBe('X');
   });
 });

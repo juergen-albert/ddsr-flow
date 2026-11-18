@@ -54,8 +54,8 @@ const wires: WireContribution = {
     // before the rules of boxes and sources (order 20)
     stage: 'ports', order: 10,
     check({ from, to, ports }) {
-      if (isInstance(from) && !ports.sourceElement) return 'an einer Instanz an einem Ausgang (rechts an der Operation) beginnen';
-      if (isInstance(to) && !ports.targetElement) return 'an einer Instanz an einem Eingang (links an der Operation) ablegen';
+      if (isInstance(from) && !ports.sourceElement) return 'on an instance, start at an output (right of the operation)';
+      if (isInstance(to) && !ports.targetElement) return 'on an instance, drop on an input (left of the operation)';
       return undefined;
     },
   }],
@@ -67,19 +67,19 @@ export const editorBundle: EditorBundle = {
   epackages: [DdsrPackage.eINSTANCE, DdsrBindPackage.eINSTANCE],
   create: {
     'instance-source': (doc) => {
-      const s = withId(doc, d.createDdsrInstanceSource(), 'source', 'Instanzquelle');
+      const s = withId(doc, d.createDdsrInstanceSource(), 'source', 'Instance source');
       bindBroker(doc, s, brokerOf(doc));
       return s;
     },
     provide: (doc) => {
-      const s = withId(doc, f.createStartEvent(), 'called', 'Aufruf');
+      const s = withId(doc, f.createStartEvent(), 'called', 'Call');
       const def = defId(doc, d.createDdsrOperationEventDefinition(), 'operation');
       def.provider = providerOf(doc);
       s.eventDefinitions.add(def);
       return s;
     },
     reply: (doc) => {
-      const e = withId(doc, f.createEndEvent(), 'reply', 'Antwort');
+      const e = withId(doc, f.createEndEvent(), 'reply', 'Reply');
       e.eventDefinitions.add(defId(doc, d.createDdsrReplyEventDefinition(), 'reply-def'));
       return e;
     },
@@ -107,7 +107,7 @@ export const editorBundle: EditorBundle = {
     switch (kind(node as unknown as EObject)) {
       case 'DdsrServiceTask': return `${short(o.contract) ?? '?'}.${opOf(o.operation) ?? '?'}()`;
       // the kind of source, shown by the shape of the source (bundle instances)
-      case 'DdsrInstanceSource': return 'Instanzquelle DDSR';
+      case 'DdsrInstanceSource': return 'Instance source DDSR';
       default: return undefined;
     }
   },
@@ -115,10 +115,10 @@ export const editorBundle: EditorBundle = {
   definitionText(def) {
     const x = def as unknown as { contract?: EObject; operation?: EObject; exception?: string };
     switch (kind(def)) {
-      case 'DdsrStateEventDefinition': return `${short(x.contract) ?? '?'} ändert sich`;
+      case 'DdsrStateEventDefinition': return `${short(x.contract) ?? '?'} changes`;
       case 'DdsrRegistryEventDefinition': return `Registry ${short(x.contract) ?? '*'}`;
-      case 'DdsrOperationEventDefinition': return `Aufruf ${opOf(x.operation) ?? ''}`;
-      case 'DdsrReplyEventDefinition': return x.exception ? `Fehler ${x.exception}` : 'Antwort';
+      case 'DdsrOperationEventDefinition': return `Call ${opOf(x.operation) ?? ''}`;
+      case 'DdsrReplyEventDefinition': return x.exception ? `Error ${x.exception}` : 'Reply';
       case 'DdsrBroadcastEventDefinition': return `Broadcast ${opOf(x.operation) ?? ''}`;
       default: return undefined;
     }

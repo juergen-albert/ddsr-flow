@@ -13,12 +13,12 @@ const short = computed(() => { void props.rev; return shortClass(props.node) ?? 
 <template>
   <g class="node source" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)">
     <rect class="body" :width="box.w" :height="box.h" rx="8" @mousedown.stop="c.nodeDown(node, $event)">
-      <title>{{ c.tooltip(node) || 'Instanzquelle – auswählen: die Instanzen live im Inspektor' }}</title>
+      <title>{{ c.tooltip(node) || 'Instance source – select it: the instances live in the inspector' }}</title>
     </rect>
     <text class="name" x="14" y="19" @mousedown.stop="c.nodeDown(node, $event)">⇶ {{ subtitle }}</text>
-    <text class="out-label" :x="box.w - 12" y="37">Instanzen von {{ short }}</text>
+    <text class="out-label" :x="box.w - 12" y="37">Instances of {{ short }}</text>
     <circle class="handle t-instances" :cx="box.w" :cy="box.h / 2" r="6" @mousedown.stop="c.startWire(node, {}, $event)">
-      <title>Ausgang: Instanzen von {{ short }} – zur Box ziehen</title>
+      <title>Output: instances of {{ short }} – drag to the box</title>
     </circle>
   </g>
 </template>

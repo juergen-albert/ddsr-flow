@@ -49,12 +49,12 @@ export const LOG_TYPES = ['log', ...LOG_EVENTS].join(',');
 
 const EVENT_LEVEL: Record<string, LogLevelName> = { filtered: 'debug', 'cast-failed': 'error', exception: 'warn', unhandled: 'error', dropped: 'debug', 'stream-ended': 'info' };
 const EVENT_TEXT: Record<string, string> = {
-  filtered: 'gefiltert: Bedingung nicht erfüllt, Token endet',
-  'cast-failed': 'Cast fehlgeschlagen, Token endet',
-  exception: 'Fehler',
-  unhandled: 'nicht behandelt (keine Exception-Leitung)',
-  dropped: 'verworfen (Eingang beschäftigt, Drosseln oder neuerer Token)',
-  'stream-ended': 'Strom beendet',
+  filtered: 'filtered: the condition is false, the token ends',
+  'cast-failed': 'cast failed, the token ends',
+  exception: 'error',
+  unhandled: 'not handled (no exception wire)',
+  dropped: 'discarded (input busy, throttle or a newer token)',
+  'stream-ended': 'stream ended',
 };
 
 /**

@@ -73,4 +73,4 @@ export function short(v: unknown): string {
   return t.length > 16 ? `${t.slice(0, 15)}…` : t;
 }
 
-export const clock = (at: number) => new Date(at).toLocaleTimeString('de-DE');
+export const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB');

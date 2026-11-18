@@ -70,7 +70,7 @@ const isSelectedToken = (t: LiveToken) => props.selection?.kind === 'token' && p
 
 function tokenTitle(t: LiveToken): string {
   const left = timerLeft(t.timer, now.value);
-  return `Token ${t.id}${t.instance ? ` · Instanz ${t.instance}` : ' · von außen'}\nWert ${preview(t.value, 80)}${left ? `\nnoch ${left.seconds} s` : ''}\nKlicken: Token-Ansicht`;
+  return `Token ${t.id}${t.instance ? ` · instance ${t.instance}` : ' · from outside'}\nValue ${preview(t.value, 80)}${left ? `\n${left.seconds} s left` : ''}\nClick: token view`;
 }
 
 // counters of ended tokens, below the right edge of their element
@@ -93,7 +93,7 @@ const badges = computed(() => props.nodes.map((n) => ({ n, list: countBadges(sta
       <template v-if="g.tokens.length > DOT_LIMIT">
         <circle class="counter" r="11" :style="{ fill: groupColor(g) }" @mousedown.stop @click.stop="emit('select', { kind: 'token', id: g.tokens[0].id })" />
         <text class="counter-text" y="3.5">{{ g.tokens.length }}</text>
-        <title>{{ g.tokens.length }} Tokens warten hier – klicken: das älteste</title>
+        <title>{{ g.tokens.length }} tokens wait here – click: the oldest</title>
       </template>
       <template v-else>
         <g v-for="(t, k) in g.tokens" :key="t.id" :transform="`translate(${groupOffsets(g.tokens.length)[k].x},${groupOffsets(g.tokens.length)[k].y})`"

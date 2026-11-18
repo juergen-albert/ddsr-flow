@@ -115,7 +115,7 @@ describe('flow server', () => {
     const res = await put('toggle', golden('toggle-twice.xmi'));
     expect(res.status).toBe(200);
     // the flow model alone names no broker: the binding model brings it
-    expect((await res.json()).problems).toContainEqual(expect.objectContaining({ severity: 'error', message: 'Broker fehlt' }));
+    expect((await res.json()).problems).toContainEqual(expect.objectContaining({ severity: 'error', message: 'broker is missing' }));
     expect((await api('/api/flows/toggle/binding')).status).toBe(404);
     const bound = await putBinding('toggle', golden('toggle-twice.flowbind'));
     expect(bound.status).toBe(200);

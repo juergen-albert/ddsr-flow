@@ -15,7 +15,7 @@ export function isDefault(f: SequenceFlow): boolean {
 export function conditionLabel(f: SequenceFlow): string | undefined {
   const body = f.conditionExpression?.body?.trim();
   if (body) return body.length > EDGE_LABEL ? `${body.slice(0, EDGE_LABEL - 1)}…` : body;
-  return isDefault(f) ? 'sonst' : undefined;
+  return isDefault(f) ? 'else' : undefined;
 }
 
 /** Text cut to n characters, with … when longer. */

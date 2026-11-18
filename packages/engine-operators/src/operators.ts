@@ -44,8 +44,8 @@ export const logHandler: ElementHandler = {
   classKey: key('LogTask'),
   validate(n, ctx) {
     const l = n as unknown as LogTask;
-    if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) ctx.error(n, `Log-Stufe „${l.level}“ ist unbekannt (DEBUG, INFO, WARN, ERROR)`);
-    if (l.message?.body?.trim()) ctx.expression(n, l.message, 'Nachricht', 'VALUE');
+    if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) ctx.error(n, `Log level "${l.level}" is unknown (DEBUG, INFO, WARN, ERROR)`);
+    if (l.message?.body?.trim()) ctx.expression(n, l.message, 'Message', 'VALUE');
   },
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
     const m = (e as unknown as LogTask).message;
@@ -61,8 +61,8 @@ export const filterHandler: ElementHandler = {
   classKey: key('FilterTask'),
   validate(n, ctx) {
     // one way in, one way out: two ways out is the gateway
-    ctx.expression(n, (n as unknown as FilterTask).condition, 'Bedingung', 'CONDITION');
-    if (ctx.outgoing(n).length > 1) ctx.error(n, 'Ein Filter hat einen ausgehenden Draht (für „sonst“ eine exklusive Weiche nehmen)');
+    ctx.expression(n, (n as unknown as FilterTask).condition, 'Condition', 'CONDITION');
+    if (ctx.outgoing(n).length > 1) ctx.error(n, 'A filter has one outgoing wire (for "else", use an exclusive gateway)');
   },
   compile: (elements, ctx) => perElement(elements, ctx, (e) => ctx.compile((e as unknown as FilterTask).condition, 'CONDITION'), async (e, _flow, token, test) => {
     // true: the token passes on unchanged; else it ends, with an event (never silent)
@@ -83,11 +83,11 @@ export const aggregateHandler: ElementHandler = {
     const a = n as unknown as { key?: FormalExpression | null; size?: number | null; timeout?: string | null };
     const size = Number(a.size ?? 0);
     const timeout = a.timeout?.trim();
-    if (!Number.isInteger(size) || size < 0) ctx.error(n, `Größe ${a.size} ist keine ganze Zahl ≥ 0`);
-    if (timeout && durationMs(timeout) === undefined) ctx.error(n, `Zeitlimit „${timeout}“ ist keine ISO-8601-Dauer`);
-    if (!size && !timeout) ctx.error(n, 'Sammeln braucht eine Größe oder ein Zeitlimit (sonst wird das Fenster nie fertig)');
-    if (a.key?.body?.trim()) ctx.expression(n, a.key, 'Schlüssel', 'VALUE');
-    if (ctx.outgoing(n).length > 1) ctx.warning(n, 'Sammeln hat mehrere ausgehende Drähte: jeder bekommt die Liste');
+    if (!Number.isInteger(size) || size < 0) ctx.error(n, `Size ${a.size} is not an integer ≥ 0`);
+    if (timeout && durationMs(timeout) === undefined) ctx.error(n, `Timeout "${timeout}" is not an ISO 8601 duration`);
+    if (!size && !timeout) ctx.error(n, 'Collect needs a size or a timeout (if not, the window never completes)');
+    if (a.key?.body?.trim()) ctx.expression(n, a.key, 'Key', 'VALUE');
+    if (ctx.outgoing(n).length > 1) ctx.warning(n, 'Collect has more than one outgoing wire: each wire gets the list');
   },
   compile: (elements, ctx) => {
     const windows = new Map<EObject, Map<string, Window>>();
@@ -151,9 +151,9 @@ const stepsOf = (n: EObject): PathStep[] => (n as unknown as { path?: { toArray?
 /** Checks the path and onMissing of a get or set node. */
 function validatePath(n: EObject, ctx: ValidationContext, what: string): void {
   const steps = stepsOf(n);
-  steps.forEach((s, i) => { if (!pathNames([s])[0]) ctx.error(n, `${what}: Schritt ${i + 1} des Pfads hat keinen Namen`); });
+  steps.forEach((s, i) => { if (!pathNames([s])[0]) ctx.error(n, `${what}: step ${i + 1} of the path has no name`); });
   const m = (n as unknown as { onMissing?: string | null }).onMissing;
-  if (m && !['DROP', 'EXCEPTION'].includes(String(m))) ctx.error(n, `${what}: „${m}“ ist unbekannt (DROP, EXCEPTION)`);
+  if (m && !['DROP', 'EXCEPTION'].includes(String(m))) ctx.error(n, `${what}: "${m}" is unknown (DROP, EXCEPTION)`);
 }
 
 /**
@@ -162,7 +162,7 @@ function validatePath(n: EObject, ctx: ValidationContext, what: string): void {
  */
 function missing(ctx: DeploymentContext, e: EObject, token: Token, path: string, at: string): void {
   const node = e as unknown as FlowNode & { onMissing?: string | null };
-  const message = `Pfad ${path}: kein Wert bei ${at || '(Wert)'}`;
+  const message = `Path ${path}: no value at ${at || '(value)'}`;
   if (String(node.onMissing ?? 'DROP') === 'EXCEPTION') {
     return ctx.fail(token, new FlowFailure('path', message, { element: node.id ?? undefined }));
   }
@@ -176,7 +176,7 @@ function missing(ctx: DeploymentContext, e: EObject, token: Token, path: string,
 /** Get ("Holen"): the token goes on with the value at the path of its value. */
 export const getHandler: ElementHandler = {
   classKey: key('GetTask'),
-  validate: (n, ctx) => validatePath(n, ctx, 'Holen'),
+  validate: (n, ctx) => validatePath(n, ctx, 'Get'),
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => pathNames(stepsOf(e)), (e, _flow, token, names) => {
     const r = getAt(token.msg.payload, names);
     if ('missing' in r) return missing(ctx, e, token, pathText(stepsOf(e)), r.missing);
@@ -190,13 +190,13 @@ export const getHandler: ElementHandler = {
 export const setHandler: ElementHandler = {
   classKey: key('SetTask'),
   validate(n, ctx) {
-    validatePath(n, ctx, 'Setzen');
+    validatePath(n, ctx, 'Set');
     const s = n as unknown as SetTask;
     const steps = stepsOf(n);
-    if (!steps.length) ctx.error(n, 'Setzen braucht einen Pfad (welche Eigenschaft den neuen Wert bekommt)');
-    if (s.expression?.body?.trim()) return ctx.expression(n, s.expression, 'Wert', 'VALUE');
+    if (!steps.length) ctx.error(n, 'Set needs a path (the property that gets the new value)');
+    if (s.expression?.body?.trim()) return ctx.expression(n, s.expression, 'Value', 'VALUE');
     const literal = readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature));
-    if ('error' in literal) ctx.error(n, `Setzen: Wert ${literal.error}`);
+    if ('error' in literal) ctx.error(n, `Set: value ${literal.error}`);
   },
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
     const s = e as unknown as SetTask;

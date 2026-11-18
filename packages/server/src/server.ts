@@ -697,7 +697,7 @@ export class FlowServer {
     app.post('/api/red/:name/inject/:element', named((name, req, res) => {
       const r = this.red.inject(name, String(req.params.element));
       if (r === 'ok') return res.json({ ok: true });
-      res.status(r === 'not-deployed' ? 404 : 400).json({ error: r === 'not-deployed' ? `${req.params.element} läuft nicht in ${name} (nicht deployt?)` : `${req.params.element} ist kein inject-Knoten` });
+      res.status(r === 'not-deployed' ? 404 : 400).json({ error: r === 'not-deployed' ? `${req.params.element} does not run in ${name} (not deployed?)` : `${req.params.element} is not an inject node` });
     }));
     app.post('/api/modules', async (req, res) => {
       const { module, version } = (req.body ?? {}) as { module?: string; version?: string };

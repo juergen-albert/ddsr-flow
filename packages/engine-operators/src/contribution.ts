@@ -9,23 +9,23 @@ export const contribution: EditorContribution = {
   packages: [{ nsURI: OPERATORS_NS, prefix: 'ops', classes: ['LogTask', 'FilterTask', 'AggregateTask', 'GetTask', 'SetTask', 'PathStep'] }],
   palette: [
     {
-      key: 'aggregate', group: 'Ablauf', order: 130, label: 'Sammeln', hint: 'Werte zu einer Liste: Anzahl oder Zeit, je Instanz',
-      classKey: `${OPERATORS_NS}#AggregateTask`, id: 'collect', name: 'sammeln', attributes: { size: 10, timeout: 'PT5S' },
+      key: 'aggregate', group: 'Flow', order: 130, label: 'Collect', hint: 'values into a list: count or time, for each instance',
+      classKey: `${OPERATORS_NS}#AggregateTask`, id: 'collect', name: 'collect', attributes: { size: 10, timeout: 'PT5S' },
     },
     {
-      key: 'filter', group: 'Ablauf', order: 150, label: 'Filter', hint: 'lässt durch, wenn die Bedingung gilt',
+      key: 'filter', group: 'Flow', order: 150, label: 'Filter', hint: 'lets through when the condition is true',
       classKey: `${OPERATORS_NS}#FilterTask`, id: 'filter', name: 'Filter', expression: { feature: 'condition', body: 'self = true' },
     },
     {
-      key: 'get', group: 'Ablauf', order: 160, label: 'Holen', hint: 'liest einen Wert am Pfad (z. B. occupancy.occupied), wenn ein Token kommt',
-      classKey: `${OPERATORS_NS}#GetTask`, id: 'get', name: 'holen',
+      key: 'get', group: 'Flow', order: 160, label: 'Get', hint: 'reads a value at the path (for example occupancy.occupied) when a token comes',
+      classKey: `${OPERATORS_NS}#GetTask`, id: 'get', name: 'get',
     },
     {
-      key: 'set', group: 'Ablauf', order: 165, label: 'Setzen', hint: 'Kopie des Werts mit einem neuen Wert am Pfad',
-      classKey: `${OPERATORS_NS}#SetTask`, id: 'set', name: 'setzen',
+      key: 'set', group: 'Flow', order: 165, label: 'Set', hint: 'copy of the value with a new value at the path',
+      classKey: `${OPERATORS_NS}#SetTask`, id: 'set', name: 'set',
     },
     {
-      key: 'log', group: 'Ablauf', order: 170, label: 'Log', hint: 'zeigt, was vorbeikommt',
+      key: 'log', group: 'Flow', order: 170, label: 'Log', hint: 'shows what goes through',
       classKey: `${OPERATORS_NS}#LogTask`, id: 'log', name: 'Log', attributes: { level: 'INFO' },
     },
   ],

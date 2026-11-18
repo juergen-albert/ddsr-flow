@@ -18,11 +18,11 @@ describe('log panel: engine events as lines', () => {
     const log: LogEntry = { seq: 1, at: 0, deployment: 'd', type: 'log', level: 'warn', message: 'm', value: 1 };
     expect(toEntry(log)).toBe(log);
     expect(toEntry({ seq: 2, at: 0, deployment: 'd', type: 'filtered', element: 'f', name: 'an?', value: false }))
-      .toMatchObject({ level: 'debug', message: 'gefiltert: Bedingung nicht erfüllt, Token endet', name: 'an?', value: false });
+      .toMatchObject({ level: 'debug', message: 'filtered: the condition is false, the token ends', name: 'an?', value: false });
     expect(toEntry({ seq: 3, at: 0, deployment: 'd', type: 'cast-failed', element: 'cast', message: 'cast to boolean: "aus" is not a boolean' }))
-      .toMatchObject({ level: 'error', message: 'Cast fehlgeschlagen, Token endet: cast to boolean: "aus" is not a boolean' });
+      .toMatchObject({ level: 'error', message: 'cast failed, the token ends: cast to boolean: "aus" is not a boolean' });
     expect(toEntry({ seq: 4, at: 0, deployment: 'd', type: 'exception', box: 'box', instance: 'vplug:a', message: 'timeout' }))
-      .toMatchObject({ level: 'warn', message: 'Fehler: timeout' });
+      .toMatchObject({ level: 'warn', message: 'error: timeout' });
     expect(toEntry({ seq: 5, at: 0, deployment: 'd', type: 'unhandled', message: 'x' })).toMatchObject({ level: 'error' });
   });
 
@@ -47,7 +47,7 @@ describe('condition language', () => {
     expect(conditionLanguage(expr())).toBe('ocl');
     expect(conditionLanguage(expr(OCL))).toBe('ocl');
     expect(conditionLanguage(expr(JAVASCRIPT))).toBe('js');
-    expect(otherLanguageLabel(conditionLanguage(expr('http://eclipse.org/fennec/flow/glob')))).toBe('Muster (glob)');
+    expect(otherLanguageLabel(conditionLanguage(expr('http://eclipse.org/fennec/flow/glob')))).toBe('Pattern (glob)');
     expect(otherLanguageLabel('urn:x')).toBe('urn:x');
   });
 

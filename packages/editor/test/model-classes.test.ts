@@ -42,7 +42,7 @@ describe('model classes from the bundles', () => {
     expect(cast.eClass().getEPackage()).toBe(CodecsPackage.eINSTANCE);
     expect((cast as unknown as { format: string }).format).toBe('AUTO');
     useEditorBundles(all.filter((b) => !b.contribution.bundle.endsWith('operators')));
-    expect(() => newObject(`${OPS}#AggregateTask`)).toThrow('Klasse http://eclipse.org/fennec/flow/operators/1.0#AggregateTask ist im Editor nicht bekannt (fehlt ein Bundle?)');
+    expect(() => newObject(`${OPS}#AggregateTask`)).toThrow('Class http://eclipse.org/fennec/flow/operators/1.0#AggregateTask is not known in the editor (is a bundle missing?)');
     useEditorBundles(all);
     expect(newObject(`${OPS}#AggregateTask`).eClass().getName()).toBe('AggregateTask');
   });

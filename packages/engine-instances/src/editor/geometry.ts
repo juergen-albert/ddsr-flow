@@ -12,7 +12,7 @@ import {
   type InstanceRow, type PortEnd, type Point, type ShapeDef, type Size,
 } from '@ddsr-flow/editor/sdk';
 
-/** Height of the head (class name, ⚙, "n aktiv"). */
+/** Height of the head (class name, ⚙, "n active"). */
 export const BOX_HEAD = 40;
 export const BOX_ROW = 20;
 /** Space between the input "Instanzen" and the calls. */
@@ -56,13 +56,13 @@ export function boxPorts(n: FlowNode): { left: BoxPort[]; right: BoxPort[] } {
   const cls = shortClass(n) ?? '?';
   const ins = chosen(n, 'inputs');
   const outs = chosen(n, 'outputs');
-  const left: BoxPort[] = [{ key: 'instances', side: 'left', y: INSTANCES_Y, label: 'Instanzen', title: `Eingang „Instanzen“: nimmt Instanzen von ${cls} (von einer Instanzquelle)` }];
+  const left: BoxPort[] = [{ key: 'instances', side: 'left', y: INSTANCES_Y, label: 'Instances', title: `Input "Instances": accepts instances of ${cls} (from an instance source)` }];
   const right: BoxPort[] = [];
   const callLabel = (r: InstanceRow) => {
     const params = all(r.op, 'parameters').map((p) => get(p, 'name')).join(', ');
     return `${r.name}(${r.delivery === '?' ? '…' : params})`;
   };
-  const callTitle = (r: InstanceRow) => `Aufruf ${r.name}${r.parameter ? ` (Parameter ${get(r.parameter, 'name')})` : ''}: nimmt ${text(rowIn(r))}`;
+  const callTitle = (r: InstanceRow) => `Call ${r.name}${r.parameter ? ` (parameter ${get(r.parameter, 'name')})` : ''}: accepts ${text(rowIn(r))}`;
   let y = INSTANCES_Y + BOX_ROW + GAP;
   for (const r of rows.filter((x) => !x.parameter && !x.feature && !x.exception)) {
     const input = r.input && ins.has(r.name);
@@ -74,10 +74,10 @@ export function boxPorts(n: FlowNode): { left: BoxPort[]; right: BoxPort[] } {
       const pushed = isPushed(r.delivery);
       // BROADCAST is its own kind (decision 8, 2026-11-18): a shared stream without backpressure
       const broadcast = r.delivery === 'BROADCAST';
-      const how = broadcast ? 'BROADCAST: geteilter Strom, ohne Gegendruck' : r.delivery === 'STREAM' ? 'STREAM: mit Gegendruck' : r.delivery;
+      const how = broadcast ? 'BROADCAST: shared stream, no back pressure' : r.delivery === 'STREAM' ? 'STREAM: with back pressure' : r.delivery;
       right.push({
         key: r.key, row: r, side: 'right', y, label: `${r.name} ${broadcast ? '⇉' : '→'} ${t}`,
-        title: `${pushed ? `Werte von ${r.name} (${how})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz`, paired: input,
+        title: `${pushed ? `Values of ${r.name} (${how})` : `Result of ${r.name}`}: ${t} – for each instance`, paired: input,
       });
     }
     y += BOX_ROW;
@@ -114,7 +114,7 @@ export function boxPortOffset(n: FlowNode, key: string, side: 'in' | 'out', w: n
 /** The selector of a box as text, or "alle". */
 export function selectorText(n: FlowNode): string {
   const s = (n as unknown as InstanceBox).selector;
-  return s?.body?.trim() ? s.body.trim() : 'alle';
+  return s?.body?.trim() ? s.body.trim() : 'all';
 }
 
 /** Where the exception output sits on the bottom border of a box: offset from the left. */

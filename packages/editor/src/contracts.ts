@@ -70,7 +70,7 @@ function contractNode(model: CatalogModel, c: ContractInfo): DiagramNode {
       note: op.delivery !== 'VALUE' ? op.delivery : undefined,
       ref: [op.returns?.type.ref, ...op.parameters.map((p) => p.type.ref)].find(Boolean),
       operation: `${key}|${op.name}`,
-      title: [op.description, op.exceptions.length ? `wirft: ${op.exceptions.join(', ')}` : ''].filter(Boolean).join('\n'),
+      title: [op.description, op.exceptions.length ? `throws: ${op.exceptions.join(', ')}` : ''].filter(Boolean).join('\n'),
     })),
   }];
   if (c.exceptions.length) {
@@ -82,7 +82,7 @@ function contractNode(model: CatalogModel, c: ContractInfo): DiagramNode {
   const twins = model.contracts.filter((o) => o.name === c.name);
   const data: UmlData = {
     kind: 'contract', stereotype: 'contract', title: c.name,
-    subtitle: [c.version && `v${c.version}`, twins.length > 1 ? `Fassung ${twins.indexOf(c) + 1}/${twins.length}` : '', c.status && c.status !== 'ACTIVE' ? c.status : '']
+    subtitle: [c.version && `v${c.version}`, twins.length > 1 ? `variant ${twins.indexOf(c) + 1}/${twins.length}` : '', c.status && c.status !== 'ACTIVE' ? c.status : '']
       .filter(Boolean).join(' · ') || undefined,
     description: c.description, sections,
   };
@@ -106,7 +106,7 @@ function typeNode(t: TypeInfo): DiagramNode {
   }
   const data: UmlData = {
     kind: t.kind === 'enum' ? 'enum' : 'class',
-    stereotype: !t.known ? 'extern' : t.kind === 'enum' ? 'enum' : t.abstract ? 'abstract' : 'class',
+    stereotype: !t.known ? 'external' : t.kind === 'enum' ? 'enum' : t.abstract ? 'abstract' : 'class',
     title: t.name, subtitle: t.nsURI.replace(/^https?:\/\//, ''), description: t.description,
     sections, known: t.known, abstract: t.abstract,
   };
@@ -169,7 +169,7 @@ export function buildDiagram(model: CatalogModel, focus: Focus): Diagram {
       const id = `impl:${impl.implementationId}`;
       const rows = targets.flatMap((c) => c.operations.map((op) => {
         const via = impl.offers[op.name] ?? [];
-        return { text: op.name, note: via.length ? via.join(' + ') : 'nicht angeboten' };
+        return { text: op.name, note: via.length ? via.join(' + ') : 'not offered' };
       }));
       const data: UmlData = {
         kind: 'implementation', stereotype: 'implementation', title: impl.implementationId,

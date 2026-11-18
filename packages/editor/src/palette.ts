@@ -83,19 +83,19 @@ export function defId<T extends EObject>(doc: FlowDocument, o: T, prefix: string
 /** The BPMN entries of the core editor (the bundles bring the others). */
 export function coreItems(): PaletteItem[] {
   return [
-    { key: 'start', group: 'Ereignisse', order: 10, label: 'Start', hint: 'beim Deploy', create: (doc) => withId(doc, f.createStartEvent(), 'start', 'Start') },
+    { key: 'start', group: 'Events', order: 10, label: 'Start', hint: 'at deploy', create: (doc) => withId(doc, f.createStartEvent(), 'start', 'Start') },
     {
-      key: 'start-timer', group: 'Ereignisse', order: 20, label: 'Start (Zeitplan)', hint: 'alle 5 min', create: (doc) => {
-        const s = withId(doc, f.createStartEvent(), 'start', 'alle 5 min');
+      key: 'start-timer', group: 'Events', order: 20, label: 'Start (schedule)', hint: 'every 5 min', create: (doc) => {
+        const s = withId(doc, f.createStartEvent(), 'start', 'every 5 min');
         const t = defId(doc, f.createTimerEventDefinition(), 'timer');
         t.timeCycle = 'R/PT5M';
         s.eventDefinitions.add(t);
         return s;
       },
     },
-    { key: 'trigger', group: 'Ereignisse', order: 30, label: 'Auslösen', hint: 'von Hand (▶), Wert true : boolean', create: (doc) => newManualStart((p) => doc.newId(p)) },
+    { key: 'trigger', group: 'Events', order: 30, label: 'Trigger', hint: 'manual (▶), value true : boolean', create: (doc) => newManualStart((p) => doc.newId(p)) },
     {
-      key: 'wait', group: 'Ereignisse', order: 40, label: 'Warten', hint: 'Timer', create: (doc) => {
+      key: 'wait', group: 'Events', order: 40, label: 'Wait', hint: 'timer', create: (doc) => {
         const s = withId(doc, f.createIntermediateCatchEvent(), 'wait', '1 s');
         const t = defId(doc, f.createTimerEventDefinition(), 'timer');
         t.timeDuration = 'PT1S';
@@ -105,7 +105,7 @@ export function coreItems(): PaletteItem[] {
     },
     {
       // a wait with restart per instance: only the last token of a burst goes on
-      key: 'debounce', group: 'Ereignisse', order: 50, label: 'Entprellen', hint: 'nach 1 s Ruhe, je Instanz', create: (doc) => {
+      key: 'debounce', group: 'Events', order: 50, label: 'Debounce', hint: 'after 1 s of quiet, for each instance', create: (doc) => {
         const s = withId(doc, f.createIntermediateCatchEvent(), 'debounce', 'entprellen 1 s');
         s.timerMode = TimerMode.RESTART;
         const t = defId(doc, f.createTimerEventDefinition(), 'timer');
@@ -116,35 +116,35 @@ export function coreItems(): PaletteItem[] {
     },
     {
       // no timer: at most one token per period and instance, the others are dropped
-      key: 'throttle', group: 'Ereignisse', order: 60, label: 'Drosseln', hint: 'höchstens 1 je 5 s, je Instanz', create: (doc) => {
-        const s = withId(doc, f.createIntermediateCatchEvent(), 'throttle', 'drosseln 5 s');
+      key: 'throttle', group: 'Events', order: 60, label: 'Throttle', hint: 'at most 1 in 5 s, for each instance', create: (doc) => {
+        const s = withId(doc, f.createIntermediateCatchEvent(), 'throttle', 'throttle 5 s');
         s.throttle = 'PT5S';
         return s;
       },
     },
-    { key: 'end', group: 'Ereignisse', order: 70, label: 'Ende', create: (doc) => withId(doc, f.createEndEvent(), 'end', 'Ende') },
-    { key: 'gateway', group: 'Ablauf', order: 110, label: 'Weiche', hint: 'exklusiv', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
+    { key: 'end', group: 'Events', order: 70, label: 'End', create: (doc) => withId(doc, f.createEndEvent(), 'end', 'End') },
+    { key: 'gateway', group: 'Flow', order: 110, label: 'Gateway', hint: 'exclusive', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
     {
       // the first of the catch events after it (a wait, a signal) wins; the others are cancelled
-      key: 'event-gateway', group: 'Ablauf', order: 120, label: 'Ereignis-Weiche', hint: 'das erste Ereignis gewinnt (Warten, Signal)',
+      key: 'event-gateway', group: 'Flow', order: 120, label: 'Event gateway', hint: 'the first event wins (wait, signal)',
       create: (doc) => newEventGateway(doc),
     },
     {
       // one way in: copies; several ways in: waits for one token on each, per instance
-      key: 'parallel', group: 'Ablauf', order: 140, label: 'Parallel / Zusammenführen', hint: 'verteilt, oder wartet auf alle Eingänge',
+      key: 'parallel', group: 'Flow', order: 140, label: 'Parallel / join', hint: 'splits, or waits for all inputs',
       create: (doc) => withId(doc, f.createParallelGateway(), 'parallel', '+'),
     },
     {
-      key: 'script', group: 'Ablauf', order: 160, label: 'Skript', hint: 'JavaScript', create: (doc) => {
-        const t = withId(doc, f.createScriptTask(), 'script', 'Skript');
+      key: 'script', group: 'Flow', order: 160, label: 'Script', hint: 'JavaScript', create: (doc) => {
+        const t = withId(doc, f.createScriptTask(), 'script', 'Script');
         t.scriptFormat = JAVASCRIPT;
         t.script = 'return msg;';
         return t;
       },
     },
     {
-      key: 'rule', group: 'Ablauf', order: 210, label: 'Regel', hint: 'Ereignis-Unterprozess', create: (doc) => {
-        const rule = withId(doc, f.createRule(), 'rule', 'Regel');
+      key: 'rule', group: 'Flow', order: 210, label: 'Rule', hint: 'event subprocess', create: (doc) => {
+        const rule = withId(doc, f.createRule(), 'rule', 'Rule');
         rule.triggeredByEvent = true;
         return rule;
       },
@@ -155,14 +155,14 @@ export function coreItems(): PaletteItem[] {
 /** Sets an attribute from the data of an entry (an enum literal by its name: the generated enums are their names). */
 function setAttribute(o: EObject, name: string, value: string | number | boolean): void {
   const feature = o.eClass().getEStructuralFeature(name);
-  if (!feature) throw new Error(`${kind(o)} hat kein Attribut ${name}`);
+  if (!feature) throw new Error(`${kind(o)} has no attribute ${name}`);
   o.eSet(feature, value);
 }
 
 /** A new object of a class nsURI#Name (its package must be known to the editor). */
 function instantiate(classKey: string): EObject {
   const c = classOf(classKey);
-  if (!c) throw new Error(`Klasse ${classKey} ist im Editor nicht bekannt (fehlt ein Bundle?)`);
+  if (!c) throw new Error(`Class ${classKey} is not known in the editor (is a bundle missing?)`);
   return c.getEPackage()!.getEFactoryInstance()!.create(c);
 }
 
@@ -216,7 +216,7 @@ export function redItems(types: Array<NodeType & Partial<RedNodeDef>> | undefine
     key: `red:${t.type}`,
     group: `Node-RED ${t.category && t.module === 'node-red' ? t.category : t.module === 'node-red' ? '' : t.module}`.trim(),
     label: t.label ?? t.type,
-    hint: [t.label && t.label !== t.type ? t.type : '', isRedSource(t as RedNodeDef) ? 'Quelle' : ''].filter(Boolean).join(' · ') || undefined,
+    hint: [t.label && t.label !== t.type ? t.type : '', isRedSource(t as RedNodeDef) ? 'source' : ''].filter(Boolean).join(' · ') || undefined,
     create: (doc) => createRedTask(doc, t.type, t.fields ? (t as RedNodeDef) : undefined, t.module),
   }));
 }

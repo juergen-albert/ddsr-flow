@@ -15,15 +15,15 @@ const signals = (doc: FlowDocument) => doc.defs.rootElements.toArray().filter((r
 describe('signals in the palette and the inspector', () => {
   it('creates throw, start and wait events with a signal; the name is shared by name', () => {
     const doc = FlowDocument.create('sig');
-    expect(item('signal-throw')).toMatchObject({ group: 'Ereignisse', label: 'Signal senden' });
-    expect(item('signal-start')).toMatchObject({ group: 'Ereignisse', label: 'Signal empfangen' });
-    expect(item('signal-wait')).toMatchObject({ group: 'Ereignisse', label: 'Auf Signal warten' });
+    expect(item('signal-throw')).toMatchObject({ group: 'Events', label: 'Send signal' });
+    expect(item('signal-start')).toMatchObject({ group: 'Events', label: 'Receive signal' });
+    expect(item('signal-wait')).toMatchObject({ group: 'Events', label: 'Wait for signal' });
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
     const t = place(p, item('signal-throw').create(doc) as unknown as FlowNode, 0, 0);
     const s = place(p, item('signal-start').create(doc) as unknown as FlowNode, 0, 100);
     const w = place(p, item('signal-wait').create(doc) as unknown as FlowNode, 0, 200);
     expect([kind(t as never), kind(s as never), kind(w as never)]).toEqual(['IntermediateThrowEvent', 'StartEvent', 'IntermediateCatchEvent']);
-    expect([signalRole(t), signalRole(s), signalRole(w)]).toEqual(['senden', 'empfangen', 'warten']);
+    expect([signalRole(t), signalRole(s), signalRole(w)]).toEqual(['send', 'receive', 'wait']);
     expect(signals(doc)).toEqual(['signal']);
     setSignalName(doc, t, 'alarm');
     expect(signalName(t)).toBe('alarm');

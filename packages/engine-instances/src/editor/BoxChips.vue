@@ -19,12 +19,12 @@ const id = computed(() => props.node.id ?? '');
 const chips = computed(() => { void props.live.state.value; return chipsOf(props.live.state.value.boxes[id.value], chipCapacity(props.box.w)); });
 const dim = (instance: string | undefined) => !!props.focus && instance !== props.focus;
 const chipSelected = (i: LiveInstance) => props.selection?.kind === 'instance' && props.selection.box === id.value && props.selection.id === i.id;
-const STATUS: Record<LiveInstance['status'], string> = { registered: 'registriert', gone: 'weg', error: 'Fehler' };
+const STATUS: Record<LiveInstance['status'], string> = { registered: 'registered', gone: 'gone', error: 'error' };
 function chipTitle(i: LiveInstance): string {
   const name = typeof i.data?.name === 'string' ? i.data.name : '';
   const keys = Object.keys(i.state);
-  return `${i.id}${name && name !== i.id ? ` (${name})` : ''} · ${STATUS[i.status]}${i.active ? ' · aktiv' : ''}`
-    + `${keys.length ? `\n${keys.slice(0, 6).map((k) => `${k} = ${preview(i.state[k], 30)}`).join('\n')}` : ''}\nKlicken: Instanz-Ansicht`;
+  return `${i.id}${name && name !== i.id ? ` (${name})` : ''} · ${STATUS[i.status]}${i.active ? ' · active' : ''}`
+    + `${keys.length ? `\n${keys.slice(0, 6).map((k) => `${k} = ${preview(i.state[k], 30)}`).join('\n')}` : ''}\nClick: instance view`;
 }
 </script>
 
@@ -42,7 +42,7 @@ function chipTitle(i: LiveInstance): string {
     <g v-if="chips.more" class="chip more" :transform="`translate(${chips.shown.length * (CHIP_W + CHIP_GAP)},0)`">
       <rect width="30" height="15" rx="7.5" />
       <text x="15" y="11" text-anchor="middle">+{{ chips.more }}</text>
-      <title>{{ chips.more }} weitere Instanzen</title>
+      <title>{{ chips.more }} more instances</title>
     </g>
   </g>
 </template>

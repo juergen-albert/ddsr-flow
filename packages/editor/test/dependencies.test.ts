@@ -29,7 +29,7 @@ describe('bundle ddsr needs bundle instances', () => {
     const list = WORKSPACE_BUNDLES.filter((b) => !b.id.endsWith('instances'));
     const { ok, failed } = loadable(list);
     expect(ok.map((b) => b.id)).not.toContain('@ddsr-flow/engine-ddsr');
-    expect(failed).toEqual([{ id: '@ddsr-flow/engine-ddsr', reason: 'braucht @ddsr-flow/engine-instances (fehlt)' }]);
+    expect(failed).toEqual([{ id: '@ddsr-flow/engine-ddsr', reason: 'needs @ddsr-flow/engine-instances (missing)' }]);
     const r = await loadPlain(list);
     expect(r.loaded).not.toContain('@ddsr-flow/engine-ddsr');
     expect(r.failed.map((f) => f.id)).toEqual(['@ddsr-flow/engine-ddsr']);
@@ -48,7 +48,7 @@ describe('bundle ddsr needs bundle instances', () => {
     expect(shapeOf(doc.byId('source-1')) === shapeFor(`${INST}#InstanceSource`)).toBe(true);
   });
 
-  it('without instances: the DDSR source is unknown (no generic task with "Instanzquelle DDSR"); the model saves without loss', () => {
+  it('without instances: the DDSR source is unknown (no generic task with "Instance source DDSR"); the model saves without loss', () => {
     useEditorBundles(all.filter((b) => !b.contribution.bundle.endsWith('instances')));
     expect(isKnownNamespace(DDSR)).toBe(false);
     const xmi = fixture('xmi');

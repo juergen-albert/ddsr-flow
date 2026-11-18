@@ -56,10 +56,10 @@ export interface RedNodeDef {
 
 /** Types of a typed input (Node-RED TypedInput). */
 export const TYPED_INPUT_TYPES: Array<{ value: string; label: string }> = [
-  { value: 'str', label: 'Text' }, { value: 'num', label: 'Zahl' }, { value: 'bool', label: 'boolean' },
-  { value: 'json', label: 'JSON' }, { value: 'date', label: 'Zeitstempel' }, { value: 'msg', label: 'msg.' },
-  { value: 'flow', label: 'flow.' }, { value: 'global', label: 'global.' }, { value: 'env', label: 'Umgebungsvariable' },
-  { value: 'jsonata', label: 'JSONata' }, { value: 'bin', label: 'Buffer' }, { value: 're', label: 'Regulärer Ausdruck' },
+  { value: 'str', label: 'string' }, { value: 'num', label: 'number' }, { value: 'bool', label: 'boolean' },
+  { value: 'json', label: 'JSON' }, { value: 'date', label: 'timestamp' }, { value: 'msg', label: 'msg.' },
+  { value: 'flow', label: 'flow.' }, { value: 'global', label: 'global.' }, { value: 'env', label: 'env variable' },
+  { value: 'jsonata', label: 'JSONata' }, { value: 'bin', label: 'Buffer' }, { value: 're', label: 'regular expression' },
 ];
 
 const I18N = '\u0000i18n:';
@@ -246,7 +246,7 @@ export class RedDefinitions {
   private readonly sets = new Map<string, RedNodeDef[]>();
   private readonly catalogs = new Map<string, Catalog | undefined>();
 
-  constructor(private readonly api: () => RedNodesApi, private readonly lang = 'de') {}
+  constructor(private readonly api: () => RedNodesApi, private readonly lang = 'en-US') {}
 
   async all(): Promise<RedNodeDef[]> {
     const list = await this.api().getNodeList({});

@@ -81,25 +81,25 @@ const engineRunning = computed(() => {
 });
 const triggerReason = computed(() => {
   const f = flows.value.find((x) => x.name === storedName.value);
-  if (!f?.deployed) return 'Nicht deployt: erst „Deploy“, dann auslösen';
-  if (f.running === false) return `Läuft nicht in der Engine${f.error ? `: ${f.error}` : ''}`;
+  if (!f?.deployed) return 'Not deployed: first "Deploy", then trigger';
+  if (f.running === false) return `Does not run in the engine${f.error ? `: ${f.error}` : ''}`;
   return undefined;
 });
 /** The manual start triggered last (flash on the canvas). */
 const triggered = ref<{ id: string; at: number } | undefined>();
 async function trigger(n: FlowNode) {
   if (!n.id) return;
-  if (!engineRunning.value) { status.value = triggerReason.value ?? 'nicht deployt'; return; }
+  if (!engineRunning.value) { status.value = triggerReason.value ?? 'not deployed'; return; }
   try {
     const r = await api.trigger(storedName.value, n.id);
     if (r.token) {
       triggered.value = { id: n.id, at: Date.now() };
-      status.value = `ausgelöst: ${n.name || n.id} (${r.token})`;
+      status.value = `triggered: ${n.name || n.id} (${r.token})`;
     } else {
-      status.value = `Auslösen fehlgeschlagen: ${r.error ?? `HTTP ${r.status}`}`;
+      status.value = `Trigger failed: ${r.error ?? `HTTP ${r.status}`}`;
       if (r.status === 404) await refresh();
     }
-  } catch (err) { status.value = `Auslösen fehlgeschlagen: ${(err as Error).message}`; }
+  } catch (err) { status.value = `Trigger failed: ${(err as Error).message}`; }
 }
 // the root elements of the flow model and the brokers of the binding model (.flowbind)
 const roots = computed(() => {
@@ -134,7 +134,7 @@ const brokerKey = computed(() => { void rev.value; const b = doc.value?.brokers(
 async function loadCatalog(refresh = false) {
   const b = doc.value?.brokers()[0];
   catalogKey = brokerKey.value;
-  if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
+  if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'The model has no broker.'; return; }
   contractsError.value = '';
   // "load catalog" by hand: ask the server again for the packages it did not have
   if (refresh) payloadMisses.clear();
@@ -148,15 +148,15 @@ async function loadCatalog(refresh = false) {
     try { flowXmi = forDoc.toXmi(); } catch { /* only the catalog */ }
     const loaded = await loadPayloadModels([x, flowXmi], (ns) => api.payloadModel(ns, b.url).catch(() => undefined));
     if (loaded.length && doc.value === forDoc) forDoc.rev.value++;
-  }).catch((err) => { status.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
+  }).catch((err) => { status.value = `Cannot read the catalog: ${(err as Error).message}`; });
   void api.contracts(b.url, b.callBase || undefined, refresh).then((m) => { contracts.value = m; })
-    .catch((err) => { contracts.value = undefined; contractsError.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
+    .catch((err) => { contracts.value = undefined; contractsError.value = `Cannot read the catalog: ${(err as Error).message}`; });
   try {
     catalog.value = await api.catalog(b.url, b.callBase || undefined);
-    status.value = `Katalog: ${catalog.value.contracts.length} Verträge, ${catalog.value.implementations.length} Implementierungen`;
+    status.value = `Catalog: ${catalog.value.contracts.length} contracts, ${catalog.value.implementations.length} implementations`;
   } catch (err) {
     catalog.value = undefined;
-    status.value = `Katalog nicht lesbar: ${(err as Error).message}`;
+    status.value = `Cannot read the catalog: ${(err as Error).message}`;
   }
 }
 // The broker URL of the binding changed (inspector "Bindung (.flowbind)", broker button): load its
@@ -169,7 +169,7 @@ watch(brokerKey, (key) => {
   catalogTimer = setTimeout(() => {
     if (brokerKey.value !== key || key === catalogKey) return;
     if (key && !parsesAsUrl(key.split('|')[0])) return;
-    status.value = 'Broker geändert – Katalog wird neu geladen …';
+    status.value = 'Broker changed – loading the catalog again …';
     void loadCatalog();
   }, 800);
 });
@@ -188,16 +188,16 @@ async function openStored(name: string) {
     const [xmi, flowdi, flowbind] = await Promise.all([api.load(name), api.loadDiagram(name), api.loadBinding(name)]);
     const opened = FlowDocument.parse(xmi, flowdi, name, flowbind);
     open(opened, name);
-    status.value = opened.migrated ? `${name} geöffnet (aus dem alten Format übernommen: Positionen, Broker, Pakete – beim Speichern im neuen Format abgelegt)` : `${name} geöffnet`;
+    status.value = opened.migrated ? `${name} opened (converted from the old format: positions, brokers, packages – save writes the new format)` : `${name} opened`;
   } catch (err) { status.value = (err as Error).message; }
 }
 function createNew() {
-  const name = window.prompt('Name des neuen Flows (Buchstaben, Ziffern, . _ -)', 'neuer-flow');
+  const name = window.prompt('Name of the new flow (letters, digits, . _ -)', 'new-flow');
   if (!name) return;
   const created = FlowDocument.create(name);
   brokerOf(created); // the local broker in the binding model, so the catalog (classes) loads at once; edit it in the inspector
   open(created, name);
-  status.value = `${name} angelegt (noch nicht gespeichert)`;
+  status.value = `${name} created (not saved yet)`;
 }
 async function save(): Promise<boolean> {
   if (!doc.value) return false;
@@ -211,10 +211,10 @@ async function save(): Promise<boolean> {
     const { problems: found } = await api.save(storedName.value, files.xmi, files.flowdi, files.flowbind);
     serverProblems.value = found;
     await refresh();
-    status.value = `gespeichert${found.length ? ` – ${found.length} Hinweis(e)` : ''}`;
+    status.value = `saved${found.length ? ` – ${found.length} note(s)` : ''}`;
     return !found.some((p) => p.severity === 'error');
   } catch (err) {
-    status.value = `Speichern fehlgeschlagen: ${(err as Error).message}`;
+    status.value = `Save failed: ${(err as Error).message}`;
     return false;
   } finally { busy.value = false; }
 }
@@ -224,21 +224,21 @@ async function deploy() {
   try {
     const r = await api.deploy(storedName.value);
     serverProblems.value = r.problems;
-    status.value = r.nodes === undefined ? 'nicht deployt (Fehler)' : r.engine ? 'deployt: Engine' : `deployt: ${r.nodes} Node-RED-Knoten`;
+    status.value = r.nodes === undefined ? 'not deployed (error)' : r.engine ? 'deployed: engine' : `deployed: ${r.nodes} Node-RED nodes`;
     await refresh();
-  } catch (err) { status.value = `Deploy fehlgeschlagen: ${(err as Error).message}`; } finally { busy.value = false; }
+  } catch (err) { status.value = `Deploy failed: ${(err as Error).message}`; } finally { busy.value = false; }
 }
 async function undeploy() {
   if (!doc.value) return;
   await api.undeploy(storedName.value);
   await refresh();
-  status.value = 'zurückgezogen';
+  status.value = 'undeployed';
 }
 
 function onDrop({ key, container, x, y }: { key: string; container: FlowElementsContainer; x: number; y: number }) {
   if (!doc.value) return;
   if (key.startsWith(CLASS_KEY) && process.value) {
-    if (!canDropClass()) { status.value = 'Instanz-Boxen brauchen die Bundles instances und DDSR – der Server hat sie nicht'; return; }
+    if (!canDropClass()) { status.value = 'Instance boxes need the bundles instances and DDSR – the server does not have them'; return; }
     // a class from the view "Modelle": an instance box (all instances) fed by the DDSR source of the broker
     const { box } = dropClass(doc.value, process.value as unknown as FlowElementsContainer, key.slice(CLASS_KEY.length), x, y);
     selected.value = box as unknown as EObject;
@@ -265,7 +265,7 @@ function acceptOffer() {
   const r = insertCodec(doc.value, o.from, o.to, o.ports, o.what, inputType(o.to, o.ports.targetElement), classes.value);
   if (typeof r === 'string') { status.value = r; return; }
   selected.value = r as unknown as EObject;
-  status.value = o.what === 'cast' ? 'Cast eingefügt – Zieltyp im Inspektor prüfen' : 'Serialisierer eingefügt (JSON)';
+  status.value = o.what === 'cast' ? 'Cast inserted – check the target type in the inspector' : 'Serializer inserted (JSON)';
 }
 watch(rev, () => { if (offer.value && !doc.value?.all().includes(offer.value.to as unknown as EObject)) offer.value = undefined; });
 /** Contracts the model refers to (name, version, operation), on an element or in its event definitions. */
@@ -308,31 +308,31 @@ function openInstance(n: FlowNode) {
   const u = usesOf(n as unknown as EObject)[0];
   const m = contracts.value;
   const c = u && m ? contractNamed(m, u.name, u.version) : undefined;
-  if (!c || !m) { status.value = 'Vertrag der Instanz nicht im Katalog – „Katalog laden“'; return; }
+  if (!c || !m) { status.value = 'The contract of the instance is not in the catalog – "Load catalog"'; return; }
   const key = contractKey(m, c);
   const w = wiredPorts(n);
   const out: Record<string, string> = {};
   const add = (port: string, mark: string) => {
     const op = port.slice(3).split('/')[0];
     const k = `${key}|${op}`;
-    out[k] = out[k] && out[k] !== mark ? 'ein · aus' : mark;
+    out[k] = out[k] && out[k] !== mark ? 'in · out' : mark;
   };
-  for (const port of w.in) add(port, 'ein');
-  for (const port of w.out) add(port, 'aus');
+  for (const port of w.in) add(port, 'in');
+  for (const port of w.out) add(port, 'out');
   portsBox.value = undefined;
-  overlay.value = { key, title: `${instanceTitle(n)} – Vertrag ${c.name}${c.version ? ` ${c.version}` : ''}`, marks: out };
+  overlay.value = { key, title: `${instanceTitle(n)} – contract ${c.name}${c.version ? ` ${c.version}` : ''}`, marks: out };
 }
 function showContract(key: string | undefined, operation?: string) {
   const m = contracts.value;
   const c = key && m ? m.contracts[Number(key.split(':')[1])] : undefined;
   if (!key || !c) return;
-  overlay.value = { key, title: `Vertrag ${c.name}${c.version ? ` ${c.version}` : ''}`, highlight: operation ? `${key}|${operation}` : undefined, marks: {} };
+  overlay.value = { key, title: `Contract ${c.name}${c.version ? ` ${c.version}` : ''}`, highlight: operation ? `${key}|${operation}` : undefined, marks: {} };
 }
 /** ⓘ at a contract in the palette. */
 function showContractNamed(name: string) {
   const m = contracts.value;
   const c = m ? contractNamed(m, name) : undefined;
-  if (c && m) showContract(contractKey(m, c)); else status.value = `Vertrag ${name} nicht im Katalog`;
+  if (c && m) showContract(contractKey(m, c)); else status.value = `Contract ${name} is not in the catalog`;
 }
 
 /** The box whose ports are chosen in the class diagram over the canvas (⚙ in its head). */
@@ -346,16 +346,16 @@ const portsView = computed(() => {
   const c = r ? contractNamed(m, r.contract, r.version) : undefined;
   if (!c) return undefined;
   return {
-    key: contractKey(m, c), title: `${shortClass(box) ?? '?'}${box.name && box.name !== shortClass(box) ? ` · ${box.name}` : ''} – Anschlüsse wählen (${c.name}${c.version ? ` ${c.version}` : ''})`,
+    key: contractKey(m, c), title: `${shortClass(box) ?? '?'}${box.name && box.name !== shortClass(box) ? ` · ${box.name}` : ''} – select ports (${c.name}${c.version ? ` ${c.version}` : ''})`,
     ports: { inputs: [...chosen(box, 'inputs')], outputs: [...chosen(box, 'outputs')] },
   };
 });
 const classRefOf = (box: FlowNode) => (box as unknown as { classifier?: EObject }).classifier;
 function openPorts(box: FlowNode) {
   const m = contracts.value;
-  if (!m) { status.value = 'Das Klassendiagramm braucht den Katalog des Brokers – „Katalog laden“'; return; }
+  if (!m) { status.value = 'The class diagram needs the catalog of the broker – "Load catalog"'; return; }
   const name = classNameOf(box);
-  if (!name || !contractNamed(m, name)) { status.value = `Klasse ${name ?? '?'} nicht im Katalog des Brokers`; return; }
+  if (!name || !contractNamed(m, name)) { status.value = `Class ${name ?? '?'} is not in the catalog of the broker`; return; }
   overlay.value = undefined;
   classOverlay.value = undefined;
   selected.value = box as unknown as EObject;
@@ -365,17 +365,17 @@ function openPorts(box: FlowNode) {
 function onPort({ operation, side, on }: { operation: string; side: PortSide; on: boolean }) {
   const box = portsBox.value;
   if (!box) return;
-  const what = side === 'inputs' ? 'Eingang' : 'Ausgang';
+  const what = side === 'inputs' ? 'input' : 'output';
   const r = choosePort(box, side, operation, on);
-  if (r === true) { status.value = `${what} ${operation} ${on ? 'gewählt' : 'abgewählt'}`; return; }
+  if (r === true) { status.value = `${what} ${operation} ${on ? 'selected' : 'deselected'}`; return; }
   if (typeof r === 'string') { status.value = r; return; }
   const n = r.wires.length;
-  if (!window.confirm(`Am ${what} „${operation}“ ${n === 1 ? 'hängt ein Draht' : `hängen ${n} Drähte`}. ${n === 1 ? 'Ihn' : 'Sie'} entfernen und den ${what} abwählen?`)) {
-    status.value = `${what} ${operation} bleibt: ${n === 1 ? 'ein Draht hängt' : `${n} Drähte hängen`} daran`;
+  if (!window.confirm(`${n === 1 ? 'One wire is' : `${n} wires are`} connected to the ${what} "${operation}". Remove ${n === 1 ? 'it' : 'them'} and deselect the ${what}?`)) {
+    status.value = `${what} ${operation} stays: ${n === 1 ? 'one wire is' : `${n} wires are`} connected to it`;
     return;
   }
   choosePort(box, side, operation, false, true);
-  status.value = `${what} ${operation} abgewählt, ${n === 1 ? 'ein Draht' : `${n} Drähte`} entfernt`;
+  status.value = `${what} ${operation} deselected, ${n === 1 ? 'one wire' : `${n} wires`} removed`;
 }
 
 function addProcess() {
@@ -421,14 +421,14 @@ async function loadBundles() {
   if (r.reason) console.warn(`editor bundles without TSM (${r.reason})`);
   // the server says which bundles it left out (a bundle they need is missing), the loader which editor parts did not load
   const failed = [...(server?.skipped ?? []).map((s) => s.reason), ...r.failed.map((f) => `${f.id} (${f.reason})`)];
-  if (server?.skipped?.length) bundleInfo.value += ` · nicht geladen: ${server.skipped.map((s) => s.id.replace('@ddsr-flow/engine-', '')).join(', ')}`;
-  if (failed.length) status.value = `Bundle nicht geladen: ${failed.join(', ')}`;
+  if (server?.skipped?.length) bundleInfo.value += ` · not loaded: ${server.skipped.map((s) => s.id.replace('@ddsr-flow/engine-', '')).join(', ')}`;
+  if (failed.length) status.value = `Bundle not loaded: ${failed.join(', ')}`;
 }
 
 onMounted(async () => {
   window.addEventListener('keydown', onKey);
   await loadBundles();
-  await refresh().catch((err) => { status.value = `Server nicht erreichbar: ${(err as Error).message}`; });
+  await refresh().catch((err) => { status.value = `Cannot reach the server: ${(err as Error).message}`; });
   const first = new URLSearchParams(location.search).get('flow') ?? flows.value[0]?.name;
   if (first) await openStored(first);
 });
@@ -440,7 +440,7 @@ const isEngineModel = computed(() => { void rev.value; return !!doc.value?.usesE
 /** The ▶ of an inject node, when the engine runs the model: Node-RED makes its message. */
 const triggerRed = computed(() => (engineRunning.value ? async (n: FlowNode) => {
   const r = await api.injectRed(storedName.value, n.id ?? '');
-  status.value = r.ok ? `${n.name || n.id} ausgelöst` : `Auslösen fehlgeschlagen: ${r.error ?? ''}`;
+  status.value = r.ok ? `${n.name || n.id} triggered` : `Trigger failed: ${r.error ?? ''}`;
   if (!r.ok) throw new Error(r.error);
 } : undefined));
 const engineLog = shallowRef<EngineLog | undefined>();
@@ -539,25 +539,25 @@ watch(() => {
     <header class="toolbar">
       <strong class="brand">ddsr-flow</strong>
       <select :value="storedName" @change="openStored(($event.target as HTMLSelectElement).value)">
-        <option value="" disabled>Flow öffnen …</option>
+        <option value="" disabled>Open flow …</option>
         <option v-for="f in flows" :key="f.name" :value="f.name">{{ f.name }}{{ f.deployed ? ' ●' : '' }}</option>
       </select>
-      <button @click="createNew">Neu</button>
-      <button :disabled="!doc || busy" :class="{ locked: !!doc?.saveLock }" :title="doc?.saveLock ?? ''" @click="save">{{ doc?.saveLock ? 'Speichern gesperrt' : 'Speichern' }}</button>
+      <button @click="createNew">New</button>
+      <button :disabled="!doc || busy" :class="{ locked: !!doc?.saveLock }" :title="doc?.saveLock ?? ''" @click="save">{{ doc?.saveLock ? 'Save locked' : 'Save' }}</button>
       <button :disabled="!doc || busy" class="primary" @click="deploy">Deploy</button>
-      <button :disabled="!doc || busy || !deployed" @click="undeploy">Zurückziehen</button>
-      <button :disabled="!doc" @click="loadCatalog(true)">Katalog laden</button>
-      <button :class="{ active: showLog }" title="Log-Einträge der Engine (Log-Knoten) unten einblenden" @click="showLog = !showLog">Log<span v-if="engineLog?.entries.value.length" class="log-count">{{ engineLog.entries.value.length }}</span></button>
-      <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'läuft (Engine)' : 'läuft') : 'nicht deployt') : '' }}</span>
+      <button :disabled="!doc || busy || !deployed" @click="undeploy">Undeploy</button>
+      <button :disabled="!doc" @click="loadCatalog(true)">Load catalog</button>
+      <button :class="{ active: showLog }" title="Show the log entries of the engine (log nodes) below" @click="showLog = !showLog">Log<span v-if="engineLog?.entries.value.length" class="log-count">{{ engineLog.entries.value.length }}</span></button>
+      <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'running (engine)' : 'running') : 'not deployed') : '' }}</span>
       <span class="status">{{ status }}</span>
       <span class="bundles" :title="bundleInfo">{{ editorBundles.length }} Bundles</span>
-      <button v-if="offer" class="primary offer" :title="'Den Knoten zwischen die beiden Enden setzen und verdrahten'" @click="acceptOffer">{{ offer.what === 'cast' ? 'Cast einfügen' : 'Serialisierer einfügen' }}</button>
+      <button v-if="offer" class="primary offer" :title="'Put the node between the two ends and wire it'" @click="acceptOffer">{{ offer.what === 'cast' ? 'Insert cast' : 'Insert serializer' }}</button>
     </header>
 
     <div class="left">
       <nav class="left-tabs">
-        <button :class="{ active: leftTab === 'models' }" @click="leftTab = 'models'">Modelle</button>
-        <button :class="{ active: leftTab === 'blocks' }" @click="leftTab = 'blocks'">Bausteine</button>
+        <button :class="{ active: leftTab === 'models' }" @click="leftTab = 'models'">Models</button>
+        <button :class="{ active: leftTab === 'blocks' }" @click="leftTab = 'blocks'">Blocks</button>
       </nav>
       <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
                    @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
@@ -567,20 +567,20 @@ watch(() => {
     <main class="center">
       <nav v-if="doc" class="tabs">
         <button v-for="(p, i) in doc.processes()" :key="p.id" :class="{ active: i === processIndex }" @click="processIndex = i">{{ p.name || p.id }}</button>
-        <button title="Prozess hinzufügen" @click="addProcess">+</button>
+        <button title="Add process" @click="addProcess">+</button>
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
                   :activity="activity" :triggerable="engineRunning" :trigger-reason="triggerReason" :triggered="triggered" :inject-red="triggerRed"
                   :live-view="liveView" :live-selection="liveSel" :live-focus="liveFocus" @live="liveSel = $event"
                   @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
-      <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
+      <p v-else class="empty">No flow is open. "New" creates one.</p>
       <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" :name-of="modelName" @select="selectElement" @close="showLog = false" />
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
       <div v-if="overlay" class="overlay">
         <div class="overlay-head">
           <b>{{ overlay.title }}</b>
-          <button @click="overlay = undefined">Schließen (Esc)</button>
+          <button @click="overlay = undefined">Close (Esc)</button>
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[overlay.key]" :highlight="overlay.highlight" :marks="overlay.marks"
                       @refresh="loadCatalog(true)" />
@@ -589,8 +589,8 @@ watch(() => {
       <div v-if="portsBox && portsView" class="overlay">
         <div class="overlay-head">
           <b>{{ portsView.title }}</b>
-          <span class="overlay-hint">Eingänge links an der Box (Aufrufe), Ausgänge rechts (Ergebnisse, gepushte Werte); wirkt sofort</span>
-          <button @click="portsBox = undefined">Schließen (Esc)</button>
+          <span class="overlay-hint">Inputs on the left of the box (calls), outputs on the right (results, pushed values); applies immediately</span>
+          <button @click="portsBox = undefined">Close (Esc)</button>
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[portsView.key]" :ports="portsView.ports"
                       @refresh="loadCatalog(true)" @port="onPort" />
@@ -598,7 +598,7 @@ watch(() => {
       <div v-if="classOverlay" class="overlay">
         <div class="overlay-head">
           <b>{{ classOverlay.title }}</b>
-          <button @click="classOverlay = undefined">Schließen (Esc)</button>
+          <button @click="classOverlay = undefined">Close (Esc)</button>
         </div>
         <ContractView compact :model="classOverlay.model" :initial="[]" :initial-types="classOverlay.types" />
       </div>
@@ -609,33 +609,33 @@ watch(() => {
                  @select="liveSel = $event" @element="liveElement" @close="liveSel = undefined" />
       <template v-else-if="doc">
         <div class="roots">
-          <button :class="{ active: selected === (doc.defs as any) }" @click="selected = doc.defs as any">Modell</button>
+          <button :class="{ active: selected === (doc.defs as any) }" @click="selected = doc.defs as any">Model</button>
           <button v-for="r in roots" :key="(r as any).id" :class="{ active: selected === r }" @click="selected = r">{{ kind(r) }}: {{ labelOf(r) }}</button>
         </div>
         <template v-if="selected">
           <h3>{{ selectedUnknown?.type ?? kind(selected) }} <small>{{ (selected as any).id }}</small></h3>
           <div v-for="(sc, i) in selectedContract" :key="i" class="contract-card">
             <div class="contract-card-head">
-              <span>Vertrag <b>{{ sc.use.name }}</b> <small v-if="sc.contract?.version">v{{ sc.contract.version }}</small></span>
-              <button v-if="sc.key" @click="showContract(sc.key, sc.use.operation)">im Diagramm</button>
+              <span>Contract <b>{{ sc.use.name }}</b> <small v-if="sc.contract?.version">v{{ sc.contract.version }}</small></span>
+              <button v-if="sc.key" @click="showContract(sc.key, sc.use.operation)">in diagram</button>
             </div>
             <template v-if="sc.contract">
               <code v-if="sc.op" class="sig">{{ signature(sc.op) }}<small v-if="sc.op.delivery !== 'VALUE'"> {{ sc.op.delivery }}</small></code>
               <p v-if="sc.op?.description" class="desc">{{ sc.op.description }}</p>
-              <p v-if="sc.op?.exceptions.length" class="desc">wirft: {{ sc.op.exceptions.join(', ') }}</p>
-              <p v-if="sc.use.operation && !sc.op" class="bad">Operation „{{ sc.use.operation }}“ gibt es in diesem Vertrag nicht.</p>
+              <p v-if="sc.op?.exceptions.length" class="desc">throws: {{ sc.op.exceptions.join(', ') }}</p>
+              <p v-if="sc.use.operation && !sc.op" class="bad">This contract has no operation "{{ sc.use.operation }}".</p>
             </template>
-            <p v-else-if="contracts" class="bad">Vertrag nicht im Katalog des Brokers.</p>
+            <p v-else-if="contracts" class="bad">The contract is not in the catalog of the broker.</p>
           </div>
           <div v-if="wireEnds" class="contract-card">
-            <div><small>von</small> <b>{{ wireEnds.from }}</b></div>
-            <div><small>nach</small> <b>{{ wireEnds.to }}</b></div>
+            <div><small>from</small> <b>{{ wireEnds.from }}</b></div>
+            <div><small>to</small> <b>{{ wireEnds.to }}</b></div>
           </div>
           <!-- an element of a class whose bundle is not there: kept as it is (unknown.ts) -->
           <div v-if="selectedUnknown" class="contract-card unknown-card">
-            <b>unbekannt (fehlt ein Bundle?)</b>
-            <p class="desc">Klasse <code>{{ selectedUnknown.type }}</code> aus <code>{{ selectedUnknown.nsURI || '?' }}</code>: kein geladenes Bundle kennt sie.
-              Das Element bleibt beim Speichern unverändert; bearbeiten lässt es sich erst mit dem Bundle.</p>
+            <b>unknown (is a bundle missing?)</b>
+            <p class="desc">Class <code>{{ selectedUnknown.type }}</code> from <code>{{ selectedUnknown.nsURI || '?' }}</code>: no loaded bundle knows it.
+              Save keeps the element unchanged; you can edit it only with the bundle.</p>
           </div>
           <template v-else>
             <component :is="p.component" v-for="p in selectedPanels" :key="p.id + ':' + ((selected as any).id ?? '')" v-bind="panelProps"
@@ -643,14 +643,14 @@ watch(() => {
                        @trigger="trigger(selected as unknown as FlowNode)" />
             <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           </template>
-          <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>
+          <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Delete</button>
         </template>
-        <p v-else class="empty">Element wählen – oder aus der Palette auf die Fläche ziehen.</p>
+        <p v-else class="empty">Select an element – or drag one from the palette onto the canvas.</p>
       </template>
     </aside>
 
     <footer class="problems">
-      <span v-if="!allProblems.length" class="ok">✓ keine Probleme</span>
+      <span v-if="!allProblems.length" class="ok">✓ no problems</span>
       <button v-for="(p, i) in allProblems" :key="i" class="problem" :class="p.severity" @click="selectProblem(p)">
         {{ p.severity === 'error' ? '✕' : '!' }} {{ p.element }}: {{ p.message }}
       </button>

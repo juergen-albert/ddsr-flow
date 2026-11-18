@@ -130,12 +130,12 @@ export function countBadges(c: ElementCounts | undefined): Array<{ kind: BadgeKi
   if (!c) return [];
   const out: Array<{ kind: BadgeKind; n: number; text: string; title: string }> = [];
   const add = (kind: BadgeKind, n: number, sign: string, title: string) => { if (n) out.push({ kind, n, text: `${sign}${n}`, title: `${n} ${title}` }); };
-  add('done', c.end ?? 0, '✓', 'beendet');
-  add('filtered', c.filtered ?? 0, '⊘', 'gefiltert');
-  add('dropped', (c.dropped ?? 0) + (c.replaced ?? 0), '⤼', 'verworfen oder durch einen neueren ersetzt');
-  add('joined', c.joined ?? 0, '⋈', 'zusammengeführt');
-  add('error', (c.error ?? 0) + (c['cast-failed'] ?? 0), '✕', 'Fehler');
-  add('aborted', c.aborted ?? 0, '↯', 'abgebrochen (Instanz weg oder zurückgezogen)');
+  add('done', c.end ?? 0, '✓', 'ended');
+  add('filtered', c.filtered ?? 0, '⊘', 'filtered');
+  add('dropped', (c.dropped ?? 0) + (c.replaced ?? 0), '⤼', 'discarded or replaced by a newer one');
+  add('joined', c.joined ?? 0, '⋈', 'joined');
+  add('error', (c.error ?? 0) + (c['cast-failed'] ?? 0), '✕', 'error');
+  add('aborted', c.aborted ?? 0, '↯', 'aborted (instance gone or withdrawn)');
   return out;
 }
 
@@ -158,7 +158,7 @@ export const fresh = (at: number | undefined, now: number, ms = FLASH_MS) => !!a
 export function stateRows(i: LiveInstance, now: number): Array<{ name: string; value: unknown; source: string; operation: string; at: number; fresh: boolean }> {
   return Object.keys(i.state).sort().map((name) => {
     const f = i.fields[name];
-    return { name, value: i.state[name], source: f?.source === 'push' ? 'gepusht' : 'gelesen', operation: f?.operation ?? '', at: f?.at ?? 0, fresh: fresh(f?.at, now, 3000) };
+    return { name, value: i.state[name], source: f?.source === 'push' ? 'pushed' : 'read', operation: f?.operation ?? '', at: f?.at ?? 0, fresh: fresh(f?.at, now, 3000) };
   });
 }
 
@@ -172,16 +172,16 @@ export function preview(v: unknown, max = 40): string {
 
 export const clockMs = (at: number) => {
   const d = new Date(at);
-  return `${d.toLocaleTimeString('de-DE')}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+  return `${d.toLocaleTimeString('en-GB')}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 };
 
 /** German words for engine event types in the history of an instance. */
 export const EVENT_WORDS: Record<string, string> = {
-  call: 'Aufruf', result: 'Ergebnis', value: 'Wert (gepusht)', exception: 'Fehler', unhandled: 'Fehler (unbehandelt)', log: 'Log',
-  filtered: 'gefiltert', 'cast-failed': 'Cast fehlgeschlagen', 'stream-opened': 'Strom offen', 'stream-ended': 'Strom beendet',
-  dropped: 'verworfen', joined: 'zusammengeführt', 'timer-fired': 'Timer abgelaufen',
-  'activation-started': 'ausgewählt', 'activation-ended': 'nicht mehr ausgewählt',
-  'instance-added': 'registriert', 'instance-changed': 'geändert', 'instance-removed': 'weg',
+  call: 'call', result: 'result', value: 'value (pushed)', exception: 'error', unhandled: 'error (not handled)', log: 'log',
+  filtered: 'filtered', 'cast-failed': 'cast failed', 'stream-opened': 'stream open', 'stream-ended': 'stream ended',
+  dropped: 'discarded', joined: 'joined', 'timer-fired': 'timer fired',
+  'activation-started': 'selected', 'activation-ended': 'not selected any more',
+  'instance-added': 'registered', 'instance-changed': 'changed', 'instance-removed': 'gone',
 };
 
 /** By instance id: the wires its tokens went along (to highlight them when the instance is chosen). */

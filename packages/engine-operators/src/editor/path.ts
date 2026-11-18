@@ -125,8 +125,8 @@ export function setLiteralType(n: FlowNode): LiteralType {
 /** The text under the name of a get or set node: .a.b, a.b = value. */
 export function pathSubtitle(n: FlowNode): string {
   const path = pathText(stepsOf(n));
-  if (isGet(n)) return path ? `.${path}` : 'kein Pfad';
+  if (isGet(n)) return path ? `.${path}` : 'no path';
   const s = n as unknown as { value?: string | null; expression?: { body?: string | null } | null };
   const value = s.expression?.body?.trim() || s.value || '?';
-  return path ? `${path} = ${value}` : 'kein Pfad';
+  return path ? `${path} = ${value}` : 'no path';
 }

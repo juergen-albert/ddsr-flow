@@ -14,11 +14,11 @@ import { getOutputType, isGet, isPathNode, pathSubtitle } from './path.js';
 /** A log node: small. */
 export const LOG_W = 92;
 
-/** A new aggregate ("Sammeln"): per instance, 10 values or 5 s, what comes first. */
+/** A new aggregate ("Collect"): per instance, 10 values or 5 s, what comes first. */
 export function newAggregate(doc: FlowDocument): FlowNode {
   const a = OperatorsFactory.eINSTANCE.createAggregateTask();
   a.id = doc.newId('collect');
-  a.name = 'sammeln';
+  a.name = 'collect';
   a.size = 10;
   a.timeout = 'PT5S';
   return a;
@@ -34,7 +34,7 @@ const wires: WireContribution = {
   rules: [{
     stage: 'outputs', order: 20,
     check: ({ from, flows }) => (kind(from as unknown as EObject) === 'FilterTask' && flows().some((f) => f.sourceRef === from)
-      ? 'ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)' : undefined),
+      ? 'a filter has one output (for "else", use a gateway)' : undefined),
   }],
 };
 
@@ -50,7 +50,7 @@ export const editorBundle: EditorBundle = {
   },
   subtitle(node) {
     const k = kind(node as unknown as EObject);
-    if (k === 'FilterTask') return filterCondition(node) || 'keine Bedingung';
+    if (k === 'FilterTask') return filterCondition(node) || 'no condition';
     if (isPathNode(node)) return pathSubtitle(node);
     if (k === 'LogTask') return `Log ${String((node as unknown as { level?: string }).level ?? 'INFO').toLowerCase()}`;
     return undefined;

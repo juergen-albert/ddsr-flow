@@ -93,8 +93,8 @@ describe('instance chips', () => {
   it('lists the state with its source and marks fields changed recently', () => {
     const i = inst('a', { state: { on: true, power: 3 }, fields: { on: { at: 1000, source: 'push', operation: 'changes' }, power: { at: 9000, source: 'read', operation: 'get' } } });
     expect(stateRows(i, 10_000)).toEqual([
-      { name: 'on', value: true, source: 'gepusht', operation: 'changes', at: 1000, fresh: false },
-      { name: 'power', value: 3, source: 'gelesen', operation: 'get', at: 9000, fresh: true },
+      { name: 'on', value: true, source: 'pushed', operation: 'changes', at: 1000, fresh: false },
+      { name: 'power', value: 3, source: 'read', operation: 'get', at: 9000, fresh: true },
     ]);
   });
 });

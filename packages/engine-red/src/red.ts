@@ -58,12 +58,12 @@ export const RED_NS = 'http://eclipse.org/fennec/flow/red/1.0';
 
 /** Node types an engine model cannot use (with the reason): the server refuses them, the palette does not show them. */
 export const RED_UNSUPPORTED: Record<string, string> = {
-  catch: 'fängt Fehler anderer Node-RED-Knoten; das macht in der Engine der Exception-Ausgang einer Box',
-  status: 'beobachtet andere Node-RED-Knoten', complete: 'beobachtet andere Node-RED-Knoten',
-  'link in': 'Links gehen nur innerhalb von Node-RED', 'link out': 'Links gehen nur innerhalb von Node-RED', 'link call': 'Links gehen nur innerhalb von Node-RED',
-  comment: 'hat keine Funktion', junction: 'ist ein Drahtpunkt des Node-RED-Editors', unknown: 'ist ein Platzhalter',
-  'http in': 'das eingebettete Node-RED bedient keine HTTP-Knoten (httpNodeRoot aus)', 'http response': 'das eingebettete Node-RED bedient keine HTTP-Knoten (httpNodeRoot aus)',
-  'flow-call-in': 'ist der Eingang des Adapters selbst', 'flow-call-out': 'ist der Ausgang des Adapters selbst',
+  catch: 'catches errors of other Node-RED nodes; in the engine, the exception output of a box does this',
+  status: 'watches other Node-RED nodes', complete: 'watches other Node-RED nodes',
+  'link in': 'links work only inside Node-RED', 'link out': 'links work only inside Node-RED', 'link call': 'links work only inside Node-RED',
+  comment: 'has no function', junction: 'is a wire point of the Node-RED editor', unknown: 'is a placeholder',
+  'http in': 'the embedded Node-RED does not serve HTTP nodes (httpNodeRoot is off)', 'http response': 'the embedded Node-RED does not serve HTTP nodes (httpNodeRoot is off)',
+  'flow-call-in': 'is the input of the adapter itself', 'flow-call-out': 'is the output of the adapter itself',
 };
 
 /** Node types of node-red-contrib-ddsr: in engine models the engine does what they do. */
@@ -125,26 +125,26 @@ export class RedRuntime {
       return;
     }
     if (m.port < 0) {
-      this.host.emit({ type: 'unhandled', element: task.id, message: `Node-RED ${task.type}: ${m.error ?? 'Fehler'}` });
+      this.host.emit({ type: 'unhandled', element: task.id, message: `Node-RED ${task.type}: ${m.error ?? 'error'}` });
       return;
     }
     if (this.sources.has(m.task)) {
-      this.host.emit({ type: 'value', element: task.id, value: m.payload, message: `${task.type} → Ausgang ${m.port + 1}` });
+      this.host.emit({ type: 'value', element: task.id, value: m.payload, message: `${task.type} → output ${m.port + 1}` });
       this.host.fire(this.flowsOf(task, m.port), this.host.outside(m.payload, { at: task.id ?? undefined }));
       return;
     }
     // the node made a new message (no msg._flowCall): it cannot be matched to its call
-    this.host.emit({ type: 'unhandled', element: task.id, message: `Node-RED ${task.type}: eine Nachricht ohne Aufruf-ID (msg._flowCall) passt zu keinem Aufruf` });
+    this.host.emit({ type: 'unhandled', element: task.id, message: `Node-RED ${task.type}: a message without a call ID (msg._flowCall) matches no call` });
   }
 
   /** A token arrives at a RedTask: call its node; the answers leave through the outputs. */
   async call(task: RedTask, token: Token): Promise<void> {
     const what = { element: task.id ?? undefined, operation: task.type };
     const session = this.session;
-    if (!session) throw new FlowFailure('call', `Node-RED ${task.type}: das Stück ist nicht deployt`, what);
+    if (!session) throw new FlowFailure('call', `Node-RED ${task.type}: the piece is not deployed`, what);
     const { payload } = token.msg;
     if (!isRedPrimitive(payload)) {
-      throw new FlowFailure('call', `Node-RED ${task.type}: ein Objekt geht nur über einen Serialisierer nach Node-RED; keine impliziten Casts`, what);
+      throw new FlowFailure('call', `Node-RED ${task.type}: an object goes into Node-RED only through a serializer; no implicit casts`, what);
     }
     const id = `${this.host.name}/${task.id}/${++seq}`;
     const delivery = deliveryOfTask(task);
@@ -174,7 +174,7 @@ export class RedRuntime {
               open = false;
               this.pending.delete(id);
               token.signal.removeEventListener('abort', end);
-              return this.host.fail(token, new FlowFailure('stream', `Node-RED ${task.type}: ${m.error ?? 'Fehler'}`, what));
+              return this.host.fail(token, new FlowFailure('stream', `Node-RED ${task.type}: ${m.error ?? 'error'}`, what));
             }
             out(m, this.host.fork(token));
           },
@@ -188,7 +188,7 @@ export class RedRuntime {
         try {
           const m = await once<RedMessage>((signal) => new Promise((resolve, reject) => {
             this.pending.set(id, {
-              message: (x) => (x.port < 0 ? reject(new FlowFailure('call', `Node-RED ${task.type}: ${x.error ?? 'Fehler'}`, what)) : resolve(x)),
+              message: (x) => (x.port < 0 ? reject(new FlowFailure('call', `Node-RED ${task.type}: ${x.error ?? 'error'}`, what)) : resolve(x)),
             });
             signal.addEventListener('abort', () => this.pending.delete(id), { once: true });
             session.call(task.id!, payload, id);
@@ -219,16 +219,16 @@ function validateRedTask(n: EObject, ctx: Parameters<NonNullable<ElementHandler[
   const t = n as unknown as RedTask;
   const incoming = ctx.incoming(n);
   const outgoing = ctx.outgoing(n);
-  if (!t.type?.trim()) ctx.error(n, 'Typ des Node-RED-Knotens fehlt');
-  if (t.timeout && durationMs(t.timeout) === undefined) ctx.error(n, `„${t.timeout}“ ist keine ISO-8601-Dauer`);
+  if (!t.type?.trim()) ctx.error(n, 'The type of the Node-RED node is missing');
+  if (t.timeout && durationMs(t.timeout) === undefined) ctx.error(n, `"${t.timeout}" is not an ISO 8601 duration`);
   const outputs = t.outputs ?? 1;
   const delivery = String(t.delivery ?? 'ONCE');
   for (const f of outgoing) {
     const port = f.sourcePort ? Number(f.sourcePort) : 0;
-    if (!Number.isInteger(port) || port < 0 || port >= outputs) ctx.error(f, `Node-RED ${t.type} hat ${outputs} Ausgang/Ausgänge, keinen Ausgang „${f.sourcePort}“`);
+    if (!Number.isInteger(port) || port < 0 || port >= outputs) ctx.error(f, `Node-RED ${t.type} has ${outputs} output(s), no output "${f.sourcePort}"`);
   }
-  if (delivery === 'NONE' && incoming.length && outgoing.length) ctx.warning(n, 'Lieferart NONE: der Knoten antwortet nicht, seine Ausgänge tragen nichts für einen Aufruf');
-  if (!incoming.length && !outgoing.length) ctx.warning(n, 'der Node-RED-Knoten ist nicht verdrahtet');
+  if (delivery === 'NONE' && incoming.length && outgoing.length) ctx.warning(n, 'Delivery NONE: the node does not reply, its outputs carry nothing for a call');
+  if (!incoming.length && !outgoing.length) ctx.warning(n, 'the Node-RED node has no wires');
 }
 
 /** Handler of red:RedTask: runs the node in the embedded Node-RED (service flow.red.adapter). */
@@ -254,7 +254,7 @@ export const redTaskHandler: ElementHandler = {
   inputProblem(_e, _flow, t) {
     // into Node-RED: a primitive value or a string; an object only through a serializer
     if (t === 'any' || t === RED_UNTYPED || RED_PRIMITIVES.has(t)) return undefined;
-    return `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (insert "Serialisieren"), no implicit casts`;
+    return `Serializer necessary: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (insert "Serialize"), no implicit casts`;
   },
 };
 

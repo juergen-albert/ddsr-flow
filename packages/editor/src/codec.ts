@@ -1,6 +1,6 @@
 // Serializer ("Serialisieren", flow:SerializeTask) and cast ("Cast", flow:CastTask) in the editor
 // (decision 5: strict types, no implicit casts). A wire that needs one of them is refused with
-// "Cast nötig" / "Serialisierer nötig"; the editor offers to insert the node between the ends.
+// "Cast necessary" / "Serializer necessary"; the editor offers to insert the node between the ends.
 import type { EObject } from '@emfts/core';
 import type { CastTask, FlowNode, SerializeTask } from '@ddsr-flow/model/core';
 import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine-codecs';
@@ -62,7 +62,7 @@ export function codecText(n: FlowNode): string {
 export function newSerialize(newId: (prefix: string) => string, format: 'JSON' | 'XMI' = 'JSON'): FlowNode {
   const s = newObject<SerializeTask>(`${CODECS_NS}#SerializeTask`);
   s.id = newId('serialize');
-  s.name = 'Serialisieren';
+  s.name = 'Serialize';
   setFormat(s, format);
   return s as unknown as FlowNode;
 }
@@ -77,8 +77,8 @@ export function newCast(newId: (prefix: string) => string, type = 'boolean'): Fl
 
 /** What a refused wire needs, from the reason of connect(): a cast, a serializer, or nothing. */
 export function neededCodec(reason: string): 'cast' | 'serialize' | undefined {
-  if (reason.includes('Cast nötig')) return 'cast';
-  if (reason.includes('Serialisierer nötig')) return 'serialize';
+  if (reason.includes('Cast necessary')) return 'cast';
+  if (reason.includes('Serializer necessary')) return 'serialize';
   return undefined;
 }
 
@@ -99,7 +99,7 @@ function primitiveOf(name: string): string | undefined {
 export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports, what: 'cast' | 'serialize',
   target?: { name: string }, classes: ClassChoice[] = []): FlowNode | string {
   const c = containerOf(from as unknown as EObject);
-  if (!c) return 'kein Prozess';
+  if (!c) return 'no process';
   const n = what === 'cast' ? newCast((p) => doc.newId(p)) : newSerialize((p) => doc.newId(p));
   if (what === 'cast' && target) {
     const prim = primitiveOf(target.name);

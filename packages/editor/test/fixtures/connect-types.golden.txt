@@ -1,45 +1,45 @@
-source out: Instanzen von VirtualPlug  in: beliebig
-source op:isOn out: Instanzen von VirtualPlug  in: beliebig
-source op:setOn out: Instanzen von VirtualPlug  in: beliebig
-source op:toggle out: Instanzen von VirtualPlug  in: beliebig
-source op:changes out: Instanzen von VirtualPlug
-box out: beliebig  in: Instanzen von VirtualPlug
-box op:isOn out: boolean  in: Auslöser
+source out: Instances of VirtualPlug  in: any
+source op:isOn out: Instances of VirtualPlug  in: any
+source op:setOn out: Instances of VirtualPlug  in: any
+source op:toggle out: Instances of VirtualPlug  in: any
+source op:changes out: Instances of VirtualPlug
+box out: any  in: Instances of VirtualPlug
+box op:isOn out: boolean  in: trigger
 box op:setOn out: boolean  in: boolean
-box op:toggle out: boolean  in: Auslöser
+box op:toggle out: boolean  in: trigger
 box op:changes out: boolean
-box2 out: beliebig  in: Instanzen von Presence
+box2 out: any  in: Instances of Presence
 box2 op:setPresent out: boolean  in: boolean
-box2 op:isPresent out: boolean  in: Auslöser
+box2 op:isPresent out: boolean  in: trigger
 box2 op:setMode out: string  in: string
 box2 op:setMode!UnknownMode out: ⚡ UnknownMode
 box2 op:changes out: boolean
-box-error out: ⚡ Fehler  in: beliebig
-box-deadline out: beliebig  in: beliebig
-plug out: beliebig  in: beliebig
-plug op:isOn out: boolean  in: Auslöser
+box-error out: ⚡ error  in: any
+box-deadline out: any  in: any
+plug out: any  in: any
+plug op:isOn out: boolean  in: trigger
 plug op:setOn out: boolean  in: boolean
-plug op:toggle out: boolean  in: Auslöser
+plug op:toggle out: boolean  in: trigger
 plug op:changes out: boolean
-presence out: beliebig  in: beliebig
+presence out: any  in: any
 presence op:setPresent out: boolean  in: boolean
-presence op:isPresent out: boolean  in: Auslöser
+presence op:isPresent out: boolean  in: trigger
 presence op:setMode out: string  in: string
 presence op:setMode!UnknownMode out: ⚡ UnknownMode
 presence op:changes out: boolean
-filter out: beliebig  in: beliebig
-filter2 out: beliebig  in: beliebig
-log out: beliebig  in: beliebig
-collect out: beliebig  in: beliebig
-red-none out: beliebig (Node-RED)  in: beliebig (Node-RED)
-red-two out: beliebig (Node-RED)  in: beliebig (Node-RED)
-red-one out: beliebig (Node-RED)  in: beliebig (Node-RED)
-cast out: boolean  in: Text oder beliebig (Node-RED)
-ser out: string  in: Objekt oder Wert
-script out: beliebig  in: beliebig
-start out: beliebig  in: beliebig
-manual out: boolean  in: beliebig
-end out: beliebig  in: beliebig
-gw out: boolean  in: beliebig
-wait out: beliebig  in: beliebig
-rule out: beliebig  in: beliebig
+filter out: any  in: any
+filter2 out: any  in: any
+log out: any  in: any
+collect out: any  in: any
+red-none out: any (Node-RED)  in: any (Node-RED)
+red-two out: any (Node-RED)  in: any (Node-RED)
+red-one out: any (Node-RED)  in: any (Node-RED)
+cast out: boolean  in: text or any (Node-RED)
+ser out: string  in: object or value
+script out: any  in: any
+start out: any  in: any
+manual out: boolean  in: any
+end out: any  in: any
+gw out: boolean  in: any
+wait out: any  in: any
+rule out: any  in: any

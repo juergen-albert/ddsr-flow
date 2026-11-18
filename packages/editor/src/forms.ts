@@ -91,16 +91,16 @@ function createWidget(feat: EStructuralFeature): WidgetComponent {
 // value never showed as selected. EnumSelect.vue uses these instead.
 
 /** The literal names of an enum feature, in order. */
-/** German words for literals whose name alone does not say enough (EEnum name + literal). */
+/** Words for literals whose name alone does not say enough (EEnum name + literal). */
 const LITERAL_WORDS: Record<string, string> = {
-  'Concurrency.INHERIT': 'wie die Box (Box: seriell)',
-  'Concurrency.SERIAL': 'seriell je Instanz',
+  'Concurrency.INHERIT': 'as the box (box: serial)',
+  'Concurrency.SERIAL': 'serial for each instance',
   'Concurrency.PARALLEL': 'parallel',
-  'Concurrency.LATEST': 'nur der neueste wartet',
-  'Concurrency.DROP_WHILE_BUSY': 'verwerfen, solange beschäftigt',
-  'TimerMode.DELAY': 'jeder wartet für sich',
-  'TimerMode.RESTART': 'neu starten (entprellen)',
-  'TimerMode.KEEP_FIRST': 'erster bleibt, neue verwerfen',
+  'Concurrency.LATEST': 'only the newest waits',
+  'Concurrency.DROP_WHILE_BUSY': 'discard while busy',
+  'TimerMode.DELAY': 'each one waits on its own',
+  'TimerMode.RESTART': 'restart (debounce)',
+  'TimerMode.KEEP_FIRST': 'keep the first, discard new ones',
 };
 
 /** The text of a literal in a select: the German word and the name, or the name. */

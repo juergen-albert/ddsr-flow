@@ -98,17 +98,17 @@ describe('the wire contribution of a bundle (EditorBundle.wires)', () => {
     const { doc } = open();
     const n = (id: string) => doc.byId(id) as unknown as FlowNode;
     // with the bundles: a box starts at an output, a filter has one output, Node-RED is untyped
-    expect(connect(doc, n('box'), n('script'))).toBe('an einer Box an einem Ausgang (rechter Rand) beginnen');
-    expect(connect(doc, n('filter'), n('end'))).toBe('ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)');
-    expect(text(outputType(n('red-one')))).toBe('beliebig (Node-RED)');
+    expect(connect(doc, n('box'), n('script'))).toBe('on a box, start at an output (right edge)');
+    expect(connect(doc, n('filter'), n('end'))).toBe('a filter has one output (for "else", use a gateway)');
+    expect(text(outputType(n('red-one')))).toBe('any (Node-RED)');
     // without bundles (only the core): the same nodes are plain nodes for the rules
     useEditorBundles([]);
     const bare = FlowDocument.parse(xmi);
     const m = (id: string) => bare.byId(id) as unknown as FlowNode;
-    expect(connect(bare, m('start'), m('start'))).toBe('ein Element kann nicht mit sich selbst verbunden werden');
-    expect(connect(bare, m('end'), m('script'))).toBe('ein End-Ereignis hat keinen Ausgang');
+    expect(connect(bare, m('start'), m('start'))).toBe('an element cannot connect to itself');
+    expect(connect(bare, m('end'), m('script'))).toBe('an end event has no output');
     expect(typeof connect(bare, m('filter'), m('end'))).not.toBe('string');
-    expect(text(outputType(m('red-one')))).toBe('beliebig');
+    expect(text(outputType(m('red-one')))).toBe('any');
   });
 
   it('a bundle adds a rule, a type and a pass-through class; the first reason (by stage and order) wins', () => {
@@ -118,19 +118,19 @@ describe('the wire contribution of a bundle (EditorBundle.wires)', () => {
         outputType: (node) => (node.id === 'script' ? { kind: 'value', name: 'string', many: false } : undefined),
         passThrough: ['ScriptTask'],
         rules: [
-          { stage: 'ports', order: 5, check: ({ to }) => (to.id === 'end' ? 'Test: nicht zum Ende' : undefined) },
-          { stage: 'outputs', order: 99, check: ({ from }) => (from.id === 'gw' ? 'Test: Weiche voll' : undefined) },
+          { stage: 'ports', order: 5, check: ({ to }) => (to.id === 'end' ? 'Test: not to the end' : undefined) },
+          { stage: 'outputs', order: 99, check: ({ from }) => (from.id === 'gw' ? 'Test: gateway full' : undefined) },
         ],
       },
     }]);
     const { doc } = open();
     const n = (id: string) => doc.byId(id) as unknown as FlowNode;
-    expect(connect(doc, n('start'), n('end'))).toBe('Test: nicht zum Ende');
+    expect(connect(doc, n('start'), n('end'))).toBe('Test: not to the end');
     // ports stage first: the instance rule (order 10) comes after the test rule (order 5)
-    expect(connect(doc, n('plug'), n('end'))).toBe('Test: nicht zum Ende');
+    expect(connect(doc, n('plug'), n('end'))).toBe('Test: not to the end');
     expect(text(outputType(n('script')))).toBe('string');
-    expect(connect(doc, n('gw'), n('script'))).toBe('Test: Weiche voll');
+    expect(connect(doc, n('gw'), n('script'))).toBe('Test: gateway full');
     expect(connect(doc, n('script'), n('box'), { targetElement: instanceRows(n('box')).find((r) => r.name === 'setOn' && r.input)!.op }))
-      .toBe('Typ: string passt nicht zu boolean');
+      .toBe('Type: string does not match boolean');
   });
 });

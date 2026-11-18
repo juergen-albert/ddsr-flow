@@ -95,7 +95,7 @@ describe('signals between flows (LOCAL)', () => {
       expect(validate(model(x), { registry: testRegistry }).filter((p) => p.severity === 'error'), x.slice(0, 200)).toEqual([]);
     }
     const unnamed = THROWER.replace('name="alarm"', 'name=""');
-    expect(validate(model(unnamed), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('throw: Signal ohne Namen: Signale passen über den Namen zusammen');
+    expect(validate(model(unnamed), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('throw: Signal without a name: signals match by their name');
   });
 
   it('a throw in one deployment starts a token in another, with the payload', async () => {

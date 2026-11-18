@@ -71,14 +71,14 @@ describe('manual start: model and types', () => {
 
   it('refuses a wire to an input of another type, a literal of another type, and a start without type', () => {
     // string start into setOn(on: boolean): no implicit cast
-    expect(errors(withTrigger({ type: 'string', body: 'an' }))).toEqual([expect.stringContaining('t1: Typen passen nicht: string passt nicht zu setOn(on: boolean)')]);
-    expect(errors(withTrigger({ body: 'yes' }))).toEqual([expect.stringContaining('go: Wert: "yes" is not a boolean')]);
-    expect(errors(withTrigger({ type: '' }))).toEqual(expect.arrayContaining([expect.stringContaining('go: Ein Auslöser braucht einen deklarierten Typ')]));
-    expect(errors(withTrigger({ type: 'bool' }))).toEqual(expect.arrayContaining([expect.stringContaining('Typ „bool“ ist kein einfacher Typ')]));
-    expect(errors(withTrigger({ timeCycle: 'PT1S' }))).toEqual([expect.stringContaining('„PT1S“ ist kein Wiederholungsintervall')]);
+    expect(errors(withTrigger({ type: 'string', body: 'an' }))).toEqual([expect.stringContaining('t1: Types do not match: string does not match setOn(on: boolean)')]);
+    expect(errors(withTrigger({ body: 'yes' }))).toEqual([expect.stringContaining('go: Value: "yes" is not a boolean')]);
+    expect(errors(withTrigger({ type: '' }))).toEqual(expect.arrayContaining([expect.stringContaining('go: A trigger needs a declared type')]));
+    expect(errors(withTrigger({ type: 'bool' }))).toEqual(expect.arrayContaining([expect.stringContaining('Type "bool" is not a simple type')]));
+    expect(errors(withTrigger({ timeCycle: 'PT1S' }))).toEqual([expect.stringContaining('"PT1S" is not a repeat interval')]);
     // a class: its simple name is the type of the wire
     expect(errors(withTrigger({ type: '', body: '{}', classifier: 'http://example.org/plug#//OnOff' })))
-      .toEqual([expect.stringContaining('t1: Typen passen nicht: OnOff passt nicht zu setOn(on: boolean)')]);
+      .toEqual([expect.stringContaining('t1: Types do not match: OnOff does not match setOn(on: boolean)')]);
   });
 });
 

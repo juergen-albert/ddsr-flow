@@ -24,12 +24,12 @@ const cls = computed(() => { void props.rev; return classNameOf(props.node); });
 
 async function load() {
   const b = broker.value;
-  if (!b?.url) { error.value = 'Die Quelle hat keinen Broker.'; return; }
+  if (!b?.url) { error.value = 'The source has no broker.'; return; }
   try {
     catalog.value = await props.api.catalog(b.url, b.callBase || undefined, true);
     error.value = '';
     at.value = Date.now();
-  } catch (err) { error.value = `Katalog nicht lesbar: ${(err as Error).message}`; }
+  } catch (err) { error.value = `Cannot read the catalog: ${(err as Error).message}`; }
 }
 let timer: ReturnType<typeof setInterval> | undefined;
 watch([broker, cls], () => { void load(); clearInterval(timer); timer = setInterval(() => void load(), 3000); }, { immediate: true });
@@ -42,7 +42,7 @@ const boxes = computed(() => {
   return (c ? flowsOf(c) : []).filter((f) => f.sourceRef === props.node && isBox(f.targetRef)).map((f) => f.targetRef as FlowNode);
 });
 
-interface Row { id: string; label?: string; registered: boolean; picks: Array<{ box: string; state: 'ja' | 'nein' | '?'; engine: boolean }> }
+interface Row { id: string; label?: string; registered: boolean; picks: Array<{ box: string; state: 'yes' | 'no' | '?'; engine: boolean }> }
 const rows = computed<Row[]>(() => {
   void props.rev;
   const impls = (catalog.value?.implementations ?? []).filter((i) => cls.value && i.contracts.includes(cls.value));
@@ -54,40 +54,40 @@ const rows = computed<Row[]>(() => {
     picks: boxes.value.map((b) => {
       const engine = props.activity?.[b.id ?? ''];
       const box = b.name || shortClass(b) || b.id || '?';
-      if (engine) return { box, state: engine.includes(id) ? 'ja' as const : 'nein' as const, engine: true };
+      if (engine) return { box, state: engine.includes(id) ? 'yes' as const : 'no' as const, engine: true };
       const p = previewSelector(b, instanceData(id, impl?.name, impl?.contracts));
-      return { box, state: p === undefined ? '?' as const : p ? 'ja' as const : 'nein' as const, engine: false };
+      return { box, state: p === undefined ? '?' as const : p ? 'yes' as const : 'no' as const, engine: false };
     }),
   }));
 });
-const clock = (t: number) => new Date(t).toLocaleTimeString('de-DE');
+const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB');
 </script>
 
 <template>
   <div class="contract-card source-panel">
     <div class="contract-card-head">
-      <span>Instanzen von <b>{{ shortClass(node) ?? '?' }}</b> <small v-if="at">Stand {{ clock(at) }}</small></span>
-      <button @click="load">neu lesen</button>
+      <span>Instances of <b>{{ shortClass(node) ?? '?' }}</b> <small v-if="at">as of {{ clock(at) }}</small></span>
+      <button @click="load">read again</button>
     </div>
-    <p v-if="!cls" class="bad">Klasse wählen (classifier), dann zeigt die Quelle ihre Instanzen.</p>
+    <p v-if="!cls" class="bad">Select a class (classifier). Then the source shows its instances.</p>
     <p v-if="error" class="bad">{{ error }}</p>
-    <p v-else-if="cls && catalog && !rows.length" class="desc">Keine Implementierung von {{ cls }} registriert.</p>
+    <p v-else-if="cls && catalog && !rows.length" class="desc">No implementation of {{ cls }} is registered.</p>
     <table v-if="rows.length" class="instances">
       <thead>
-        <tr><th>Instanz</th><th>registriert</th><th v-for="b in rows[0].picks" :key="b.box">{{ b.box }}</th></tr>
+        <tr><th>Instance</th><th>registered</th><th v-for="b in rows[0].picks" :key="b.box">{{ b.box }}</th></tr>
       </thead>
       <tbody>
         <tr v-for="r in rows" :key="r.id" :class="{ gone: !r.registered }">
           <td :title="r.label">{{ r.id }}</td>
-          <td>{{ r.registered ? '✓' : 'nein' }}</td>
-          <td v-for="p in r.picks" :key="p.box" :class="['pick', p.state === 'ja' ? 'yes' : p.state === 'nein' ? 'no' : 'unknown']"
-              :title="p.engine ? 'laut Engine (aktiv)' : p.state === '?' ? 'der Selektor wird erst nach dem Deploy ausgewertet' : 'Vorschau des Selektors im Editor'">
-            {{ p.state === 'ja' ? (p.engine ? '● aktiv' : 'ausgewählt') : p.state === 'nein' ? '–' : '?' }}
+          <td>{{ r.registered ? '✓' : 'no' }}</td>
+          <td v-for="p in r.picks" :key="p.box" :class="['pick', p.state === 'yes' ? 'yes' : p.state === 'no' ? 'no' : 'unknown']"
+              :title="p.engine ? 'from the engine (active)' : p.state === '?' ? 'the engine evaluates the selector only after the deploy' : 'preview of the selector in the editor'">
+            {{ p.state === 'yes' ? (p.engine ? '● active' : 'selected') : p.state === 'no' ? '–' : '?' }}
           </td>
         </tr>
       </tbody>
     </table>
-    <p v-if="!boxes.length" class="desc muted">Keine Box angeschlossen.</p>
+    <p v-if="!boxes.length" class="desc muted">No box is connected.</p>
   </div>
 </template>
 

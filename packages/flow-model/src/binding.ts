@@ -29,7 +29,7 @@ let ddsrBind: DdsrBindCreator | undefined;
 export function useDdsrBindFactory(f: DdsrBindCreator): void { ddsrBind = f; }
 
 function ddsrBindFactory(): DdsrBindCreator {
-  if (!ddsrBind) throw new Error('DDSR-Bindungen (Broker, Endpunkt) brauchen das Paket ddsrbind (@ddsr-flow/model/ddsr)');
+  if (!ddsrBind) throw new Error('DDSR bindings (broker, endpoint) need the package ddsrbind (@ddsr-flow/model/ddsr)');
   return ddsrBind;
 }
 /** File extension of the binding model. */

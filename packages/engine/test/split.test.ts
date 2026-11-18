@@ -36,7 +36,7 @@ const SIGNAL = xmi(`
 
 const errors = (x: string, registry = standardRegistry()) => validate(model(x), { registry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
 const without = (id: string) => registryWith(...ENGINE_BUNDLES.filter((b) => b.id !== id));
-const missing = (o: string, key: string) => `${o} führt die Engine nicht aus: kein Handler für ${key} registriert (fehlt ein Bundle?)`;
+const missing = (o: string, key: string) => `The engine does not run ${o}: no handler is registered for ${key} (is a bundle missing?)`;
 
 let engine: Engine | undefined;
 afterEach(async () => { await engine?.close(); engine = undefined; });
@@ -82,10 +82,10 @@ describe('bundles of the engine', () => {
     ]);
     expect(errors(PIPE, without('@ddsr-flow/engine-codecs'))).toEqual([`cast: ${missing('CastTask', `${c}#CastTask`)}`]);
     expect(errors(PIPE, without('@ddsr-flow/engine-lang-ocl'))).toEqual([
-      'filter: Bedingung: Ausdruckssprache „http://www.omg.org/spec/OCL“ ist in der Engine nicht registriert (fehlt ein Bundle?)',
+      'filter: Condition: the expression language "http://www.omg.org/spec/OCL" is not registered in the engine (is a bundle missing?)',
     ]);
     expect(errors(SIGNAL, without('@ddsr-flow/engine-lang-js'))).toEqual([
-      's: Skriptformat: Ausdruckssprache „http://ecma-international.org/ecma-262“ ist in der Engine nicht registriert (fehlt ein Bundle?)',
+      's: Script format: the expression language "http://ecma-international.org/ecma-262" is not registered in the engine (is a bundle missing?)',
     ]);
     const signal = missing('SignalEventDefinition', 'http://eclipse.org/fennec/flow/1.0#SignalEventDefinition');
     expect(errors(SIGNAL, without('@ddsr-flow/engine-signals'))).toEqual([`throw: ${signal}`, `catch: ${signal}`]);

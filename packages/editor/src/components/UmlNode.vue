@@ -44,11 +44,11 @@ function click(row: Row) {
            :title="r.title" @click.stop="click(r)">
         <span class="text"><b v-if="r.operation && ui.mark(r.operation)" class="mark">{{ ui.mark(r.operation) }}</b>{{ r.text }}</span><span v-if="r.note" class="note">{{ r.note }}</span>
         <span v-if="r.operation && ui.port?.(r.operation)" class="ports" @click.stop>
-          <label :class="{ off: !ui.port(r.operation)!.callable }" :title="ui.port(r.operation)!.callable ? 'Eingang (Aufruf): links an der Box; ein Wert ruft die Operation auf' : 'wird gepusht: kein Aufruf'">
-            <input type="checkbox" :disabled="!ui.port(r.operation)!.callable" :checked="ui.port(r.operation)!.input" @change="onPort($event, r.operation, 'inputs')" />Eingang (Aufruf)
+          <label :class="{ off: !ui.port(r.operation)!.callable }" :title="ui.port(r.operation)!.callable ? 'Input (call): on the left of the box; a value calls the operation' : 'is pushed: no call'">
+            <input type="checkbox" :disabled="!ui.port(r.operation)!.callable" :checked="ui.port(r.operation)!.input" @change="onPort($event, r.operation, 'inputs')" />Input (call)
           </label>
-          <label :title="ui.port(r.operation)!.pushed ? 'Ausgang (Werte): rechts an der Box; die gepushten Werte je Instanz' : 'Ausgang (Ergebnis): rechts an der Box; das Ergebnis jedes Aufrufs'">
-            <input type="checkbox" :checked="ui.port(r.operation)!.output" @change="onPort($event, r.operation, 'outputs')" />Ausgang ({{ ui.port(r.operation)!.pushed ? 'Werte' : 'Ergebnis' }})
+          <label :title="ui.port(r.operation)!.pushed ? 'Output (values): on the right of the box; the pushed values for each instance' : 'Output (result): on the right of the box; the result of each call'">
+            <input type="checkbox" :checked="ui.port(r.operation)!.output" @change="onPort($event, r.operation, 'outputs')" />Output ({{ ui.port(r.operation)!.pushed ? 'values' : 'result' }})
           </label>
         </span>
       </div>

@@ -1,4 +1,4 @@
-// The manual start ("Auslösen") in the editor model, and the values of enum fields in the
+// The manual start ("Trigger") in the editor model, and the values of enum fields in the
 // inspector, without a browser.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -26,10 +26,10 @@ function fresh() {
 }
 const errors = (doc: FlowDocument) => [...doc.problems(), ...validateForEngine(doc.defs)].filter((x) => x.severity === 'error');
 
-describe('manual start ("Auslösen")', () => {
-  it('comes from the palette ("Ereignisse"), is valid for the engine and its wire carries the declared type into setOn', () => {
+describe('manual start ("Trigger")', () => {
+  it('comes from the palette ("Events"), is valid for the engine and its wire carries the declared type into setOn', () => {
     const { doc, p } = fresh();
-    expect(item('trigger')).toMatchObject({ group: 'Ereignisse', label: 'Auslösen' });
+    expect(item('trigger')).toMatchObject({ group: 'Events', label: 'Trigger' });
     const go = place(p, item('trigger').create(doc), 40, 60);
     expect(kind(go as unknown as EObject)).toBe('StartEvent');
     const d = manualDef(go)!;
@@ -62,11 +62,11 @@ describe('manual start ("Auslösen")', () => {
     const d = manualDef(go)!;
     setTypeChoice(d, 'string');
     expect(d.value?.body).toBe('true'); // "true" is a string too
-    expect(connect(doc, go, b, { targetElement: setOn.op })).toMatch(/^Typ: string passt nicht zu boolean/);
+    expect(connect(doc, go, b, { targetElement: setOn.op })).toMatch(/^Type: string does not match boolean/);
     setTypeChoice(d, 'int');
     expect(d.value?.body).toBe('0'); // a literal that no longer fits gets a default of the new type
     setValue(d, '4.5', 'literal');
-    expect(valueProblem(d)).toBe('passt nicht zum Typ int');
+    expect(valueProblem(d)).toBe('does not match the type int');
     expect(errors(doc).map((e) => e.message)).toContainEqual(expect.stringContaining('"4.5" is not a whole number'));
     setValue(d, 'new Date().getHours()', 'js');
     expect(valueProblem(d)).toBeUndefined();

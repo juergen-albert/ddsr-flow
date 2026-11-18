@@ -16,7 +16,7 @@ import {
 } from './unknown';
 
 /** The message when a save would lose something (German, problem list and save button). */
-export const SAVE_LOCKED = 'Speichern gesperrt: Verweise auf unbekannte Elemente (fehlt ein Bundle?)';
+export const SAVE_LOCKED = 'Save is locked: references to unknown elements (is a bundle missing?)';
 import type { TypeOracle } from '@ddsr-flow/engine/validate';
 import { typeProblems } from './types.js';
 
@@ -127,8 +127,8 @@ export class FlowDocument {
     this.keptAttributes = losses.attributes;
     const lost = [
       ...losses.lost,
-      ...lostHrefs(flowdi, first.flowdi).map((h) => `Anzeige ${h}`),
-      ...(this.keptBinding ? [] : lostHrefs(flowbind, first.flowbind).map((h) => `Bindung ${h}`)),
+      ...lostHrefs(flowdi, first.flowdi).map((h) => `Diagram ${h}`),
+      ...(this.keptBinding ? [] : lostHrefs(flowbind, first.flowbind).map((h) => `Binding ${h}`)),
     ];
     if (lost.length) this.saveLock = `${SAVE_LOCKED} – ${lost.slice(0, 3).join(', ')}${lost.length > 3 ? ` (+${lost.length - 3})` : ''}`;
   }
@@ -204,7 +204,7 @@ export class FlowDocument {
   /**
    * Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types).
    * With the types of the catalog (oracleFromCatalog), the engine's checks that need them run here too, as on
-   * the server after saving: strict types at the boxes, "Schleife möglich".
+   * the server after saving: strict types at the boxes, "Possible loop".
    */
   problems(types?: TypeOracle): Problem[] {
     // models with instance sources or boxes run in the engine: its structure check, not the Node-RED transformation's
@@ -215,7 +215,7 @@ export class FlowDocument {
     const at = (o: EObject) => (isA(o, 'EventDefinition') ? o.eContainer() ?? o : o) as unknown as { id?: string };
     const placeholders = new Set([...this.unknown.keys()].map((o) => (o as { id?: string }).id));
     const own: Problem[] = [...this.unknown].filter(([o]) => all.has(o)).map(([o, u]) => ({
-      severity: 'error', element: at(o).id ?? u.id, message: `${u.type.split(':').pop()}: unbekannt (fehlt ein Bundle?) – bleibt beim Speichern unverändert`,
+      severity: 'error', element: at(o).id ?? u.id, message: `${u.type.split(':').pop()}: unknown (is a bundle missing?) – save keeps it unchanged`,
     }));
     const lock: Problem[] = this.saveLock ? [{ severity: 'error', element: this.defs.id ?? '', message: this.saveLock }] : [];
     return [...lock, ...own, ...[...structure, ...typeProblems(this.all())].filter((p) => !placeholders.has(p.element))];

@@ -73,19 +73,19 @@ describe('missing handler, missing language', () => {
     <flowElements xsi:type="flow:StartEvent" id="go"/>
     <flowElements xsi:type="red:RedTask" id="r" type="change"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="r"/>`);
-    expect(errors(red)).toEqual(['r: RedTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)']);
+    expect(errors(red)).toEqual(['r: The engine does not run RedTask: no handler is registered for http://eclipse.org/fennec/flow/red/1.0#RedTask (is a bundle missing?)']);
     engine = new Engine({ registry: standardRegistry() });
     await expect(engine.deploy(model(red), 'r')).rejects.toBeInstanceOf(EngineValidationError);
     expect(engine.names()).toEqual([]);
   });
 
   it('an expression in a language that is not registered is a validation error (QVT, Python: extension point)', () => {
-    expect(errors(script(QVT))).toEqual([`s: Skriptformat: Ausdruckssprache „${QVT}“ ist in der Engine nicht registriert (fehlt ein Bundle?)`]);
-    expect(errors(script(PYTHON))).toEqual([`s: Skriptformat: Ausdruckssprache „${PYTHON}“ ist in der Engine nicht registriert (fehlt ein Bundle?)`]);
+    expect(errors(script(QVT))).toEqual([`s: Script format: the expression language "${QVT}" is not registered in the engine (is a bundle missing?)`]);
+    expect(errors(script(PYTHON))).toEqual([`s: Script format: the expression language "${PYTHON}" is not registered in the engine (is a bundle missing?)`]);
     // glob is a selector language only
-    expect(errors(script('http://eclipse.org/fennec/flow/glob', 'vplug:*'))).toEqual(['s: Skriptformat: Glob ist als Wert nicht erlaubt']);
+    expect(errors(script('http://eclipse.org/fennec/flow/glob', 'vplug:*'))).toEqual(['s: Script format: Glob is not permitted as a value']);
     // the syntax check of JavaScript
-    expect(errors(script('http://ecma-international.org/ecma-262', 'return ('))[0]).toMatch(/^s: Skriptformat: JavaScript: /);
+    expect(errors(script('http://ecma-international.org/ecma-262', 'return ('))[0]).toMatch(/^s: Script format: JavaScript: /);
   });
 });
 
@@ -134,7 +134,7 @@ describe('bundles', () => {
     <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="send"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="send" targetRef="log"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="log" targetRef="end"/>`);
-    expect(errors(send)[0]).toMatch(/^send: SendTask führt die Engine nicht aus: kein Handler/);
+    expect(errors(send)[0]).toMatch(/^send: The engine does not run SendTask: no handler/);
     const registry = registryWith(...ENGINE_BUNDLES, bundle);
     const problems = validate(model(send), { registry });
     expect(problems.filter((p) => p.severity === 'error')).toEqual([]);

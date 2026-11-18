@@ -78,24 +78,24 @@ function deadlineDown(d: FlowNode, e: MouseEvent) {
   <!-- instance boxes (draft 2): a component; inputs left, outputs right, exception at the bottom, selector badge and ⚙ in the head -->
   <g class="node box" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)">
     <rect class="body" :width="box.w" :height="box.h" rx="8" @mousedown.stop="c.nodeDown(node, $event)">
-      <title>{{ c.tooltip(node) || 'Instanz-Box: steht für die Instanzen, die der Selektor wählt; die Logik liegt außen an den Anschlüssen' }}</title>
+      <title>{{ c.tooltip(node) || 'Instance box: stands for the instances that the selector selects; the logic is outside, on the ports' }}</title>
     </rect>
     <rect class="head" :width="box.w" height="34" rx="8" @mousedown.stop="c.nodeDown(node, $event)" />
     <text class="box-title" x="12" y="27" @mousedown.stop="c.nodeDown(node, $event)">{{ short ?? '?' }}<tspan v-if="node.name && node.name !== short" class="sub"> · {{ node.name }}</tspan></text>
     <g v-if="active" class="box-live" :transform="`translate(${box.w - 36},${22})`">
-      <text class="box-active">{{ active.length }} aktiv</text>
+      <text class="box-active">{{ active.length }} active</text>
       <circle cx="-50" cy="-4" r="5" :class="{ on: active.length > 0 }" />
-      <title>{{ active.length ? 'aktiv für ' + active.join(', ') : 'keine Instanz ausgewählt' }}</title>
+      <title>{{ active.length ? 'active for ' + active.join(', ') : 'no instance selected' }}</title>
     </g>
     <g class="gear" :transform="`translate(${box.w - 17},17)`" @mousedown.stop @click.stop="c.emit('ports', node)">
       <circle r="10" />
       <text y="5">⚙</text>
-      <title>Anschlüsse wählen: Klassendiagramm von {{ short ?? '?' }} mit Eingängen und Ausgängen zum Anhaken</title>
+      <title>Select ports: class diagram of {{ short ?? '?' }} with inputs and outputs to tick</title>
     </g>
     <g class="selector-badge" transform="translate(12,-10)" @mousedown.stop @click.stop="c.emit('selector', node)">
-      <rect :width="Math.min(260, selector.length * 6.6 + 22)" height="20" rx="10" :class="{ all: selector === 'alle' }" />
+      <rect :width="Math.min(260, selector.length * 6.6 + 22)" height="20" rx="10" :class="{ all: selector === 'all' }" />
       <text x="11" y="14">{{ selector.length > 36 ? selector.slice(0, 35) + '…' : selector }}</text>
-      <title>Selektor: {{ selector }} – klicken zum Bearbeiten</title>
+      <title>Selector: {{ selector }} – click to edit</title>
     </g>
     <g v-for="p in ports.left" :key="'l' + p.key" class="bport" :class="{ instances: p.key === 'instances', param: p.row?.parameter }">
       <text x="12" :y="p.y + 4" class="bport-label">{{ cutLabel(p.label) }}<title>{{ p.title }}</title></text>
@@ -110,17 +110,17 @@ function deadlineDown(d: FlowNode, e: MouseEvent) {
         <title>{{ p.title }}</title>
       </circle>
     </g>
-    <text v-if="ports.left.length === 1 && !ports.right.length" class="hint" :x="box.w - 12" :y="box.h - 7">⚙ Anschlüsse wählen</text>
+    <text v-if="ports.left.length === 1 && !ports.right.length" class="hint" :x="box.w - 12" :y="box.h - 7">⚙ Select ports</text>
     <g class="bport exception" :class="{ selected: !!exceptionNode && c.selected === (exceptionNode as unknown) }">
       <text x="38" :y="box.h - 7" class="bport-label">Exception</text>
       <circle class="port out t-exception" :class="{ wired: !!exceptionNode }" cx="28" :cy="box.h" r="6" @mousedown.stop="exceptionDown($event)">
-        <title>Exception-Ausgang: fehlgeschlagene Aufrufe, Zeitlimits, Skriptfehler, deklarierte Exceptions{{ exceptionNode ? '' : ' – ziehen zum Verbinden' }}</title>
+        <title>Exception output: failed calls, timeouts, script errors, declared exceptions{{ exceptionNode ? '' : ' – drag to connect' }}</title>
       </circle>
     </g>
     <g v-for="d in deadlines" :key="'d' + d.id" class="bport deadline" :class="{ selected: c.selected === (d as unknown) }">
       <text :x="deadlineOffset(d) + 10" :y="box.h - 7" class="bport-label">⏱ {{ durationText(deadlineDuration(d)) }}</text>
       <circle class="port out" :class="{ wired: deadlineWired(d) }" :cx="deadlineOffset(d)" :cy="box.h" r="6" @mousedown.stop="deadlineDown(d, $event)">
-        <title>Frist {{ durationText(deadlineDuration(d)) }}: ein Aufruf, der nicht rechtzeitig fertig ist, geht hier weiter – ziehen zum Verbinden, klicken zum Bearbeiten</title>
+        <title>Deadline {{ durationText(deadlineDuration(d)) }}: a call that is not complete in time continues here – drag to connect, click to edit</title>
       </circle>
     </g>
   </g>

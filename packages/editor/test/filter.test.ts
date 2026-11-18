@@ -44,7 +44,7 @@ describe('rows of a box', () => {
     for (const x of [...left, ...right]) rows.set(x.y, [...(rows.get(x.y) ?? []), `${x.side}:${x.label}`]);
     // in the order of the contract: isOn (result only), setOn (both), toggle (call only), changes (pushed)
     expect([...rows.entries()].sort(([a], [c]) => a - c).map(([, v]) => v)).toEqual([
-      ['left:Instanzen'],
+      ['left:Instances'],
       ['right:isOn → boolean'],
       ['left:setOn(on)', 'right:setOn → boolean'],
       ['left:toggle()'],
@@ -67,10 +67,10 @@ describe('palette and inspector of Node-RED nodes', () => {
     def('junction'), def('unknown'), def('tls-config'),
   ];
 
-  it('"Bausteine" shows only the node types engine models can use; "Quelle" only for nodes that send without an input', () => {
+  it('"Bausteine" shows only the node types engine models can use; "source" only for nodes that send without an input', () => {
     const items = redItems(TYPES);
     expect(items.map((i) => i.label)).toEqual(['inject', 'function', 'mqtt in', 'debug']);
-    expect(Object.fromEntries(items.map((i) => [i.label, i.hint ?? '']))).toEqual({ inject: 'Quelle', function: '', 'mqtt in': 'Quelle', debug: '' });
+    expect(Object.fromEntries(items.map((i) => [i.label, i.hint ?? '']))).toEqual({ inject: 'source', function: '', 'mqtt in': 'source', debug: '' });
     for (const t of ['catch', 'status', 'complete', 'link in', 'comment']) {
       expect(inEngine(TYPES.find((x) => x.type === t)!)).toBe(false);
       expect(isRedSource(TYPES.find((x) => x.type === t))).toBe(false);
@@ -91,9 +91,9 @@ describe('palette and inspector of Node-RED nodes', () => {
 });
 
 describe('filter', () => {
-  it('palette "Ablauf": Filter with a condition; one way out, the type of its input passes on', () => {
+  it('palette "Flow": Filter with a condition; one way out, the type of its input passes on', () => {
     const { doc, p } = fresh();
-    expect(item('filter')).toMatchObject({ group: 'Ablauf', label: 'Filter' });
+    expect(item('filter')).toMatchObject({ group: 'Flow', label: 'Filter' });
     const b = dropClass(doc, p, VP, 300, 60).box as unknown as FlowNode;
     choosePort(b, 'outputs', 'changes', true);
     choosePort(b, 'inputs', 'setOn', true);
@@ -108,7 +108,7 @@ describe('filter', () => {
     expect(text(wireType(w2).type)).toBe(text(wireType(w1).type));
     expect(text(wireType(w2).type)).toBe('boolean');
     const end = place(p, item('end').create(doc), 860, 200);
-    expect(connect(doc, filter, end)).toBe('ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)');
+    expect(connect(doc, filter, end)).toBe('a filter has one output (for "else", use a gateway)');
     expect(validateForEngine(doc.defs).filter((x) => x.severity === 'error' && x.element === filter.id)).toEqual([]);
   });
 
@@ -125,7 +125,7 @@ describe('filter', () => {
 });
 
 describe('conditions on the wires of a gateway', () => {
-  it('each outgoing wire shows its condition, the default wire "sonst"; long conditions are cut', () => {
+  it('each outgoing wire shows its condition, the default wire "else"; long conditions are cut', () => {
     const { doc, p } = fresh();
     const gw = place(p, item('gateway').create(doc), 100, 60) as unknown as ExclusiveGateway;
     const a = place(p, item('end').create(doc), 300, 0);
@@ -137,7 +137,7 @@ describe('conditions on the wires of a gateway', () => {
     e.body = 'self.onOff = true';
     yes.conditionExpression = e;
     gw.default = no;
-    expect([conditionLabel(yes), conditionLabel(no)]).toEqual(['self.onOff = true', 'sonst']);
+    expect([conditionLabel(yes), conditionLabel(no)]).toEqual(['self.onOff = true', 'else']);
     e.body = "self.name.startsWith('matter:2') and self.onOff = true";
     expect(conditionLabel(yes)).toBe("self.name.startsWith('m…");
     expect(conditionLabel(yes)!.length).toBe(24);

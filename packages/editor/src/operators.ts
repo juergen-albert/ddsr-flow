@@ -15,7 +15,7 @@ const defsOf = (n: unknown): EObject[] => (n as { eventDefinitions?: { toArray()
 export function newEventGateway(doc: FlowDocument): FlowNode {
   const g = f.createEventBasedGateway();
   g.id = doc.newId('race');
-  g.name = 'zuerst';
+  g.name = 'first';
   return g;
 }
 
@@ -51,7 +51,7 @@ export function addDeadline(doc: FlowDocument, box: FlowNode): FlowNode {
   const c = containerOf(box as unknown as EObject)!;
   const e = f.createBoundaryEvent() as BoundaryEvent;
   e.id = doc.newId(`${box.id}-deadline`);
-  e.name = 'Frist';
+  e.name = 'Deadline';
   e.attachedToRef = box as never;
   e.cancelActivity = true;
   const t = f.createTimerEventDefinition();
@@ -73,13 +73,13 @@ export function durationText(d: string | null | undefined): string {
 export function operatorText(n: FlowNode): string | undefined {
   const o = n as unknown as { joinMode?: unknown; timeout?: string | null; size?: number | null };
   switch (kind(n as unknown as EObject)) {
-    case 'EventBasedGateway': return 'erstes Ereignis';
+    case 'EventBasedGateway': return 'first event';
     case 'AggregateTask': {
-      const parts = [o.size ? `${o.size} Werte` : '', o.timeout ? `⏱ ${durationText(o.timeout)}` : ''].filter(Boolean);
-      return `Sammeln${parts.length ? ` ${parts.join(' / ')}` : ''}`;
+      const parts = [o.size ? `${o.size} values` : '', o.timeout ? `⏱ ${durationText(o.timeout)}` : ''].filter(Boolean);
+      return `Collect${parts.length ? ` ${parts.join(' / ')}` : ''}`;
     }
     case 'ParallelGateway':
-      if (o.joinMode === JoinMode.LATEST) return 'neuester je Eingang';
+      if (o.joinMode === JoinMode.LATEST) return 'newest for each input';
       return undefined;
     default: return undefined;
   }

@@ -17,7 +17,7 @@ export interface StateField {
   value: unknown;
   /** Known in the state (arrived at least once). */
   set: boolean;
-  source?: 'gelesen' | 'gepusht';
+  source?: 'read' | 'pushed';
   operation?: string;
   at?: number;
   fresh: boolean;
@@ -77,7 +77,7 @@ export function stateForm(i: Pick<LiveInstance, 'state' | 'fields'>, contract: C
     const f = i.fields[name];
     return {
       name, type, widget, value: i.state[name], set: name in i.state,
-      source: f ? (f.source === 'push' ? 'gepusht' : 'gelesen') : undefined, operation: f?.operation, at: f?.at,
+      source: f ? (f.source === 'push' ? 'pushed' : 'read') : undefined, operation: f?.operation, at: f?.at,
       fresh: !!f?.at && now - f.at < 3000,
     };
   };
@@ -108,6 +108,6 @@ export function stateForm(i: Pick<LiveInstance, 'state' | 'fields'>, contract: C
     }
   }
   sections.push(...byClass.values());
-  if (primitives.length) sections.push({ title: 'Ergebnisse', operations: primitives.map((p) => p.name), fields: primitives });
+  if (primitives.length) sections.push({ title: 'Results', operations: primitives.map((p) => p.name), fields: primitives });
   return { sections, unknown: [...unknown].sort(), rest: Object.keys(i.state).filter((k) => !covered.has(k)).sort() };
 }

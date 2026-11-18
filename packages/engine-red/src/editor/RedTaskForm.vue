@@ -59,21 +59,21 @@ function setTimeoutText(v: string) {
     <div class="red-head">
       <span class="swatch" :style="{ background: def?.color ?? 'var(--red)' }" />
       <b>{{ def?.label ?? type }}</b>
-      <small class="type-line" title="Typ und Modul des Node-RED-Knotens (nur lesen)">{{ typeLine }}{{ isRedSource(def) ? ' · Quelle' : '' }}{{ def ? '' : ' · Definition unbekannt' }}</small>
+      <small class="type-line" title="Type and module of the Node-RED node (read-only)">{{ typeLine }}{{ isRedSource(def) ? ' · source' : '' }}{{ def ? '' : ' · definition unknown' }}</small>
     </div>
-    <p v-if="def?.error" class="note">Definition nicht vollständig gelesen: {{ def.error }}</p>
+    <p v-if="def?.error" class="note">The definition was not read completely: {{ def.error }}</p>
 
     <template v-if="isTask">
       <div class="field">
-        <label>Lieferart (Engine)</label>
+        <label>Delivery (engine)</label>
         <select :value="delivery" @change="setDelivery(($event.target as HTMLSelectElement).value)">
-          <option value="ONCE">einmal – erste Antwort, mit Zeitlimit</option>
-          <option value="STREAM">Strom – alle Antworten bis zum Ende</option>
-          <option value="NONE">ohne Antwort – senden und weiter</option>
+          <option value="ONCE">once – first reply, with a timeout</option>
+          <option value="STREAM">stream – all replies until the end</option>
+          <option value="NONE">no reply – send and continue</option>
         </select>
       </div>
       <div v-if="delivery === 'ONCE'" class="field">
-        <label>Zeitlimit <small>(ISO-8601, leer: 10 s)</small></label>
+        <label>Timeout <small>(ISO 8601, empty: 10 s)</small></label>
         <input type="text" :value="timeout" placeholder="PT10S" @change="setTimeoutText(($event.target as HTMLInputElement).value)">
       </div>
     </template>
@@ -82,8 +82,8 @@ function setTimeoutText(v: string) {
       <label>
         {{ label(r) }}<span v-if="r.field.required"> *</span>
         <small v-if="r.field.label && r.field.label !== r.field.name"> {{ r.field.name }}</small>
-        <small v-if="r.unknown"> (nicht in der Definition)</small>
-        <button v-if="r.set && !r.unknown && r.field.kind !== 'config'" class="reset" title="auf den Standard des Typs zurücksetzen" @click="reset(r)">↺</button>
+        <small v-if="r.unknown"> (not in the definition)</small>
+        <button v-if="r.set && !r.unknown && r.field.kind !== 'config'" class="reset" title="reset to the default of the type" @click="reset(r)">↺</button>
       </label>
       <input v-if="r.field.kind === 'boolean'" type="checkbox" :checked="!!r.value" @change="set(r, ($event.target as HTMLInputElement).checked)">
       <input v-else-if="r.field.kind === 'number'" type="number" step="any" :value="r.value" @change="set(r, ($event.target as HTMLInputElement).value)">
@@ -94,7 +94,7 @@ function setTimeoutText(v: string) {
       <select v-else-if="r.field.kind === 'config'" :value="r.config?.id ?? ''" @change="chooseConfig(r, ($event.target as HTMLSelectElement).value)">
         <option value="">—</option>
         <option v-for="c in r.configs" :key="c.id ?? ''" :value="c.id ?? ''">{{ configLabel(c) }}</option>
-        <option value="+">+ neuer {{ r.field.configType }}</option>
+        <option value="+">+ new {{ r.field.configType }}</option>
       </select>
       <textarea v-else-if="r.field.kind === 'json' || r.field.kind === 'code'" :rows="r.field.kind === 'code' ? 6 : 3" spellcheck="false" :value="String(r.value ?? '')" @change="set(r, ($event.target as HTMLTextAreaElement).value)" />
       <input v-else :type="r.field.password ? 'password' : 'text'" :value="String(r.value ?? '')" @change="set(r, ($event.target as HTMLInputElement).value)">

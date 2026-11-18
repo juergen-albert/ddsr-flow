@@ -54,7 +54,7 @@ describe('references into the catalog', () => {
     const presence = choices(doc, task, ref('contract')).find((c) => refName(c)!.contract === 'flow.test.Presence')!;
     setCatalogRef(task, ref('contract'), presence);
     expect(task.eGet(ref('operation'))).toBeFalsy();
-    expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'Operation fehlt (operation)' }));
+    expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'operation is missing (operation)' }));
   });
 });
 
@@ -80,8 +80,8 @@ describe('DDSR instances', () => {
     const plug = doc.byId('plug') as unknown as FlowNode;
     const off = doc.byId('off') as unknown as FlowNode;
     const toggle = instanceRows(plug).find((r) => r.name === 'toggle')!;
-    expect(connect(doc, off, plug)).toBe('an einer Instanz an einem Eingang (links an der Operation) ablegen');
-    expect(connect(doc, plug, off)).toBe('an einer Instanz an einem Ausgang (rechts an der Operation) beginnen');
+    expect(connect(doc, off, plug)).toBe('on an instance, drop on an input (left of the operation)');
+    expect(connect(doc, plug, off)).toBe('on an instance, start at an output (right of the operation)');
     const w = connect(doc, off, plug, { targetElement: toggle.op });
     expect(typeof w).not.toBe('string');
     expect(doc.toXmi()).toContain('<targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/toggle"/>');
@@ -129,7 +129,7 @@ describe('typed wires', () => {
     expect(text(outputType(presence, row(presence, 'op:changes').op))).toBe('boolean');
     // the wires of the model and their types
     const types = Object.fromEntries(['t3', 't5', 't6'].map((id) => [id, text(wireType(doc.byId(id) as unknown as SequenceFlow).type)]));
-    expect(types).toEqual({ t3: '⚡ UnknownMode', t5: 'beliebig', t6: 'ServiceInterface' });
+    expect(types).toEqual({ t3: '⚡ UnknownMode', t5: 'any', t6: 'ServiceInterface' });
     expect(doc.problems().filter((p) => p.severity === 'error')).toEqual([]);
   });
 
@@ -141,9 +141,9 @@ describe('typed wires', () => {
     const name = row(catalog, 'op:getCatalogEntry(name)');
     const setPresent = row(presence, 'op:setPresent');
     const exception = row(presence, 'op:setMode!UnknownMode');
-    expect(connect(doc, presence, catalog, { sourceElement: isPresent.op, targetElement: targetOf(name) })).toBe('Typ: boolean passt nicht zu string');
+    expect(connect(doc, presence, catalog, { sourceElement: isPresent.op, targetElement: targetOf(name) })).toBe('Type: boolean does not match string');
     expect(connect(doc, presence, presence, { sourceElement: exception.op, sourceFeature: exception.feature, targetElement: setPresent.op }))
-      .toBe('Typ: eine Exception (UnknownMode) ist kein Argument (boolean)');
+      .toBe('Type: an exception (UnknownMode) is not an argument (boolean)');
     // fits: boolean result into a boolean parameter; an exception into an operation without parameters (a trigger)
     expect(typeof connect(doc, presence, presence, { sourceElement: isPresent.op, targetElement: setPresent.op })).not.toBe('string');
     expect(typeof connect(doc, presence, presence, { sourceElement: exception.op, sourceFeature: exception.feature, targetElement: isPresent.op })).not.toBe('string');
@@ -182,9 +182,9 @@ describe('editing', () => {
     const end = place(p, item('end').create(doc), 500, 100);
     expect(connect(doc, start, script)).not.toBeTypeOf('string');
     expect(connect(doc, script, end)).not.toBeTypeOf('string');
-    expect(connect(doc, script, end)).toBe('diese Verbindung gibt es schon');
-    expect(connect(doc, end, script)).toBe('ein End-Ereignis hat keinen Ausgang');
-    expect(connect(doc, script, start)).toBe('ein Start-Ereignis hat keinen Eingang');
+    expect(connect(doc, script, end)).toBe('this connection exists already');
+    expect(connect(doc, end, script)).toBe('an end event has no output');
+    expect(connect(doc, script, start)).toBe('a start event has no input');
     expect(doc.problems()).toEqual([]);
     expect([start.id, script.id, end.id]).toEqual(['start-1', 'script-1', 'end-1']);
   });
@@ -201,7 +201,7 @@ describe('editing', () => {
     moveBy(rule, 10, 20);
     expect(at()).toEqual({ x: 130, y: 160 });
     const outer = place(p as unknown as FlowElementsContainer, item('end').create(doc), 600, 100);
-    expect(connect(doc, inner, outer)).toBe('nur Elemente im selben Prozess bzw. in derselben Regel verbinden');
+    expect(connect(doc, inner, outer)).toBe('connect only elements in the same process or rule');
   });
 
   it('removes a node with its flows', () => {

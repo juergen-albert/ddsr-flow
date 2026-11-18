@@ -10,9 +10,9 @@ export const contribution: EditorContribution = {
   bundle: signalsBundle.id,
   packages: [],
   palette: [
-    { key: 'signal-throw', group: 'Ereignisse', order: 80, label: 'Signal senden', hint: 'an andere Flows der Engine, mit dem Wert', classKey: `${FLOW_NS}#IntermediateThrowEvent`, id: 'throw', name: 'signal', definitions: signal },
-    { key: 'signal-start', group: 'Ereignisse', order: 90, label: 'Signal empfangen', hint: 'Start je Signal', classKey: `${FLOW_NS}#StartEvent`, id: 'catch', name: 'signal', definitions: signal },
-    { key: 'signal-wait', group: 'Ereignisse', order: 100, label: 'Auf Signal warten', hint: 'je Instanz', classKey: `${FLOW_NS}#IntermediateCatchEvent`, id: 'wait', name: 'signal', definitions: signal },
+    { key: 'signal-throw', group: 'Events', order: 80, label: 'Send signal', hint: 'to other flows of the engine, with the value', classKey: `${FLOW_NS}#IntermediateThrowEvent`, id: 'throw', name: 'signal', definitions: signal },
+    { key: 'signal-start', group: 'Events', order: 90, label: 'Receive signal', hint: 'start for each signal', classKey: `${FLOW_NS}#StartEvent`, id: 'catch', name: 'signal', definitions: signal },
+    { key: 'signal-wait', group: 'Events', order: 100, label: 'Wait for signal', hint: 'for each instance', classKey: `${FLOW_NS}#IntermediateCatchEvent`, id: 'wait', name: 'signal', definitions: signal },
   ],
   inspector: [{ classKey: `${FLOW_NS}#SignalEventDefinition`, panel: 'signal' }],
   validation: signalsBundle,

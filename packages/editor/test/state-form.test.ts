@@ -28,9 +28,9 @@ describe('state of an instance as a form', () => {
     const vp = contractNamed(model, 'flow.test.VirtualPlug')!;
     const f = stateForm({ state: { isOn: true, changes: false }, fields: { isOn: field('isOn'), changes: field('changes', 'push') } }, vp, model.types, 1500);
     expect(f.sections).toHaveLength(1);
-    expect(f.sections[0].title).toBe('Ergebnisse');
+    expect(f.sections[0].title).toBe('Results');
     expect(f.sections[0].fields.map((x) => [x.name, x.widget, x.value, x.source, x.fresh])).toEqual([
-      ['isOn', 'checkbox', true, 'gelesen', true], ['changes', 'checkbox', false, 'gepusht', true],
+      ['isOn', 'checkbox', true, 'read', true], ['changes', 'checkbox', false, 'pushed', true],
     ]);
     expect(f.rest).toEqual([]);
     expect(f.unknown).toEqual([]);

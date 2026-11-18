@@ -154,10 +154,10 @@ export function readLiteral(text: string, type: LiteralType): { value: unknown }
     case 'primitive': return parseLiteral(text, type.type);
     case 'enum': {
       const t = text.trim();
-      return type.literals.includes(t) ? { value: t } : { error: `„${text}“ ist kein Literal (${type.literals.join(', ')})` };
+      return type.literals.includes(t) ? { value: t } : { error: `"${text}" is not a literal (${type.literals.join(', ')})` };
     }
     case 'json': {
-      try { return { value: JSON.parse(text) }; } catch { return { error: `„${text}“ ist kein JSON (${type.type})` }; }
+      try { return { value: JSON.parse(text) }; } catch { return { error: `"${text}" is not JSON (${type.type})` }; }
     }
     default: {
       try { return { value: JSON.parse(text) }; } catch { return { value: text }; }
