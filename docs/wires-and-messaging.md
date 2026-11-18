@@ -206,3 +206,18 @@ Die Regelsprache ist Marks Idee (`emf.matter/docs/rule-language.md`, `rules-in-f
 7. `.flowbind` mit Broker und Signal über `LOCAL`/`DDSR_MESSAGING`.
 8. SPI-Text + Handler-Registry; `ddsr` und `red` als TSM-Bündel.
 9. `DecisionTask` und Vorrang am Box-Eingang.
+
+## 7. Entscheidungen Markus (2026-11-18)
+
+1. **Aufrufe in eine Box: seriell je Instanz als Vorgabe**, auf parallel umstellbar (an der Box bzw. am Eingang).
+2. **Zeit-Operatoren sind eigene Knoten**, keine Attribute am Draht.
+3. **Join: je Eingang ein Token** (Barriere) als Vorgabe.
+4. **Signale zwischen Flows: LOCAL.** Messaging ist optional – erst, wenn mehrere Flow-Engines über DDSR
+   zusammengeschaltet werden.
+5. **Broker raus aus dem Ausführungsmodell** und als **eigenes Bundle** der Flow-Engine (DDSR-Bundle: Broker,
+   Instanzquelle, Aufrufe).
+6. **SPI-Spezifikation EMF-konform** (Ecore), damit sie im Fennec-Stack mit abgebildet werden kann.
+7. **Regeln = unsere Flow-Engine.** Das Flow-Modell ist das Regelmodell, das an Mark geht; keine eigene
+   Regelsprache abzustimmen. Sprachen für Bedingungen: **OCL** (da), **JavaScript** (da), vorsehen:
+   **QVT**, **Python**.
+8. **BROADCAST als eigene Port-Art** (geteilter Strom, kein Gegendruck): ja.
