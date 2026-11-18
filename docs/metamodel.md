@@ -102,7 +102,7 @@ eine einfache Transformation.
 | `inst:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `ops:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
 | `ops:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
-| `ops:GetTask` (`path`, `onMissing`) · `ops:SetTask` (`path`, `value`/`expression`, `onMissing`) | Navigation `self.a.b` | – (Engine; in Node-RED wäre es `change` mit `set msg.payload` ← `msg.payload.a.b` bzw. `set msg.payload.a.b`; die Transformation kennt die Operatoren noch nicht) |
+| `ops:GetTask` (`path`, `onMissing`) · `ops:SetTask` (`path`, `value`/`expression`, `onMissing`) | Navigation `self.a.b` | Holen: `change` `set msg.payload` ← JSONata `payload.a.b`, dann `DROP`: `switch` „is not null“, `EXCEPTION`: `function` mit `node.error`. Setzen: Prüfung „Wert vor dem letzten Schritt ist ein Objekt“ (`switch` mit JSONata bzw. `function` mit `node.error`), dann `change` `set msg.payload.a.b` ← Literal (`num`/`bool`/`str`/`json`) oder JSONata; JavaScript: `function`. OCL: Fehler der Validierung (siehe „Holen und Setzen“) |
 | `codecs:SerializeTask` (`format` JSON/XMI) · `codecs:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
@@ -277,8 +277,23 @@ Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Tas
   einer Operation, Klasse eines manuellen Starts, ein anderes Holen). Ist der Typ unbekannt, ein
   freier Name (Ausgang `beliebig`). Ein geänderter Schritt löscht die Schritte danach. Setzen: das
   Literal nach dem Typ (Auswahl bei boolean und Enum). Untertitel: `.a.b` bzw. `a.b = Wert`.
-- Node-RED: die natürliche Abbildung ist der `change`-Knoten; die Transformation kennt die
-  Operatoren noch nicht (offen).
+- Node-RED (M2T, 2026-11-18; `packages/m2t/src/operators.ts`): Holen wird ein `change`-Knoten
+  `set msg.payload` ← JSONata `payload.a.b` (fehlt ein Schritt: kein Wert, kein Fehler; eine Liste
+  auf dem Pfad: die Werte aller Elemente, flach). Danach bei `DROP` ein `switch` „is not null“: die
+  Nachricht endet still (Node-RED hat kein Ereignis `filtered`). Bei `EXCEPTION` ein
+  `function`-Knoten mit `node.error("path a.b: no value", msg)`: ein `catch`-Knoten bekommt den
+  Fehler (es gibt keine Box mit Exception-Ausgang). Setzen: zuerst die Prüfung, dass der Wert vor
+  dem letzten Schritt ein Objekt ist (`DROP`: `switch` mit JSONata `$type(payload.a) = "object"`;
+  `EXCEPTION`: `function` mit `node.error`), dann ein `change`-Knoten `set msg.payload.a.b` ← das
+  Literal, getypt nach dem Feature des letzten Schritts, wenn es hier bekannt ist (`num`, `bool`,
+  `str`, `json`; sonst wie die Engine: JSON, sonst Text), oder ← der JSONata-Ausdruck. Ein
+  JavaScript-Ausdruck wird ein `function`-Knoten (`msg`, `payload`). Ein OCL-Ausdruck geht nicht
+  (Fehler der Validierung). Unterschiede zur Engine: eine Liste mit einem Element am Ende von Holen
+  gibt das Element (JSONata), eine leere Liste keinen Wert; Setzen geht nicht in Listen hinein;
+  Node-RED ändert die Nachricht (Node-RED kopiert sie für jeden weiteren Draht). Ein Modell mit
+  Holen/Setzen und sonst nur Node-RED-Knoten bleibt ein Node-RED-Modell (`ENGINE_ONLY` nennt die
+  beiden nicht). `LogTask`, `FilterTask`, `AggregateTask` bildet die Transformation nicht ab (nur
+  Engine).
 
 ```xml
 <flowElements xsi:type="ops:GetTask" id="get-1" name="besetzt?" onMissing="EXCEPTION">

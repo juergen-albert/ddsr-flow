@@ -12,6 +12,7 @@ import { brokerFor, brokersOf, providerTransport } from '@ddsr-flow/model/core';
 /** The broker of an element: from the binding model (.flowbind), not from the flow model. */
 const brokerOf = (o: unknown) => brokerFor(o as EObject);
 import { cycleSeconds, durationSeconds, isA, kind, languageOf } from './util.js';
+import { setProblem, type SetLike } from './operators.js';
 
 export interface Problem {
   severity: 'error' | 'warning';
@@ -23,7 +24,7 @@ export interface Problem {
 /** Element kinds the transformation handles today; everything else is reported. */
 const SUPPORTED_NODES = new Set([
   'StartEvent', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'EndEvent', 'BoundaryEvent',
-  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'DdsrInstance', 'RedTask', 'SubProcess', 'Rule',
+  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'DdsrInstance', 'RedTask', 'SubProcess', 'Rule', 'GetTask', 'SetTask',
 ]);
 const REGISTRY_TYPES = new Set(['REGISTERED', 'MODIFIED', 'MODIFIED_ENDMATCH', 'UNREGISTERING', 'RETIRED', 'UPGRADE_AVAILABLE']);
 const eventsOf = (b: Broker) => String(b.events ?? 'NONE');
@@ -192,6 +193,10 @@ export function validate(defs: Definitions): Problem[] {
           if (!a.target) error(n, 'Eingangsbindung ohne Ziel');
           expression(n, a.transformation, `Bindung von „${a.target}“`);
         }
+      }
+      if (k === 'SetTask') {
+        const problem = setProblem(n as unknown as SetLike);
+        if (problem) error(n, problem);
       }
       if (k === 'ScriptTask' && languageOf((n as { scriptFormat?: string }).scriptFormat) === 'unknown') {
         error(n, `unbekanntes Skriptformat „${(n as { scriptFormat?: string }).scriptFormat}“`);

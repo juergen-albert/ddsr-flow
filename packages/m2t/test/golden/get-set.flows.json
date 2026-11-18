@@ -1,0 +1,552 @@
+[
+  {
+    "id": "b18a0e2867c9201a",
+    "type": "tab",
+    "label": "get and set",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "31a8df0ac14a13a9",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 1",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 100,
+    "wires": [
+      [
+        "107cbadaea7abc6e"
+      ]
+    ]
+  },
+  {
+    "id": "107cbadaea7abc6e",
+    "type": "change",
+    "z": "b18a0e2867c9201a",
+    "name": "node 1",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "payload.occupancy.occupied",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 250,
+    "y": 100,
+    "wires": [
+      [
+        "475ca6ef5cf52a36"
+      ]
+    ]
+  },
+  {
+    "id": "475ca6ef5cf52a36",
+    "type": "switch",
+    "z": "b18a0e2867c9201a",
+    "name": "node 1",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "nnull"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 310,
+    "y": 100,
+    "wires": [
+      [
+        "61fc9f04fa99e324"
+      ]
+    ]
+  },
+  {
+    "id": "61fc9f04fa99e324",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 1",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "87e5c34e7504d5b4",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 2",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 200,
+    "wires": [
+      [
+        "f7d07bf1665a1fff"
+      ]
+    ]
+  },
+  {
+    "id": "f7d07bf1665a1fff",
+    "type": "change",
+    "z": "b18a0e2867c9201a",
+    "name": "node 2",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "payload.occupancy.occupied",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 250,
+    "y": 200,
+    "wires": [
+      [
+        "961edae172b9516f"
+      ]
+    ]
+  },
+  {
+    "id": "961edae172b9516f",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "node 2",
+    "func": "if (msg.payload === undefined || msg.payload === null) {\n  node.error(\"path occupancy.occupied: no value\", msg);\n  return null;\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 310,
+    "y": 200,
+    "wires": [
+      [
+        "15ca4bc779ca8a17"
+      ]
+    ]
+  },
+  {
+    "id": "15ca4bc779ca8a17",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 2",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "afcbe3334a1a9f47",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 3",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 300,
+    "wires": [
+      [
+        "1f39311aa8b68c14"
+      ]
+    ]
+  },
+  {
+    "id": "1f39311aa8b68c14",
+    "type": "switch",
+    "z": "b18a0e2867c9201a",
+    "name": "node 3",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "jsonata_exp",
+        "v": "$type(payload.occupancy) = \"object\"",
+        "vt": "jsonata"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 250,
+    "y": 300,
+    "wires": [
+      [
+        "41629f01aec082dc"
+      ]
+    ]
+  },
+  {
+    "id": "41629f01aec082dc",
+    "type": "change",
+    "z": "b18a0e2867c9201a",
+    "name": "node 3",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.occupancy.occupied",
+        "pt": "msg",
+        "to": "true",
+        "tot": "bool"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 310,
+    "y": 300,
+    "wires": [
+      [
+        "57442ccc08598c3a"
+      ]
+    ]
+  },
+  {
+    "id": "57442ccc08598c3a",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 3",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 300,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "9519f79370acf512",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 4",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 400,
+    "wires": [
+      [
+        "6d2cc058b484c4e5"
+      ]
+    ]
+  },
+  {
+    "id": "6d2cc058b484c4e5",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "node 4",
+    "func": "let v = msg.payload;\nfor (const k of [\"occupancy\"]) v = v !== null && typeof v === 'object' && !Array.isArray(v) ? v[k] : undefined;\nif (v === null || typeof v !== 'object' || Array.isArray(v)) {\n  node.error(\"path occupancy.count: no value at occupancy\", msg);\n  return null;\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 400,
+    "wires": [
+      [
+        "4b8ed0e4d7dd267d"
+      ]
+    ]
+  },
+  {
+    "id": "4b8ed0e4d7dd267d",
+    "type": "change",
+    "z": "b18a0e2867c9201a",
+    "name": "node 4",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.occupancy.count",
+        "pt": "msg",
+        "to": "payload.occupancy.count * 2",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 310,
+    "y": 400,
+    "wires": [
+      [
+        "f021d6edaf0b06f5"
+      ]
+    ]
+  },
+  {
+    "id": "f021d6edaf0b06f5",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 4",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 400,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "9a9a92b0c659c2ad",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 5",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 500,
+    "wires": [
+      [
+        "ffa04b282a1eb9a2"
+      ]
+    ]
+  },
+  {
+    "id": "ffa04b282a1eb9a2",
+    "type": "switch",
+    "z": "b18a0e2867c9201a",
+    "name": "node 5",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "jsonata_exp",
+        "v": "$type(payload) = \"object\"",
+        "vt": "jsonata"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 250,
+    "y": 500,
+    "wires": [
+      [
+        "bed9edddf6b56a86"
+      ]
+    ]
+  },
+  {
+    "id": "bed9edddf6b56a86",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "node 5",
+    "func": "const payload = msg.payload;\nconst value = (payload.label + '!');\nRED.util.setMessageProperty(msg, \"payload.label\", value, true);\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 310,
+    "y": 500,
+    "wires": [
+      [
+        "40188cd1fd126aa8"
+      ]
+    ]
+  },
+  {
+    "id": "40188cd1fd126aa8",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 5",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 500,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "1ef3dc5017eeafb8",
+    "type": "inject",
+    "z": "b18a0e2867c9201a",
+    "name": "start 6",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "once": true,
+    "onceDelay": 3600,
+    "topic": "",
+    "x": 100,
+    "y": 600,
+    "wires": [
+      [
+        "99f907d4a72d7a1b"
+      ]
+    ]
+  },
+  {
+    "id": "99f907d4a72d7a1b",
+    "type": "change",
+    "z": "b18a0e2867c9201a",
+    "name": "node 6",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "payload.rooms.name",
+        "tot": "jsonata"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 250,
+    "y": 600,
+    "wires": [
+      [
+        "2428907eb97b913b"
+      ]
+    ]
+  },
+  {
+    "id": "2428907eb97b913b",
+    "type": "switch",
+    "z": "b18a0e2867c9201a",
+    "name": "node 6",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "nnull"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 310,
+    "y": 600,
+    "wires": [
+      [
+        "1fcec0af3ba3425b"
+      ]
+    ]
+  },
+  {
+    "id": "1fcec0af3ba3425b",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "sink 6",
+    "func": "return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 600,
+    "wires": [
+      []
+    ]
+  }
+]
