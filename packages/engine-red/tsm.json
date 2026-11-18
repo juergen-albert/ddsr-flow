@@ -1,0 +1,9 @@
+{
+  "id": "@ddsr-flow/engine-red",
+  "name": "Flow engine: Node-RED",
+  "version": "0.0.0",
+  "description": "Handler of red:RedTask (http://eclipse.org/fennec/flow/red/1.0#RedTask); runs the node in the embedded Node-RED (service flow.red.adapter)",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [{ "id": "flow.engine.ElementHandler" }]
+}

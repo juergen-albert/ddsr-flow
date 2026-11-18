@@ -5,8 +5,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { EPackageRegistry, EResourceSetImpl, registerEcorePackage, type EObject, type EPackage, type EClass } from '@emfts/core';
 import { loadXmi } from '@ddsr-flow/catalog';
 import type { Definitions, RedTask } from '@ddsr-flow/model';
-import { Engine, cast, serialize, validate, type EngineEvent, type RedAdapter, type RedMessage, type TypeOracle } from '../src/index.js';
-import { FakeConnector, fixture, model, until } from './fake.js';
+import { Engine, cast, serialize, validate, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
+import type { RedAdapter, RedMessage } from '../src/index.js';
+import { registry, withRed } from './setup.js';
+import { FakeConnector, fixture, model, until } from '../../engine/test/fake.js';
 
 const NS = 'http://test.ddsr-flow/codec/1.0';
 const ECORE = `<?xml version="1.0" encoding="UTF-8"?>
@@ -147,7 +149,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 describe('serializer and cast in the engine', () => {
   function start(red: RedAdapter, connector?: FakeConnector) {
     const events: EngineEvent[] = [];
-    engine = new Engine({ red, onEvent: (e) => events.push(e), ...(connector ? { connector: () => connector } : {}) });
+    engine = new Engine({ ...withRed(red), onEvent: (e) => events.push(e), ...(connector ? { connector: () => connector } : {}) });
     const logs = (element: string) => events.filter((e) => e.type === 'log' && e.element === element).map((e) => e.value);
     return { engine, events, logs };
   }
@@ -236,7 +238,7 @@ describe('validation through serializer and cast', () => {
     },
   };
   const BOX = fixture('virtual-plug-box.xmi').replace('xmlns:flow=', RED_NS);
-  const errors = (xmi: string) => validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error');
+  const errors = (xmi: string) => validate(model(xmi), { types: oracle, registry }).filter((p) => p.severity === 'error');
   /** off becomes Node-RED → Cast(attrs) → setOn */
   const viaCast = (attrs: string) => BOX.replace('<flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="1040" y="80" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>',
     `<flowElements xsi:type="red:RedTask" id="off" name="off" type="function"/><flowElements xsi:type="flow:CastTask" id="cast" ${attrs}/>`
@@ -272,7 +274,7 @@ describe('validation through serializer and cast', () => {
   });
 
   it('a direct loop (changes → … → setOn of the same box, no filter or gateway) is a warning', () => {
-    const warnings = (xmi: string) => validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'warning' && p.message.startsWith('Schleife'));
+    const warnings = (xmi: string) => validate(model(xmi), { types: oracle, registry }).filter((p) => p.severity === 'warning' && p.message.startsWith('Schleife'));
     // the fixture has the gateway "an?" between: no warning
     expect(warnings(BOX)).toEqual([]);
     const direct = BOX.replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="flow:LogTask" id="is-on" name="log"/>')

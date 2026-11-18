@@ -6,8 +6,9 @@
 // main server is never touched).
 import { afterAll, describe, expect, it } from 'vitest';
 import { startVirtualPlug, type VirtualPlug } from '@ddsr-flow/messaging/testing';
-import { Engine, type EngineEvent } from '../src/index.js';
-import { fixture, model, until, wait } from './fake.js';
+import { Engine, registryWith, type EngineEvent } from '@ddsr-flow/engine';
+import { ddsrBundle } from '../src/index.js';
+import { fixture, model, until, wait } from '../../engine/test/fake.js';
 
 const BROKER = process.env.DDSR_LOCAL_BROKER ?? 'http://localhost:18887/ddsr/rest';
 const MQTT = process.env.DDSR_LOCAL_MQTT ?? 'mqtt://localhost:18830';
@@ -15,7 +16,7 @@ const up = await fetch(`${BROKER}/catalog/`, { signal: AbortSignal.timeout(1500)
 
 describe.skipIf(!up)('engine against the local stack', () => {
   const plugs: VirtualPlug[] = [];
-  const engine = new Engine({ onEvent: (e) => events.push(e) });
+  const engine = new Engine({ registry: registryWith(ddsrBundle), onEvent: (e) => events.push(e) });
   const events: EngineEvent[] = [];
   afterAll(async () => {
     await engine.close();

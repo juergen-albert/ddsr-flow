@@ -3,8 +3,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import { bindingResolver, createBroker, loadFlow, migrateFlow, type Definitions, type InstanceSource } from '@ddsr-flow/model';
-import { Engine, EngineValidationError, brokerOf, validate } from '../src/index.js';
-import { FakeConnector, fixture } from './fake.js';
+import { Engine, EngineValidationError, registryWith, validate } from '@ddsr-flow/engine';
+import { brokerOf, ddsrBundle } from '../src/index.js';
+import { FakeConnector, fixture } from '../../engine/test/fake.js';
 
 const BOX = fixture('virtual-plug-box.xmi').replace('timeDuration="PT1S"', 'timeDuration="PT0.05S"');
 const source = (defs: Definitions) => [...(defs as unknown as EObject).eAllContents()].find((o) => o.eClass().getName() === 'DdsrInstanceSource')! as unknown as InstanceSource;
@@ -37,8 +38,8 @@ describe('engine and binding model', () => {
   it('refuses an instance source without a broker in the binding', async () => {
     const texts = migrateFlow(BOX, 'box')!;
     const alone = loadFlow(texts.xmi, undefined, { name: 'box' }).defs as unknown as Definitions;
-    expect(validate(alone).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('broker is missing (binding model .flowbind)');
-    engine = new Engine({ connector: () => new FakeConnector() });
+    expect(validate(alone, { registry: registryWith(ddsrBundle) }).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('broker is missing (binding model .flowbind)');
+    engine = new Engine({ registry: registryWith(ddsrBundle), connector: () => new FakeConnector() });
     await expect(engine.deploy(alone, 'box')).rejects.toBeInstanceOf(EngineValidationError);
     expect(() => brokerOf(source(alone))).toThrow(/no broker/);
   });

@@ -2,8 +2,10 @@
 // delivery STREAM and NONE, strict types at the border (no object without serializer, no cast).
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Definitions, RedTask } from '@ddsr-flow/model';
-import { Engine, EngineValidationError, validate, type EngineEvent, type RedAdapter, type RedMessage, type TypeOracle } from '../src/index.js';
-import { fixture, model, until, wait } from './fake.js';
+import { Engine, EngineValidationError, validate, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
+import type { RedAdapter, RedMessage } from '../src/index.js';
+import { registry, withRed } from './setup.js';
+import { fixture, model, until, wait } from '../../engine/test/fake.js';
 
 const RED = fixture('red-pieces.xmi');
 
@@ -38,7 +40,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 
 function start(red: FakeRed | undefined) {
   const events: EngineEvent[] = [];
-  engine = new Engine({ red, onEvent: (e) => events.push(e) });
+  engine = new Engine({ ...withRed(red), onEvent: (e) => events.push(e) });
   const logs = (element?: string) => events.filter((e) => e.type === 'log' && (!element || e.element === element)).map((e) => e.value);
   return { engine, events, logs };
 }
@@ -153,7 +155,7 @@ describe('validation at the border to Node-RED', () => {
     },
   };
   const BOX = fixture('virtual-plug-box.xmi').replace('xmlns:flow=', 'xmlns:red="http://eclipse.org/fennec/flow/red/1.0" xmlns:flow=');
-  const errors = (xmi: string) => validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error');
+  const errors = (xmi: string) => validate(model(xmi), { types: oracle, registry }).filter((p) => p.severity === 'error');
 
   it('accepts a primitive into a RedTask and its untyped output into a log', () => {
     expect(errors(RED)).toEqual([]);
@@ -183,7 +185,7 @@ describe('validation at the border to Node-RED', () => {
   });
 
   it('rejects a deploy with these errors', async () => {
-    engine = new Engine({ red: new FakeRed() });
+    engine = new Engine(withRed(new FakeRed()));
     await expect(engine.deploy(model(RED.replace('sourcePort="1"', 'sourcePort="5"')), 'r')).rejects.toBeInstanceOf(EngineValidationError);
   });
 });

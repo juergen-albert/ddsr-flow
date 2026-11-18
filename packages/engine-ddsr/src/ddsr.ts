@@ -2,9 +2,13 @@
 // broker are the instances; their operations are the call targets. The transport is the
 // FlowClient's (REST or MQTT per implementation, registry events over SSE or MQTT).
 import type { EObject } from '@emfts/core';
-import { all, get } from '@ddsr-flow/catalog';
+import type { BindingResolver, DdsrInstanceSource, InstanceSource } from '@ddsr-flow/model';
+import { all, get, refName } from '@ddsr-flow/catalog';
+import { SERVICE, type EngineBundle, type InstanceSourceConnector } from '@ddsr-flow/engine-spi';
+import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '@ddsr-flow/engine-spi';
+import { durationMs, kind } from '@ddsr-flow/engine/expressions';
 import { FlowClient, type FlowClientOptions, type RegistryEvent } from '@ddsr-flow/messaging';
-import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from './types.js';
+import { DDSR_NS, brokerOf, defaultBindings, validateDdsrSource } from './validation.js';
 
 /** DDSR delivery of a return value -> delivery kind of the engine (BROADCAST: own kind, no backpressure). */
 export function deliveryOf(ddsr: string | undefined): Delivery {
@@ -156,3 +160,34 @@ export class DdsrConnector implements Connector {
     if (this.ownsClient) await this.client.close();
   }
 }
+
+/** The connector of a DDSR instance source: one FlowClient per source, closed on undeploy. */
+export function ddsrConnector(source: InstanceSource, _definitions?: unknown, bindings: BindingResolver = defaultBindings): Connector {
+  if (kind(source as unknown as EObject) !== 'DdsrInstanceSource') throw new Error(`no connector for ${kind(source as unknown as EObject)}`);
+  const s = source as unknown as DdsrInstanceSource;
+  const b = brokerOf(source, bindings);
+  const events = String(b.events ?? 'NONE');
+  return new DdsrConnector({
+    url: b.url, callBase: b.callBase || undefined,
+    transport: String(b.transport ?? 'REST') === 'MESSAGING' ? 'MESSAGING' : 'REST',
+    events: events === 'MQTT' ? 'mqtt' : events === 'SSE' ? 'sse' : 'none',
+    mqttUrl: b.mqttUrl || undefined,
+    originLabel: 'ddsr-flow-engine',
+  }, { contract: refName(s.classifier)?.contract ?? '', pollMs: durationMs(s.pollInterval) });
+}
+
+/** Connector of ddsr:DdsrInstanceSource (SPI InstanceSourceConnector). */
+export const ddsrSourceConnector: InstanceSourceConnector = {
+  classKey: `${DDSR_NS}#DdsrInstanceSource`,
+  validate: (source, ctx) => validateDdsrSource(source, ctx),
+  create: (source, ctx) => ddsrConnector(source as unknown as InstanceSource, ctx.definitions, ctx.bindings ? (e) => ctx.bindings!(e) : undefined),
+};
+
+/** The DDSR bundle: instance sources and calls over FlowClient. */
+export const ddsrBundle: EngineBundle = {
+  id: '@ddsr-flow/engine-ddsr',
+  version: '0.0.0',
+  register(sink) {
+    sink.register(SERVICE.connector, ddsrSourceConnector);
+  },
+};

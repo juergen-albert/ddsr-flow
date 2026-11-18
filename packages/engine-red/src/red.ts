@@ -8,13 +8,16 @@
 // cast, which does not exist yet: refused by validate()). A RedTask without incoming wires (inject,
 // mqtt in) is a source: its messages start tokens from outside.
 //
-// The engine knows only the RedAdapter interface; the server implements it with the embedded
-// Node-RED (packages/server/src/red-adapter.ts), tests with a fake.
+// The engine knows only the RedAdapter interface, as the service flow.red.adapter; the server
+// implements it with the embedded Node-RED (packages/server/src/red-adapter.ts), tests with a fake.
+// The handler of red:RedTask (SPI ElementHandler) and the bundle are at the end of this file.
+import type { EObject } from '@emfts/core';
 import type { Definitions, FlowNode, RedTask, SequenceFlow } from '@ddsr-flow/model';
-import { Cancelled, once } from './calls.js';
-import type { Clock } from './clock.js';
-import { durationMs, kind, type Msg } from './expressions.js';
-import { FlowFailure, type Delivery, type EngineEvent } from './types.js';
+import { SERVICE, type DeploymentContext, type ElementHandler, type EngineBundle, type Token } from '@ddsr-flow/engine-spi';
+import { FlowFailure, type Delivery } from '@ddsr-flow/engine-spi';
+import { Cancelled, once } from '@ddsr-flow/engine/calls';
+import { durationMs, kind } from '@ddsr-flow/engine/expressions';
+import { PRIMITIVE_TYPE_NAMES, UNTYPED } from '@ddsr-flow/engine/validate';
 
 /** A message out of a Node-RED piece: an output of the node, or its error (port -1). */
 export interface RedMessage {
@@ -42,13 +45,16 @@ export interface RedAdapter {
 }
 
 /** Type names of values that may go into Node-RED as they are (all others need a serializer). */
-export const RED_PRIMITIVES = new Set([
-  'string', 'boolean', 'int', 'long', 'short', 'byte', 'integer', 'double', 'float', 'decimal', 'number',
-  'EString', 'EBoolean', 'EInt', 'ELong', 'EDouble', 'EFloat', 'EShort', 'EByte',
-]);
+export const RED_PRIMITIVES = PRIMITIVE_TYPE_NAMES;
 
 /** The type of what comes out of Node-RED: untyped, a typed input needs a cast. */
-export const RED_UNTYPED = 'node-red';
+export const RED_UNTYPED = UNTYPED;
+
+/** The service id of the RedAdapter (the embedded Node-RED of the server). */
+export const RED_ADAPTER = 'flow.red.adapter';
+
+/** The nsURI of red.ecore. */
+export const RED_NS = 'http://eclipse.org/fennec/flow/red/1.0';
 
 /** Node types an engine model cannot use (with the reason): the server refuses them, the palette does not show them. */
 export const RED_UNSUPPORTED: Record<string, string> = {
@@ -73,34 +79,19 @@ export function isRedPrimitive(v: unknown): boolean {
   return v === undefined || v === null || ['boolean', 'number', 'string'].includes(typeof v);
 }
 
-/** What the RedRuntime needs of a deployment of the engine. */
-export interface RedHost<T extends { msg: Msg; signal: AbortSignal }> {
-  readonly name: string;
-  readonly definitions: Definitions;
-  readonly signal: AbortSignal;
-  readonly callTimeoutMs: number;
-  /** The clock of the timeouts. */
-  readonly clock?: Clock;
-  emit(event: Omit<EngineEvent, 'at' | 'deployment'>): void;
-  fire(flows: SequenceFlow[] | undefined, token: T): void;
-  outgoingOf(n: FlowNode): SequenceFlow[];
-  /** A token from outside (no origin): for messages a source node starts. */
-  outside(msg: Msg): T;
-}
-
 interface Pending { message(m: RedMessage): void }
 
 let seq = 0;
 
 /** The RedTasks of one deployment: their calls into Node-RED and the messages back. */
-export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
+export class RedRuntime {
   private session?: RedSession;
   private readonly pending = new Map<string, Pending>();
   private readonly byId = new Map<string, RedTask>();
   /** RedTasks without incoming wires: sources. */
   private readonly sources = new Set<string>();
 
-  constructor(private readonly host: RedHost<T>, readonly tasks: RedTask[], private readonly adapter: RedAdapter | undefined, incoming: (t: RedTask) => number) {
+  constructor(private readonly host: DeploymentContext, readonly tasks: RedTask[], private readonly adapter: RedAdapter | undefined, incoming: (t: RedTask) => number) {
     for (const t of tasks) {
       this.byId.set(t.id!, t);
       if (!incoming(t)) this.sources.add(t.id!);
@@ -122,7 +113,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
 
   /** The flows out of an output of a task (sourcePort, empty = the first output). */
   private flowsOf(task: RedTask, port: number): SequenceFlow[] {
-    return this.host.outgoingOf(task as unknown as FlowNode).filter((f) => Number(f.sourcePort || 0) === port);
+    return this.host.outgoing(task as unknown as FlowNode).filter((f) => Number(f.sourcePort || 0) === port);
   }
 
   private message(m: RedMessage): void {
@@ -139,7 +130,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
     }
     if (this.sources.has(m.task)) {
       this.host.emit({ type: 'value', element: task.id, value: m.payload, message: `${task.type} → output ${m.port + 1}` });
-      this.host.fire(this.flowsOf(task, m.port), this.host.outside({ payload: m.payload }));
+      this.host.fire(this.flowsOf(task, m.port), this.host.outside(m.payload, { at: task.id ?? undefined }));
       return;
     }
     // the node made a new message (no msg._flowCall): it cannot be matched to its call
@@ -147,7 +138,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
   }
 
   /** A token arrives at a RedTask: call its node; the answers leave through the outputs. */
-  async call(task: RedTask, token: T): Promise<void> {
+  async call(task: RedTask, token: Token): Promise<void> {
     const what = { element: task.id ?? undefined, operation: task.type };
     const session = this.session;
     if (!session) throw new FlowFailure('call', `Node-RED ${task.type}: the piece is not deployed`, what);
@@ -160,7 +151,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
     this.host.emit({ type: 'call', element: task.id, operation: task.type, value: payload, message: delivery });
     const out = (m: RedMessage) => {
       this.host.emit({ type: delivery === 'STREAM' ? 'value' : 'result', element: task.id, operation: task.type, value: m.payload });
-      this.host.fire(this.flowsOf(task, m.port), { ...token, msg: { ...token.msg, payload: m.payload } });
+      this.host.fire(this.flowsOf(task, m.port), token, { value: m.payload });
     };
     switch (delivery) {
       case 'NONE':
@@ -174,7 +165,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
             if (token.signal.aborted) return end();
             if (m.port < 0) {
               end();
-              return this.onStreamFailure?.(new FlowFailure('stream', `Node-RED ${task.type}: ${m.error ?? 'error'}`, what), token);
+              return this.host.fail(token, new FlowFailure('stream', `Node-RED ${task.type}: ${m.error ?? 'error'}`, what));
             }
             out(m);
           },
@@ -200,9 +191,6 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
       }
     }
   }
-
-  /** Set by the engine: where a failed stream goes (the exception output of the box of the token). */
-  onStreamFailure?: (failure: FlowFailure, token: T) => void;
 }
 
 /** The RedTasks of a model (process level). */
@@ -216,3 +204,56 @@ export function redTasksOf(defs: Definitions): RedTask[] {
   }
   return out;
 }
+
+/** Checks a Node-RED node of an engine model; what Node-RED knows of it the server checks. */
+function validateRedTask(n: EObject, ctx: Parameters<NonNullable<ElementHandler['validate']>>[1]): void {
+  const t = n as unknown as RedTask;
+  const incoming = ctx.incoming(n);
+  const outgoing = ctx.outgoing(n);
+  if (!t.type?.trim()) ctx.error(n, 'the Node-RED node type is missing');
+  if (t.timeout && durationMs(t.timeout) === undefined) ctx.error(n, `"${t.timeout}" is not an ISO-8601 duration`);
+  const outputs = t.outputs ?? 1;
+  const delivery = String(t.delivery ?? 'ONCE');
+  for (const f of outgoing) {
+    const port = f.sourcePort ? Number(f.sourcePort) : 0;
+    if (!Number.isInteger(port) || port < 0 || port >= outputs) ctx.error(f, `Node-RED ${t.type} has ${outputs} output(s), not output "${f.sourcePort}"`);
+  }
+  if (delivery === 'NONE' && incoming.length && outgoing.length) ctx.warning(n, 'delivery NONE: the node gives no answer, its outputs carry nothing for a call');
+  if (!incoming.length && !outgoing.length) ctx.warning(n, 'the Node-RED node is not wired');
+}
+
+/** Handler of red:RedTask: runs the node in the embedded Node-RED (service flow.red.adapter). */
+export const redTaskHandler: ElementHandler = {
+  classKey: `${RED_NS}#RedTask`,
+  validate: validateRedTask,
+  compile(elements, ctx) {
+    const tasks = elements as unknown as RedTask[];
+    const runtime = new RedRuntime(ctx, tasks, ctx.service<RedAdapter>(RED_ADAPTER), (t) => ctx.incoming(t as unknown as EObject).length);
+    return {
+      start: () => runtime.start(),
+      stop: () => runtime.stop(),
+      async arrive(e, _flow, token) {
+        const task = e as unknown as RedTask;
+        await runtime.call(task, token);
+        // NONE: sent, no answer: the token ends here
+        if (deliveryOfTask(task) === 'NONE') ctx.end(token, 'end');
+      },
+    };
+  },
+  // what comes out of Node-RED is untyped
+  outputType: () => RED_UNTYPED,
+  inputProblem(_e, _flow, t) {
+    // into Node-RED: a primitive value or a string; an object only through a serializer
+    if (t === 'any' || t === RED_UNTYPED || RED_PRIMITIVES.has(t)) return undefined;
+    return `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (insert "Serialisieren"), no implicit casts`;
+  },
+};
+
+/** The Node-RED bundle: the handler of red:RedTask. It needs the service flow.red.adapter. */
+export const redBundle: EngineBundle = {
+  id: '@ddsr-flow/engine-red',
+  version: '0.0.0',
+  register(sink) {
+    sink.register(SERVICE.handler, redTaskHandler);
+  },
+};

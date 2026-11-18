@@ -1,0 +1,9 @@
+{
+  "id": "@ddsr-flow/engine-ddsr",
+  "name": "Flow engine: DDSR",
+  "version": "0.0.0",
+  "description": "Connector of ddsr:DdsrInstanceSource (http://eclipse.org/fennec/flow/ddsr/1.0#DdsrInstanceSource): instances and calls over FlowClient; broker from the binding model",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [{ "id": "flow.engine.InstanceSourceConnector" }]
+}
