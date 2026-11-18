@@ -69,6 +69,15 @@ Broker; Bindung zeigt per href aufs Element; Migration beim Serverstart; Sicheru
 geladen mit **TSM** (npm `@eclipse-daanse/tsm` 0.1.0-next.1; `FLOW_BUNDLES=plain` als Ausweg),
 **Signale zwischen Flows (LOCAL)**. Tests: **354 grün**.
 
+**18.11. (Nacht):** offene Punkte geschlossen. Editor: Katalog lädt bei Broker-Änderung neu, Cast-Platzierung,
+Log mit Namen, Drähte der gewählten Instanz betont, Zustand als Formular, Knickpunkte (`.flowdi`), Schleifen-
+Warnung live, `DdsrProvider`-Transport in `.flowbind` (`ProviderEndpoint`; Sicherung
+`data/flows-backup-2026-11-18-vor-provider`). Engine: Ereignis-Weiche, Join LATEST, Sammeln, Frist an der Box
+(Editor), Typregeln im SPI-Ecore, TSM-Bundles dynamisch, Token-IDs bei Node-RED-Streams, deutsche
+Prüfmeldungen. Codegen-Ticket C5 = emf.ts.codegen#69. Wackelnder Server-Test behoben. Tests: **390 grün**.
+Offen: Message-Ereignisse nach der Ereignis-Weiche, „Frist“ per Palette auf die Box ziehen, Signale über DDSR
+(optional).
+
 **19.11. (editor-open):** Offene Editor-Punkte: Katalog lädt nach Änderung der Broker-URL selbst
 neu (verzögert); „Cast/Serialisierer einfügen“ bei rückwärts laufendem Draht rechts der Quelle und
 unter beiden Knoten (keine Schleifen); Log-Leiste zeigt den Knotennamen aus dem Modell; Live-Ansicht
