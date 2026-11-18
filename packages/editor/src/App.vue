@@ -35,6 +35,7 @@ import { isSignalEvent } from './signal';
 import { insertCodec, isCodec, neededCodec } from './codec';
 import { inputType } from './types';
 import { EngineLog } from './engine-log';
+import { oracleFromCatalog } from '@ddsr-flow/engine/validate';
 import { RED_DEFS, type RedNodeDef } from './red';
 import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
@@ -110,10 +111,12 @@ const roots = computed(() => {
 // Live validation, debounced; the server's findings stay until the model changes again.
 const problems = ref<Problem[]>([]);
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch(rev, () => {
-  serverProblems.value = [];
+// the types of the broker's catalog: the engine's type checks and the loop warning run live, not only after saving
+const oracle = computed(() => (contracts.value ? oracleFromCatalog(contracts.value) : undefined));
+watch(rev, () => { serverProblems.value = []; });
+watch([rev, oracle], () => {
   clearTimeout(timer);
-  timer = setTimeout(() => { problems.value = doc.value?.problems() ?? []; }, 250);
+  timer = setTimeout(() => { problems.value = doc.value?.problems(oracle.value) ?? []; }, 250);
 }, { immediate: true });
 const allProblems = computed(() => {
   const seen = new Set(problems.value.map((p) => `${p.element}|${p.message}`));
@@ -124,8 +127,12 @@ async function refresh() {
   flows.value = await api.flows();
   nodeTypes.value = await api.palette().catch(() => []);
 }
+/** The broker the catalog was loaded from last (url and call base), so an edit of the binding loads it again. */
+let catalogKey: string | undefined;
+const brokerKey = computed(() => { void rev.value; const b = doc.value?.brokers()[0]; return b?.url ? `${b.url}|${b.callBase ?? ''}` : ''; });
 async function loadCatalog(refresh = false) {
   const b = doc.value?.brokers()[0];
+  catalogKey = brokerKey.value;
   if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
   contractsError.value = '';
   const forDoc = doc.value!;
@@ -141,6 +148,21 @@ async function loadCatalog(refresh = false) {
     status.value = `Katalog nicht lesbar: ${(err as Error).message}`;
   }
 }
+// The broker URL of the binding changed (inspector "Bindung (.flowbind)", broker button): load its
+// catalog again by itself, after a pause in typing; only a URL that parses.
+const parsesAsUrl = (u: string) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+let catalogTimer: ReturnType<typeof setTimeout> | undefined;
+watch(brokerKey, (key) => {
+  clearTimeout(catalogTimer);
+  if (!doc.value || key === catalogKey) return;
+  catalogTimer = setTimeout(() => {
+    if (brokerKey.value !== key || key === catalogKey) return;
+    if (key && !parsesAsUrl(key.split('|')[0])) return;
+    status.value = 'Broker geändert – Katalog wird neu geladen …';
+    void loadCatalog();
+  }, 800);
+});
+onBeforeUnmount(() => clearTimeout(catalogTimer));
 function open(next: FlowDocument, name: string) {
   doc.value?.dispose();
   storedName.value = name;
