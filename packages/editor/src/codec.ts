@@ -6,7 +6,8 @@ import { CodecFormat, FlowFactory, type CastTask, type FlowNode, type SerializeT
 import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine/codecs';
 import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
 import { containerOf, kind, type FlowDocument } from './document.js';
-import { boxOf, connect, NODE_W, placeAt, remove, type Ports } from './ops.js';
+import { connect, placeAt, remove, type Ports } from './ops.js';
+import { insertPlace, wireEnds } from './wire-path.js';
 import { classRef, type ClassChoice } from './trigger.js';
 
 export { PRIMITIVE_TYPES };
@@ -87,7 +88,8 @@ function primitiveOf(name: string): string | undefined {
 /**
  * Inserts a cast or a serializer between two nodes whose direct wire was refused, and wires
  * from → node → to (the ports of the refused wire stay at their ends). The cast gets the type of
- * the input (a primitive, or a class of classes by its name); the node sits between the ends.
+ * the input (a primitive, or a class of classes by its name); the node sits between the ends
+ * (a backward wire: right of the source, below both nodes, so that the wires do not loop).
  * Returns the new node, or the reason why not.
  */
 export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports, what: 'cast' | 'serialize',
@@ -101,9 +103,10 @@ export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, por
     if (prim) setCastChoice(n as unknown as CastTask, prim);
     else if (cls) setCastChoice(n as unknown as CastTask, `class:${cls.key}`);
   }
-  const a = boxOf(from), b = boxOf(to);
+  // between the ends; a backward wire: right of the source, below both (no loops, see insertPlace)
+  const at = insertPlace(wireEnds(from, to, ports));
   c.flowElements.add(n as never);
-  placeAt(n, (a.x + a.w + b.x) / 2 - NODE_W / 2, (a.y + a.h / 2 + b.y + b.h / 2) / 2 - 23);
+  placeAt(n, at.x, at.y);
   const first = connect(doc, from, n, { sourceElement: ports.sourceElement, sourceFeature: ports.sourceFeature, exception: ports.exception, sourcePort: ports.sourcePort });
   if (typeof first === 'string') { remove(n as unknown as EObject); return first; }
   const second = connect(doc, n, to, { targetElement: ports.targetElement });

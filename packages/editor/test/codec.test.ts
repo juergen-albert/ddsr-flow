@@ -12,6 +12,8 @@ import { instanceRows } from '../src/instance.js';
 import { inputType, outputType, text, wireType } from '../src/types.js';
 import { createRedTask, type RedNodeDef } from '../src/red.js';
 import { manualDef, setTypeChoice, setValue } from '../src/trigger.js';
+import { boxOf, placeAt } from '../src/ops.js';
+import { insertPlace, isBackwards, wireEnds } from '../src/wire-path.js';
 import { castChoice, codecText, insertCodec, neededCodec, setCastChoice, setFormat } from '../src/codec.js';
 
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
@@ -99,6 +101,27 @@ describe('wires through serializer and cast', () => {
     expect(text(wireType(into).type)).toBe('string');
     expect(wireType(into).problem).toBeUndefined();
     expect(errors(doc)).toEqual([]);
+  });
+
+  it('a backward wire: the cast goes right of the source, below both nodes; only the wire into the target goes back', () => {
+    const { doc, b, row, fn } = setup(); // the function (600) is right of the box (300): fn → setOn runs backwards
+    const ports = { targetElement: row('setOn', true).op };
+    expect(isBackwards(wireEnds(fn, b, ports))).toBe(true);
+    const cast = insertCodec(doc, fn, b, ports, 'cast', inputType(b, row('setOn', true).op)) as FlowNode;
+    const c = boxOf(cast), f = boxOf(fn), x = boxOf(b);
+    expect(c.x).toBeGreaterThan(f.x + f.w);
+    expect(c.y).toBeGreaterThan(Math.max(f.y + f.h, x.y + x.h));
+    expect(isBackwards(wireEnds(fn, cast))).toBe(false);
+    expect(isBackwards(wireEnds(cast, b, ports))).toBe(true);
+  });
+
+  it('a forward wire with room: the node sits in the middle between the two ports', () => {
+    const { b, row, fn } = setup();
+    placeAt(fn, 1000, 200);
+    const e = wireEnds(b, fn, { sourceElement: row('changes', false).op });
+    const at = insertPlace(e);
+    expect(at.x + 62).toBeCloseTo((e.sx + e.tx) / 2);
+    expect(at.y + 23).toBeCloseTo((e.sy + e.ty) / 2);
   });
 
   it('other refusals offer nothing', () => {
