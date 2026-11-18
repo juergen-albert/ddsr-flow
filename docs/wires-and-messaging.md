@@ -282,3 +282,33 @@ nach der Ereignis-Weiche.
   einer Engine; zwischen Engines (DDSR-Messaging) nur die Schnittstelle `SignalTransport`. Editor:
   Palette „Signal senden“, „Signal empfangen“, „Auf Signal warten“, Name im Inspektor. Tests in
   virtueller Zeit mit zwei Deploys. Offen: `flowbind:SignalBinding` auswerten, Transport DDSR.
+
+## 9. Nachrichten-Ereignisse (Vorschlag, 2026-11-18)
+
+**Befund DDSR** (`emf.services`, Branch `snapshot`: `ddsr.ecore`, `docs/EVENTING.md`, `CODE_GENERATION.md`):
+
+- Broker-Ereignisse (`ServiceEvent`: REGISTERED, MODIFIED, UNREGISTERING, RETIRED, UPGRADE_AVAILABLE; SSE
+  `/events` oder MQTT/AMQP `ddsr/events`, CloudEvent) sind nur der **Lebenszyklus** von Diensten. Wir nutzen sie
+  für `instance-added/changed/removed`. Sie tragen keinen Fachzustand und sind keine Nachrichtenquelle.
+- Ein **fachliches Ereignis** einer Instanz ist eine Operation des Vertrags, deren Rückgabe mehrere Werte über
+  die Zeit liefert: `returnValue.delivery = BROADCAST` (ohne Argumente, abonniert statt gerufen, ein Strom für
+  alle Empfänger, kein Rückstau, `OverflowPolicy` FAIL|DISCARD_OLDEST|BLOCK; Java `@Broadcast Flow.Publisher<T>`,
+  TS `AsyncIterable<T>`) oder `STREAM` (je Aufrufer eine Sitzung mit Rückstau). Ausgelöst wird es von der
+  **Implementierung des Anbieters**: sie legt einen Wert in den Publisher, wenn etwas geschieht (z. B. ein
+  Attribut-Report eines Matter-Geräts). Niemand ruft es auf.
+- Die Matter-Verträge auf dem Pi haben heute keine BROADCAST/STREAM-Operation (nur `getState`), daher Polling.
+
+**Modell (Vorschlag):**
+
+- `.xmi`, unabhängig von der Quelle: `Message` (Name, Typ: Klasse aus Katalog/Ecore oder Text/JSON);
+  `MessageEventDefinition` (verweist auf `Message`) an `IntermediateCatchEvent` (auch hinter der Ereignis-Weiche),
+  `StartEvent`, `BoundaryEvent`; **Korrelation**: Standard „dieselbe Instanz wie das Token“, sonst ein Ausdruck
+  (OCL/JS) über Nachricht und Token; **frühe Nachricht** (kein Token wartet): einstellbar, Standard **verwerfen**
+  wie BPMN (Entscheidung Markus), weitere Arten: puffern (Anzahl/Zeit), bei Zustand den aktuellen Wert nehmen.
+- `.flowbind`, je Quelle: DDSR = Vertrag + BROADCAST/STREAM-Operation + Selektor der Instanzen; MQTT = Topic
+  (mit Platzhaltern), QoS, Format; Node-RED = Knoten, dessen `msg` die Nachricht ist.
+- Engine-SPI: Registry „message sources“ wie die Signal-Transports; jede Quelle ein Bundle (`ddsr`, `red`,
+  später `mqtt`). Untypisierte Quellen (MQTT, Node-RED) brauchen einen Cast (Bundle `codecs`).
+
+**Offen an Markus:** (a) Broadcast-Operationen für Zustandsänderungen im Matter-Anbieter (mit Marc);
+(b) bis dahin ein Knoten „Änderung erkennen“ hinter dem Poll; (c) MODIFIED des Brokers nicht als Nachricht.
