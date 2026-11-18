@@ -3,8 +3,11 @@
 // the name of the signal. Signals match by name across the deployed models of the engine.
 import { computed, ref, watch } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model';
-import type { FlowDocument } from '../document';
-import { setSignalName, signalName, signalRole } from '../signal';
+import type { FlowDocument } from '@ddsr-flow/editor/sdk';
+import { setSignalName, signalName, signalRole } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; doc: FlowDocument; rev: number }>();
 

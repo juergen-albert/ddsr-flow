@@ -9,12 +9,13 @@ import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/ca
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
 import { DdsrFactory, brokerFor, positionOf, shapeOf } from '@ddsr-flow/model';
 import { contractRef } from '@ddsr-flow/catalog';
-import { basicItems, bindBroker, brokerOf, newBroker, providerItems, redItems } from '../src/palette.js';
+import { bindBroker, brokerOf, newBroker, redItems } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
 import { outputType, rowIn, text, wireType } from '../src/types.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
-const item = (key: string, items = [...basicItems(), ...providerItems()]) => items.find((i) => i.key === key)!;
+const item = (key: string, items = basicItems()) => items.find((i) => i.key === key)!;
 
 /**
  * A DDSR instance (one implementation) as older models have it. The palette no longer offers
@@ -219,7 +220,7 @@ describe('editing', () => {
     const doc = FlowDocument.create('demo');
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
     // the palette has no instances (a class from "Modelle" becomes an instance box)
-    expect([...basicItems(), ...providerItems()].map((i) => i.key).filter((k) => k.startsWith('instance:'))).toEqual([]);
+    expect(basicItems().map((i) => i.key).filter((k) => k.startsWith('instance:'))).toEqual([]);
     const plug = place(p, ddsrInstance(doc, 'vplug:a', 'flow.test.VirtualPlug'), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string } };
     expect(plug).toMatchObject({ selector: { implementationId: 'vplug:a' } });
     expect(brokerFor(plug as unknown as EObject)?.url).toBe('http://localhost:18887/ddsr/rest');

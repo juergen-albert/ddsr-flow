@@ -2,6 +2,7 @@
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import type { RedNodeDef } from './red.js';
+import type { ServerBundle } from './bundle-loader.js';
 
 /** A stored model; a deployed engine model also says whether it runs now (and why not). */
 export interface StoredFlow { name: string; deployed: boolean; engine?: boolean; running?: boolean; error?: string }
@@ -30,6 +31,9 @@ export class Api {
   }
 
   flows(): Promise<StoredFlow[]> { return this.json('/flows'); }
+
+  /** The engine bundles of the server and how it loaded them (the editor loads their editor parts). */
+  bundles(): Promise<{ mode: 'tsm' | 'plain'; bundles: ServerBundle[] }> { return this.json('/bundles'); }
 
   async load(name: string): Promise<string> {
     const r = await this.fetcher(`${this.base}/flows/${encodeURIComponent(name)}`);

@@ -4,12 +4,14 @@
 import { ref, type Ref } from 'vue';
 import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
 import {
-  FlowFactory, attachBinding, attachDiagram, bindingModelOf, brokersOf, diagramOf, loadFlow, saveFlow, saveXmi,
+  FlowFactory, attachBinding, attachDiagram, bindingModelOf, brokersOf, diagramOf, hasLegacyNamespaces, loadFlow, migrateNamespaces, saveFlow, saveXmi,
   type Broker, type Definitions, type FlowBinding, type FlowDiagram, type FlowTexts, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
 import { validateForEngine } from './engine-registry';
+import { isKnownNamespace } from './editor-bundles';
+import { extractUnknown, hasUnknown, restoreUnknown, type KeptUnknown, type UnknownElement } from './unknown';
 import type { TypeOracle } from '@ddsr-flow/engine/validate';
 import { typeProblems } from './types.js';
 
@@ -65,11 +67,21 @@ export class FlowDocument {
   /** True when positions or brokers came from an old flow model (save writes all three documents). */
   readonly migrated: boolean;
   private readonly tick = new Tick(() => { this.rev.value++; }, () => this.roots());
+  /** The elements of unknown classes (no bundle for them): their placeholders and their raw XML (unknown.ts). */
+  readonly unknown = new Map<EObject, UnknownElement>();
+  private readonly kept: KeptUnknown | undefined;
+  /** The binding model as it was stored, when it has classes of a missing bundle: saved unchanged. */
+  readonly keptBinding: string | undefined;
 
-  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false, binding?: FlowBinding) {
+  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false, binding?: FlowBinding,
+    kept?: { unknown?: KeptUnknown; binding?: string }) {
     this.diagram = diagram ?? diagramOf(defs as unknown as EObject) ?? attachDiagram(defs as unknown as EObject, { contracts });
     this.binding = binding ?? bindingModelOf(defs as unknown as EObject) ?? attachBinding(defs as unknown as EObject, { contracts });
     this.migrated = migrated;
+    this.kept = kept?.unknown?.elements.length ? kept.unknown : undefined;
+    this.keptBinding = kept?.binding;
+    const byId = new Map(this.all().map((o) => [(o as { id?: string }).id, o]));
+    for (const u of this.kept?.elements ?? []) { const o = byId.get(u.id); if (o) this.unknown.set(o, u); }
     for (const r of this.roots()) this.tick.attach(r);
   }
 
@@ -85,9 +97,17 @@ export class FlowDocument {
   static parse(xmi: string, flowdi?: string, name?: string, flowbind?: string): FlowDocument {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
     const contracts = new ContractsResource();
-    const files = loadFlow(xmi, flowdi, { contracts, name, flowbind });
+    // classes of packages the editor does not know (no bundle for them) stay as raw XML (unknown.ts)
+    const { xmi: known, kept } = extractUnknown(migrateNamespaces(xmi), isKnownNamespace);
+    const binding = flowbind && hasUnknown(migrateNamespaces(flowbind), isKnownNamespace) ? flowbind : undefined;
+    const files = loadFlow(known, flowdi, { contracts, name, flowbind });
     if (kind(files.defs) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
-    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated, files.binding);
+    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated || hasLegacyNamespaces(xmi), files.binding, { unknown: kept, binding });
+  }
+
+  /** The kept element of a placeholder, when o stands for an element of an unknown class. */
+  unknownOf(o: unknown): UnknownElement | undefined {
+    return this.unknown.get(o as EObject);
   }
 
   /** A new model with one empty process. */
@@ -126,7 +146,8 @@ export class FlowDocument {
   toXmi(): string {
     // Saved from its own resource: its resource set holds the contracts, so references stay resolvable.
     const resource = (this.defs as unknown as EObject).eResource() as unknown as { saveToString?(): string } | null;
-    return resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
+    const xmi = resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
+    return this.kept ? restoreUnknown(xmi, this.kept) : xmi;
   }
 
   /**
@@ -135,7 +156,9 @@ export class FlowDocument {
    * are dropped.
    */
   toFiles(name: string = this.name): FlowTexts {
-    return saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram, binding: this.binding }, name);
+    const texts = saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram, binding: this.binding }, name);
+    // elements of unknown classes go back as they were; so does a binding model with classes of a missing bundle
+    return { ...texts, xmi: this.kept ? restoreUnknown(texts.xmi, this.kept) : texts.xmi, flowbind: this.keptBinding ?? texts.flowbind };
   }
 
   /** The brokers of the binding model. */
@@ -151,11 +174,20 @@ export class FlowDocument {
   problems(types?: TypeOracle): Problem[] {
     // models with instance sources or boxes run in the engine: its structure check, not the Node-RED transformation's
     const structure = this.usesEngine() ? validateForEngine(this.defs, { types }) : validate(this.defs);
-    return [...structure, ...typeProblems(this.all())];
+    if (!this.unknown.size) return [...structure, ...typeProblems(this.all())];
+    // a placeholder: one finding of its own instead of what the checks say about the stand-in class
+    const all = new Set(this.all());
+    const at = (o: EObject) => (isA(o, 'EventDefinition') ? o.eContainer() ?? o : o) as unknown as { id?: string };
+    const placeholders = new Set([...this.unknown.keys()].map((o) => (o as { id?: string }).id));
+    const own: Problem[] = [...this.unknown].filter(([o]) => all.has(o)).map(([o, u]) => ({
+      severity: 'error', element: at(o).id ?? u.id, message: `${u.type.split(':').pop()}: unbekannt (fehlt ein Bundle?) – bleibt beim Speichern unverändert`,
+    }));
+    return [...own, ...[...structure, ...typeProblems(this.all())].filter((p) => !placeholders.has(p.element))];
   }
 
   /** True when the model has instance sources, boxes, log nodes or manual starts (the server deploys it to the engine). */
   usesEngine(): boolean {
+    if (this.unknown.size) return true; // an element of a bundle: the engine runs it
     return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'FilterTask') || isA(o, 'ManualEventDefinition')
       || isA(o, 'SerializeTask') || isA(o, 'CastTask'));
   }

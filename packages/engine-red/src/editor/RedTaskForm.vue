@@ -6,8 +6,11 @@
 import { computed, inject } from 'vue';
 import type { RedConfig, RedTask } from '@ddsr-flow/model';
 import { RedDelivery } from '@ddsr-flow/model';
-import type { FlowDocument } from '../document';
-import { createRedConfig, decode, formRows, isRedSource, RED_DEFS, setConfig, setProperty, type FormRow } from '../red';
+import type { FlowDocument } from '@ddsr-flow/editor/sdk';
+import { createRedConfig, decode, formRows, isRedSource, RED_DEFS, setConfig, setProperty, type FormRow } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ owner: RedTask | RedConfig; doc: FlowDocument; rev: number }>();
 const defs = inject(RED_DEFS, undefined);

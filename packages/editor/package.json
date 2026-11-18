@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "ddsr-flow editor (browser): BPMN-oriented flow models on a canvas, palette from the DDSR catalog and the Node-RED runtime, forms from the metamodel (uimodel-composer), live validation, save and deploy through the ddsr-flow server",
+  "description": "ddsr-flow editor (browser): BPMN-oriented flow models on a canvas, palette and inspector from the editor parts of the engine bundles (TSM), palette from the DDSR catalog and the Node-RED runtime, forms from the metamodel (uimodel-composer), live validation, save and deploy through the ddsr-flow server",
   "license": "EPL-2.0",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,7 @@
     "@ddsr-flow/engine-signals": "workspace:*",
     "@ddsr-flow/m2t": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
+    "@eclipse-daanse/tsm": "0.1.0-next.1",
     "@emfts/core": "0.3.0-next.6",
     "@emfts/uimodel-composer": "0.0.2-next.2",
     "@emfts/vue-registry": "0.0.1-next.3",
@@ -40,7 +41,8 @@
     "vue-tsc": "3.3.14"
   },
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./sdk": "./src/sdk.ts"
   },
   "files": [
     "dist"

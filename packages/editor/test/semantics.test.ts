@@ -7,7 +7,8 @@ import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model';
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument } from '../src/document.js';
 import { connect, place } from '../src/ops.js';
-import { basicItems, dropClass } from '../src/palette.js';
+import { dropClass } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { attributesOf, literalLabel } from '../src/forms.js';
 import { instanceRows } from '../src/instance.js';
 

@@ -4,12 +4,18 @@
 // and the settings of that broker. The flow model names no broker; this choice is stored in the
 // binding model next to it. A provider also has its transport here (MQTT URL, topic prefix:
 // ddsrbind:ProviderEndpoint; until 2026-11-19 attributes of ddsr:DdsrProvider).
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, providerEndpointOf, setProviderTransport, type Broker } from '@ddsr-flow/model';
-import type { FlowDocument } from '../document';
-import { bindBroker, newBroker } from '../palette';
-import ObjectEditor from './ObjectEditor.vue';
+import type { FlowDocument } from '@ddsr-flow/editor/sdk';
+import { bindBroker, newBroker } from '@ddsr-flow/editor/sdk';
+import { OBJECT_EDITOR } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
+
+// the generic form of the broker: the editor's own ObjectEditor
+const ObjectEditor = inject(OBJECT_EDITOR)!;
 
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number }>();
 
@@ -62,7 +68,7 @@ function setTransport(field: 'mqttUrl' | 'channel', value: string) {
     <p v-if="!current" class="bad">Ohne Broker läuft das Element nicht.</p>
     <template v-else>
       <p v-if="users > 1" class="hint">Diesen Broker nutzen {{ users }} Elemente; Änderungen gelten für alle.</p>
-      <ObjectEditor :key="'broker-' + current.id" :obj="current as unknown as EObject" :doc="doc" :rev="rev" :depth="1" />
+      <component :is="ObjectEditor" :key="'broker-' + current.id" :obj="current as unknown as EObject" :doc="doc" :rev="rev" :depth="1" />
     </template>
     <template v-if="isProvider">
       <h4>Transport des Anbieters</h4>

@@ -6,7 +6,7 @@ import type { EObject } from '@emfts/core';
 import { setWaypoints, waypointsOf, type FlowElementsContainer, type SequenceFlow } from '@ddsr-flow/model';
 import { FlowDocument } from '../src/document.js';
 import { connect, moveBy, place, remove } from '../src/ops.js';
-import { basicItems } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 
 const box = (x: number, y: number) => ({ x, y, w: 100, h: 40 });
 const ends: WireEnds = { sx: 100, sy: 20, tx: 400, ty: 20, s: box(0, 0), t: box(400, 0) };

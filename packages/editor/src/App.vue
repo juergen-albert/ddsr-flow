@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The ddsr-flow editor: open/new/save/deploy through the server, canvas per process, palette,
 // inspector, problems (live from the model, plus the server's catalog check after saving).
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, type Component } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
@@ -9,14 +9,10 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
 import { FlowDocument, isA, kind } from './document';
 import { connect, place, remove, type Ports } from './ops';
-import { basicItems, brokerOf, CLASS_KEY, dropClass, providerItems, redItems } from './palette';
+import { brokerOf, canDropClass, CLASS_KEY, dropClass, paletteItems } from './palette';
 import { classNameOf, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, wiredPorts } from './instance';
 import { choosePort, chosen, type PortSide } from './boxes';
-import BoxPanel from './components/BoxPanel.vue';
-import SourcePanel from './components/SourcePanel.vue';
-import BindingPanel from './components/BindingPanel.vue';
 import { labelOfRef } from './catalog-refs';
-import InstancePanel from './components/InstancePanel.vue';
 import { closeAll, watchInstances } from './live';
 import { labelOf } from './forms';
 import { contractKey, contractNamed, signature } from './contracts';
@@ -27,15 +23,8 @@ import PalettePanel from './components/PalettePanel.vue';
 import ModelsPanel from './components/ModelsPanel.vue';
 import ObjectEditor from './components/ObjectEditor.vue';
 import LogPanel from './components/LogPanel.vue';
-import TriggerPanel from './components/TriggerPanel.vue';
-import { classChoices, isManualStart } from './trigger';
-import CodecPanel from './components/CodecPanel.vue';
-import SignalPanel from './components/SignalPanel.vue';
-import OperatorPanel from './components/OperatorPanel.vue';
-import DeadlinePanel from './components/DeadlinePanel.vue';
-import { isBoxDeadline } from './operators';
-import { isSignalEvent } from './signal';
-import { insertCodec, isCodec, neededCodec } from './codec';
+import { classChoices } from './trigger';
+import { insertCodec, neededCodec } from './codec';
 import { inputType } from './types';
 import { EngineLog } from './engine-log';
 import { oracleFromCatalog } from '@ddsr-flow/engine/validate';
@@ -43,6 +32,9 @@ import { RED_DEFS, type RedNodeDef } from './red';
 import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
+import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
+import { loadEditorBundles, WORKSPACE_BUNDLES } from './bundle-loader';
+import { OBJECT_EDITOR } from './sdk';
 
 const api = new Api();
 const flows = ref<StoredFlow[]>([]);
@@ -65,6 +57,8 @@ const nodeTypes = shallowRef<Array<NodeType & Partial<RedNodeDef>>>([]);
 /** Definitions of the Node-RED node types by type: the inspector's form, the canvas's colours. */
 const redDefs = computed(() => new Map(nodeTypes.value.filter((t) => t.fields).map((t) => [t.type, t as RedNodeDef])));
 provide(RED_DEFS, redDefs);
+// panels of the bundles that show the generic form of an object (the binding panel: its broker)
+provide(OBJECT_EDITOR, ObjectEditor);
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
 const busy = ref(false);
@@ -73,7 +67,8 @@ const rev = computed(() => doc.value?.rev.value ?? 0);
 const process = computed<Process | undefined>(() => { void rev.value; return doc.value?.processes()[processIndex.value]; });
 // the flow's own building blocks; instances are not here: a class from "Modelle" becomes an instance box,
 // the live list of its instance source shows the instances
-const items = computed(() => [...basicItems(), ...providerItems(), ...redItems(nodeTypes.value)]);
+// the core's entries and those of the bundles the server has (their editor contributions)
+const items = computed(() => paletteItems(editorBundles.value, nodeTypes.value));
 const deployed = computed(() => !!flows.value.find((f) => f.name === storedName.value)?.deployed);
 /** The classes of the model sources (catalog data types, Atlas, uploads): the types a manual start may declare. */
 const sourceModel = shallowRef<CatalogModel | undefined>();
@@ -229,6 +224,7 @@ async function undeploy() {
 function onDrop({ key, container, x, y }: { key: string; container: FlowElementsContainer; x: number; y: number }) {
   if (!doc.value) return;
   if (key.startsWith(CLASS_KEY) && process.value) {
+    if (!canDropClass()) { status.value = 'Instanz-Boxen brauchen die Bundles instances und DDSR – der Server hat sie nicht'; return; }
     // a class from the view "Modelle": an instance box (all instances) fed by the DDSR source of the broker
     const { box } = dropClass(doc.value, process.value as unknown as FlowElementsContainer, key.slice(CLASS_KEY.length), x, y);
     selected.value = box as unknown as EObject;
@@ -399,8 +395,22 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') { overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; }
 }
 
+/** How the editor parts of the bundles came (TSM or plain) and which did not. */
+const bundleInfo = ref('');
+/** The editor parts of the bundles the server has (GET /api/bundles): TSM, or plain (?bundles=plain, a plain server). */
+async function loadBundles() {
+  const server = await api.bundles().catch(() => undefined);
+  const asked = new URLSearchParams(location.search).get('bundles');
+  const mode = asked === 'plain' || server?.mode === 'plain' ? 'plain' : 'tsm';
+  const r = await loadEditorBundles(server?.bundles ?? WORKSPACE_BUNDLES, mode);
+  bundleInfo.value = `Bundles (${r.mode}): ${r.loaded.map((b) => b.replace('@ddsr-flow/engine-', '')).join(', ') || '–'}`;
+  if (r.reason) console.warn(`editor bundles without TSM (${r.reason})`);
+  if (r.failed.length) status.value = `Bundle nicht geladen: ${r.failed.map((f) => `${f.id} (${f.reason})`).join(', ')}`;
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', onKey);
+  await loadBundles();
   await refresh().catch((err) => { status.value = `Server nicht erreichbar: ${(err as Error).message}`; });
   const first = new URLSearchParams(location.search).get('flow') ?? flows.value[0]?.name;
   if (first) await openStored(first);
@@ -457,6 +467,28 @@ const liveFocus = computed(() => {
   if (!s) return undefined;
   return s.kind === 'instance' ? s.id : liveView.value?.state.value.tokens[s.id]?.instance;
 });
+// The panels of the inspector: those of the core and of the bundles whose class fits the selection
+// (editor-bundles.ts panelsFor). Each panel gets all of these props and takes what it declares.
+const panelComponents = new Map<PanelDef, Component>();
+const componentOf = (def: PanelDef): Component => {
+  let c = panelComponents.get(def);
+  if (!c) { c = defineAsyncComponent(def.load as never); panelComponents.set(def, c); }
+  return c;
+};
+const selectedUnknown = computed(() => { void rev.value; return doc.value?.unknownOf(selected.value); });
+const selectedPanels = computed(() => {
+  void rev.value;
+  void editorBundles.value;
+  return selectedUnknown.value ? [] : panelsFor(selected.value).map((p) => ({ id: p.id, component: componentOf(p.def) }));
+});
+const panelProps = computed(() => {
+  const o = selected.value as unknown as FlowNode;
+  return {
+    node: o, obj: o, owner: o, doc: doc.value, rev: rev.value, api, activity: activity.value, active: activity.value?.[o?.id ?? ''],
+    focus: selectorFocus.value, classes: classes.value, running: engineRunning.value, reason: triggerReason.value,
+  };
+});
+
 const elementById = (id: string | undefined) => (id && doc.value ? doc.value.all().find((o) => (o as unknown as { id?: string }).id === id) : undefined);
 function liveName(id: string | undefined): string {
   const o = elementById(id) as unknown as { name?: string; id?: string } | undefined;
@@ -501,6 +533,7 @@ watch(() => {
       <button :class="{ active: showLog }" title="Log-Einträge der Engine (Log-Knoten) unten einblenden" @click="showLog = !showLog">Log<span v-if="engineLog?.entries.value.length" class="log-count">{{ engineLog.entries.value.length }}</span></button>
       <span class="state" :class="{ on: deployed }">{{ doc ? (deployed ? (isEngineModel ? 'läuft (Engine)' : 'läuft') : 'nicht deployt') : '' }}</span>
       <span class="status">{{ status }}</span>
+      <span class="bundles" :title="bundleInfo">{{ editorBundles.length }} Bundles</span>
       <button v-if="offer" class="primary offer" :title="'Den Knoten zwischen die beiden Enden setzen und verdrahten'" @click="acceptOffer">{{ offer.what === 'cast' ? 'Cast einfügen' : 'Serialisierer einfügen' }}</button>
     </header>
 
@@ -581,18 +614,18 @@ watch(() => {
             <div><small>von</small> <b>{{ wireEnds.from }}</b></div>
             <div><small>nach</small> <b>{{ wireEnds.to }}</b></div>
           </div>
-          <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
-          <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus" :doc="doc"
-                    :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" @select="(n) => (selected = n as unknown as EObject)" />
-          <DeadlinePanel v-if="isBoxDeadline(selected as unknown as FlowNode)" :node="selected as unknown as FlowNode" :rev="rev" />
-          <OperatorPanel v-if="['EventBasedGateway', 'ParallelGateway', 'AggregateTask'].includes(kind(selected))" :node="selected as unknown as FlowNode" :rev="rev" />
-          <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
-                        :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
-          <CodecPanel v-if="isCodec(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes" />
-          <SignalPanel v-if="isSignalEvent(selected)" :node="selected as unknown as FlowNode" :doc="doc" :rev="rev" />
-          <BindingPanel :obj="selected" :doc="doc" :rev="rev" />
-          <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
-          <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
+          <!-- an element of a class whose bundle is not there: kept as it is (unknown.ts) -->
+          <div v-if="selectedUnknown" class="contract-card unknown-card">
+            <b>unbekannt (fehlt ein Bundle?)</b>
+            <p class="desc">Klasse <code>{{ selectedUnknown.type }}</code> aus <code>{{ selectedUnknown.nsURI || '?' }}</code>: kein geladenes Bundle kennt sie.
+              Das Element bleibt beim Speichern unverändert; bearbeiten lässt es sich erst mit dem Bundle.</p>
+          </div>
+          <template v-else>
+            <component :is="p.component" v-for="p in selectedPanels" :key="p.id + ':' + ((selected as any).id ?? '')" v-bind="panelProps"
+                       @ports="openPorts(selected as unknown as FlowNode)" @select="(n: FlowNode) => (selected = n as unknown as EObject)"
+                       @trigger="trigger(selected as unknown as FlowNode)" />
+            <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
+          </template>
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>
         </template>
         <p v-else class="empty">Element wählen – oder aus der Palette auf die Fläche ziehen.</p>

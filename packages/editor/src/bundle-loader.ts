@@ -1,0 +1,110 @@
+// Loads the editor parts of the bundles the server has (GET /api/bundles) — with TSM
+// (@eclipse-daanse/tsm, ModuleLoader in the browser) or plain. Each editor part is a TSM module
+// "<bundle>/editor" whose activate publishes its EditorBundle as service flow.editor.bundle; the
+// editor takes the services of that id from the TSM registry, now and when they change (a module
+// that stops takes its palette entries and panels with it).
+//
+// Where the code comes from: the editor parts of the workspace bundles (export "./editor" of each
+// engine-* package, TS and Vue sources) are built with the editor (Vite, one lazy chunk each) and
+// handed to TSM as the module's container; only the bundles the server names are loaded. An entry
+// the build does not know (an URL from the server) is imported by TSM itself.
+//
+// Plain (no TSM: ?bundles=plain, the server runs FLOW_BUNDLES=plain, or TSM fails): the same
+// editor parts, taken directly.
+import { editorBundles, EDITOR_BUNDLE_SERVICE, useEditorBundles, type EditorBundle } from './editor-bundles';
+
+/** A bundle of the server (GET /api/bundles). */
+export interface ServerBundle {
+  id: string;
+  version: string;
+  name?: string;
+  /** The module of its editor part (a package export like @ddsr-flow/engine-operators/editor, or a URL). */
+  editor?: string;
+}
+
+/** The module of an editor part. */
+export interface EditorModule {
+  editorBundle: EditorBundle;
+  activate?(context: unknown): void;
+}
+
+// the editor parts of the workspace bundles, one lazy chunk each: packages/engine-<x>/src/editor/index.ts
+const sources = import.meta.glob<EditorModule>('../../engine-*/src/editor/index.ts');
+
+/** The editor parts the build knows, by module name (@ddsr-flow/engine-<x>/editor). */
+export const BUILT_EDITORS: Readonly<Record<string, () => Promise<EditorModule>>> = Object.fromEntries(
+  Object.entries(sources).map(([path, load]) => [`@ddsr-flow/${path.split('/')[2]}/editor`, load]),
+);
+
+/** The editor parts of all workspace bundles, in the order of the server (tests; the plain fallback of a server without /api/bundles). */
+export const WORKSPACE_BUNDLES: readonly ServerBundle[] = [
+  'instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red',
+].map((x) => ({ id: `@ddsr-flow/engine-${x}`, version: '0.0.0', editor: `@ddsr-flow/engine-${x}/editor` }));
+
+export interface LoadResult {
+  mode: 'tsm' | 'plain';
+  /** The bundles with an editor part that is active. */
+  loaded: string[];
+  /** Bundles whose editor part did not load, with the reason. */
+  failed: Array<{ id: string; reason: string }>;
+  /** Why TSM was not used. */
+  reason?: string;
+}
+
+const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] ${m}`), error: (m: string) => console.error(`[tsm] ${m}`) };
+
+async function importEditor(b: ServerBundle): Promise<EditorModule> {
+  const built = BUILT_EDITORS[b.editor!];
+  if (built) return built();
+  return import(/* @vite-ignore */ b.editor!) as Promise<EditorModule>;
+}
+
+/** Plain: the editor parts directly, in the order of the server. */
+export async function loadPlain(list: readonly ServerBundle[], reason?: string): Promise<LoadResult> {
+  const out: EditorBundle[] = [];
+  const failed: LoadResult['failed'] = [];
+  for (const b of list.filter((x) => x.editor)) {
+    try { out.push((await importEditor(b)).editorBundle); } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
+  }
+  useEditorBundles(out);
+  return { mode: 'plain', loaded: out.map((x) => x.contribution.bundle), failed, reason };
+}
+
+/** With TSM: each editor part a module; the editor follows the services flow.editor.bundle of the TSM registry. */
+export async function loadWithTsm(list: readonly ServerBundle[]): Promise<LoadResult> {
+  const { ModuleLoader } = await import('@eclipse-daanse/tsm');
+  const loader = new ModuleLoader({ logger: quiet, continueOnError: true });
+  const services = loader.getServiceRegistry();
+  const order = list.map((b) => b.id);
+  const take = () => {
+    const found = (services.getServices(EDITOR_BUNDLE_SERVICE as never) as unknown as EditorBundle[]) ?? [];
+    useEditorBundles([...found].sort((a, b) => order.indexOf(a.contribution.bundle) - order.indexOf(b.contribution.bundle)));
+  };
+  const observable = services as unknown as { addListener?(l: { onServiceEvent(e: { serviceId: string }): void }): void };
+  observable.addListener?.({ onServiceEvent: (e) => { if (e.serviceId === EDITOR_BUNDLE_SERVICE) take(); } });
+  const failed: LoadResult['failed'] = [];
+  for (const b of list.filter((x) => x.editor)) {
+    const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }] };
+    try {
+      const container = BUILT_EDITORS[b.editor!] ? await BUILT_EDITORS[b.editor!]() : undefined;
+      loader.register([manifest] as never);
+      await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
+    } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
+  }
+  take();
+  tsm = loader;
+  return { mode: 'tsm', loaded: editorBundles.value.map((x) => x.contribution.bundle), failed };
+}
+
+/** The TSM loader of the editor parts (devtools, tests): stop or start a module by its id ("<bundle>/editor"). */
+export let tsm: { unloadModule(id: string): Promise<boolean> } | undefined;
+
+/** Loads the editor parts of the given bundles: TSM unless plain is asked for; TSM failing falls back to plain. */
+export async function loadEditorBundles(list: readonly ServerBundle[], mode: 'tsm' | 'plain' = 'tsm'): Promise<LoadResult> {
+  if (mode === 'plain') return loadPlain(list);
+  try {
+    return await loadWithTsm(list);
+  } catch (err) {
+    return loadPlain(list, `TSM: ${(err as Error)?.message ?? err}`);
+  }
+}

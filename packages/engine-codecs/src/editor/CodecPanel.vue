@@ -3,8 +3,11 @@
 // a primitive or a class of the DDSR catalog and the model sources, and the format of a class).
 import { computed } from 'vue';
 import type { CastTask, FlowNode, SerializeTask } from '@ddsr-flow/model';
-import { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, isCast, setCastChoice, setFormat } from '../codec';
-import type { ClassChoice } from '../trigger';
+import { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, isCast, setCastChoice, setFormat } from '@ddsr-flow/editor/sdk';
+import type { ClassChoice } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; rev: number; classes: ClassChoice[] }>();
 

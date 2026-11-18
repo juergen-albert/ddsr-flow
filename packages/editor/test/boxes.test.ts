@@ -7,7 +7,8 @@ import { FlowFactory, brokerFor, migrateNamespaces, positionOf, splitBinding, sp
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
-import { basicItems, dropClass } from '../src/palette.js';
+import { dropClass } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { boxPorts, choosePort, chosen, exceptionOf, instanceData, INSTANCES_Y, previewSelector, selectorText, setSelector, GLOB, JAVASCRIPT, OCL } from '../src/boxes.js';
 import { instanceRows, wiredPorts } from '../src/instance.js';
 import { familyOf, text, wireType } from '../src/types.js';

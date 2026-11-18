@@ -9,7 +9,8 @@ import { FlowFactory, type ExclusiveGateway, type FilterTask, type FlowElementsC
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, kind } from '../src/document.js';
 import { connect, place } from '../src/ops.js';
-import { basicItems, dropClass, redItems } from '../src/palette.js';
+import { dropClass, redItems } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { boxPorts, choosePort } from '../src/boxes.js';
 import { instanceRows } from '../src/instance.js';
 import { attributesOf } from '../src/forms.js';

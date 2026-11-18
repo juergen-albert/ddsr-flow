@@ -3,8 +3,11 @@
 // duration, and whether the call stops when the deadline is over.
 import { computed } from 'vue';
 import type { BoundaryEvent, FlowNode } from '@ddsr-flow/model';
-import { deadlineDuration, durationText, setDeadlineDuration } from '../operators';
-import { shortClass } from '../instance';
+import { deadlineDuration, durationText, setDeadlineDuration } from '@ddsr-flow/editor/sdk';
+import { shortClass } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; rev: number }>();
 

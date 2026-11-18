@@ -4,10 +4,13 @@
 // model, the active instances.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
-import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '../boxes';
-import { shortClass } from '../instance';
-import type { FlowDocument } from '../document';
-import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '../operators';
+import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '@ddsr-flow/editor/sdk';
+import { shortClass } from '@ddsr-flow/editor/sdk';
+import type { FlowDocument } from '@ddsr-flow/editor/sdk';
+import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number; doc?: FlowDocument }>();
 const emit = defineEmits<{ ports: []; select: [node: FlowNode] }>();

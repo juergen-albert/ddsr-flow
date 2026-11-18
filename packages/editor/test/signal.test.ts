@@ -6,7 +6,7 @@ import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model';
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, kind } from '../src/document.js';
 import { connect, place } from '../src/ops.js';
-import { basicItems } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { setSignalName, signalName, signalRole } from '../src/signal.js';
 
 const item = (key: string) => basicItems().find((i) => i.key === key)!;

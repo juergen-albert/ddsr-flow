@@ -6,7 +6,8 @@ import type { CastTask, FlowElementsContainer, FlowNode, SequenceFlow, Serialize
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, kind } from '../src/document.js';
 import { connect, place } from '../src/ops.js';
-import { basicItems, dropClass } from '../src/palette.js';
+import { dropClass } from '../src/palette.js';
+import { allItems as basicItems } from './bundles-setup';
 import { choosePort } from '../src/boxes.js';
 import { instanceRows } from '../src/instance.js';
 import { inputType, outputType, text, wireType } from '../src/types.js';

@@ -6,10 +6,18 @@ import type { FormalExpression } from '@ddsr-flow/model';
 import {
   CONDITION_LANGUAGES, CONDITION_PLACEHOLDER, conditionLanguage, otherLanguageLabel, setConditionLanguage, type ConditionLanguage,
 } from '../expression';
+import { editorBundles, languages } from '../editor-bundles';
+import { JAVASCRIPT, OCL } from '@ddsr-flow/engine/expressions';
 
 const props = defineProps<{ expr: FormalExpression; rev: number }>();
 const language = computed(() => { void props.rev; return conditionLanguage(props.expr); });
-const offered = computed(() => CONDITION_LANGUAGES.some((l) => l.value === language.value));
+// the languages of the bundles the server has (lang-ocl, lang-js); a language without its bundle is not offered
+const choices = computed(() => {
+  void editorBundles.value;
+  const uris = new Set(languages().map((l) => l.uri));
+  return CONDITION_LANGUAGES.filter((l) => uris.has(l.value === 'ocl' ? OCL : JAVASCRIPT));
+});
+const offered = computed(() => choices.value.some((l) => l.value === language.value));
 const body = computed(() => { void props.rev; return props.expr.body ?? ''; });
 
 function onLanguage(v: string) {
@@ -25,7 +33,7 @@ function onBody(v: string) {
     <label class="row">
       <small>Sprache</small>
       <select :value="language" @change="onLanguage(($event.target as HTMLSelectElement).value)">
-        <option v-for="l in CONDITION_LANGUAGES" :key="l.value" :value="l.value">{{ l.label }}</option>
+        <option v-for="l in choices" :key="l.value" :value="l.value">{{ l.label }}</option>
         <option v-if="!offered" :value="language" disabled>{{ otherLanguageLabel(language) }}</option>
       </select>
     </label>

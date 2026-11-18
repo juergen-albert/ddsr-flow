@@ -6,10 +6,13 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, type FlowElementsContainer, type FlowNode } from '@ddsr-flow/model';
-import type { Api, CatalogView } from '../api';
-import { containerOf, flowsOf } from '../document';
-import { classNameOf, isBox, shortClass } from '../instance';
-import { instanceData, previewSelector } from '../boxes';
+import type { Api, CatalogView } from '@ddsr-flow/editor/sdk';
+import { containerOf, flowsOf } from '@ddsr-flow/editor/sdk';
+import { classNameOf, isBox, shortClass } from '@ddsr-flow/editor/sdk';
+import { instanceData, previewSelector } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; rev: number; api: Api; activity?: Record<string, string[]> }>();
 

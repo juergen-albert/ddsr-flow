@@ -7,7 +7,6 @@ import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
-import { refName } from '@ddsr-flow/catalog';
 import { boxOf, containerAt, moveBy, NODE_H, NODE_W, portPoint, redOutputs, redPortPoint, type Box, type Ports } from '../ops';
 import { RED_DEFS } from '../red';
 import TriggerButton from './TriggerButton.vue';
@@ -16,7 +15,7 @@ import { boxPorts, exceptionOf, INSTANCES_Y, isBoxException, selectorText, type 
 import { clock, live, short as shortValue, valueOf } from '../live';
 import { isManualStart, triggerText } from '../trigger';
 import { conditionLabel, cutText, filterCondition, isDefault, placeLabels, wirePoint } from '../wire-labels';
-import { codecText } from '../codec';
+import { bundleDefinitionText, bundleSubtitle } from '../editor-bundles';
 import { deadlineDuration, deadlineOffset, deadlinesOf, durationText, isBoxDeadline, operatorText } from '../operators';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 import LiveOverlay from './LiveOverlay.vue';
@@ -144,37 +143,34 @@ const severity = (n: FlowNode) => {
 };
 const tooltip = (n: FlowNode) => (problemsById.value.get(n.id ?? '') ?? []).map((p) => `${p.severity}: ${p.message}`).join('\n');
 
-/** Last segment of a contract name (flow.test.VirtualPlug -> VirtualPlug). */
-const short = (o: EObject | undefined) => refName(o)?.contract?.split('.').pop();
-const opOf = (o: EObject | undefined) => refName(o)?.operation;
 
-/** Short description under the name: what the element does. */
+/** The text of an element whose bundle is not there (unknown.ts). */
+const UNKNOWN = 'unbekannt (fehlt ein Bundle?)';
+const isUnknown = (n: FlowNode) => !!props.doc.unknownOf(n);
+const canvasContext = { redLabel: (type: string) => redDefs?.value.get(type)?.label };
+
+/** Short description under the name: what the element does (the bundles say it for their classes). */
 function subtitle(n: FlowNode): string {
+  if (isUnknown(n)) return UNKNOWN;
   const o = n as unknown as Record<string, any>;
   const k = kind(n as unknown as EObject);
-  if (k === 'DdsrServiceTask') return `${short(o.contract) ?? '?'}.${opOf(o.operation) ?? '?'}()`;
+  const own = bundleSubtitle(n, canvasContext);
+  if (own !== undefined) return own;
   if (k === 'ScriptTask') return 'Skript';
-  if (k === 'RedTask') return `Node-RED ${redDefs?.value.get(o.type)?.label ?? o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
   const op = operatorText(n);
   if (op) return op;
   if (k === 'ParallelGateway') return `parallel${o.timeout ? ` ⏱ ${o.timeout}` : ''}`;
-  if (k === 'FilterTask') return conditionOf(n) || 'keine Bedingung';
-  if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
-  if (k === 'SerializeTask' || k === 'CastTask') return codecText(n);
   const defs = (o.eventDefinitions?.toArray?.() ?? []) as EObject[];
   const words = defs.map((d) => {
     const x = d as unknown as Record<string, any>;
+    if (props.doc.unknownOf(d)) return 'unbekannt';
+    const text = bundleDefinitionText(d, n);
+    if (text !== undefined) return text;
     switch (kind(d)) {
       case 'TimerEventDefinition': return `⏱ ${x.timeDuration ?? x.timeCycle ?? x.timeDate ?? ''}`;
       case 'ConditionalEventDefinition': return `wenn ${x.condition?.body ?? ''}`;
-      case 'DdsrStateEventDefinition': return `${short(x.contract) ?? '?'} ändert sich`;
-      case 'DdsrRegistryEventDefinition': return `Registry ${short(x.contract) ?? '*'}`;
-      case 'DdsrOperationEventDefinition': return `Aufruf ${opOf(x.operation) ?? ''}`;
-      case 'DdsrReplyEventDefinition': return x.exception ? `Fehler ${x.exception}` : 'Antwort';
-      case 'DdsrBroadcastEventDefinition': return `Broadcast ${opOf(x.operation) ?? ''}`;
       case 'ErrorEventDefinition': return `Fehler ${x.errorCode ?? ''}`;
-      case 'SignalEventDefinition': return `${k === 'StartEvent' || k === 'IntermediateCatchEvent' ? '⚑ empfangen' : '⚑ senden'} ${x.signalRef?.name ?? '?'}`;
       case 'ManualEventDefinition': return `${x.timeCycle ? '⟳ ' : ''}${triggerText(d as unknown as ManualEventDefinition)}`;
       default: return kind(d);
     }
@@ -199,6 +195,7 @@ const logLevel = (n: FlowNode) => String((n as unknown as { level?: string }).le
 function shapeClass(s: Shape): string[] {
   const k = kind(s.node as unknown as EObject);
   const cls = [isA(s.node as unknown as EObject, 'Event') ? 'event' : isA(s.node as unknown as EObject, 'Gateway') ? 'gateway' : 'task', k];
+  if (isUnknown(s.node)) cls.push('unknown');
   if (props.selected === (s.node as unknown)) cls.push('selected');
   const sev = severity(s.node);
   if (sev) cls.push(sev);
@@ -603,7 +600,13 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
           <title>{{ tooltip(s.node) || s.node.id }}</title>
         </rect>
         <path v-if="isA(s.node as any, 'Gateway')" class="diamond" d="M 14 24 L 24 14 L 34 24 L 24 34 Z" />
-        <template v-if="isLog(s.node)">
+        <template v-if="isUnknown(s.node)">
+          <!-- an element of a missing bundle: name and "unbekannt", kept as it is on save -->
+          <text class="name" x="10" y="16" @mousedown.stop="onNodeDown(s.node, $event)">{{ (s.node.name || s.node.id || '').slice(0, 17) }}</text>
+          <text class="sub unknown-text" x="10" y="29" @mousedown.stop="onNodeDown(s.node, $event)">unbekannt<tspan x="10" dy="11">(fehlt ein Bundle?)</tspan>
+            <title>{{ doc.unknownOf(s.node)?.type }}: {{ subtitle(s.node) }} – kein geladenes Bundle kennt diese Klasse; das Element bleibt beim Speichern unverändert</title></text>
+        </template>
+        <template v-else-if="isLog(s.node)">
           <!-- a log node: a sheet with lines, the name and the level -->
           <g class="log-icon" transform="translate(9,12)" @mousedown.stop="onNodeDown(s.node, $event)">
             <rect width="16" height="21" rx="2" /><path d="M 4 6 H 12 M 4 10.5 H 12 M 4 15 H 9" />
@@ -700,6 +703,8 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
 .node.DdsrServiceTask .body { fill: var(--ddsr); }
 .node.RedTask .body { fill: var(--red); }
 .node.LogTask .body { fill: var(--panel); stroke-dasharray: 2 2; }
+.node.unknown .body { fill: var(--panel); stroke: var(--muted); stroke-dasharray: 5 3; }
+.node .unknown-text { font-size: 9px; font-style: italic; }
 .log-icon rect { fill: var(--node); stroke: var(--muted); stroke-width: 1.3; cursor: grab; }
 .log-icon path { stroke: var(--muted); stroke-width: 1.3; fill: none; }
 .level { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }

@@ -6,8 +6,11 @@ import { computed, reactive } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, type FlowNode } from '@ddsr-flow/model';
 import { all, get, refName } from '@ddsr-flow/catalog';
-import type { Api } from '../api';
-import { contractOfInstance, instanceRows } from '../instance';
+import type { Api } from '@ddsr-flow/editor/sdk';
+import { contractOfInstance, instanceRows } from '@ddsr-flow/editor/sdk';
+
+// an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ node: FlowNode; rev: number; api: Api }>();
 

@@ -1,52 +1,203 @@
-// The editor contributions of the engine bundles (step 1 of the split: plain data; the editor
-// still has its palette statically). They must say what the editor does today, so step 2 can
-// build the palette and the inspector from them.
-import { describe, expect, it } from 'vitest';
+// The editor builds its palette, its inspector, its package registry and its validation from the
+// editor parts of the bundles the server has (editor-bundles.ts, bundle-loader.ts). A bundle that
+// is not there gives no entries and no panels; its elements in a model are unknown and are saved
+// unchanged (unknown.ts).
+import { afterEach, describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import { EPackageRegistry } from '@emfts/core';
-import { SPLIT_PACKAGES } from '@ddsr-flow/model';
-import { contributions, editorRegistry } from '../src/engine-registry';
+import { SPLIT_PACKAGES, type FlowElementsContainer, type FlowNode } from '@ddsr-flow/model';
+import { allItems } from './bundles-setup';
+import { BUILT_EDITORS, loadPlain, loadWithTsm, tsm, WORKSPACE_BUNDLES } from '../src/bundle-loader';
+import { contributions, editorBundles, editorRegistry, isKnownNamespace, panelsFor, useEditorBundles, type EditorBundle } from '../src/editor-bundles';
 import { FlowDocument, kind } from '../src/document.js';
-import { basicItems, providerItems } from '../src/palette.js';
+import { createFromEntry, dropClass, paletteItems, redItems } from '../src/palette.js';
+import { connect, place } from '../src/ops.js';
+import { createRedTask } from '../src/red.js';
+import { extractUnknown, restoreUnknown } from '../src/unknown.js';
+
+const all = [...editorBundles.value];
+afterEach(() => useEditorBundles(all));
+const without = (...ids: string[]) => all.filter((b) => !ids.some((id) => b.contribution.bundle.endsWith(id)));
+const OPS = 'http://eclipse.org/fennec/flow/operators/1.0';
 
 const classOf = (key: string) => {
   const [ns, name] = key.split('#');
   return EPackageRegistry.INSTANCE.getEPackage(ns)?.getEClassifier(name);
 };
 
-describe('editor contributions of the bundles', () => {
-  it('name the EPackages of the split with their nsURI and prefix', () => {
-    const packages = contributions.flatMap((c) => c.packages);
+/** The palette before the split (key, group, class of the new element), in its order. */
+const BEFORE: Array<[string, string, string]> = [
+  ['start', 'Ereignisse', 'StartEvent'], ['start-timer', 'Ereignisse', 'StartEvent'], ['trigger', 'Ereignisse', 'StartEvent'],
+  ['wait', 'Ereignisse', 'IntermediateCatchEvent'], ['debounce', 'Ereignisse', 'IntermediateCatchEvent'], ['throttle', 'Ereignisse', 'IntermediateCatchEvent'],
+  ['end', 'Ereignisse', 'EndEvent'], ['signal-throw', 'Ereignisse', 'IntermediateThrowEvent'], ['signal-start', 'Ereignisse', 'StartEvent'],
+  ['signal-wait', 'Ereignisse', 'IntermediateCatchEvent'], ['gateway', 'Ablauf', 'ExclusiveGateway'], ['event-gateway', 'Ablauf', 'EventBasedGateway'],
+  ['aggregate', 'Ablauf', 'AggregateTask'], ['parallel', 'Ablauf', 'ParallelGateway'], ['filter', 'Ablauf', 'FilterTask'], ['script', 'Ablauf', 'ScriptTask'],
+  ['log', 'Ablauf', 'LogTask'], ['serialize', 'Ablauf', 'SerializeTask'], ['cast', 'Ablauf', 'CastTask'], ['instance-source', 'Instanzen', 'DdsrInstanceSource'],
+  ['rule', 'Ablauf', 'Rule'], ['provide', 'Anbieter', 'StartEvent'], ['reply', 'Anbieter', 'EndEvent'], ['broadcast', 'Anbieter', 'IntermediateThrowEvent'],
+];
+
+/** A model with start → Filter → end (the filter: a class of the bundle operators). */
+function filterModel(): { xmi: string; flowdi: string; flowbind: string } {
+  const doc = FlowDocument.create('mit-filter');
+  const p = doc.processes()[0] as unknown as FlowElementsContainer;
+  const item = (key: string) => allItems().find((i) => i.key === key)!.create(doc);
+  const start = place(p, item('start'), 40, 60);
+  const filter = place(p, item('filter'), 220, 60);
+  (filter as unknown as { condition: { body: string } }).condition.body = 'self > 3';
+  const end = place(p, item('end'), 400, 60);
+  connect(doc, start, filter);
+  connect(doc, filter, end);
+  return doc.toFiles('mit-filter');
+}
+
+describe('editor parts of the bundles', () => {
+  it('each workspace bundle has an editor part the build knows; all are loaded', () => {
+    expect(Object.keys(BUILT_EDITORS).sort()).toEqual(WORKSPACE_BUNDLES.map((b) => b.editor).sort());
+    expect(contributions().map((c) => c.bundle)).toEqual(WORKSPACE_BUNDLES.map((b) => b.id));
+  });
+
+  it('name the EPackages of the split with their nsURI and prefix; the editor registry has them', () => {
+    const packages = contributions().flatMap((c) => c.packages);
     expect(packages.map((p) => [p.nsURI, p.prefix])).toEqual([
       ...Object.values(SPLIT_PACKAGES).map((p) => [p.nsURI, p.prefix]),
       ['http://eclipse.org/fennec/flow/ddsr/1.0', 'ddsr'], ['http://eclipse.org/fennec/flow/red/1.0', 'red'],
     ]);
-    for (const p of packages) for (const c of p.classes) expect(classOf(`${p.nsURI}#${c}`), c).toBeTruthy();
+    for (const p of packages) {
+      expect(isKnownNamespace(p.nsURI), p.nsURI).toBe(true);
+      for (const c of p.classes) expect(classOf(`${p.nsURI}#${c}`), c).toBeTruthy();
+    }
+    expect(isKnownNamespace('http://eclipse.org/fennec/flow/ddsr/bind/1.0')).toBe(true);
   });
 
-  it('have the palette entries of the editor (key, group, label, hint) and create the same class', () => {
-    const items = [...basicItems(), ...providerItems()];
-    const doc = FlowDocument.create('contrib');
-    const entries = contributions.flatMap((c) => c.palette);
-    expect(entries.length).toBeGreaterThan(5);
-    for (const e of entries) {
-      const item = items.find((i) => i.key === e.key);
-      expect(item, e.key).toBeDefined();
-      expect({ group: item!.group, label: item!.label, hint: item!.hint }).toEqual({ group: e.group, label: e.label, hint: e.hint });
-      const created = item!.create(doc) as unknown as EObject;
+  it('all bundles: the palette has the entries of before (key, group, order, class and id of the new element)', () => {
+    const doc = FlowDocument.create('palette');
+    const items = paletteItems(editorBundles.value);
+    expect(items.map((i) => [i.key, i.group])).toEqual(BEFORE.map(([k, g]) => [k, g]));
+    for (const [key, , cls] of BEFORE) expect(kind(items.find((i) => i.key === key)!.create(doc) as unknown as EObject), key).toBe(cls);
+    // the data of each bundle entry creates the same class with the same id prefix (the code only adds to it)
+    for (const e of contributions().flatMap((c) => c.palette)) {
+      const created = createFromEntry(doc, e) as unknown as EObject;
       expect(`${created.eClass().getEPackage()!.getNsURI()}#${kind(created)}`, e.key).toBe(e.classKey);
       expect((created as { id?: string }).id, e.key).toMatch(new RegExp(`^${e.id}`));
     }
+    const filter = items.find((i) => i.key === 'filter')!.create(doc) as unknown as { condition: { body: string; language?: string }; name: string };
+    // OCL: the default language of an expression (not written)
+    expect([filter.name, filter.condition.body, filter.condition.language]).toEqual(['Filter', 'self = true', 'http://www.omg.org/spec/OCL']);
+    expect((items.find((i) => i.key === 'log')!.create(doc) as unknown as { level: string }).level).toBe('INFO');
   });
 
-  it('name an inspector panel for classes that exist, and a validation part that the editor uses', () => {
-    for (const c of contributions) {
-      for (const i of c.inspector) expect(classOf(i.classKey), i.classKey).toBeTruthy();
-      expect(c.validation, c.bundle).toBeDefined();
-    }
-    for (const l of contributions.flatMap((c) => c.languages ?? [])) expect(editorRegistry.language(l.uri)?.label).toBe(l.label);
-    for (const key of contributions.flatMap((c) => c.packages.flatMap((p) => p.classes.filter((x) => x !== 'InstancePort').map((x) => `${p.nsURI}#${x}`)))) {
-      expect(editorRegistry.handlers.has(key) || editorRegistry.connectors.has(key), key).toBe(true);
+  it('a bundle that is not there gives no palette entries and no panels; Node-RED types only with the bundle Node-RED', () => {
+    const types = [{ type: 'debug', module: 'node-red', set: 'node-red/debug', enabled: true }];
+    expect(paletteItems(editorBundles.value, types).some((i) => i.key === 'red:debug')).toBe(true);
+    useEditorBundles(without('operators', 'red'));
+    const keys = paletteItems(editorBundles.value, types).map((i) => i.key);
+    expect(keys).not.toContain('filter');
+    expect(keys).not.toContain('log');
+    expect(keys).not.toContain('aggregate');
+    expect(keys).not.toContain('red:debug');
+    expect(keys).toContain('serialize');
+    expect(redItems(types)).toHaveLength(1); // the runtime still lists it: the palette leaves it out
+    expect(isKnownNamespace(OPS)).toBe(false);
+    expect(editorRegistry().handlers.has(`${OPS}#FilterTask`)).toBe(false);
+  });
+
+  it('panels by class: the core and the bundles that bring them', () => {
+    const doc = FlowDocument.create('panels');
+    const p = doc.processes()[0] as unknown as FlowElementsContainer;
+    const ids = (o: unknown) => panelsFor(o as EObject).map((x) => x.id);
+    const item = (key: string) => place(p, allItems().find((i) => i.key === key)!.create(doc), 0, 0) as unknown as EObject;
+    const { box, source } = dropClass(doc, p, 'flow.test.VirtualPlug', 300, 100);
+    expect(ids(box)).toEqual(['box']);
+    expect(ids(source)).toEqual(['binding', 'source']);
+    expect(ids(item('cast'))).toEqual(['codec']);
+    expect(ids(item('signal-start'))).toEqual(['signal']);
+    expect(ids(item('aggregate'))).toEqual(['operator']);
+    expect(ids(item('parallel'))).toEqual(['operator']);
+    expect(ids(item('trigger'))).toEqual(['trigger']);
+    expect(ids(item('provide'))).toEqual([]);
+    expect(ids(createRedTask(doc, 'debug', undefined))).toEqual(['red-task']);
+    expect(ids(item('end'))).toEqual([]);
+    for (const b of editorBundles.value) for (const def of Object.values(b.panels ?? {})) expect(typeof def.load).toBe('function');
+    // without DDSR: no panel of an instance source (the panel id "source" has no component)
+    useEditorBundles(without('ddsr'));
+    expect(ids(source)).toEqual([]);
+    expect(ids(box)).toEqual(['box']);
+  });
+
+  it('without the bundle operators: a model with a Filter opens, the filter is unknown, and it is saved unchanged', () => {
+    const files = filterModel();
+    const raw = /<flowElements xsi:type="ops:FilterTask"[\s\S]*?<\/flowElements>/.exec(files.xmi)?.[0];
+    expect(raw).toContain('self &gt; 3');
+    useEditorBundles(without('operators'));
+    const doc = FlowDocument.parse(files.xmi, files.flowdi, 'mit-filter', files.flowbind);
+    const filter = doc.byId('filter-1')!;
+    expect(doc.unknownOf(filter)).toMatchObject({ type: 'ops:FilterTask', nsURI: OPS, feature: 'flowElements' });
+    expect((filter as unknown as { name: string }).name).toBe('Filter');
+    // the wires still reach it, and its shape is kept
+    const p = doc.processes()[0];
+    expect(p.flowElements.toArray().filter((e) => kind(e as unknown as EObject) === 'SequenceFlow').map((w) => [
+      (w as unknown as { sourceRef: FlowNode }).sourceRef.id, (w as unknown as { targetRef: FlowNode }).targetRef.id,
+    ])).toEqual([['start-1', 'filter-1'], ['filter-1', 'end-1']]);
+    const problems = doc.problems();
+    expect(problems.filter((x) => x.element === 'filter-1').map((x) => x.message)).toEqual(['FilterTask: unbekannt (fehlt ein Bundle?) – bleibt beim Speichern unverändert']);
+    // an edit elsewhere: the filter comes back as it was
+    (doc.byId('end-1') as unknown as { name: string }).name = 'fertig';
+    const saved = doc.toFiles('mit-filter');
+    expect(saved.xmi).toContain(raw!);
+    expect(saved.xmi).toMatch(/xmlns:ops="http:\/\/eclipse.org\/fennec\/flow\/operators\/1.0"/);
+    expect(saved.xmi).not.toContain('BusinessRuleTask');
+    expect(saved.flowdi).toContain('mit-filter.xmi#filter-1');
+    // with the bundle again: the filter as before, the edit kept
+    useEditorBundles(all);
+    const again = FlowDocument.parse(saved.xmi, saved.flowdi, 'mit-filter', saved.flowbind);
+    expect(again.unknown.size).toBe(0);
+    expect((again.byId('filter-1') as unknown as { condition: { body: string } }).condition.body).toBe('self > 3');
+    expect((again.byId('end-1') as unknown as { name: string }).name).toBe('fertig');
+  });
+
+  it('an unknown element that is deleted stays deleted; an unknown event definition and root element are kept too', () => {
+    const files = filterModel();
+    useEditorBundles(without('operators'));
+    const doc = FlowDocument.parse(files.xmi, files.flowdi, 'mit-filter', files.flowbind);
+    doc.processes()[0].flowElements.remove(doc.byId('filter-1') as never);
+    expect(doc.toFiles().xmi).not.toContain('FilterTask');
+    const xmi = `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:x="urn:x" id="d">
+  <rootElements xsi:type="x:Thing" id="t1" a="1"><inner/></rootElements>
+  <rootElements xsi:type="flow:Process" id="p">
+    <flowElements xsi:type="flow:StartEvent" id="s"><eventDefinitions xsi:type="x:Def" b="2"/></flowElements>
+  </rootElements>
+</flow:Definitions>`;
+    const { xmi: cut, kept } = extractUnknown(xmi, isKnownNamespace);
+    expect(kept.elements.map((u) => [u.type, u.feature])).toEqual([['x:Thing', 'rootElements'], ['x:Def', 'eventDefinitions']]);
+    expect(cut).not.toContain('urn:x"><');
+    const back = restoreUnknown(cut.replace(' xmlns:x="urn:x"', ''), kept);
+    expect(back).toContain('<rootElements xsi:type="x:Thing" id="t1" a="1"><inner/></rootElements>');
+    expect(back).toContain('<eventDefinitions xsi:type="x:Def" b="2"/>');
+    expect(back).toContain('xmlns:x="urn:x"');
+    const opened = FlowDocument.parse(xmi);
+    expect(opened.unknown.size).toBe(2);
+    expect(opened.problems().map((x) => x.element)).toEqual(expect.arrayContaining(['t1', 's']));
+  });
+
+  it('an unknown element where no placeholder can stand: the model does not open (no silent loss)', () => {
+    const xmi = `<flow:Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:x="urn:x" id="d">
+  <imports xsi:type="x:Import"/></flow:Definitions>`;
+    expect(() => FlowDocument.parse(xmi)).toThrow(/unbekannten Klasse x:Import .*fehlt ein Bundle/);
+  });
+
+  it('TSM in the editor: each editor part a module; a module that stops takes its entries with it', async () => {
+    const r = await loadWithTsm(WORKSPACE_BUNDLES);
+    try {
+      expect(r.mode).toBe('tsm');
+      expect(r.failed).toEqual([]);
+      expect(r.loaded).toEqual(WORKSPACE_BUNDLES.map((b) => b.id));
+      expect(paletteItems(editorBundles.value).some((i) => i.key === 'filter')).toBe(true);
+      await tsm!.unloadModule('@ddsr-flow/engine-operators/editor');
+      expect(editorBundles.value.map((b: EditorBundle) => b.contribution.bundle)).not.toContain('@ddsr-flow/engine-operators');
+      expect(paletteItems(editorBundles.value).some((i) => i.key === 'filter')).toBe(false);
+    } finally {
+      await loadPlain(WORKSPACE_BUNDLES);
     }
   });
 });

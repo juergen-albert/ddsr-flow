@@ -10,7 +10,6 @@ import { attributesOf, candidates, concreteSubtypes, deriveForm, instantiate, la
 import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-refs';
 import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 import { isManualStart } from '../trigger';
-import RedTaskForm from './RedTaskForm.vue';
 import ExpressionField from './ExpressionField.vue';
 
 defineOptions({ name: 'ObjectEditor' });
@@ -37,7 +36,7 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));
-// a Node-RED node or config node: its properties have a form from the definition of its type
+// a Node-RED node or config node: its properties have a form from the definition of its type (panel of the bundle Node-RED)
 const isRed = computed(() => cls.value.getName() === 'RedTask' || cls.value.getName() === 'RedConfig');
 const contained = computed(() => refs.value.filter((r) => r.isContainment() && !(isRed.value && r.getName() === 'properties')));
 
@@ -112,7 +111,6 @@ const title = (o: EObject) => o.eClass().getName();
   <div class="object-editor" :class="'depth-' + (depth ?? 0)">
     <ExpressionField v-if="isExpression" :expr="obj as any" :rev="rev" />
     <FormViewComposer v-else :key="cls.getName() ?? ''" :component="form" :model="obj" />
-    <RedTaskForm v-if="isRed" :owner="obj as any" :doc="doc" :rev="rev" />
 
     <div v-for="a in manyAttributes" :key="a.getName() ?? ''" class="field">
       <label>{{ a.getName() }} <small>(eine Zeile je Wert)</small></label>
