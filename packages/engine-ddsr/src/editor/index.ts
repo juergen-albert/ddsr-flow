@@ -11,7 +11,8 @@ import type { EObject } from '@emfts/core';
 import { DdsrBindPackage, DdsrFactory, DdsrPackage, FlowFactory, type DdsrProvider } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import {
-  EDITOR_BUNDLE_SERVICE, bindBroker, brokerOf, defId, isInstance, isSource, kind, withId, type EditorBundle, type FlowDocument,
+  ANY, EDITOR_BUNDLE_SERVICE, bindBroker, brokerOf, defId, isInstance, isSource, kind, rowInputType, rowOutputType, withId, type EditorBundle, type FlowDocument,
+  type WireContribution,
 } from '@ddsr-flow/editor/sdk';
 import { editorBundle as instances } from '@ddsr-flow/engine-instances/editor';
 import { contribution } from '../contribution.js';
@@ -42,6 +43,22 @@ const brokerBound = (o: EObject) => BROKER_BOUND.has(kind(o)) || defsOf(o).some(
 /** Last segment of a contract name (flow.test.VirtualPlug -> VirtualPlug), and the operation of a reference. */
 const short = (o: EObject | undefined) => refName(o)?.contract?.split('.').pop();
 const opOf = (o: EObject | undefined) => refName(o)?.operation;
+
+/** The wires of a DDSR instance: one row per operation, a wire starts at an output and ends at an input of a row. */
+const wires: WireContribution = {
+  outputType: (n, element, feature) => (isInstance(n) ? (element ? rowOutputType(n, element, feature) : ANY) : undefined),
+  inputType: (n, element) => (isInstance(n) ? (element ? rowInputType(n, element) : ANY) : undefined),
+  selfWire: (n, ports) => isInstance(n) && !!ports.sourceElement && !!ports.targetElement,
+  rules: [{
+    // before the rules of boxes and sources (order 20)
+    stage: 'ports', order: 10,
+    check({ from, to, ports }) {
+      if (isInstance(from) && !ports.sourceElement) return 'an einer Instanz an einem Ausgang (rechts an der Operation) beginnen';
+      if (isInstance(to) && !ports.targetElement) return 'an einer Instanz an einem Eingang (links an der Operation) ablegen';
+      return undefined;
+    },
+  }],
+};
 
 export const editorBundle: EditorBundle = {
   contribution,
@@ -93,6 +110,7 @@ export const editorBundle: EditorBundle = {
       default: return undefined;
     }
   },
+  wires,
   definitionText(def) {
     const x = def as unknown as { contract?: EObject; operation?: EObject; exception?: string };
     switch (kind(def)) {

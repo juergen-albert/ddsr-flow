@@ -5,19 +5,19 @@
 // a primitive value or a string goes in, an object only through a serializer ("Serialisieren":
 // its output is string); what comes out is untyped and needs a cast ("Cast": its output is its
 // target type) before a typed input.
+//
+// The core knows the kinds of types (WireType, fits) and the types of the BPMN nodes (manual start,
+// gateways and events pass their input through). Which type the ports of the other nodes have
+// (box, source, DDSR instance, cast, serializer, Node-RED, log, filter) the editor parts of their
+// bundles say (EditorBundle.wires: outputType, inputType, passThrough; docs/engine-spi.md §6).
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
-import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
+import { instanceRows, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
 import { manualDef } from './trigger.js';
-import { castTargetOf, keyName } from '@ddsr-flow/engine-codecs';
-
-/** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
-const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef)
-  // a timer on a box is a deadline: the token of the call leaves through it, not a failure
-  && !((n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? []).some((d) => kind(d) === 'TimerEventDefinition');
+import { wireContributions } from './editor-bundles.js';
 
 export interface WireType {
   /**
@@ -32,13 +32,15 @@ export interface WireType {
 }
 
 export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
-const SIGNAL: WireType = { kind: 'signal', name: 'Auslöser', many: false };
-const EXCEPTION: WireType = { kind: 'exception', name: 'Fehler', many: false };
+export const SIGNAL: WireType = { kind: 'signal', name: 'Auslöser', many: false };
+/** What a failure carries (the exception output of a box). */
+export const EXCEPTION: WireType = { kind: 'exception', name: 'Fehler', many: false };
 /** What comes out of a Node-RED node, and what goes into one. */
 export const UNTYPED: WireType = { kind: 'untyped', name: 'beliebig (Node-RED)', many: false };
-const isRed = (n: FlowNode | undefined) => !!n && kind(n as unknown as EObject) === 'RedTask';
-const CASTABLE: WireType = { kind: 'castable', name: 'Text oder beliebig (Node-RED)', many: false };
-const SERIALIZABLE: WireType = { kind: 'serializable', name: 'Objekt oder Wert', many: false };
+/** The input of a cast: untyped values or text. */
+export const CASTABLE: WireType = { kind: 'castable', name: 'Text oder beliebig (Node-RED)', many: false };
+/** The input of a serializer: any value. */
+export const SERIALIZABLE: WireType = { kind: 'serializable', name: 'Objekt oder Wert', many: false };
 
 /** Same family, so that a value of one fits the other. */
 const FAMILY: Record<string, string> = {
@@ -49,7 +51,8 @@ const FAMILY: Record<string, string> = {
   double: 'number', float: 'number', number: 'number', decimal: 'number',
   EDouble: 'number', EFloat: 'number', EDoubleObject: 'number', EFloatObject: 'number', EBigDecimal: 'number',
 };
-const family = (name: string) => FAMILY[name] ?? name;
+/** The family of a type name (EBoolean → boolean, int → integer, …; a class: its name). */
+export const family = (name: string) => FAMILY[name] ?? name;
 
 /** The type of a Parameter (also a return value): its eType or type, many by upperBound. */
 export function typeOfParameter(p: EObject | undefined): WireType {
@@ -60,7 +63,8 @@ export function typeOfParameter(p: EObject | undefined): WireType {
   return { kind: 'value', name: family(name), many: upper === -1 || upper > 1 };
 }
 
-function rowOut(row: InstanceRow): WireType {
+/** What an output row of an instance gives: the result, an attribute of it, a declared exception, a value of a BROADCAST. */
+export function rowOut(row: InstanceRow): WireType {
   if (row.exception) return { kind: 'exception', name: row.exception, many: false };
   if (row.feature) {
     const t = (row.feature as unknown as { getEType?(): { getName(): string } | null }).getEType?.();
@@ -97,32 +101,39 @@ export function text(t: WireType): string {
   return `${t.kind === 'value' ? shortName(t.name) : t.name}${t.many ? '[*]' : ''}`;
 }
 
-const PASS_THROUGH = new Set(['ExclusiveGateway', 'EventBasedGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
+/** BPMN nodes that give what they take; the bundles add theirs (WireContribution.passThrough). */
+const PASS_THROUGH = ['ExclusiveGateway', 'EventBasedGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent'];
+const passesThrough = (n: FlowNode) => {
+  const k = kind(n as unknown as EObject);
+  return PASS_THROUGH.includes(k) || wireContributions().some((w) => w.passThrough?.includes(k));
+};
 
-/** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
+/** What an output port (element, feature) of a node with operation rows gives (a DDSR instance, a box); no port: any. */
+export function rowOutputType(n: FlowNode, element?: EObject, feature?: EObject): WireType {
+  if (!element) return ANY;
+  const key = portKey(element, feature);
+  const row = instanceRows(n).find((r) => r.key === key);
+  return row ? rowOut(row) : ANY;
+}
+
+/** What an input port (element) of a node with operation rows takes; no port: any. */
+export function rowInputType(n: FlowNode, element?: EObject): WireType {
+  if (!element) return ANY;
+  const key = portKey(element);
+  const row = instanceRows(n).find((r) => r.key === key && r.input);
+  return row ? rowIn(row) : ANY;
+}
+
+/** The type of what a node emits at an output (its bundle says; a manual start; a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {
-  if (isSource(n)) return instancesOf(classNameOf(n));
-  // the exception output of a box: what failed (kind, message, operation, instance)
-  if (isBoxException(n)) return EXCEPTION;
+  for (const w of wireContributions()) {
+    const t = w.outputType?.(n, element, feature);
+    if (t) return t;
+  }
   // a manual start: its declared type (a primitive or the name of a class)
   const manual = manualDef(n);
   if (manual) { const t = declaredType(manual); return t ? { kind: 'value', name: family(t), many: false } : ANY; }
-  if (hasPorts(n)) {
-    if (!element) return ANY;
-    const key = portKey(element, feature);
-    const row = instanceRows(n).find((r) => r.key === key);
-    return row ? rowOut(row) : ANY;
-  }
-  if (isRed(n)) return UNTYPED;
-  // a serializer gives text, a cast its target type
-  const k = kind(n as unknown as EObject);
-  if (k === 'SerializeTask') return { kind: 'value', name: 'string', many: false };
-  if (k === 'CastTask') {
-    const t = castTargetOf(n as unknown as EObject);
-    const name = t.type || (t.classKey ? keyName(t.classKey) : undefined);
-    return name ? { kind: 'value', name: family(name), many: false } : ANY;
-  }
-  if (!PASS_THROUGH.has(kind(n as unknown as EObject)) || seen.has(n)) return ANY;
+  if (!passesThrough(n) || seen.has(n)) return ANY;
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
   const incoming = c ? flowsOf(c).filter((f) => f.targetRef === n) : [];
@@ -134,16 +145,13 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   return known.every((t) => text(t) === text(known[0])) ? known[0] : ANY;
 }
 
-/** The type an input takes. */
+/** The type an input takes (its bundle says; else any). */
 export function inputType(n: FlowNode, element?: EObject): WireType {
-  if (isBox(n) && !element) return instancesOf(classNameOf(n));
-  if (isRed(n)) return UNTYPED;
-  if (kind(n as unknown as EObject) === 'CastTask') return CASTABLE;
-  if (kind(n as unknown as EObject) === 'SerializeTask') return SERIALIZABLE;
-  if (!hasPorts(n) || !element) return ANY;
-  const key = portKey(element);
-  const row = instanceRows(n).find((r) => r.key === key && r.input);
-  return row ? rowIn(row) : ANY;
+  for (const w of wireContributions()) {
+    const t = w.inputType?.(n, element);
+    if (t) return t;
+  }
+  return ANY;
 }
 
 /** Whether a value of type out may arrive at an input of type into; else why not. */

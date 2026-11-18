@@ -4,17 +4,28 @@
 // around them). The panel of "Sammeln" is the core's operator panel (it also shows the gateways). TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
 import { OperatorsPackage } from '@ddsr-flow/model';
-import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, newAggregate, type EditorBundle } from '@ddsr-flow/editor/sdk';
+import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, newAggregate, type EditorBundle, type WireContribution } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
 import { OPERATORS_NS } from '../operators.js';
 
 /** A log node: small. */
 export const LOG_W = 92;
 
+/** Log and filter give what they take; a filter has one output (for "sonst": a gateway). */
+const wires: WireContribution = {
+  passThrough: ['LogTask', 'FilterTask'],
+  rules: [{
+    stage: 'outputs', order: 20,
+    check: ({ from, flows }) => (kind(from as unknown as EObject) === 'FilterTask' && flows().some((f) => f.sourceRef === from)
+      ? 'ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)' : undefined),
+  }],
+};
+
 export const editorBundle: EditorBundle = {
   contribution,
   epackages: [OperatorsPackage.eINSTANCE],
   create: { aggregate: (doc) => newAggregate(doc) },
+  wires,
   shapes: {
     [`${OPERATORS_NS}#FilterTask`]: { inner: () => import('./FilterInner.vue') },
     [`${OPERATORS_NS}#LogTask`]: { size: () => ({ w: LOG_W, h: NODE_H }), inner: () => import('./LogInner.vue') },

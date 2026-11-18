@@ -5,24 +5,27 @@
 import type { Component, InjectionKey } from 'vue';
 
 export {
-  EDITOR_BUNDLE_SERVICE, languages, shapeOf, type CanvasContext, type EditorBundle, type OutHandle, type PanelDef, type Point, type PortEnd,
-  type ShapeCanvas, type ShapeDef, type Size,
+  EDITOR_BUNDLE_SERVICE, languages, shapeOf, type CanvasContext, type ConnectContext, type ConnectRule, type EditorBundle, type OutHandle, type PanelDef,
+  type Point, type PortEnd, type ShapeCanvas, type ShapeDef, type Size, type WireContribution,
 } from './editor-bundles';
-export { NODE_H, NODE_W, type Box, type Ports } from './ops';
+export { NODE_H, NODE_W, exceptionOutput, type Box, type Ports } from './ops';
 export { FlowDocument, containerOf, flowsOf, isA, kind, nodesOf } from './document';
 export type { Api, CatalogView } from './api';
 export { bindBroker, brokerOf, defId, newBroker, withId } from './palette';
-export { OCL, SELECTOR_LANGUAGES, chosen, exceptionOf, instanceData, previewSelector, setSelector } from './boxes';
+export { OCL, SELECTOR_LANGUAGES, chosen, exceptionOf, instanceData, isBoxException, previewSelector, setSelector } from './boxes';
 export {
   classNameOf, contractOfInstance, expandKey, expanded, instanceRows, instanceTitle, isBox, isInstance, isSource, portKey, shortClass, targetOf, wiredPorts,
   type InstanceRow,
 } from './instance';
-export { familyOf, fits, instancesOf, outputType, rowIn, text as typeText, type TypeFamily, type WireType } from './types';
+export {
+  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, family, familyOf, fits, instancesOf, outputType, rowIn, rowInputType, rowOutputType, text as typeText,
+  type TypeFamily, type WireType,
+} from './types';
 export { clock, live, short as shortValue, valueOf } from './live';
 export { chipLabel, fresh, instanceColor, preview } from './live-overlay';
 export type { LiveSelection, LiveView } from './live-view';
 export { addDeadline, deadlineDuration, deadlinesOf, durationText, isBoxDeadline, newAggregate, setDeadlineDuration } from './operators';
-export { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, codecText, isCast, isCodec, newCast, newSerialize, setCastChoice, setFormat } from './codec';
+export { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, codecText, isCast, isCodec, isSerialize, newCast, newSerialize, setCastChoice, setFormat } from './codec';
 export { isSignalEvent, newSignalStart, newSignalThrow, newSignalWait, setSignalName, signalName, signalRole } from './signal';
 export { RED_DEFS, createRedConfig, decode, formRows, isRedSource, setConfig, setProperty, type FormRow } from './red';
 export type { ClassChoice } from './trigger';

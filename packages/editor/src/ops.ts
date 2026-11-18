@@ -3,11 +3,10 @@
 import type { EObject } from '@emfts/core';
 import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, setWaypoints, waypointsOf, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
-import { isBox, isInstance, isSource, portKey } from './instance.js';
-import { refName } from '@ddsr-flow/catalog';
-import { chosen, exceptionOf } from './boxes.js';
+import { portKey } from './instance.js';
+import { exceptionOf } from './boxes.js';
 import { fits, inputType, outputType } from './types.js';
-import { shapeOf, type OutHandle, type PortEnd } from './editor-bundles.js';
+import { shapeOf, wireContributions, type ConnectContext, type OutHandle, type PortEnd } from './editor-bundles.js';
 
 export const NODE_W = 124;
 export const NODE_H = 46;
@@ -129,27 +128,37 @@ export function exceptionOutput(doc: FlowDocument, box: FlowNode): FlowNode {
   return e;
 }
 
-/** A sequence flow between two nodes of the same container, or the reason why not. */
+/**
+ * A sequence flow between two nodes of the same container, or the reason why not (German). The
+ * core has the generic BPMN rules; the rules of the nodes of a bundle (ports of a box or an
+ * instance, one output of a filter, outputs of a Node-RED node) and the types of their ports come
+ * from its editor part (EditorBundle.wires; docs/engine-spi.md §6, "Drähte").
+ */
 export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: Ports = {}): SequenceFlow | string {
-  if (isBox(from) && ports.exception) {
-    if (containerOf(to as unknown as EObject) !== containerOf(from as unknown as EObject)) return 'der Exception-Ausgang verbindet nur mit Elementen im selben Prozess';
-    if (isBox(to) || isSource(to)) return 'der Exception-Ausgang führt zu einem Element, nicht zu einer Box oder Quelle';
-    return connect(doc, exceptionOutput(doc, from), to, {});
+  const wires = wireContributions();
+  const ctx: ConnectContext = {
+    doc, from, to, ports, handles: handlesOf,
+    flows: () => { const c = containerOf(from as unknown as EObject); return c ? flowsOf(c) : []; },
+  };
+  // a wire from a special output is a wire from another node (the exception output of a box)
+  for (const w of wires) {
+    const r = w.redirect?.(ctx);
+    if (typeof r === 'string') return r;
+    if (r) return connect(doc, r.from, to, r.ports);
   }
-  const portSelf = (isInstance(from) || isBox(from)) && from === to && ports.sourceElement && ports.targetElement;
+  const portSelf = from === to && wires.some((w) => w.selfWire?.(from, ports));
   if (from === to && !portSelf) return 'ein Element kann nicht mit sich selbst verbunden werden';
-  if (isInstance(from) && !ports.sourceElement) return 'an einer Instanz an einem Ausgang (rechts an der Operation) beginnen';
-  if (isInstance(to) && !ports.targetElement) return 'an einer Instanz an einem Eingang (links an der Operation) ablegen';
-  if (isSource(to)) return 'eine Instanzquelle hat keinen Eingang';
-  if (isBox(from) && !ports.sourceElement) return 'an einer Box an einem Ausgang (rechter Rand) beginnen';
-  // only the ports chosen at the box (⚙)
-  const op = (o: EObject | undefined) => refName(o)?.operation ?? '';
-  if (isBox(from) && ports.sourceElement && !refName(ports.sourceFeature)?.exception && !chosen(from, 'outputs').has(op(ports.sourceElement))) {
-    return `${op(ports.sourceElement)} ist kein gewählter Ausgang der Box (⚙ im Kopf der Box)`;
-  }
-  if (isBox(to) && ports.targetElement && !chosen(to, 'inputs').has(op(ports.targetElement))) {
-    return `${op(ports.targetElement)} ist kein gewählter Eingang der Box (⚙ im Kopf der Box)`;
-  }
+  const rules = wires.flatMap((w) => w.rules ?? []).sort((a, b) => a.order - b.order);
+  const stage = (s: 'ports' | 'outputs') => {
+    for (const r of rules) {
+      if (r.stage !== s) continue;
+      const m = r.check(ctx);
+      if (m) return m;
+    }
+    return undefined;
+  };
+  const atPorts = stage('ports');
+  if (atPorts) return atPorts;
   const c = containerOf(from as unknown as EObject);
   if (!c || c !== containerOf(to as unknown as EObject)) return 'nur Elemente im selben Prozess bzw. in derselben Regel verbinden';
   if (isA(to as unknown as EObject, 'StartEvent')) return 'ein Start-Ereignis hat keinen Eingang';
@@ -157,8 +166,9 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));
   if (t !== true) return `Typ: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
-  if (handlesOf(from).length === 0) return 'dieser Node-RED-Knoten hat keinen Ausgang';
-  if (isA(from as unknown as EObject, 'FilterTask') && flowsOf(c).some((f) => f.sourceRef === from)) return 'ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)';
+  const atOutputs = stage('outputs');
+  if (atOutputs) return atOutputs;
+  if (handlesOf(from).length === 0) return 'dieser Knoten hat keinen Ausgang';
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();

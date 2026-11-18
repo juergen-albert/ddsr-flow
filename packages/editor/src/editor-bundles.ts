@@ -14,6 +14,7 @@ import type { EditorContribution, EngineRegistry, InspectorContribution } from '
 import { registryWith } from '@ddsr-flow/engine/registry';
 import type { FlowDocument } from './document';
 import type { Ports } from './ops';
+import type { SequenceFlow } from '@ddsr-flow/model';
 import type { WireType } from './types';
 import type { LiveSelection } from './live-view';
 
@@ -87,6 +88,55 @@ export interface ShapeCanvas {
   live(selection: LiveSelection): void;
 }
 
+/** What a rule of connect() sees: the wire that is to be drawn (docs/engine-spi.md §6, "Drähte"). */
+export interface ConnectContext {
+  readonly doc: FlowDocument;
+  readonly from: FlowNode;
+  readonly to: FlowNode;
+  readonly ports: Ports;
+  /** The wires of the container of from (rules of the stage outputs: the container is checked). */
+  flows(): SequenceFlow[];
+  /** The output handles of a node (its shape). */
+  handles(n: FlowNode): OutHandle[];
+}
+
+/** A rule of connect(): undefined = no objection, else the reason in German (shown to the user). */
+export interface ConnectRule {
+  /**
+   * ports: before the generic BPMN rules (same container, start/end events) — where a wire may
+   * start and end at the node; outputs: after the type check — how many wires leave a node.
+   */
+  stage: 'ports' | 'outputs';
+  /** Order inside the stage (smaller: first); the first reason wins. */
+  order: number;
+  check(ctx: ConnectContext): string | undefined;
+}
+
+/**
+ * The wires of the classes of a bundle (docs/engine-spi.md §6, "Drähte"): the types of the ports
+ * of its nodes and the rules of connect() for them. The core keeps the generic BPMN rules (no wire
+ * to itself, same container, no input at a start event, no output at an end event, type check,
+ * no wire twice) and the types of the BPMN nodes (manual start, pass-through of gateways and events).
+ */
+export interface WireContribution {
+  /** The type of what node gives at an output (element/feature: the port); undefined: not a node of this bundle. */
+  outputType?(node: FlowNode, element?: EObject, feature?: EObject): WireType | undefined;
+  /** The type an input of node takes (element: the port); undefined: not a node of this bundle. */
+  inputType?(node: FlowNode, element?: EObject): WireType | undefined;
+  /** Class names whose nodes give what they take (the type of their input passes through). */
+  passThrough?: string[];
+  /**
+   * First of all: a wire from a special output of a node is a wire from another node (the
+   * exception output of a box: its error boundary event). The new source and its ports, or the
+   * reason why not; undefined: not this case.
+   */
+  redirect?(ctx: ConnectContext): { from: FlowNode; ports: Ports } | string | undefined;
+  /** A wire from a port of the node to a port of the same node is allowed (a box, an instance). */
+  selfWire?(node: FlowNode, ports: Ports): boolean;
+  /** The rules for its nodes. */
+  rules?: ConnectRule[];
+}
+
 /** A lazily loaded Vue component of a shape. */
 export type ShapeComponent = () => Promise<{ default: Component } | Component>;
 
@@ -136,6 +186,8 @@ export interface EditorBundle {
   definitionText?(def: EObject, owner: FlowNode): string | undefined;
   /** The shapes of its classes on the canvas, by class key (nsURI#Name; subclasses use it too). */
   shapes?: Record<string, ShapeDef>;
+  /** The types of the ports of its nodes and the rules of connect() for them. */
+  wires?: WireContribution;
 }
 
 /** The core editor (BPMN): its own panels, by the same rules as the bundles. */
@@ -278,6 +330,11 @@ export function bundleDefinitionText(def: EObject, owner: FlowNode): string | un
     if (s !== undefined) return s;
   }
   return undefined;
+}
+
+/** The wire contributions of the loaded bundles, in their order. */
+export function wireContributions(): WireContribution[] {
+  return loaded.value.flatMap((b) => (b.wires ? [b.wires] : []));
 }
 
 /** The shape of a class key from the loaded bundles (exactly this key), or undefined. */
