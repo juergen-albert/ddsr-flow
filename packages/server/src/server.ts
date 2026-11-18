@@ -25,6 +25,9 @@
 //   GET    /api/engine/events?deployment=&type=  engine events as they happen (SSE; the buffered ones first, after
 //                                        Last-Event-ID only the newer ones); "event: status" carries the boxes with
 //                                        their active instances (at the start and when they change)
+//   GET    /api/engine/live?deployment=  live view: running tokens, instances per box with their last known state,
+//                                        counters per element, and seq (the newest event in it); token-moved and
+//                                        token-ended go through the event stream, but are not buffered (no replay)
 //   POST   /api/engine/:deployment/trigger/:element  a manual start: one token -> { token }; 404 not deployed or
 //                                        no such element, 409 not a manual start, 422 the value does not fit its type
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
@@ -38,7 +41,7 @@ import { Broker, catalogModel, get, implementationKey, all, liveOperations, serv
 import { loadXmi } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
-import { Engine, EngineValidationError, TriggerError, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type TypeOracle } from '@ddsr-flow/engine';
+import { Engine, EngineValidationError, TriggerError, applyLive, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 import { NodeRedAdapter, redProblems } from './red-adapter.js';
@@ -70,6 +73,8 @@ function defaultEditorDir(): string | undefined {
 /** How many engine events the server keeps (GET /api/engine, replay of the stream). */
 const ENGINE_EVENTS = 500;
 /** Engine events after which the active instances of the boxes may have changed. */
+/** Engine events that go through the stream, but not into the buffer (GET /api/engine, replay). */
+const LIVE_ONLY = new Set(['token-moved', 'token-ended']);
 const STATUS_EVENTS = new Set(['deployed', 'undeployed', 'activation-started', 'activation-ended', 'instance-added', 'instance-removed']);
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -91,6 +96,8 @@ export class FlowServer {
   private readonly boot = Date.now();
   /** Listeners of GET /api/engine/events. */
   private readonly engineListeners = new Set<(e: EngineEvent & { seq: number }) => void>();
+  /** The live view of each deployed engine model (GET /api/engine/live), from its events. */
+  private readonly live = new Map<string, LiveState>();
   private readonly brokers = new Map<string, Broker>();
   /** Clients for calls from the editor (REST or MQTT, per broker settings). */
   private readonly clients = new Map<string, FlowClient>();
@@ -231,7 +238,11 @@ export class FlowServer {
 
   private engineEvent(event: EngineEvent): void {
     const e = { ...event, seq: ++this.engineSeq };
-    this.engineEvents.push(e);
+    if (!this.live.has(e.deployment)) this.live.set(e.deployment, emptyLive(e.deployment));
+    applyLive(this.live.get(e.deployment)!, e);
+    if (e.type === 'undeployed') this.live.delete(e.deployment);
+    // the tokens are many: not buffered (the live view starts from GET /api/engine/live)
+    if (!LIVE_ONLY.has(e.type)) this.engineEvents.push(e);
     if (this.engineEvents.length > ENGINE_EVENTS) this.engineEvents.splice(0, this.engineEvents.length - ENGINE_EVENTS);
     const where = `${e.deployment}${e.box ? `/${e.box}` : ''}${e.instance ? ` [${e.instance}]` : ''}`;
     if (e.type === 'unhandled') console.warn(`engine ${where}: ${e.message}`);
@@ -421,6 +432,14 @@ export class FlowServer {
         clearInterval(keepAlive);
         clearTimeout(statusTimer);
       });
+    });
+    // The live view of the deployed engine models (one with ?deployment=): the start for the editor,
+    // then the event stream (events with a seq greater than the seq here).
+    app.get('/api/engine/live', (req, res) => {
+      const q = req.query as Record<string, string | undefined>;
+      const running = new Set(this.engine.names());
+      const deployments = [...running].filter((n) => !q.deployment || n === q.deployment).map((n) => this.live.get(n) ?? emptyLive(n));
+      res.json({ boot: this.boot, seq: this.engineSeq, deployments });
     });
     // A manual start of a deployed engine model (the button on the node): one token with its value.
     app.post('/api/engine/:deployment/trigger/:element', async (req, res) => {

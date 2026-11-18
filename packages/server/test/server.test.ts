@@ -184,6 +184,43 @@ describe('flow server', () => {
     expect((await api('/api/flows/logs', { method: 'DELETE' })).status).toBe(200);
   });
 
+  it('gives a snapshot of the live view: running tokens with their timer, counters per element', async () => {
+    const xmi = `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" id="tokens" name="tokens">
+  <rootElements xsi:type="flow:Process" id="p">
+    <flowElements xsi:type="flow:StartEvent" id="start"/>
+    <flowElements xsi:type="flow:ScriptTask" id="value" scriptFormat="http://ecma-international.org/ecma-262" script="7"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT30S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:LogTask" id="log" level="DEBUG"/>
+    <flowElements xsi:type="flow:EndEvent" id="done"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="start" targetRef="value"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="value" targetRef="wait"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="value" targetRef="log"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="log" targetRef="done"/>
+  </rootElements>
+</flow:Definitions>`;
+    expect((await (await put('tokens', xmi)).json()).problems.filter((p: { severity: string }) => p.severity === 'error')).toEqual([]);
+    expect((await api('/api/flows/tokens/deploy', { method: 'POST' })).status).toBe(200);
+    type Snapshot = { boot: number; seq: number; deployments: Array<{ deployment: string; tokens: Record<string, { element: string; value: unknown; timer?: { ms: number }; path: Array<{ element: string }> }>; counts: Record<string, Record<string, number>> }> };
+    let snap: Snapshot | undefined;
+    const end = Date.now() + 3000;
+    do {
+      snap = await (await api('/api/engine/live?deployment=tokens')).json() as Snapshot;
+    } while (!Object.values(snap.deployments[0]?.tokens ?? {}).some((t) => t.timer) && Date.now() < end);
+    expect(snap.seq).toBeGreaterThan(0);
+    expect(snap.deployments.map((d) => d.deployment)).toEqual(['tokens']);
+    const [t] = Object.values(snap.deployments[0].tokens);
+    expect(t).toMatchObject({ element: 'wait', value: 7, timer: { ms: 30000 } });
+    expect(t.path.map((s) => s.element)).toEqual(['start', 'value', 'wait']);
+    expect(snap.deployments[0].counts).toEqual({ done: { end: 1 } });
+    // token events are not buffered: GET /api/engine stays readable
+    expect((await (await api('/api/engine')).json()).events.map((e: { type: string }) => e.type)).not.toContain('token-moved');
+    expect((await api('/api/flows/tokens', { method: 'DELETE' })).status).toBe(200);
+    expect((await (await api('/api/engine/live?deployment=tokens')).json()).deployments).toEqual([]);
+  });
+
   it('rejects bad names and bodies', async () => {
     expect((await put('../x', 'x')).status).toBe(404);
     expect((await put('ok', 'not xml')).status).toBe(400);
