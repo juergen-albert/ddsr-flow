@@ -241,3 +241,13 @@ Metamodell: `metamodel.md`, Abschnitt „Drähte“).
 
 Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join „neuester je Eingang“,
 `AggregateTask`, `EventBasedGateway`, Signale zwischen Flows (Schritt 7), `trace.ecore`.
+
+- **Schritt 6 erledigt (2026-11-18):** `.flowdi` abgetrennt. `flowdi.ecore` (`FlowDiagram`, `Shape`,
+  `Edge`, `Point`, nach BPMN DI), `FlowNode.x/y` aus `flow.ecore` entfernt. Je Flow zwei Dateien:
+  `data/flows/<name>.xmi` (Ausführung, wird deployt, ohne Layout) und `<name>.flowdi` (Anzeige,
+  Verweise `href="<name>.xmi#<id>"`). Alte Dateien mit x/y öffnen ohne Fehler; Server und Editor
+  übernehmen die Positionen ins Anzeigemodell (Migration beim Start bzw. beim Öffnen).
+  `GET/PUT /api/flows/:name/diagram` neu, `GET/PUT /api/flows/:name` unverändert.
+  `docs/examples/*.xmi` bleiben im alten Format (Eingabe der Migrationstests). Einzelheiten:
+  `metamodel.md`, Abschnitt „Anzeigemodell `.flowdi`“. Die Dateiendung des Ausführungsmodells bleibt
+  vorerst `.xmi` (in §4 als `.flow` genannt).

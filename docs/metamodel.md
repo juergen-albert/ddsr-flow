@@ -10,6 +10,7 @@ Dateien (`packages/flow-model/model/`):
 | `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks, Ausdrücke, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
 | `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Broker, Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
+| `flowdi.ecore` | `…/flow/di/1.0` | Anzeigemodell (`.flowdi`) nach BPMN DI: Positionen der Knoten. Nicht Teil des Ausführungsmodells (siehe „Anzeigemodell“) |
 
 Entwurf 1 (eigenes `ServiceNode`/`Wire`/`Port`-Modell) ist damit ersetzt.
 
@@ -310,6 +311,53 @@ Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
 - Die Validierung prüft die Klasse und dass eine Operation zum Vertrag des Elements gehört;
   die Katalogprüfung des Servers, dass es Vertrag und Operation im Katalog gibt.
 
+## Anzeigemodell `.flowdi` (2026-11-18)
+
+Entscheidung Markus (`wires-and-messaging.md` §4, Schritt 6): Ausführung und Anzeige sind
+getrennt. Das Ausführungsmodell (`<name>.xmi`, das deployt wird) hat **kein Layout** mehr;
+`FlowNode.x/y` sind aus `flow.ecore` entfernt. Das Layout steht im Anzeigemodell
+`<name>.flowdi` (`flowdi.ecore`, nach BPMN DI, viel kleiner):
+
+| `flowdi.ecore` | BPMN DI | Inhalt |
+|---|---|---|
+| `FlowDiagram` (id, name, `element`, `shapes`, `edges`) | `BPMNDiagram` + `BPMNPlane` | Wurzel der `.flowdi`; `element` zeigt auf `flow:Definitions` |
+| `Shape` (`element`, x, y, width, height, collapsed) | `BPMNShape` + `dc:Bounds`, `isExpanded` | ein platziertes Element; x/y = linke obere Ecke. width/height 0: der Editor berechnet die Größe (Boxen, Instanzquellen) |
+| `Edge` (`element`, `waypoints`, `label`) | `BPMNEdge` + `di:waypoint`, `BPMNLabel` | ein Draht (`SequenceFlow`); ohne Wegpunkte zeichnet der Editor ihn aus den Ports. Heute nicht genutzt |
+| `Point` (x, y) | `dc:Point` | |
+
+Die Verweise gehen über Dokumentgrenzen, relativ, über die id:
+
+```xml
+<flowdi:FlowDiagram … id="auto-off-diagram" name="auto off">
+  <element xsi:type="flow:Definitions" href="auto-off.xmi#auto-off"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="auto-off.xmi#switched-on"/>
+  </shapes>
+</flowdi:FlowDiagram>
+```
+
+- **Laden/Speichern** (`flow-model/src/diagram.ts`): `loadFlow(xmi, flowdi?, { name })` legt beide
+  Ressourcen in eine Ressourcenmenge; `saveFlow(files, name)` schreibt beide (die hrefs zeigen dann
+  auf `<name>.xmi`; Shapes entfernter Elemente fallen weg). Beim Laden zeigen relative hrefs auf
+  eine `.xmi` immer auf das mitgeladene Modell: ein kopiertes oder umbenanntes Dateipaar passt weiter.
+- **Positionen** liest und schreibt `positionOf(element)` / `setPosition(element, x, y)`: sie finden
+  das Diagramm über die Ressourcenmenge des Elements. Editor (`ops.ts` `boxOf`, `placeAt`,
+  `moveBy`, `remove`) und M2T (Positionen der Node-RED-Knoten) brauchen dafür kein Extra-Argument.
+- **Migration:** Alte Dateien mit `x`/`y` an den Knoten laden ohne Fehler. `splitLayout(xmi)` nimmt
+  die Attribute aus dem Text (vor dem Parsen; Kommentare, CDATA und `>` in Werten bleiben
+  unberührt) und liefert die Positionen je id. `loadFlow` legt sie ins Diagramm (`migrated = true`),
+  `loadXmi` (Engine, Server) verwirft sie. Der Server teilt alte Dateien beim Start, beim Lesen
+  (GET) und beim Speichern (PUT eines älteren Editors) in `.xmi` + `.flowdi`; der Editor zeigt
+  „Positionen aus dem alten Format übernommen“ und speichert beide Dokumente.
+- **REST:** `GET/PUT /api/flows/:name` bleibt das Ausführungsmodell (rückwärtskompatibel),
+  dazu `GET/PUT /api/flows/:name/diagram` (404: noch kein Anzeigemodell). Deploy liest nur
+  `<name>.xmi`; nur die Node-RED-Vorschau/-Flows lesen das Diagramm (Lage der Knoten in Node-RED).
+- **Beispiele:** `docs/examples/*.xmi` und die Engine-Fixtures (`packages/engine/test/fixtures/*.xmi`)
+  bleiben **im alten Format** – sie sind Eingabe der Migrationstests. Die Golden-Dateien von M2T
+  (`packages/m2t/test/golden/*.xmi` + `*.flowdi`) und des Editors (`editor/test/fixtures/built-box.*`)
+  sind im neuen Format.
+- Kein Undo im Editor (gibt es auch sonst nicht); Verschieben ändert nur das Diagramm.
+
 ## Beispiel 1: Marks Nachtlicht-Regel
 
 ```
@@ -344,8 +392,7 @@ Process "spike"
 
 ## Offen im Entwurf
 
-- Layout steht noch in `FlowNode.x/y`; BPMN trennt das (BPMNDI). Vorschlag: so lassen, bis
-  der Editor steht.
+- ~~Layout steht noch in `FlowNode.x/y`~~ – erledigt 2026-11-18: Anzeigemodell `.flowdi` (oben).
 - `Property`-Gültigkeit (Rule, Process, global) und Zustand über Neustarts (Marks offene Frage).
 - `DdsrStateEventDefinition` neben `ConditionalEventDefinition` braucht `parallelMultiple = true`
   – prüfen, ob eine eigene, kombinierte Form im Editor leichter ist.
