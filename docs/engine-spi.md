@@ -39,7 +39,7 @@ der Kerns (`flow.ecore`: Gateways, Ereignisse, Skript, Log, Filter, Serialisiere
 eingebaute Handler (`packages/engine/src/core-handlers.ts`). Eine Klasse ohne Handler (auch über
 ihre Oberklassen) ist ein **Prüffehler**, kein Absturz:
 
-> `RedTask is not executed by the engine: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)`
+> `RedTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)`
 
 Was nur der Kern kann und deshalb nicht in Handlern steckt: Token und ihre Herkunft (Box, Instanz),
 das Routing an Box-Eingängen (von außen: alle gewählten Instanzen; aus einer Instanz: nur diese),

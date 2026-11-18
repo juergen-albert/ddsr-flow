@@ -91,20 +91,20 @@ const instanceBox: ElementHandler = bound({ classKey: key('InstanceBox') }, (d, 
 const startEvent: ElementHandler = {
   classKey: key('StartEvent'),
   validate(n, ctx) {
-    if (ctx.incoming(n).length) ctx.error(n, 'a start event has no incoming flow');
+    if (ctx.incoming(n).length) ctx.error(n, 'Ein Start-Ereignis hat keinen eingehenden Draht');
     const defs = definitionsOf(n);
     if (!defs.length) return; // once at the deploy
     if (defs.some((d) => kind(d) === 'ManualEventDefinition')) {
-      if (defs.length !== 1) ctx.error(n, 'a manual start has no other event definitions');
+      if (defs.length !== 1) ctx.error(n, 'Ein Auslöser hat keine weiteren Ereignis-Definitionen');
       validateManual(n, manualOf(n)!, ctx);
       return;
     }
     if (defs.length === 1 && kind(defs[0]) === 'SignalEventDefinition') return checkSignal(n, ctx);
     const t = defs[0] as TimerEventDefinition;
-    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'a start event of the engine has no definition (once at the deploy), one timer or one signal');
-    else if (t.timeDate) ctx.error(n, 'the engine supports start timers with timeDuration or timeCycle only');
-    else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) ctx.error(n, `"${t.timeDuration}" is not an ISO-8601 duration`); }
-    else if (!cycleOf(t.timeCycle)) ctx.error(n, `"${t.timeCycle ?? ''}" is not a repeating interval R[n]/<duration>`);
+    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'Ein Start-Ereignis der Engine hat keine Definition (einmal beim Deploy), einen Timer oder ein Signal');
+    else if (t.timeDate) ctx.error(n, 'Die Engine kennt Start-Timer nur mit timeDuration oder timeCycle');
+    else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) ctx.error(n, `„${t.timeDuration}“ ist keine ISO-8601-Dauer`); }
+    else if (!cycleOf(t.timeCycle)) ctx.error(n, `„${t.timeCycle ?? ''}“ ist kein Wiederholungsintervall R[n]/<Dauer>`);
   },
   // started by the deployment (start events, manual starts, signal starts)
 };
@@ -113,9 +113,9 @@ const endEvent: ElementHandler = bound({
   classKey: key('EndEvent'),
   validate(n, ctx) {
     const defs = definitionsOf(n);
-    if (defs.length && !(defs.length === 1 && kind(defs[0]) === 'SignalEventDefinition')) ctx.error(n, 'an end event of the engine has no event definitions or one signal');
+    if (defs.length && !(defs.length === 1 && kind(defs[0]) === 'SignalEventDefinition')) ctx.error(n, 'Ein End-Ereignis der Engine hat keine Ereignis-Definition oder ein Signal');
     checkSignal(n, ctx);
-    if (ctx.outgoing(n).length) ctx.error(n, 'an end event has no outgoing flow');
+    if (ctx.outgoing(n).length) ctx.error(n, 'Ein End-Ereignis hat keinen ausgehenden Draht');
   },
 }, (d, e, _flow, token) => {
   if (signalDefOf(e)) d.throwSignal(e as unknown as FlowNode, token);
@@ -126,7 +126,7 @@ const throwEvent: ElementHandler = bound({
   classKey: key('IntermediateThrowEvent'),
   validate(n, ctx) {
     const defs = definitionsOf(n);
-    if (defs.length !== 1 || kind(defs[0]) !== 'SignalEventDefinition') ctx.error(n, 'an intermediate throw event of the engine has one signal definition');
+    if (defs.length !== 1 || kind(defs[0]) !== 'SignalEventDefinition') ctx.error(n, 'Ein Zwischenereignis (senden) der Engine hat eine Signal-Definition');
     checkSignal(n, ctx);
   },
 }, (d, e, _flow, token) => {
@@ -141,19 +141,19 @@ const catchEvent: ElementHandler = bound({
     const defs = definitionsOf(n);
     const c = n as unknown as { throttle?: string | null; timerMode?: string | null };
     const throttle = c.throttle?.trim();
-    if (throttle && durationMs(throttle) === undefined) ctx.error(n, `throttle "${throttle}" is not an ISO-8601 duration`);
+    if (throttle && durationMs(throttle) === undefined) ctx.error(n, `Drosseln „${throttle}“ ist keine ISO-8601-Dauer`);
     if (defs.length === 1 && kind(defs[0]) === 'SignalEventDefinition') {
-      if (throttle) ctx.error(n, 'a signal catch has no throttle');
+      if (throttle) ctx.error(n, 'Ein Signal-Empfang hat kein Drosseln');
       return checkSignal(n, ctx);
     }
     if (!defs.length && throttle) {
-      if (String(c.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(n, 'a timer mode needs a timer');
+      if (String(c.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(n, 'Eine Zeitart braucht einen Timer');
       return;
     }
     const t = defs[0] as TimerEventDefinition | undefined;
-    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'an intermediate catch event needs exactly one timer or one signal (or only a throttle)');
-    else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) ctx.error(n, 'the engine supports timers with timeDuration only');
-    else if (durationMs(t!.timeDuration) === undefined) ctx.error(n, `"${t!.timeDuration}" is not an ISO-8601 duration`);
+    if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'Ein Zwischenereignis braucht genau einen Timer oder ein Signal (oder nur Drosseln)');
+    else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) ctx.error(n, 'Die Engine kennt Timer nur mit timeDuration');
+    else if (durationMs(t!.timeDuration) === undefined) ctx.error(n, `„${t!.timeDuration}“ ist keine ISO-8601-Dauer`);
   },
 }, (d, e, _flow, token) => d.wait(e as unknown as IntermediateCatchEvent, token));
 
@@ -163,11 +163,11 @@ const parallelGateway: ElementHandler = bound({
     const g = n as unknown as { timeout?: string | null; joinMode?: string | null };
     const join = ctx.incoming(n).length >= 2;
     const latest = String(g.joinMode ?? 'BARRIER') === 'LATEST';
-    if (!ctx.incoming(n).length) ctx.error(n, 'a parallel gateway needs an incoming flow');
+    if (!ctx.incoming(n).length) ctx.error(n, 'Eine Parallel-Weiche braucht einen eingehenden Draht');
     if (latest && !join) ctx.warning(n, 'joinMode LATEST gilt nur an einem Zusammenführen (mehrere eingehende Drähte)');
     if (g.timeout?.trim()) {
-      if (durationMs(g.timeout) === undefined) ctx.error(n, `timeout "${g.timeout}" is not an ISO-8601 duration`);
-      else if (!join) ctx.warning(n, 'the timeout counts only at a join (several incoming flows)');
+      if (durationMs(g.timeout) === undefined) ctx.error(n, `Zeitlimit „${g.timeout}“ ist keine ISO-8601-Dauer`);
+      else if (!join) ctx.warning(n, 'Das Zeitlimit gilt nur an einem Zusammenführen (mehrere eingehende Drähte)');
       else if (latest) ctx.warning(n, 'Das Zeitlimit gilt nur bei joinMode BARRIER');
     }
   },
@@ -273,11 +273,11 @@ const exclusiveGateway: ElementHandler = {
   validate(n, ctx) {
     const g = n as unknown as ExclusiveGateway;
     const out = ctx.outgoing(n);
-    if (g.default && !out.includes(g.default)) ctx.error(n, 'default flow must be an outgoing flow of the gateway');
+    if (g.default && !out.includes(g.default)) ctx.error(n, 'Der Standard-Draht muss ein ausgehender Draht der Weiche sein');
     for (const f of out) {
       if (f === g.default) continue;
-      if (!f.conditionExpression) ctx.error(f, 'a flow after an exclusive gateway needs a condition or must be the default');
-      else ctx.expression(f, f.conditionExpression, 'condition', 'CONDITION');
+      if (!f.conditionExpression) ctx.error(f, 'Ein Draht nach einer exklusiven Weiche braucht eine Bedingung oder ist der Standard-Draht');
+      else ctx.expression(f, f.conditionExpression, 'Bedingung', 'CONDITION');
     }
   },
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
@@ -297,8 +297,8 @@ const filterTask: ElementHandler = {
   classKey: key('FilterTask'),
   validate(n, ctx) {
     // one way in, one way out: two ways out is the gateway
-    ctx.expression(n, (n as unknown as FilterTask).condition, 'condition', 'CONDITION');
-    if (ctx.outgoing(n).length > 1) ctx.error(n, 'a filter has one outgoing flow (for "else" use an exclusive gateway)');
+    ctx.expression(n, (n as unknown as FilterTask).condition, 'Bedingung', 'CONDITION');
+    if (ctx.outgoing(n).length > 1) ctx.error(n, 'Ein Filter hat einen ausgehenden Draht (für „sonst“ eine exklusive Weiche nehmen)');
   },
   compile: (elements, ctx) => perElement(elements, ctx, (e) => ctx.compile((e as unknown as FilterTask).condition, 'CONDITION'), async (e, _flow, token, test) => {
     // true: the token passes on unchanged; else it ends, with an event (never silent)
@@ -313,8 +313,8 @@ const scriptTask: ElementHandler = {
   classKey: key('ScriptTask'),
   validate(n, ctx) {
     const s = n as unknown as ScriptTask;
-    if (!s.script?.trim()) ctx.error(n, 'the script is empty');
-    else checkLanguage(n, s.scriptFormat, s.script, 'script format', ctx);
+    if (!s.script?.trim()) ctx.error(n, 'Das Skript ist leer');
+    else checkLanguage(n, s.scriptFormat, s.script, 'Skriptformat', ctx);
   },
   compile: (elements, ctx) => perElement(elements, ctx, (e) => {
     const s = e as unknown as ScriptTask;
@@ -335,8 +335,8 @@ const logTask: ElementHandler = {
   classKey: key('LogTask'),
   validate(n, ctx) {
     const l = n as unknown as LogTask;
-    if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) ctx.error(n, `log level "${l.level}" is unknown (DEBUG, INFO, WARN, ERROR)`);
-    if (l.message?.body?.trim()) ctx.expression(n, l.message, 'message', 'VALUE');
+    if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) ctx.error(n, `Log-Stufe „${l.level}“ ist unbekannt (DEBUG, INFO, WARN, ERROR)`);
+    if (l.message?.body?.trim()) ctx.expression(n, l.message, 'Nachricht', 'VALUE');
   },
   compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
     const m = (e as unknown as LogTask).message;
@@ -352,13 +352,13 @@ function codecHandler(name: 'SerializeTask' | 'CastTask'): ElementHandler {
     classKey: key(name),
     validate(n, ctx) {
       const raw = (n as unknown as { format?: unknown }).format;
-      if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) ctx.error(n, `format "${raw}" is unknown (JSON, XMI, AUTO)`);
+      if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) ctx.error(n, `Format „${raw}“ ist unbekannt (JSON, XMI, AUTO)`);
       if (name !== 'CastTask') return;
       const c = n as unknown as { type?: string | null; classifier?: EObject | null };
-      if (c.type && c.classifier) ctx.error(n, 'a cast has a primitive type or a class, not both');
+      if (c.type && c.classifier) ctx.error(n, 'Ein Cast hat einen einfachen Typ oder eine Klasse, nicht beides');
       const t = castTargetOf(n);
-      if (!targetName(t)) ctx.error(n, `a cast needs a target type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
-      else if (t.type && !isPrimitive(t.type)) ctx.error(n, `"${t.type}" is not a primitive type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
+      if (!targetName(t)) ctx.error(n, `Ein Cast braucht einen Zieltyp (${PRIMITIVE_TYPES.join(', ')} oder eine Klasse)`);
+      else if (t.type && !isPrimitive(t.type)) ctx.error(n, `„${t.type}“ ist kein einfacher Typ (${PRIMITIVE_TYPES.join(', ')}); eine Klasse ist ein Verweis classifier`);
     },
     compile: (_elements, ctx) => ({
       arrive(e, _flow, token) {
@@ -385,16 +385,16 @@ const boundaryEvent: ElementHandler = {
   validate(n, ctx) {
     const b = n as unknown as BoundaryEvent;
     const defs = definitionsOf(n);
-    if (!b.attachedToRef || kind(b.attachedToRef) !== 'InstanceBox') ctx.error(n, 'the engine supports boundary events on instance boxes only (the exception output)');
+    if (!b.attachedToRef || kind(b.attachedToRef) !== 'InstanceBox') ctx.error(n, 'Die Engine kennt Rand-Ereignisse nur an Instanz-Boxen (der Exception-Ausgang)');
     if (defs.length === 1 && kind(defs[0]) === 'TimerEventDefinition') {
       // a deadline for each call into the box
       const t = defs[0] as TimerEventDefinition;
-      if (!t.timeDuration || t.timeDate || t.timeCycle) ctx.error(n, 'a timer on a box is a deadline: timeDuration only');
-      else if (durationMs(t.timeDuration) === undefined) ctx.error(n, `"${t.timeDuration}" is not an ISO-8601 duration`);
+      if (!t.timeDuration || t.timeDate || t.timeCycle) ctx.error(n, 'Ein Timer an einer Box ist eine Frist: nur timeDuration');
+      else if (durationMs(t.timeDuration) === undefined) ctx.error(n, `„${t.timeDuration}“ ist keine ISO-8601-Dauer`);
     } else if (defs.length !== 1 || kind(defs[0]) !== 'ErrorEventDefinition') {
-      ctx.error(n, 'a boundary event of a box has one error definition (the exception output) or one timer (a deadline for a call)');
+      ctx.error(n, 'Ein Rand-Ereignis einer Box hat eine Fehler-Definition (der Exception-Ausgang) oder einen Timer (die Frist eines Aufrufs)');
     }
-    if (ctx.incoming(n).length) ctx.error(n, 'a boundary event has no incoming flow');
+    if (ctx.incoming(n).length) ctx.error(n, 'Ein Rand-Ereignis hat keinen eingehenden Draht');
   },
   // started by its box (exception output, deadline)
 };

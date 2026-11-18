@@ -139,8 +139,8 @@ describe('wait: timer modes and throttle (per key)', () => {
 
   it('validation: a timer mode needs a timer; throttle must be a duration', () => {
     const noTimer = withWait('throttle="PT1S" timerMode="RESTART"').replace('<eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>', '');
-    expect(validate(model(noTimer), { registry: testRegistry }).map((p) => p.message)).toContain('a timer mode needs a timer');
-    expect(validate(model(withWait('throttle="soon"')), { registry: testRegistry }).map((p) => p.message)).toContain('throttle "soon" is not an ISO-8601 duration');
+    expect(validate(model(noTimer), { registry: testRegistry }).map((p) => p.message)).toContain('Eine Zeitart braucht einen Timer');
+    expect(validate(model(withWait('throttle="soon"')), { registry: testRegistry }).map((p) => p.message)).toContain('Drosseln „soon“ ist keine ISO-8601-Dauer');
   });
 });
 

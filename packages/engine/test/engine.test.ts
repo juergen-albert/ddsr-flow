@@ -51,7 +51,7 @@ describe('model', () => {
     const xmi = BOX.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"')
       .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
     const errors = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error');
-    expect(errors).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('boolean does not fit setLabel(label: string)') })]);
+    expect(errors).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('boolean passt nicht zu setLabel(label: string)') })]);
   });
 
   it('reports a source of another class, unknown operations and elements the engine does not run', async () => {
@@ -61,9 +61,9 @@ describe('model', () => {
       .replace('<flowElements xsi:type="flow:EndEvent" id="logged"', '<flowElements xsi:type="flow:SendTask" id="logged"');
     const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => p.message);
     expect(messages).toEqual(expect.arrayContaining([
-      'instances of flow.test.Presence do not fit the box for flow.test.VirtualPlug',
-      'flow.test.VirtualPlug has no operation explode',
-      'SendTask is not executed by the engine: kein Handler für http://eclipse.org/fennec/flow/1.0#SendTask registriert (fehlt ein Bundle?)',
+      'Instanzen von flow.test.Presence passen nicht zur Box für flow.test.VirtualPlug',
+      'flow.test.VirtualPlug hat keine Operation explode',
+      'SendTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/1.0#SendTask registriert (fehlt ein Bundle?)',
     ]));
     await expect(new Engine({ connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
   });
@@ -313,8 +313,8 @@ describe('routing at the inputs of a box (draft 2)', () => {
     const xmi = BOX.replace(/<inputs>[\s\S]*?<\/inputs>/, '').replace(/<outputs>\s*<operation[^>]*changes"\/>\s*<\/outputs>/, '');
     const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
     expect(messages).toEqual([
-      'b1: changes is not an output of the box box (choose it with ⚙)',
-      'b4: setOn is not an input of the box box (choose it with ⚙)',
+      'b1: changes ist kein Ausgang der Box box (mit ⚙ wählen)',
+      'b4: setOn ist kein Eingang der Box box (mit ⚙ wählen)',
     ]);
   });
 });
@@ -340,7 +340,7 @@ describe('log node', () => {
     // the boolean of changes, through the log, the gateway and the wait, into a string parameter
     const xmi = LOGGED.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"').replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
     const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => p.message);
-    expect(messages).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+    expect(messages).toEqual(expect.arrayContaining([expect.stringContaining('boolean passt nicht zu setLabel(label: string)')]));
   });
 
   it('writes a log event with the origin of the token and passes the token on unchanged', async () => {
@@ -398,7 +398,7 @@ describe('filter', () => {
     // boolean in, boolean out: into a string parameter it does not fit
     const xmi = FILTERED.replace('sourceRef="is-on" targetRef="wait"/>', 'sourceRef="is-on" targetRef="box"><targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></flowElements>')
       .replace('<inputs>', '<inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></inputs><inputs>');
-    expect(validate(model(xmi), { types: oracle, registry: testRegistry }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+    expect(validate(model(xmi), { types: oracle, registry: testRegistry }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean passt nicht zu setLabel(label: string)')]));
   });
 
   it('the example docs/examples/matter-plug-auto-off.xmi uses it and is valid (not deployed here)', () => {
@@ -410,9 +410,9 @@ describe('filter', () => {
 
   it('needs a condition and has one way out (else: the gateway)', () => {
     const none = FILTERED.replace('  <condition body="self = true"/>\n', '');
-    expect(validate(model(none), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: condition is missing');
+    expect(validate(model(none), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: Bedingung fehlt');
     const two = FILTERED.replace('<flowElements xsi:type="flow:SequenceFlow" id="b3"', '<flowElements xsi:type="flow:SequenceFlow" id="b2b" sourceRef="is-on" targetRef="logged"/>\n<flowElements xsi:type="flow:SequenceFlow" id="b3"');
-    expect(validate(model(two), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: a filter has one outgoing flow (for "else" use an exclusive gateway)');
+    expect(validate(model(two), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: Ein Filter hat einen ausgehenden Draht (für „sonst“ eine exklusive Weiche nehmen)');
   });
 
   it('passes the token when the condition is true; else the token ends with an event "filtered"', async () => {
