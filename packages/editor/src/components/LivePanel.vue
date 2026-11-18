@@ -22,17 +22,24 @@ let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => { timer = setInterval(() => { now.value = Date.now(); }, 500); });
 onBeforeUnmount(() => clearInterval(timer));
 
-const state = computed(() => props.live.state.value);
-const instance = computed<LiveInstance | undefined>(() => {
-  const s = props.selection;
-  return s.kind === 'instance' ? state.value.boxes[s.box]?.[s.id] : undefined;
-});
-const token = computed<LiveToken | undefined>(() => (props.selection.kind === 'token' ? state.value.tokens[props.selection.id] : undefined));
-const tokensOf = computed(() => (instance.value ? Object.values(state.value.tokens).filter((t) => t.instance === instance.value!.id) : []));
-const rows = computed(() => (instance.value ? stateRows(instance.value, now.value) : []));
-const events = computed(() => (instance.value ? [...instance.value.events].reverse() : []));
+// not a computed: triggerRef keeps the same object, a computed of it would not tell its readers
+const state = { get value() { return props.live.state.value; } };
+// getters, not computeds: the live state changes in place (see state)
+const instance = {
+  get value(): LiveInstance | undefined {
+    const s = props.selection;
+    return s.kind === 'instance' ? state.value.boxes[s.box]?.[s.id] : undefined;
+  },
+};
+const token = { get value(): LiveToken | undefined { return props.selection.kind === 'token' ? state.value.tokens[props.selection.id] : undefined; } };
+const version = computed(() => { void state.value; return {}; });
+/** For the template: a new object on each change of the live state. */
+const cur = computed(() => (void version.value, { instance: instance.value, token: token.value }));
+const tokensOf = computed(() => (void version.value, instance.value ? Object.values(state.value.tokens).filter((t) => t.instance === instance.value!.id) : []));
+const rows = computed(() => (void version.value, instance.value ? stateRows(instance.value, now.value) : []));
+const events = computed(() => (void version.value, instance.value ? [...instance.value.events].reverse() : []));
 /** The box of the token's origin, to open its instance. */
-const originBox = computed(() => token.value?.box);
+const originBox = computed(() => (void version.value, token.value?.box));
 const STATUS: Record<LiveInstance['status'], string> = { registered: 'registriert', gone: 'weg', error: 'Fehler' };
 const field = (d: Record<string, unknown> | undefined, ...keys: string[]) => {
   for (const k of keys) if (d && typeof d[k] === 'string' && d[k]) return d[k] as string;
@@ -53,18 +60,18 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
 
     <!-- an instance -->
     <template v-if="selection.kind === 'instance'">
-      <p v-if="!instance" class="empty">Die Instanz ist nicht mehr bekannt.</p>
+      <p v-if="!cur.instance" class="empty">Die Instanz ist nicht mehr bekannt.</p>
       <template v-else>
-        <div class="head" :style="{ borderColor: instanceColor(instance.id) }">
-          <div class="title"><i :style="{ background: instanceColor(instance.id) }" />{{ chipLabel(instance, 24) }}
-            <span class="status" :class="'st-' + instance.status">{{ STATUS[instance.status] }}{{ instance.active ? ' · aktiv' : '' }}</span></div>
+        <div class="head" :style="{ borderColor: instanceColor(cur.instance.id) }">
+          <div class="title"><i :style="{ background: instanceColor(cur.instance.id) }" />{{ chipLabel(cur.instance, 24) }}
+            <span class="status" :class="'st-' + cur.instance.status">{{ STATUS[cur.instance.status] }}{{ cur.instance.active ? ' · aktiv' : '' }}</span></div>
           <dl>
-            <dt>ID</dt><dd><code>{{ instance.id }}</code></dd>
-            <template v-if="field(instance.data, 'name')"><dt>Name</dt><dd>{{ field(instance.data, 'name') }}</dd></template>
-            <template v-if="field(instance.data, 'provider', 'providerId', 'provider_id')"><dt>Anbieter</dt><dd>{{ field(instance.data, 'provider', 'providerId', 'provider_id') }}</dd></template>
-            <template v-if="classOf(instance.box)"><dt>Klasse</dt><dd>{{ classOf(instance.box) }}</dd></template>
-            <dt>Box</dt><dd><a href="#" @click.prevent="emit('element', instance.box)">{{ nameOf(instance.box) }}</a></dd>
-            <dt>bekannt seit</dt><dd>{{ clockMs(instance.since) }}</dd>
+            <dt>ID</dt><dd><code>{{ cur.instance.id }}</code></dd>
+            <template v-if="field(cur.instance.data, 'name')"><dt>Name</dt><dd>{{ field(cur.instance.data, 'name') }}</dd></template>
+            <template v-if="field(cur.instance.data, 'provider', 'providerId', 'provider_id')"><dt>Anbieter</dt><dd>{{ field(cur.instance.data, 'provider', 'providerId', 'provider_id') }}</dd></template>
+            <template v-if="classOf(cur.instance.box)"><dt>Klasse</dt><dd>{{ classOf(cur.instance.box) }}</dd></template>
+            <dt>Box</dt><dd><a href="#" @click.prevent="emit('element', cur.instance.box)">{{ nameOf(cur.instance.box) }}</a></dd>
+            <dt>bekannt seit</dt><dd>{{ clockMs(cur.instance.since) }}</dd>
           </dl>
         </div>
 
@@ -105,24 +112,24 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
 
     <!-- a token -->
     <template v-else>
-      <p v-if="!token" class="empty">Das Token ist beendet.</p>
+      <p v-if="!cur.token" class="empty">Das Token ist beendet.</p>
       <template v-else>
-        <dl class="head" :style="{ borderColor: instanceColor(token.instance) }">
-          <dt>Token</dt><dd><code>{{ token.id }}</code></dd>
+        <dl class="head" :style="{ borderColor: instanceColor(cur.token.instance) }">
+          <dt>Token</dt><dd><code>{{ cur.token.id }}</code></dd>
           <dt>Herkunft</dt>
           <dd>
-            <a v-if="token.instance && originBox" href="#" @click.prevent="emit('select', { kind: 'instance', box: originBox, id: token.instance })">
-              <i :style="{ background: instanceColor(token.instance) }" />{{ token.instance }}</a>
+            <a v-if="cur.token.instance && originBox" href="#" @click.prevent="emit('select', { kind: 'instance', box: originBox, id: cur.token.instance })">
+              <i :style="{ background: instanceColor(cur.token.instance) }" />{{ cur.token.instance }}</a>
             <span v-else>von außen</span>
           </dd>
-          <dt>Element</dt><dd><a href="#" @click.prevent="emit('element', token.element)">{{ nameOf(token.element) }}</a></dd>
-          <template v-if="timerLeft(token.timer, now)"><dt>Restzeit</dt><dd>{{ timerLeft(token.timer, now)!.seconds }} s</dd></template>
+          <dt>Element</dt><dd><a href="#" @click.prevent="emit('element', cur.token.element)">{{ nameOf(cur.token.element) }}</a></dd>
+          <template v-if="timerLeft(cur.token.timer, now)"><dt>Restzeit</dt><dd>{{ timerLeft(cur.token.timer, now)!.seconds }} s</dd></template>
         </dl>
         <h4>Wert</h4>
-        <pre class="value">{{ pretty(token.value) ?? 'undefined' }}</pre>
+        <pre class="value">{{ pretty(cur.token.value) ?? 'undefined' }}</pre>
         <h4>Weg</h4>
         <ol class="path">
-          <li v-for="(p, k) in token.path" :key="k" @click="emit('element', p.element)">
+          <li v-for="(p, k) in cur.token.path" :key="k" @click="emit('element', p.element)">
             <span class="at">{{ clockMs(p.at) }}</span> {{ nameOf(p.element) }}
           </li>
         </ol>

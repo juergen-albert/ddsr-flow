@@ -4,6 +4,8 @@
 // the snapshot) use the same reducer. Plain JSON: no imports but types, it runs in the browser too.
 import type { EngineEvent, TokenEndReason } from './types.js';
 
+export type { EngineEvent, TokenEndReason };
+
 /** How many events an instance keeps, and how many steps a token path keeps. */
 export const LIVE_EVENTS_MAX = 50;
 export const LIVE_PATH_MAX = 50;

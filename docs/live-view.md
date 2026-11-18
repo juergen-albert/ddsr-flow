@@ -1,4 +1,6 @@
-# Live-Ansicht: Instanzen, Tokens, innerer Zustand (Entwurf 1, zur Diskussion)
+# Live-Ansicht: Instanzen, Tokens, innerer Zustand
+
+Stand der Umsetzung: Abschnitt 7.
 
 Stand 2026-11-17. Auftrag Markus: Instanzen und ihren inneren Zustand darstellen; Anleihen bei
 BPMN (Punkte/Tokens, die durch den Prozess laufen); anklicken und hineinschauen.
@@ -72,3 +74,30 @@ Es fehlt nur die Darstellung. Nichts davon gehört ins Modell; es ist Laufzeit-A
    Zahlen, z. B. Leistung der Steckdose)?
 3. Soll die Engine dafür lesende Operationen selbst regelmäßig aufrufen (wie heute die
    Live-Anzeige der alten Instanz-Knoten), oder nur zeigen, was der Flow ohnehin abfragt?
+
+## 7. Stand (2026-11-18)
+
+Umgesetzt nach Abschnitt 5:
+- **Engine**: jedes Token hat eine feste ID (`<Modell>#n`, manueller Start: die ID aus `trigger`);
+  Ereignisse `token-moved` (von, Draht, Element, Wert, Box, Instanz, Zeit) und `token-ended`
+  (Grund `end`, `filtered`, `aborted`, `error`, `cast-failed`). Eine Verzweigung und jeder
+  Stromwert ist ein neues Token. `timer-started` trägt das Token (Restzeit-Ring).
+  Neu `packages/engine/src/live.ts` (`applyLive`): ein Reduzierer über die Engine-Ereignisse,
+  derselbe im Server und im Editor. Je Instanz: Kopf (Daten der Quelle), letzter bekannter
+  Zustand (Ergebnisse lesender Aufrufe – Aufrufe ohne Argumente – und gepushte Werte; Objekte
+  feldweise, sonst unter dem Operationsnamen), je Feld Quelle und Zeit, die letzten 50
+  Ereignisse mit Zeit. Kein eigenes Abfragen.
+- **Server**: `GET /api/engine/live?deployment=` (Schnappschuss mit `seq`); Token-Ereignisse
+  laufen im Strom `/api/engine/events`, aber nicht im Puffer (das Log bleibt lesbar).
+- **Editor**: `LiveOverlay.vue` über der Fläche (nur wenn die Engine das Modell ausführt):
+  Punkte laufen in ~420 ms den Draht entlang (Farbe = Instanz) und warten kurz vor der
+  Pfeilspitze; mehr als 3 an einer Stelle: ein Zähler; Ring mit Restzeit im Timer; an den
+  Elementen ✓ beendet, ⊘ gefiltert, ✕ Fehler, ↯ abgebrochen. Chips der aktiven Instanzen in der
+  Zeile „Instanzen“ der Box (erste n, „+k“), Aufleuchten bei Änderung. Klick auf Chip:
+  Instanz-Ansicht rechts (Kopf, Zustand, laufende Tokens, Verlauf); Klick auf Punkt:
+  Token-Ansicht (Herkunft, Element, Wert, Weg mit Zeiten, Restzeit). Gewählte Instanz betont,
+  andere blass. Nach Neuladen: Schnappschuss, dann Ereignisse mit größerer `seq`.
+
+Offen: Zustand als Formular aus der `EClass` (jetzt Tabelle mit JSON-Baum); Verlauf je Feld
+(die Ereignisse mit Zeit sind gespeichert); Drähte der gewählten Instanz betonen;
+Node-RED-Ströme (`RedTask` STREAM) geben jedem Wert noch dieselbe Token-ID.

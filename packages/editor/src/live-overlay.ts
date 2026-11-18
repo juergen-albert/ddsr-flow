@@ -17,7 +17,9 @@ export function instanceColor(id: string | undefined): string {
   if (!id) return 'hsl(220, 8%, 55%)';
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
-  const hue = ((h >>> 0) % 360);
+  // mix the bits (ids often differ only in the last character), then 24 hues 15° apart
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  const hue = ((h >>> 0) % 24) * 15;
   return `hsl(${hue}, 70%, 46%)`;
 }
 
@@ -112,7 +114,7 @@ export function restGroups(tokens: LiveToken[], moving: (t: LiveToken) => boolea
 /** Offsets of the dots of a group (up to DOT_LIMIT, side by side above the wire); a larger group is one counter. */
 export function groupOffsets(n: number): Point[] {
   if (n > DOT_LIMIT) return [{ x: 0, y: 0 }];
-  return Array.from({ length: n }, (_, i) => ({ x: -(i * 13), y: 0 }));
+  return Array.from({ length: n }, (_, i) => ({ x: -(i * 24), y: 0 }));
 }
 
 /** The colour of a group: the colour of its instance when all its tokens have the same one. */
@@ -140,6 +142,8 @@ export function chipLabel(i: Pick<LiveInstance, 'id' | 'data'>, max = 8): string
   const parts = name.split(/[/:]/).filter(Boolean);
   const tail = parts.length > 2 && parts.at(-1)!.length > 3 ? parts.slice(-3, -1).join('/') : parts.slice(-2).join('/');
   if (tail.length <= max) return tail;
+  const last = parts.at(-1) ?? '';
+  if (last && last.length <= max) return last;
   return `…${name.slice(-(max - 1))}`;
 }
 
@@ -152,10 +156,10 @@ export function chipsOf(instances: Record<string, LiveInstance> | undefined, max
 }
 
 /** Chip width and gap (px), and the room left of them in a box (the label "Instanzen"). */
-export const CHIP_W = 50;
+export const CHIP_W = 36;
 export const CHIP_GAP = 4;
-export const CHIPS_X = 88;
-export const chipCapacity = (boxWidth: number) => Math.max(1, Math.floor((boxWidth - CHIPS_X - 10 + CHIP_GAP) / (CHIP_W + CHIP_GAP)));
+export const CHIPS_X = 80;
+export const chipCapacity = (boxWidth: number) => Math.max(1, Math.floor((boxWidth - CHIPS_X - 8 + CHIP_GAP) / (CHIP_W + CHIP_GAP)));
 
 /** Recent (for a flash). */
 export const fresh = (at: number | undefined, now: number, ms = FLASH_MS) => !!at && now - at < ms;

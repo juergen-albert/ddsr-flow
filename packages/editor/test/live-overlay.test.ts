@@ -73,6 +73,7 @@ describe('instance chips', () => {
     expect(chipLabel({ id: 'x', data: { name: 'vplug-a' } })).toBe('vplug-a');
     expect(chipLabel({ id: 'http://pi:8094/nodes/2/1/OnOff' })).toBe('2/1');
     expect(chipLabel({ id: 'a-very-long-instance-name' })).toBe('…ce-name');
+    expect(chipLabel({ id: 'vplug-l:a', data: { name: 'vplug-l:a' } }, 4)).toBe('a');
   });
 
   it('shows active instances and those with an error, the first n and "+k"', () => {

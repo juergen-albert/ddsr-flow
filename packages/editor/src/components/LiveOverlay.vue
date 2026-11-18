@@ -37,7 +37,8 @@ function tick() {
 onMounted(() => { raf = requestAnimationFrame(tick); });
 onBeforeUnmount(() => cancelAnimationFrame(raf));
 
-const state = computed(() => props.live.state.value);
+// not a computed: triggerRef keeps the same object, a computed of it would not tell its readers
+const state = { get value() { return props.live.state.value; } };
 const lines = computed(() => {
   const m = new Map<string, Polyline>();
   for (const [id, d] of Object.entries(props.paths)) m.set(id, polyline(d));
@@ -100,8 +101,8 @@ function chipTitle(i: LiveInstance): string {
          :transform="`translate(${k * (CHIP_W + CHIP_GAP)},0)`" @mousedown.stop @click.stop="emit('select', { kind: 'instance', box: c.n.id, id: i.id })">
         <rect :width="CHIP_W" height="15" rx="7.5" :style="{ stroke: instanceColor(i.id) }" />
         <rect :key="'f' + i.changed" class="chip-flash" :class="{ on: fresh(i.changed, now) }" :width="CHIP_W" height="15" rx="7.5" :style="{ fill: instanceColor(i.id) }" />
-        <circle cx="8" cy="7.5" r="3.5" :class="'st-' + i.status" />
-        <text x="15" y="11">{{ chipLabel(i, 6) }}</text>
+        <circle cx="7" cy="7.5" r="3" :class="'st-' + i.status" />
+        <text x="13" y="11">{{ chipLabel(i, 4) }}</text>
         <title>{{ chipTitle(i) }}</title>
       </g>
       <g v-if="c.more" class="chip more" :transform="`translate(${c.shown.length * (CHIP_W + CHIP_GAP)},0)`">
@@ -114,16 +115,16 @@ function chipTitle(i: LiveInstance): string {
     <!-- tokens that rest: dots side by side, or one dot with a counter -->
     <g v-for="g in groups" :key="'g' + g.key" class="group" :class="{ dim: dimGroup(g.tokens) }" :transform="`translate(${g.at!.x},${g.at!.y})`">
       <template v-if="g.tokens.length > DOT_LIMIT">
-        <circle class="counter" r="9" :style="{ fill: groupColor(g) }" @mousedown.stop @click.stop="emit('select', { kind: 'token', id: g.tokens[0].id })" />
+        <circle class="counter" r="11" :style="{ fill: groupColor(g) }" @mousedown.stop @click.stop="emit('select', { kind: 'token', id: g.tokens[0].id })" />
         <text class="counter-text" y="3.5">{{ g.tokens.length }}</text>
         <title>{{ g.tokens.length }} Tokens warten hier – klicken: das älteste</title>
       </template>
       <template v-else>
         <g v-for="(t, k) in g.tokens" :key="t.id" :transform="`translate(${groupOffsets(g.tokens.length)[k].x},${groupOffsets(g.tokens.length)[k].y})`"
            class="dot" :class="{ dim: dim(t.instance), selected: isSelectedToken(t) }" @mousedown.stop @click.stop="emit('select', { kind: 'token', id: t.id })">
-          <circle v-if="timerLeft(t.timer, now)" class="ring-bg" r="9" />
-          <circle v-if="timerLeft(t.timer, now)" class="ring" r="9" :stroke-dasharray="ringDash(timerLeft(t.timer, now)!.fraction, 9)" transform="rotate(-90)" :style="{ stroke: instanceColor(t.instance) }" />
-          <circle class="token" r="5.5" :style="{ fill: instanceColor(t.instance) }" />
+          <circle v-if="timerLeft(t.timer, now)" class="ring-bg" r="11" />
+          <circle v-if="timerLeft(t.timer, now)" class="ring" r="11" :stroke-dasharray="ringDash(timerLeft(t.timer, now)!.fraction, 11)" transform="rotate(-90)" :style="{ stroke: instanceColor(t.instance) }" />
+          <circle class="token" r="7" :style="{ fill: instanceColor(t.instance) }" />
           <title>{{ tokenTitle(t) }}</title>
         </g>
       </template>
@@ -131,7 +132,7 @@ function chipTitle(i: LiveInstance): string {
 
     <!-- tokens that run along their wire now -->
     <g v-for="m in moving" :key="'m' + m.t.id" class="dot moving" :class="{ dim: dim(m.t.instance) }" :transform="`translate(${m.at.x},${m.at.y})`">
-      <circle class="token" r="5.5" :style="{ fill: instanceColor(m.t.instance) }" />
+      <circle class="token" r="7" :style="{ fill: instanceColor(m.t.instance) }" />
     </g>
   </g>
 </template>
@@ -154,7 +155,7 @@ function chipTitle(i: LiveInstance): string {
 .counts .aborted { fill: var(--warning); }
 .chip rect { fill: var(--panel); stroke-width: 1.6; }
 .chip.selected rect:first-child { stroke-width: 3; }
-.chip text { font: 600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
+.chip text { font: 600 9px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
 .chip.more rect { stroke: var(--line); }
 .chip-flash { opacity: 0; pointer-events: none; }
 .chip-flash.on { animation: chip-flash 1.4s ease-out; }
