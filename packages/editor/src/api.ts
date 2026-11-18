@@ -37,8 +37,19 @@ export class Api {
     return r.text();
   }
 
-  save(name: string, xmi: string): Promise<{ problems: Problem[] }> {
-    return this.json(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
+  /** The display model of a stored flow (.flowdi), or undefined when it has none. */
+  async loadDiagram(name: string): Promise<string | undefined> {
+    const r = await this.fetcher(`${this.base}/flows/${encodeURIComponent(name)}/diagram`);
+    if (r.status === 404) return undefined;
+    if (!r.ok) throw new Error(`GET diagram ${name}: HTTP ${r.status}`);
+    return r.text();
+  }
+
+  /** Stores the flow model (the document that is deployed) and, when given, its display model. */
+  async save(name: string, xmi: string, flowdi?: string): Promise<{ problems: Problem[] }> {
+    const result = await this.json<{ problems: Problem[] }>(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
+    if (flowdi !== undefined) await this.json(`/flows/${encodeURIComponent(name)}/diagram`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: flowdi });
+    return result;
   }
 
   deploy(name: string): Promise<{ problems: Problem[]; nodes?: number; engine?: boolean }> {

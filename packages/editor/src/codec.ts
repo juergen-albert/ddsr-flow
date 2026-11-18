@@ -6,7 +6,7 @@ import { CodecFormat, FlowFactory, type CastTask, type FlowNode, type SerializeT
 import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine/codecs';
 import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
 import { containerOf, kind, type FlowDocument } from './document.js';
-import { boxOf, connect, NODE_W, type Ports } from './ops.js';
+import { boxOf, connect, NODE_W, placeAt, remove, type Ports } from './ops.js';
 import { classRef, type ClassChoice } from './trigger.js';
 
 export { PRIMITIVE_TYPES };
@@ -102,15 +102,13 @@ export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, por
     else if (cls) setCastChoice(n as unknown as CastTask, `class:${cls.key}`);
   }
   const a = boxOf(from), b = boxOf(to);
-  n.x = Math.round((a.x + a.w + b.x) / 2 - NODE_W / 2);
-  n.y = Math.round((a.y + a.h / 2 + b.y + b.h / 2) / 2 - 23);
   c.flowElements.add(n as never);
+  placeAt(n, (a.x + a.w + b.x) / 2 - NODE_W / 2, (a.y + a.h / 2 + b.y + b.h / 2) / 2 - 23);
   const first = connect(doc, from, n, { sourceElement: ports.sourceElement, sourceFeature: ports.sourceFeature, exception: ports.exception, sourcePort: ports.sourcePort });
-  if (typeof first === 'string') { c.flowElements.remove(n as never); return first; }
+  if (typeof first === 'string') { remove(n as unknown as EObject); return first; }
   const second = connect(doc, n, to, { targetElement: ports.targetElement });
   if (typeof second === 'string') {
-    c.flowElements.remove(first as never);
-    c.flowElements.remove(n as never);
+    remove(n as unknown as EObject); // with its wire and its shape
     return second;
   }
   return n;

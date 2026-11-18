@@ -144,8 +144,10 @@ function open(next: FlowDocument, name: string) {
 async function openStored(name: string) {
   if (!name) return;
   try {
-    open(FlowDocument.parse(await api.load(name)), name);
-    status.value = `${name} geöffnet`;
+    const [xmi, flowdi] = await Promise.all([api.load(name), api.loadDiagram(name)]);
+    const opened = FlowDocument.parse(xmi, flowdi, name);
+    open(opened, name);
+    status.value = opened.migrated ? `${name} geöffnet (Positionen aus dem alten Format übernommen – beim Speichern getrennt abgelegt)` : `${name} geöffnet`;
   } catch (err) { status.value = (err as Error).message; }
 }
 function createNew() {
@@ -160,7 +162,9 @@ async function save(): Promise<boolean> {
   if (!doc.value) return false;
   busy.value = true;
   try {
-    const { problems: found } = await api.save(storedName.value, doc.value.toXmi());
+    // two documents: the flow model (deployed, no layout) and the display model (.flowdi)
+    const files = doc.value.toFiles(storedName.value);
+    const { problems: found } = await api.save(storedName.value, files.xmi, files.flowdi);
     serverProblems.value = found;
     await refresh();
     status.value = `gespeichert${found.length ? ` – ${found.length} Hinweis(e)` : ''}`;

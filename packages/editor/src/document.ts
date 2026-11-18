@@ -4,7 +4,8 @@
 import { ref, type Ref } from 'vue';
 import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
 import {
-  FlowFactory, attach, loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
+  FlowFactory, attachDiagram, diagramOf, loadFlow, saveFlow, saveXmi,
+  type Definitions, type FlowDiagram, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
@@ -24,11 +25,11 @@ type Adaptable = EObject & { eAdapters(): unknown[]; eAdapterAdd?(a: unknown): v
 
 /** One adapter on every object of the model (as @emfts/uimodel-composer useModelTick does). */
 class Tick extends EContentAdapter {
-  constructor(private readonly bump: () => void, private readonly root: () => EObject) { super(); }
+  constructor(private readonly bump: () => void, private readonly roots: () => EObject[]) { super(); }
   override notifyChanged(n: Notification): void {
     try { super.notifyChanged(n); } catch { /* containment bookkeeping is redone below */ }
     if (n.isTouch?.()) return;
-    this.attach(this.root());
+    for (const r of this.roots()) this.attach(r);
     this.bump();
   }
   attach(root: EObject): void {
@@ -47,21 +48,37 @@ class Tick extends EContentAdapter {
   }
 }
 
+/**
+ * The open flow: the flow model (.xmi, deployed, no layout) and its display model (.flowdi,
+ * a Shape per placed node). Both sit in one resource set; positions are read and written
+ * through the diagram (ops.ts boxOf/placeAt).
+ */
 export class FlowDocument {
-  /** Bumped on every change of the model. */
+  /** Bumped on every change of the model or of its diagram. */
   readonly rev: Ref<number> = ref(0);
-  private readonly tick = new Tick(() => { this.rev.value++; }, () => this.defs as unknown as EObject);
+  /** The display model of the flow. */
+  readonly diagram: FlowDiagram;
+  /** True when the positions came from an old flow model with x/y (save writes both documents). */
+  readonly migrated: boolean;
+  private readonly tick = new Tick(() => { this.rev.value++; }, () => [this.defs as unknown as EObject, this.diagram as unknown as EObject]);
 
-  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource()) {
+  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false) {
+    this.diagram = diagram ?? diagramOf(defs as unknown as EObject) ?? attachDiagram(defs as unknown as EObject, { contracts });
+    this.migrated = migrated;
     this.tick.attach(defs as unknown as EObject);
+    this.tick.attach(this.diagram as unknown as EObject);
   }
 
-  static parse(xmi: string): FlowDocument {
+  /**
+   * Opens a flow from its documents: the flow model and (when there is one) its display model.
+   * An old flow model with x/y opens too; its positions move into the diagram.
+   */
+  static parse(xmi: string, flowdi?: string, name?: string): FlowDocument {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
     const contracts = new ContractsResource();
-    const [root] = loadXmi(xmi, { contracts });
-    if (!root || kind(root) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
-    return new FlowDocument(root as unknown as Definitions, contracts);
+    const files = loadFlow(xmi, flowdi, { contracts, name });
+    if (kind(files.defs) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
+    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated);
   }
 
   /** A new model with one empty process. */
@@ -76,8 +93,8 @@ export class FlowDocument {
     p.isExecutable = true;
     defs.rootElements.add(p);
     const contracts = new ContractsResource();
-    attach(defs as unknown as EObject, contracts);
-    return new FlowDocument(defs, contracts);
+    const diagram = attachDiagram(defs as unknown as EObject, { contracts, name: id });
+    return new FlowDocument(defs, contracts, diagram);
   }
 
   /**
@@ -91,14 +108,24 @@ export class FlowDocument {
 
   dispose(): void {
     this.tick.detach(this.defs as unknown as EObject);
+    this.tick.detach(this.diagram as unknown as EObject);
   }
 
   get name(): string { return this.defs.id ?? 'flow'; }
 
+  /** The flow model (the document that is deployed): no layout in it. */
   toXmi(): string {
     // Saved from its own resource: its resource set holds the contracts, so references stay resolvable.
     const resource = (this.defs as unknown as EObject).eResource() as unknown as { saveToString?(): string } | null;
     return resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
+  }
+
+  /**
+   * Both documents for storing under a name: the flow model and the display model, whose
+   * references point to <name>.xmi. Shapes of removed elements are dropped.
+   */
+  toFiles(name: string = this.name): { xmi: string; flowdi: string } {
+    return saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram }, name);
   }
 
   /** Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types). */

@@ -10,8 +10,8 @@ void UimodelPackage.eINSTANCE; // the composer's metamodel must exist before its
 const f = UimodelFactory.eINSTANCE;
 
 const LONG_TEXT = new Set(['script', 'body', 'documentation', 'ownContract']);
-/** Layout and bookkeeping, not edited in the form. */
-const HIDDEN = new Set(['x', 'y']);
+/** Bookkeeping, not edited in the form (the layout is in the display model, not here). */
+const HIDDEN = new Set<string>([]);
 
 /**
  * Per class: attributes with their own widgets. RedTaskForm shows how the engine calls a Node-RED

@@ -1,7 +1,7 @@
 // Edits of the model from the canvas: place, connect, remove. Everything goes through the
 // model; the view follows its notifications.
 import type { EObject } from '@emfts/core';
-import { FlowFactory, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, positionOf, removeShapes, setPosition, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portOffset } from './instance.js';
 import { refName } from '@ddsr-flow/catalog';
@@ -19,8 +19,8 @@ export interface Box { x: number; y: number; w: number; h: number }
 
 /** The frame of a sub-process (rule): around its elements, at least around its own position. */
 export function boxOf(n: FlowNode): Box {
-  const x0 = n.x ?? 0;
-  const y0 = n.y ?? 0;
+  // the position is in the display model (.flowdi); a node without a shape sits at (0, 0)
+  const { x: x0, y: y0 } = positionOf(n as unknown as EObject) ?? { x: 0, y: 0 };
   if (isInstance(n)) return { x: x0, y: y0, w: INSTANCE_W, h: instanceHeight(n) };
   if (isSource(n)) return { x: x0, y: y0, w: SOURCE_W, h: NODE_H };
   if (isBoxException(n)) {
@@ -57,17 +57,22 @@ export function containerAt(c: FlowElementsContainer, x: number, y: number): Flo
   return c;
 }
 
+/** Positions a node of the model (its shape in the display model). */
+export function placeAt(n: FlowNode, x: number, y: number): void {
+  setPosition(n as unknown as EObject, Math.round(x), Math.round(y));
+}
+
+/** Adds a node to a container and gives it a shape at (x, y). */
 export function place(container: FlowElementsContainer, n: FlowNode, x: number, y: number): FlowNode {
-  n.x = Math.round(x);
-  n.y = Math.round(y);
   container.flowElements.add(n);
+  placeAt(n, x, y);
   return n;
 }
 
 /** Moves a node; a rule moves with all its elements. */
 export function moveBy(n: FlowNode, dx: number, dy: number): void {
-  n.x = Math.round((n.x ?? 0) + dx);
-  n.y = Math.round((n.y ?? 0) + dy);
+  const p = positionOf(n as unknown as EObject) ?? { x: 0, y: 0 };
+  placeAt(n, p.x + dx, p.y + dy);
   if (isA(n as unknown as EObject, 'SubProcess')) for (const inner of nodesOf(n as unknown as FlowElementsContainer)) moveBy(inner, dx, dy);
 }
 
@@ -104,9 +109,8 @@ export function exceptionOutput(doc: FlowDocument, box: FlowNode): FlowNode {
   d.id = doc.byId(`${e.id}-def`) ? doc.newId(`${e.id}-def`) : `${e.id}-def`;
   e.eventDefinitions.add(d);
   const b = boxOf(box);
-  e.x = Math.round(b.x);
-  e.y = Math.round(b.y + b.h);
   c.flowElements.add(e);
+  placeAt(e, b.x, b.y + b.h);
   return e;
 }
 
@@ -158,8 +162,9 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
 export function remove(o: EObject): void {
   const c = containerOf(o);
   if (!c) return;
+  removeShapes(o); // its shape (and those of its content) in the display model
   if (isA(o, 'FlowNode')) {
-    for (const f of flowsOf(c)) if (f.sourceRef === (o as unknown) || f.targetRef === (o as unknown)) c.flowElements.remove(f);
+    for (const f of flowsOf(c)) if (f.sourceRef === (o as unknown) || f.targetRef === (o as unknown)) { removeShapes(f as unknown as EObject); c.flowElements.remove(f); }
     for (const n of nodesOf(c)) {
       const b = n as unknown as { attachedToRef?: unknown; default?: unknown };
       if (b.attachedToRef === o) remove(n as unknown as EObject);

@@ -15,7 +15,7 @@ import type { NodeType } from './api.js';
 import { createRedTask, inEngine, isRedSource, type RedNodeDef } from './red.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
-import { connect, SOURCE_W } from './ops.js';
+import { connect, placeAt, SOURCE_W } from './ops.js';
 import { newManualStart } from './trigger.js';
 import { newCast, newSerialize } from './codec.js';
 
@@ -236,9 +236,8 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
   const short = contract.split('.').pop() ?? contract;
   const box = withId(doc, f.createInstanceBox(), 'box', short);
   box.classifier = ref();
-  box.x = Math.round(x);
-  box.y = Math.round(y);
   process.flowElements.add(box);
+  placeAt(box, x, y);
   const broker = brokerOf(doc);
   let source = nodesOf(process).find((n) => kind(n as unknown as EObject) === 'DdsrInstanceSource'
     && (n as unknown as DdsrInstanceSource).broker === broker && classNameOf(n) === contract) as unknown as DdsrInstanceSource | undefined;
@@ -246,9 +245,8 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
     source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
     source.broker = broker;
     source.classifier = ref();
-    source.x = Math.round(x) - SOURCE_W - 120;
-    source.y = Math.round(y) + 20;
     process.flowElements.add(source);
+    placeAt(source, Math.round(x) - SOURCE_W - 120, Math.round(y) + 20);
   }
   const wire = connect(doc, source, box);
   return { box, source, wire: typeof wire === 'string' ? undefined : wire };

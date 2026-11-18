@@ -7,7 +7,7 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
-import { DdsrFactory } from '@ddsr-flow/model';
+import { DdsrFactory, positionOf, shapeOf } from '@ddsr-flow/model';
 import { contractRef } from '@ddsr-flow/catalog';
 import { basicItems, brokerOf, providerItems, redItems } from '../src/palette.js';
 import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
@@ -194,10 +194,11 @@ describe('editing', () => {
     const rule = place(p as unknown as FlowElementsContainer, item('rule').create(doc), 100, 100);
     const inner = place(rule as unknown as FlowElementsContainer, item('start').create(doc), 120, 140);
     const b = boxOf(rule);
-    expect(containerAt(p as unknown as FlowElementsContainer, inner.x! + 10, inner.y! + 10)).toBe(rule);
+    const at = () => positionOf(inner as unknown as EObject)!;
+    expect(containerAt(p as unknown as FlowElementsContainer, at().x + 10, at().y + 10)).toBe(rule);
     expect(containerAt(p as unknown as FlowElementsContainer, b.x + b.w + 50, b.y)).toBe(p);
     moveBy(rule, 10, 20);
-    expect([inner.x, inner.y]).toEqual([130, 160]);
+    expect(at()).toEqual({ x: 130, y: 160 });
     const outer = place(p as unknown as FlowElementsContainer, item('end').create(doc), 600, 100);
     expect(connect(doc, inner, outer)).toBe('nur Elemente im selben Prozess bzw. in derselben Regel verbinden');
   });
@@ -232,4 +233,42 @@ describe('editing', () => {
     expect(kind(place(p, red[0].create(doc), 500, 100) as unknown as EObject)).toBe('RedTask');
   });
 
+});
+
+describe('display model (.flowdi) in the editor', () => {
+  const OLD = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
+
+  it('opens an old flow model with x/y: positions in the diagram, both documents on save', () => {
+    const doc = FlowDocument.parse(OLD, undefined, 'auto-off');
+    expect(doc.migrated).toBe(true);
+    const first = nodesOf(doc.processes()[0] as unknown as FlowElementsContainer)[0];
+    expect(positionOf(first as unknown as EObject)).toBeDefined();
+    const files = doc.toFiles('auto-off');
+    expect(files.xmi).not.toMatch(/\s[xy]="/);
+    expect(files.flowdi).toContain(`href="auto-off.xmi#${first.id}"`);
+    const again = FlowDocument.parse(files.xmi, files.flowdi, 'auto-off');
+    expect(again.migrated).toBe(false);
+    expect(positionOf(again.byId(first.id!)!)).toEqual(positionOf(first as unknown as EObject));
+  });
+
+  it('a new node gets a shape, a move changes only the diagram, remove drops the shape', () => {
+    const doc = FlowDocument.create('demo');
+    const p = doc.processes()[0] as unknown as FlowElementsContainer;
+    const a = place(p, item('start').create(doc), 40, 50);
+    const b = place(p, item('end').create(doc), 300, 50);
+    const w = connect(doc, a, b) as SequenceFlow;
+    expect(doc.diagram.shapes.size()).toBe(2);
+    expect(shapeOf(a as unknown as EObject)?.x).toBe(40);
+    const xmi = doc.toXmi();
+    const rev = doc.rev.value;
+    moveBy(a, 5, 5);
+    expect(doc.rev.value).toBeGreaterThan(rev); // the view follows the diagram too
+    expect(positionOf(a as unknown as EObject)).toEqual({ x: 45, y: 55 });
+    expect(doc.toXmi()).toBe(xmi); // the flow model does not change
+    remove(a as unknown as EObject);
+    expect(shapeOf(a as unknown as EObject, doc.diagram)).toBeUndefined();
+    expect(doc.diagram.shapes.size()).toBe(1);
+    expect(flowsOf(p)).not.toContain(w);
+    expect(doc.toFiles().flowdi).not.toContain(`#${a.id}"`);
+  });
 });

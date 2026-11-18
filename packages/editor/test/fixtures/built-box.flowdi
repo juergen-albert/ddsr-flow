@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="vplug-off-diagram" name="virtual plugs off after 1 s">
+  <element xsi:type="flow:Definitions" href="built-box.xmi#vplug-off"/>
+  <shapes x="300" y="60">
+    <element xsi:type="flow:InstanceBox" href="built-box.xmi#box-1"/>
+  </shapes>
+  <shapes x="-30" y="80">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="built-box.xmi#source-1"/>
+  </shapes>
+  <shapes x="700" y="80">
+    <element xsi:type="flow:ExclusiveGateway" href="built-box.xmi#gateway-1"/>
+  </shapes>
+  <shapes x="860" y="80">
+    <element xsi:type="flow:IntermediateCatchEvent" href="built-box.xmi#wait-1"/>
+  </shapes>
+  <shapes x="1020" y="80">
+    <element xsi:type="flow:ScriptTask" href="built-box.xmi#script-1"/>
+  </shapes>
+  <shapes x="460" y="320">
+    <element xsi:type="flow:EndEvent" href="built-box.xmi#end-1"/>
+  </shapes>
+  <shapes x="300" y="198">
+    <element xsi:type="flow:BoundaryEvent" href="built-box.xmi#box-1-error"/>
+  </shapes>
+</flowdi:FlowDiagram>

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
-import { FlowFactory, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, positionOf, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
 import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
@@ -15,6 +15,7 @@ import { familyOf, text, wireType } from '../src/types.js';
 const fixture = readFileSync(new URL('../../engine/test/fixtures/virtual-plug-box.xmi', import.meta.url), 'utf8');
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
 const expected = readFileSync(new URL('./fixtures/built-box.xmi', import.meta.url), 'utf8');
+const expectedDiagram = readFileSync(new URL('./fixtures/built-box.flowdi', import.meta.url), 'utf8');
 const item = (key: string) => basicItems().find((i) => i.key === key)!;
 const VP = 'flow.test.VirtualPlug';
 
@@ -28,9 +29,14 @@ const errors = (doc: FlowDocument) => doc.problems().filter((p) => p.severity ==
 
 describe('instance boxes (draft 2)', () => {
   it('read the engine fixture and write it back byte-equal; no problems; only the chosen ports', () => {
+    // the engine fixture is in the old format (x/y in the flow model): it opens, the positions move
+    // into the display model, and the flow model is written without them
     const doc = FlowDocument.parse(fixture);
+    expect(doc.migrated).toBe(true);
+    const { xmi: withoutLayout, positions } = splitLayout(fixture);
     // the serializer writes ' as &apos; (the fixture was written by hand); otherwise byte-equal
-    expect(doc.toXmi().replaceAll('&apos;', "'")).toBe(fixture);
+    expect(doc.toXmi().replaceAll('&apos;', "'")).toBe(withoutLayout);
+    for (const [id, p] of positions) expect(positionOf(doc.byId(id)!), id).toEqual(p);
     doc.useCatalog(localCatalog);
     expect(errors(doc)).toEqual([]);
     const box = doc.byId('box') as unknown as FlowNode;
@@ -188,9 +194,18 @@ describe('instance boxes (draft 2)', () => {
     expect(text(wireType(w2).type)).toBe('boolean');
     expect(errors(doc)).toEqual([]);
     expect(validateForEngine(doc.defs).filter((x) => x.severity === 'error')).toEqual([]);
-    if (process.env.WRITE_GOLDEN) writeFileSync(new URL('./fixtures/built-box.xmi', import.meta.url), doc.toXmi());
-    expect(doc.toXmi()).toBe(expected);
+    const files = doc.toFiles('built-box');
+    if (process.env.WRITE_GOLDEN) {
+      writeFileSync(new URL('./fixtures/built-box.xmi', import.meta.url), files.xmi);
+      writeFileSync(new URL('./fixtures/built-box.flowdi', import.meta.url), files.flowdi);
+    }
+    expect(files.xmi).toBe(expected);
+    expect(files.xmi).not.toMatch(/\s[xy]="/);
+    expect(files.flowdi).toBe(expectedDiagram);
     // and back
-    expect(FlowDocument.parse(expected).toXmi()).toBe(expected);
+    const reopened = FlowDocument.parse(expected, expectedDiagram, 'built-box');
+    expect(reopened.migrated).toBe(false);
+    expect(reopened.toFiles('built-box')).toEqual({ xmi: expected, flowdi: expectedDiagram });
+    expect(positionOf(reopened.byId(b.id!)!)).toEqual({ x: 300, y: 60 });
   });
 });
