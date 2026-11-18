@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The log panel at the bottom of the canvas (like the debug side bar of Node-RED): the entries of
-// the log nodes of the open model, live from the engine. Filter by level and instance; a click on
+// the log nodes of the open model, the tokens a filter or cast ended and the failures (exception,
+// unhandled), live from the engine. Filter by level and instance; a click on
 // an entry selects its log node, a click on the value opens it.
 import { computed, nextTick, ref, watch } from 'vue';
 import { filterLog, instancesIn, LEVELS, pretty, preview, type EngineLog, type LogLevelName } from '../engine-log';
@@ -63,11 +64,11 @@ watch(() => shown.value.length, async () => {
     <div ref="list" class="entries" @scroll="onScroll">
       <p v-if="!log" class="hint">Log-Einträge kommen von der Engine: Modelle mit Log-Knoten (Palette „Ablauf“ → „Log“) speichern und deployen.</p>
       <p v-else-if="!entries.length" class="hint">{{ deployed ? 'Noch keine Einträge – Werte erscheinen, sobald ein Token einen Log-Knoten passiert.' : 'Das Modell ist nicht deployt.' }}</p>
-      <div v-for="e in shown" :key="e.seq" class="entry" :class="'lvl-' + (e.level ?? 'info')" @click="e.element && emit('select', e.element)">
+      <div v-for="e in shown" :key="e.seq" class="entry" :class="'lvl-' + (e.level ?? 'info')" @click="(e.element || e.box) && emit('select', (e.element || e.box) as string)">
         <div class="line">
           <span class="time">{{ time(e.at) }}</span>
           <span class="level">{{ e.level ?? 'info' }}</span>
-          <span class="node" :title="e.element">{{ e.name || e.element }}</span>
+          <span class="node" :class="{ event: e.type && e.type !== 'log' }" :title="e.element || e.box">{{ e.name || e.element || e.box }}</span>
           <span v-if="e.instance" class="instance" :title="e.box ? `Box ${e.box}${e.operation ? ', ' + e.operation : ''}` : ''">{{ e.instance }}</span>
           <span class="message">{{ e.message }}</span>
         </div>
@@ -105,6 +106,7 @@ header button { padding: 1px 8px; font-size: 12px; }
 .lvl-debug .level { color: var(--muted); } .lvl-info .level { color: var(--accent); }
 .lvl-warn .level { color: var(--warning); } .lvl-error .level { color: var(--error); }
 .node { font-weight: 600; }
+.node.event { font-style: italic; }
 .instance { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t-instances); }
 .message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .value { margin: 1px 0 0 14px; color: var(--t-object); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; display: flex; gap: 4px; align-items: flex-start; }

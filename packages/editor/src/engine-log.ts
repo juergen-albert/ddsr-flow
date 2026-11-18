@@ -1,5 +1,6 @@
 // The engine events of the open model, live (GET /api/engine/events, server-sent events): the
-// log entries of its log nodes (flow:LogTask) and the active instances of its boxes. View state
+// log entries of its log nodes (flow:LogTask), the tokens a filter or cast ended, the failures
+// (exception, unhandled), and the active instances of its boxes. View state
 // next to the model, like live.ts.
 import { shallowRef } from 'vue';
 
@@ -9,6 +10,8 @@ export const LEVELS: LogLevelName[] = ['debug', 'info', 'warn', 'error'];
 /** One engine event of type log (packages/engine EngineEvent), with the server's sequence number. */
 export interface LogEntry {
   seq: number;
+  /** The engine event type: log (a log node), or one of LOG_EVENTS. */
+  type?: string;
   at: number;
   deployment: string;
   /** The log node. */
@@ -38,6 +41,30 @@ export function filterLog(entries: LogEntry[], f: LogFilter): LogEntry[] {
 
 /** The instances that occur in the entries, sorted. */
 export const instancesIn = (entries: LogEntry[]) => [...new Set(entries.map((e) => e.instance).filter((i): i is string => !!i))].sort();
+
+/** The engine events the log panel shows as lines besides the entries of the log nodes. */
+export const LOG_EVENTS = ['filtered', 'cast-failed', 'exception', 'unhandled'] as const;
+/** The types the panel asks the event stream for. */
+export const LOG_TYPES = ['log', ...LOG_EVENTS].join(',');
+
+const EVENT_LEVEL: Record<string, LogLevelName> = { filtered: 'debug', 'cast-failed': 'error', exception: 'warn', unhandled: 'error' };
+const EVENT_TEXT: Record<string, string> = {
+  filtered: 'gefiltert: Bedingung nicht erfüllt, Token endet',
+  'cast-failed': 'Cast fehlgeschlagen, Token endet',
+  exception: 'Fehler',
+  unhandled: 'nicht behandelt (keine Exception-Leitung)',
+};
+
+/**
+ * An engine event as a line of the log panel: log entries as they are; filtered, cast-failed,
+ * exception and unhandled with a level and a short German text (the engine message after it).
+ */
+export function toEntry(e: LogEntry): LogEntry {
+  const type = e.type ?? 'log';
+  if (type === 'log') return e;
+  const text = EVENT_TEXT[type] ?? type;
+  return { ...e, level: e.level ?? EVENT_LEVEL[type] ?? 'info', message: e.message ? `${text}: ${e.message}` : text };
+}
 
 /** Short one-line JSON of a value. */
 export function preview(v: unknown, max = 80): string {
@@ -74,7 +101,7 @@ export class EngineLog {
 
   constructor(readonly deployment: string, base = '/api') {
     if (typeof EventSource === 'undefined') return;
-    const q = new URLSearchParams({ deployment, type: 'log' });
+    const q = new URLSearchParams({ deployment, type: LOG_TYPES });
     const s = (this.source = new EventSource(`${base}/engine/events?${q}`));
     s.onopen = () => { this.connected.value = true; };
     s.onerror = () => { this.connected.value = false; };
@@ -87,6 +114,7 @@ export class EngineLog {
   add(e: LogEntry): void {
     if (e.seq <= this.last) return; // replayed
     this.last = e.seq;
+    e = toEntry(e);
     // a new array: computed values over the entries see a change (the same array would not be one)
     const list = [...this.entries.value, e];
     this.entries.value = list.length > LOG_MAX ? list.slice(list.length - LOG_MAX) : list;
