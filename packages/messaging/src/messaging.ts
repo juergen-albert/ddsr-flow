@@ -4,13 +4,18 @@
 // finds the implementation, operation and flavor a flow names.
 import '@ddsr/model';
 import type { EObject } from '@emfts/core';
-import { RestEventSource, deserializeFromXmi, toArray, type DdsrEventSource, type EventSubscription } from '@ddsr/client';
+import {
+  RestEventSource, decodeResult, declaredByCode, deserializeFromXmi, toArray, type DdsrEventSource, type EventSubscription,
+} from '@ddsr/client';
 import type {
   MessagingFlavor, RemoteServiceRegistry, ServiceEvent, ServiceFlavor, ServiceImplementation, ServiceInterface,
   ServiceOperation, ServiceOperationFlavor,
 } from '@ddsr/model';
 import { MqttEventSource, MqttFlavorPlugin } from '@ddsr/transport-mqtt';
-import { idMatcher } from '@ddsr-flow/catalog';
+import { buildRequest, idMatcher, operationCallsVia } from '@ddsr-flow/catalog';
+import { PayloadModels } from './payload-models.js';
+import { toPlain, typeNamespaces, xmiToPlain } from './plain-values.js';
+import { RestStream, readEvent, type Decoded } from './rest-stream.js';
 
 export type EventTransport = 'sse' | 'mqtt' | 'none';
 
@@ -23,6 +28,15 @@ export interface MessagingOptions {
   mqttUrl?: string;
   /** Overrides the MQTT broker a MessagingFlavor announces (e.g. a container name seen from the host). */
   callBrokerUrl?: string;
+  /** Relay prefix for REST operation calls (streams over SSE), as Broker.callBase. */
+  callBase?: string;
+  /**
+   * Payload models: Ecore files or directories (default: env DDSR_FLOW_MODELS). Also asked: the
+   * broker (GET /models). Unknown models: values are read without the model (xmiToPlain).
+   */
+  modelPaths?: string[];
+  /** BROADCAST over REST: values held for a slow receiver (default 64), reconnect backoff. */
+  restStream?: { bufferSize?: number; idleMs?: number; reconnect?: { initialMs?: number; maxMs?: number; maxAttempts?: number } };
   /** Which system this is, on every call (CloudEvents source) and on the reply topics. */
   originLabel?: string;
   /** Reply wait for calls, in ms (default 10 s). */
@@ -73,10 +87,20 @@ export class Messaging {
   private plugin?: MqttFlavorPlugin;
   private source?: EventSubscription;
   private readonly listeners = new Set<(event: RegistryEvent) => void>();
+  readonly models: PayloadModels;
 
   constructor(readonly options: MessagingOptions) {
     this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
     this.log = options.log ?? (() => undefined);
+    this.models = new PayloadModels({
+      paths: options.modelPaths,
+      log: this.log,
+      fetchModel: async (nsURI) => {
+        const url = `${options.brokerUrl.replace(/\/+$/, '')}/models?nsURI=${encodeURIComponent(nsURI)}`;
+        const response = await this.fetcher(url, { headers: { accept: 'application/xml' } });
+        return response.ok ? await response.text() : undefined;
+      },
+    });
   }
 
   /** The broker's registry, typed (cached; dropped on every registry event). */
@@ -162,28 +186,45 @@ export class Messaging {
    * stream that the provider ended. Backpressure: when onValue returns a promise, the next value is
    * taken only after it resolves; the DDSR session grants new credit only for taken values, so a
    * slow receiver slows the provider (WIRE_FORMAT.md, "A stream as the answer").
+   * An implementation without a MessagingFlavor for the operation but with a RestFlavor: the
+   * values come as Server-Sent Events (RestStream; a BROADCAST reconnects, never holds the
+   * source); each value is plain JSON with the model's feature names, plus `online` from the
+   * CloudEvent extension of the same name when the value is an object.
    */
   async subscribe(
     contract: string, operation: string, implementationId: string, args: Record<string, unknown>,
     onValue: (value: unknown, implementationId: string) => void | Promise<void>, onError: (error: Error, implementationId: string) => void,
     onEnd?: (implementationId: string) => void,
   ): Promise<{ implementationIds: string[]; close(): void }> {
-    const targets = await this.targets(contract, operation, implementationId, true);
+    const targets = await this.targets(contract, operation, implementationId, true, true);
     const iterators: AsyncIterator<unknown>[] = [];
-    for (const t of targets) {
-      const delivery = String(t.operation.returnValue?.delivery ?? 'VALUE');
-      if (delivery !== 'BROADCAST' && delivery !== 'STREAM') {
-        throw new Error(`${contract}.${operation} returns a ${delivery}, not a stream; call it instead`);
+    let closed = false;
+    const close = () => {
+      closed = true;
+      for (const it of iterators) void it.return?.();
+    };
+    try {
+      for (const t of targets) {
+        const delivery = String(t.operation.returnValue?.delivery ?? 'VALUE');
+        if (delivery !== 'BROADCAST' && delivery !== 'STREAM') {
+          throw new Error(`${contract}.${operation} returns a ${delivery}, not a stream; call it instead`);
+        }
+        const values = className(t.flavor) === 'MessagingFlavor'
+          ? (await this.call(t, args)) as AsyncIterable<unknown>
+          : this.restStream(contract, t, args, delivery);
+        const it = values[Symbol.asyncIterator]();
+        iterators.push(it);
+        const id = t.implementation.implementationId;
+        // after close() neither an end nor an error is reported (a closed iterator may still answer done)
+        void drain(it, (v) => onValue(v, id), (err) => { if (!closed) onError(err, id); }, () => { if (!closed) onEnd?.(id); });
       }
-      const values = (await this.call(t, args)) as AsyncIterable<unknown>;
-      const it = values[Symbol.asyncIterator]();
-      iterators.push(it);
-      const id = t.implementation.implementationId;
-      void drain(it, (v) => onValue(v, id), (err) => onError(err, id), () => onEnd?.(id));
+    } catch (err) {
+      close(); // the streams opened before the failure
+      throw err;
     }
     return {
       implementationIds: targets.map((t) => t.implementation.implementationId),
-      close: () => { for (const it of iterators) void it.return?.(); },
+      close,
     };
   }
 
@@ -209,29 +250,79 @@ export class Messaging {
     this.plugin = undefined;
   }
 
-  private async targets(contract: string, operation: string, implementationId: string, multiple: boolean): Promise<Resolved[]> {
+  private async targets(contract: string, operation: string, implementationId: string, multiple: boolean, rest = false): Promise<Resolved[]> {
     const impls = await this.implementations(contract, implementationId);
     if (!impls.length) throw new Error(`no implementation of ${contract} matches "${implementationId}"`);
     if (!multiple && impls.length > 1) {
       throw new Error(`"${implementationId}" matches ${impls.length} implementations of ${contract}; set multiple to call all`);
     }
     return impls.map((impl) => {
-      const found = this.resolveIn(impl, contract, operation);
-      if (!found) throw new Error(`implementation ${impl.implementationId} has no messaging flavor for ${contract}.${operation}`);
+      const found = this.resolveIn(impl, contract, operation) ?? (rest ? this.resolveIn(impl, contract, operation, 'RestFlavor') : undefined);
+      if (!found) throw new Error(`implementation ${impl.implementationId} has no ${rest ? 'messaging or REST' : 'messaging'} flavor for ${contract}.${operation}`);
       return found;
     });
   }
 
-  private resolveIn(implementation: ServiceImplementation, contract: string, operation: string): Resolved | undefined {
+  private resolveIn(implementation: ServiceImplementation, contract: string, operation: string, kind = 'MessagingFlavor'): Resolved | undefined {
     const c = toArray<ServiceInterface>(implementation.serviceInterfaces).find((x) => x.name === contract);
     const op = c && toArray<ServiceOperation>(c.operations).find((o) => o.name === operation);
     if (!op) return undefined;
     for (const flavor of toArray<ServiceFlavor>(implementation.flavors)) {
-      if (className(flavor) !== 'MessagingFlavor') continue;
+      if (className(flavor) !== kind) continue;
       const opFlavor = findOperationFlavor(flavor, op);
       if (opFlavor) return { implementation, operation: op, flavor, operationFlavor: opFlavor };
     }
     return undefined;
+  }
+
+  /** The values of a stream over REST (SSE). */
+  private restStream(contract: string, t: Resolved, args: Record<string, unknown>, delivery: string): RestStream {
+    const operation = t.operation.name;
+    const impl = t.implementation.implementationId;
+    const calls = operationCallsVia(t.implementation as unknown as EObject, this.options.callBase);
+    const restCall = calls.find((c) => c.operation === operation && c.contract === contract) ?? calls.find((c) => c.operation === operation);
+    if (!restCall) throw new Error(`implementation ${impl} has no REST flavor for ${contract}.${operation}`);
+    const { url, init } = buildRequest(restCall, args);
+    const label = `${contract}.${operation} of ${impl}`;
+    const settings = this.options.restStream ?? {};
+    return new RestStream({
+      label, url, fetcher: this.fetcher, log: this.log,
+      init: { ...init, headers: { ...(init.headers as Record<string, string>), accept: 'text/event-stream' } },
+      delivery: delivery === 'STREAM' ? 'STREAM' : 'BROADCAST',
+      overflow: String(t.operation.returnValue?.overflow ?? 'DISCARD_OLDEST'),
+      bufferSize: settings.bufferSize, idleMs: settings.idleMs, reconnect: settings.reconnect,
+      decode: (data) => this.decodeEvent(data),
+      failure: (message, code) => {
+        const declared = code ? declaredByCode(t.operation, code) : undefined;
+        const error = new Error(`${label}: ${message}: ${declared ? `declared:${code}` : 'failed'}`) as Error & { exception?: string };
+        if (declared) error.exception = declared.name ?? undefined;
+        return error;
+      },
+    });
+  }
+
+  /**
+   * One SSE event of a stream: the CloudEvent's ServiceInvocationResult as plain JSON, read with
+   * the payload model when it is known (or can be loaded), else without it; `online` from the
+   * CloudEvent added to an object value.
+   */
+  async decodeEvent(data: string): Promise<Decoded> {
+    const { document, online } = readEvent(data);
+    const unknown = await this.models.ensure(typeNamespaces(document));
+    let decoded: Decoded;
+    if (!unknown.length) {
+      const r = decodeResult(document);
+      decoded = r.error !== undefined ? { error: r.error, code: r.code ?? 0 } : { value: toPlain(r.value) };
+    } else {
+      const r = xmiToPlain(document);
+      decoded = r.error !== undefined ? { error: r.error, code: r.code ?? 0 } : { value: r.value };
+    }
+    if ('value' in decoded && online !== undefined) {
+      decoded.online = online;
+      const v = decoded.value;
+      if (v && typeof v === 'object' && !Array.isArray(v)) decoded.value = { ...(v as Record<string, unknown>), online };
+    }
+    return decoded;
   }
 
   private call(t: Resolved, args: Record<string, unknown>): Promise<unknown> {

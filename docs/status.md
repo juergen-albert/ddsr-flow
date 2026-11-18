@@ -109,6 +109,16 @@ Filter-Trichter, Log-Blatt, Live-Chips) und die Helfer der Panels liegen noch im
 Klassen aller Pakete sind weiter im Editor-Build (`@ddsr-flow/model`); ein fremd gebautes Bündel
 bräuchte die geteilten Bibliotheken (TSM `__tsm__`, `createTsmExternals`). Details: `engine-spi.md` §6.
 
+**18.11. (sse-worker): BROADCAST/STREAM über REST (SSE).** `Messaging.subscribe` (und damit
+`DdsrConnector.stream`) liest einen Strom auch über den `RestFlavor` als Server-Sent Events, wenn die
+Implementierung keinen `MessagingFlavor` hat (Matter `stateChanges` auf dem Pi). CloudEvent → XMI →
+einfaches JSON mit Feldnamen, dazu `online` aus dem CloudEvent; BROADCAST ohne Gegendruck (eigener Puffer,
+`DISCARD_OLDEST`), neu verbinden 1 s → 30 s, Abbruch schließt die Verbindung; STREAM mit TCP-Gegendruck,
+`end`/`error`. Nutzlastmodell: `DDSR_FLOW_MODELS` (lokale Ecore-Dateien) oder Broker `GET /models`, sonst
+Lesen ohne Modell. Live (nur lesend) geprüft an `matter:1/2`, `matter:6/2`, `matter:2/1`. Offen: Pi-Broker
+und Atlas haben das Matter-Modell nicht; `FlowClient.observe` (Node-RED) fragt Matter weiter ab. Details:
+`wires-and-messaging.md` §9 „BROADCAST und STREAM über REST/SSE“.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

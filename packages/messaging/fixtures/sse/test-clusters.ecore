@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A small test model of ddsr-flow (written for the tests, EPL-2.0): only the classes and features
+     that the stateChanges frames of the Pi use, under the nsURIs of the Matter cluster model.
+     It is NOT the Matter cluster model (clusters.ecore of matter-model); that one is not in this repo. -->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="clusters" nsURI="https://iwoms.org/emf/matter/1.6.1/clusters" nsPrefix="mclusters">
+  <eSubpackages name="onoff" nsURI="https://iwoms.org/emf/matter/1.6.1/cluster/onoff" nsPrefix="onoff">
+    <eClassifiers xsi:type="ecore:EClass" name="OnOffCluster">
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="clusterRevision" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="onOff" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="globalSceneControl" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="onTime" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="offWaitTime" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    </eClassifiers>
+  </eSubpackages>
+  <eSubpackages name="occupancysensing" nsURI="https://iwoms.org/emf/matter/1.6.1/cluster/occupancysensing" nsPrefix="occupancysensing">
+    <eClassifiers xsi:type="ecore:EEnum" name="SensorType">
+      <eLiterals name="PIR" literal="PIR"/>
+      <eLiterals name="Ultrasonic" value="1" literal="Ultrasonic"/>
+    </eClassifiers>
+    <eClassifiers xsi:type="ecore:EClass" name="Occupancy">
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="occupied" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+    </eClassifiers>
+    <eClassifiers xsi:type="ecore:EClass" name="SensorTypeBitmap">
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="pir" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="ultrasonic" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="physicalContact" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+    </eClassifiers>
+    <eClassifiers xsi:type="ecore:EClass" name="OccupancySensingCluster">
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="clusterRevision" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eStructuralFeatures xsi:type="ecore:EReference" name="occupancy" eType="#//occupancysensing/Occupancy" containment="true"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="occupancySensorType" eType="#//occupancysensing/SensorType"/>
+      <eStructuralFeatures xsi:type="ecore:EReference" name="occupancySensorTypeBitmap" eType="#//occupancysensing/SensorTypeBitmap" containment="true"/>
+      <eStructuralFeatures xsi:type="ecore:EAttribute" name="holdTime" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    </eClassifiers>
+  </eSubpackages>
+</ecore:EPackage>

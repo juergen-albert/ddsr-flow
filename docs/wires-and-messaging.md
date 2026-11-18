@@ -297,6 +297,8 @@ nach der Ereignis-Weiche.
   **Implementierung des Anbieters**: sie legt einen Wert in den Publisher, wenn etwas geschieht (z. B. ein
   Attribut-Report eines Matter-Geräts). Niemand ruft es auf.
 - Die Matter-Verträge auf dem Pi haben heute keine BROADCAST/STREAM-Operation (nur `getState`), daher Polling.
+  **Stand 18.11. abends:** der Matter-Anbieter bietet `stateChanges(): BROADCAST` über REST/SSE; die Engine
+  liest es (Abschnitt „BROADCAST und STREAM über REST/SSE“ unten).
 
 **Modell (Vorschlag):**
 
@@ -365,3 +367,70 @@ Das Licht geht an (`virtual-plug.mjs` schreibt `on=true`) und 30 s nach der letz
   frühe Nachrichten. Heute hat `IntermediateCatchEvent` nur Timer und Signal.
 - Der Schlüssel von `timerMode` ist die Instanz des Tokens (`msg.instanceId`). Hier ist es die Steckdose
   (nach dem Aufruf); ein eigener Schlüssel (z. B. der Raum) ist nicht einstellbar (`key` offen, §8).
+
+### BROADCAST und STREAM über REST/SSE (2026-11-18)
+
+Der Matter-Anbieter auf dem Pi bietet je Cluster `stateChanges(): BROADCAST <Cluster>`
+(`overflow = DISCARD_OLDEST`) nur über REST an (`RestOperationFlavor`, GET, `produces application/xml`,
+z. B. `http://192.168.60.106:8094/nodes/2/1/OnOff/stateChanges`). Bis jetzt abonnierte
+`Messaging.subscribe` nur über einen `MessagingFlavor` (Fehler „no messaging flavor“).
+
+**Jetzt** (`packages/messaging`: `rest-stream.ts`, `plain-values.ts`, `payload-models.ts`):
+
+- `Messaging.subscribe` nimmt den `MessagingFlavor`, wenn es ihn gibt, sonst den `RestFlavor` der
+  Operation. Über REST: `Accept: text/event-stream`, URL wie bei einem Aufruf (`callBase` des Brokers wird
+  beachtet). `DdsrConnector.stream` (engine-ddsr) braucht keine Änderung: er ruft `subscribe`.
+- Wire (WIRE_FORMAT.md „A stream over REST“, Leser portiert aus `rest-streams.ts` von `@ddsr/flavor-rest`,
+  das nicht vendort ist): Ereignis `value` = CloudEvent (strukturiert, JSON), `data` = XMI eines
+  `ServiceInvocationResult`; `error` = letztes Ereignis mit `Diagnostic` (erklärter Fehler über `code` →
+  Meldung endet auf `declared:<code>`, sonst `failed`); `end` = Ende. Kommentarzeilen (`: keepalive`, alle
+  10 s) halten die Verbindung. Ende des Bodys ohne `end` = abgebrochen.
+- **STREAM:** das nächste Ereignis wird erst gelesen, wenn der Wert davor angenommen ist (TCP ist der
+  Gegendruck). Abbruch = Fehler (kein neuer Aufruf: das wäre ein neuer Strom).
+- **BROADCAST:** die Verbindung wird immer gelesen, die Quelle wird nie gehalten. Werte, die der Empfänger
+  nicht rechtzeitig nimmt, warten in einem eigenen Puffer (64) nach `overflow`: `DISCARD_OLDEST` (Vorgabe)
+  verwirft den ältesten, `FAIL` beendet den Strom mit Fehler, `BLOCK` hört auf zu lesen. Abbruch, HTTP 5xx,
+  Netzfehler oder 35 s ohne ein Byte (3,5 Keepalives) → neu verbinden, Wartezeit 1 s, verdoppelt bis 30 s,
+  nach 100 Fehlversuchen in Folge aufgeben (TRANSPORTS.md, Regel der Verbindungen). Der Anbieter sendet beim
+  Verbinden den aktuellen Zustand. HTTP 4xx oder ein anderer Content-Type → Fehler ohne neuen Versuch.
+  Einstellbar: `MessagingOptions.restStream` (`bufferSize`, `idleMs`, `reconnect`).
+- **Abbruch** (`AbortSignal` des Kerns / `close()`): schließt die HTTP-Verbindung sofort, auch während auf
+  einen Wert gewartet wird. Danach kein `end` und kein `error` mehr an die Senke.
+- **Wert am Token:** einfaches JSON mit den Feldnamen des Modells, z. B.
+  `{"clusterRevision":6,"onOff":true,"globalSceneControl":true,"onTime":0,"offWaitTime":0,"online":true}`,
+  `{"clusterRevision":5,"occupancySensorType":"PIR","occupancy":{"occupied":false},…,"online":true}`.
+  Enums als Literal, enthaltene Objekte verschachtelt, Listen als Arrays, Verweise auf nicht enthaltene
+  Objekte weggelassen.
+- **`online`:** die CloudEvent-Erweiterung `online` (Erreichbarkeit des Knotens) wird als Feld `online`
+  (boolean) in den Wert gelegt, wenn der Wert ein Objekt ist – dieselbe Form wie `getState` über REST.
+  `Messaging.decodeEvent` gibt sie zusätzlich getrennt zurück.
+
+**Nutzlastmodell** (die Werte sind Objekte des Matter-Cluster-Modells, Wurzel
+`https://iwoms.org/emf/matter/1.6.1/clusters`, Unterpakete `…/cluster/<x>`): Quellen in dieser Reihenfolge
+
+1. schon registriert (`EPackageRegistry.INSTANCE`);
+2. lokale Ecore-Dateien: `MessagingOptions.modelPaths` / `FlowClientOptions.modelPaths`, sonst die
+   Umgebungsvariable **`DDSR_FLOW_MODELS`** (Dateien oder Verzeichnisse mit `*.ecore`, getrennt mit `:`).
+   Abhängige Pakete werden in der richtigen Reihenfolge geladen, Unterpakete mit registriert. Für Matter:
+   `DDSR_FLOW_MODELS=<matter-model>/model/clusters.ecore:<matter-model>/model/types.ecore`
+   (`clusters.ecore` hat eine CSA-Lizenz: nicht ins Repo);
+3. der Broker: `GET <broker>/models?nsURI=…` (DDSR #256, der Weg der Spezifikation; ein Fehlschlag wird
+   1 min gemerkt). Der Pi-Broker hat das Modell heute nicht (404), der Model Atlas (`dimcity`) auch nicht.
+
+Ohne Modell liest `xmiToPlain` das XMI ohne Modell: Attribute und enthaltene Elemente nach Namen,
+`true`/`false` als boolean, Dezimalzahlen als Zahl. Ohne Modell fehlen Attribute, die der Anbieter beim
+Standardwert weglässt (EMF lässt Standardwerte weg; der Matter-Anbieter schreibt heute alle). Mit Modell
+sind alle Attribute da, auch die Standardwerte (z. B. `holdTime: 0`, `startUpOnOff: "Off"`).
+Unterschiede zu `getState` (JSON des Anbieters): `getState` hat `featureMap` als Objekt und Enums als Zahl
+(`occupancySensorType: 0`), der Strom Enums als Literal (`"PIR"`); mit Modell ist `featureMap` die Zahl.
+
+**Tests:** `packages/messaging/test/rest-stream.test.ts` (falscher Anbieter
+`@ddsr-flow/messaging/testing` `startFakeSse`, echte Frames des Pi in `packages/messaging/fixtures/sse/`,
+Katalog des Pi vom 18.11.), `payload-models.test.ts` (kleines eigenes Testmodell unter den Matter-nsURIs,
+nicht das Matter-Modell), `packages/engine-ddsr/test/rest-stream.test.ts` (Connector → Senke).
+Live, nur lesend, standardmäßig übersprungen: `DDSR_PI_LIVE=1 npx vitest run packages/engine-ddsr/test/pi-live.test.ts`
+(`stateChanges` von `matter:1/2`, `matter:6/2`, `matter:2/1`, 20 s; `DDSR_PI_LIVE_SECONDS`, `DDSR_PI_BROKER`).
+
+**Offen:** `FlowClient.observe` (Node-RED-Knoten) schiebt weiter nur über Messaging und fragt sonst ab
+(Werteform von `getState` und Strom unterscheiden sich, s. o.). Werte über den MQTT-Weg bleiben, wie sie
+sind (EObject eines Modell-Typs wird nicht in JSON umgewandelt).

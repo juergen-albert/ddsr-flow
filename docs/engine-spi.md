@@ -156,6 +156,12 @@ höchstens so viele Token eines Stroms laufen gleichzeitig), und `cancel()` beim
 `BROADCAST` kennt keinen Gegendruck. In TS: das `Promise`, das `value` zurückgibt, löst sich bei der
 Annahme (= `request(1)`), `cancel` ist das `AbortSignal`.
 
+DDSR (`engine-ddsr`): ein Strom kommt über den `MessagingFlavor` (MQTT, Sitzung mit Credit) oder, wenn die
+Implementierung nur einen `RestFlavor` hat, als Server-Sent Events (STREAM: TCP als Gegendruck; BROADCAST:
+ohne Gegendruck, eigener Puffer nach `overflow`, neu verbinden). Die Werte sind einfaches JSON mit den
+Feldnamen des Modells, dazu `online` aus dem CloudEvent. Details: `wires-and-messaging.md` §9
+„BROADCAST und STREAM über REST/SSE“.
+
 Jedes Strom-Ende ist ein Ereignis `stream-ended` mit Grund (`completed`, `failed`, `cancelled`,
 `declared:<code>`); ein gescheitertes geht zusätzlich an den Exception-Ausgang.
 

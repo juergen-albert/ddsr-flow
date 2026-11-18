@@ -1,0 +1,2621 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" xmlns:services="http://eclipse.org/fennec/services/1.0">
+  <services:RemoteServiceRegistry name="ddsr-broker" kind="REMOTE" implementations="/1/@implementations.0 /1/@implementations.1 /1/@implementations.2 /11/@implementations.0 /10/@implementations.0 /9/@implementations.0 /13/@implementations.0 /15/@implementations.0 /14/@implementations.0 /16/@implementations.0 /12/@implementations.0 /20/@implementations.0 /22/@implementations.0 /21/@implementations.0 /18/@implementations.0 /19/@implementations.0 /23/@implementations.0 /24/@implementations.0 /25/@implementations.0 /26/@implementations.0 /27/@implementations.0 /28/@implementations.0 /29/@implementations.0 /30/@implementations.0 /31/@implementations.0 /1/@implementations.3 /44/@implementations.0 /32/@implementations.0 /33/@implementations.0 /34/@implementations.0 /35/@implementations.0 /36/@implementations.0 /37/@implementations.0 /38/@implementations.0 /39/@implementations.0 /40/@implementations.0 /41/@implementations.0 /42/@implementations.0 /43/@implementations.0" providers="/1 /2 /3 /4 /5 /6 /7 /8 /9 /10 /11 /12 /13 /14 /15 /16 /17 /18 /19 /20 /21 /22 /23 /24 /25 /26 /27 /28 /29 /30 /31 /32 /33 /34 /35 /36 /37 /38 /39 /40 /41 /42 /43 /44">
+    <catalog name="BrokerCatalog" version="1.0.0" description="Governance of the contracts a broker knows: list them, read one, add one, deprecate or remove one. What this states is what the broker serves — the flavor beside it says where every value travels." addedBy="broker-self-publisher">
+      <operations name="listCatalog" description="The registry as it stands, catalog included.">
+        <returnValue name="result" description="The whole registry document.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//RemoteServiceRegistry"/>
+        </returnValue>
+      </operations>
+      <operations name="getCatalogEntry" description="One contract by name. Several contracts may share a name — they are told apart by content fingerprint — so a bare name is only answered while it is unambiguous." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <returnValue name="result" description="The contract as the catalog holds it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </returnValue>
+      </operations>
+      <operations name="addCatalogEntry" description="Add a contract. Adding the identical contract again is accepted; a different one under a name already taken is not." exceptions="/0/@catalog.0/@exceptions.1">
+        <parameters name="serviceInterface" description="The contract to add, fully populated.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </parameters>
+        <parameters name="requestor" index="1" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-provider</scopes>
+        </security>
+      </operations>
+      <operations name="deprecateCatalogEntry" description="Soft-deprecate a contract. Existing implementations keep working; new publishes against it are answered with a WARNING." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract to deprecate."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <parameters name="governance" index="2" optional="true" description="Carries deprecationReason and replacedBy; everything else about it is ignored.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceInterface"/>
+        </parameters>
+        <parameters name="requestor" index="3" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeCatalogEntry" description="Remove a contract. Refused while any live implementation still references it." exceptions="/0/@catalog.0/@exceptions.0 /0/@catalog.0/@exceptions.2 /0/@catalog.0/@exceptions.3">
+        <parameters name="name" type="string" description="Name of the contract to remove."/>
+        <parameters name="fingerprint" index="1" type="string" optional="true" description="sd1 fingerprint, when the name alone does not name one contract."/>
+        <parameters name="requestor" index="2" type="string" optional="true" defaultValue="anonymous" description="Symbolic identity that initiated the change (governance audit)."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <exceptions name="CatalogEntryNotFound" description="No contract of that name — or none with that fingerprint." type="CatalogEntryNotFound">
+        <properties xsi:type="services:IntProperty" name="code" value="201"/>
+      </exceptions>
+      <exceptions name="CatalogEntryAlreadyExists" description="A different contract already holds that name." type="CatalogEntryAlreadyExists">
+        <properties xsi:type="services:IntProperty" name="code" value="202"/>
+      </exceptions>
+      <exceptions name="CatalogHasLiveImplementations" description="Live implementations still reference this contract." type="CatalogHasLiveImplementations">
+        <properties xsi:type="services:IntProperty" name="code" value="200"/>
+      </exceptions>
+      <exceptions name="CatalogEntryAmbiguous" description="The name covers several coexisting contracts — address one by its fingerprint." type="CatalogEntryAmbiguous">
+        <properties xsi:type="services:IntProperty" name="code" value="203"/>
+      </exceptions>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="BrokerImplementations" version="1.0.0" description="What a provider does with the broker: announce an implementation, change it in place, take it back. Every one of them carries the provider document itself — the broker reads the single implementation inside it." addedBy="broker-self-publisher">
+      <operations name="publishImplementation" description="Announce one implementation of a contract that is in the catalog. Announcing the identical implementation again is the same registration, not a second one." exceptions="/0/@catalog.1/@exceptions.0 /0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.3 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document, carrying exactly one implementation. Contracts it references may travel as sibling roots.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <operations name="modifyImplementation" description="Change a live implementation in place — same identity, drifted endpoint. Consumers see MODIFIED under the reference id they already hold, instead of losing and rebinding it." exceptions="/0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.2 /0/@catalog.1/@exceptions.3 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document, carrying the changed implementation under its existing identity.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <operations name="withdrawImplementation" description="Take an implementation back. Answers only once consumers have been told, so a provider can stop serving afterwards and no one calls a dead endpoint." exceptions="/0/@catalog.1/@exceptions.1 /0/@catalog.1/@exceptions.2 /0/@catalog.1/@exceptions.4">
+        <parameters name="provider" description="The provider document naming the implementation to withdraw.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceProvider"/>
+        </parameters>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+      </operations>
+      <exceptions name="InterfaceNotInCatalog" description="The implementation names a contract the catalog does not hold." type="InterfaceNotInCatalog">
+        <properties xsi:type="services:IntProperty" name="code" value="210"/>
+      </exceptions>
+      <exceptions name="OwnershipViolation" description="The caller is not the provider of that implementation." type="OwnershipViolation">
+        <properties xsi:type="services:IntProperty" name="code" value="211"/>
+      </exceptions>
+      <exceptions name="ImplementationNotPublished" description="No live registration for that implementation." type="ImplementationNotPublished">
+        <properties xsi:type="services:IntProperty" name="code" value="212"/>
+      </exceptions>
+      <exceptions name="ContractChanged" description="The implementation states a different contract than the one it is registered against." type="ContractChanged">
+        <properties xsi:type="services:IntProperty" name="code" value="214"/>
+      </exceptions>
+      <exceptions name="PersistenceFailed" description="The broker could not write its registry; nothing was changed." type="PersistenceFailed">
+        <properties xsi:type="services:IntProperty" name="code" value="500"/>
+      </exceptions>
+      <security authenticated="true">
+        <scopes>service-provider</scopes>
+      </security>
+    </catalog>
+    <catalog name="BrokerLookup" version="1.0.0" description="What a consumer asks the broker: who implements this contract, and — once bound — that the provider is still alive." addedBy="broker-self-publisher">
+      <operations name="getServiceReferences" description="Every live registration of a contract that a consumer can use. The answer is one document: the references, the implementations behind them, and the contracts they name, copied out of the broker's state so nothing in it can be reached from the answer.">
+        <parameters name="interfaceName" type="string" description="Name of the contract. Travels as 'interface' — the word is a keyword in more than one of the languages that read this."/>
+        <parameters name="filter" index="1" type="string" optional="true" description="LDAP filter over the registration's properties."/>
+        <parameters name="flavors" index="2" type="string" optional="true" description="Comma-separated transports the consumer can use; a registration that offers none of them is not a hit."/>
+        <parameters name="consumerId" index="3" type="string" optional="true" description="Symbolic identity of the consumer, so the broker can pair this lookup with its session."/>
+        <parameters name="fingerprint" index="4" type="string" optional="true" description="sd1 of the contract the consumer was built against; only registrations of exactly that contract are hits."/>
+        <returnValue name="result" description="References, implementations and contracts in one envelope.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//LocalServiceRegistry"/>
+        </returnValue>
+      </operations>
+      <operations name="heartbeat" description="A provider says it is still there. Missing two intervals is what makes the broker declare it lost, so consumers hear about a provider that died without withdrawing." exceptions="/0/@catalog.2/@exceptions.0 /0/@catalog.2/@exceptions.1">
+        <parameters name="referenceId" type="string" description="The registration this heartbeat is for."/>
+        <parameters name="intervalSeconds" index="1" type="long" optional="true" defaultValue="30" description="How often the provider intends to report in. The broker sweeps on twice this."/>
+        <returnValue name="result" description="What the broker made of it.">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//Diagnostic"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-provider</scopes>
+        </security>
+      </operations>
+      <exceptions name="HeartbeatInvalid" description="The interval is not one the broker accepts." type="HeartbeatInvalid">
+        <properties xsi:type="services:IntProperty" name="code" value="215"/>
+      </exceptions>
+      <exceptions name="ImplementationNotPublished" description="No live registration under that reference id." type="ImplementationNotPublished">
+        <properties xsi:type="services:IntProperty" name="code" value="212"/>
+      </exceptions>
+      <security authenticated="true">
+        <scopes>service-consumer</scopes>
+      </security>
+    </catalog>
+    <catalog name="zigbee.OnOff" version="1.0.0" description="Switchable output (cluster genOnOff)." addedBy="zigbee-runtime">
+      <operations name="on"/>
+      <operations name="off"/>
+      <operations name="toggle"/>
+      <operations name="getState" description="Current OnOff state of the device.">
+        <returnValue name="state" type="OnOff">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//OnOff"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Level" version="1.0.0" description="Dimmable output (cluster genLevelCtrl)." addedBy="zigbee-runtime">
+      <operations name="moveToLevel">
+        <parameters name="level" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="transition" index="1" type="EDouble">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current Level state of the device.">
+        <returnValue name="state" type="Level">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Level"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.ColorTemperature" version="1.0.0" description="Tunable white (cluster lightingColorCtrl, color temperature)." addedBy="zigbee-runtime">
+      <operations name="moveToColorTemp">
+        <parameters name="mired" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="transition" index="1" type="EDouble">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current ColorTemperature state of the device.">
+        <returnValue name="state" type="ColorTemperature">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//ColorTemperature"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Color" version="1.0.0" description="Full color (cluster lightingColorCtrl, xy / hue-saturation)." addedBy="zigbee-runtime">
+      <operations name="moveToColor">
+        <parameters name="x" type="EDouble">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
+        </parameters>
+        <parameters name="y" index="1" type="EDouble">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
+        </parameters>
+        <parameters name="transition" index="2" type="EDouble">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current Color state of the device.">
+        <returnValue name="state" type="Color">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Color"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Identify" version="1.0.0" description="Can identify itself, e.g. by blinking (cluster genIdentify)." addedBy="zigbee-runtime">
+      <operations name="identify">
+        <parameters name="seconds" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current Identify state of the device.">
+        <returnValue name="state" type="Identify">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Identify"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Battery" version="1.0.0" description="Battery powered (cluster genPowerCfg)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Battery state of the device.">
+        <returnValue name="state" type="Battery">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Battery"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.ActionSource" version="1.0.0" description="Emits user actions, e.g. button presses on a remote. Actions are events, not state." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current ActionSource state of the device.">
+        <returnValue name="state" type="ActionSource">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//ActionSource"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.WindowCovering" version="1.0.0" description="Blind or shade (cluster closuresWindowCovering)." addedBy="zigbee-runtime">
+      <operations name="open"/>
+      <operations name="close"/>
+      <operations name="stop"/>
+      <operations name="goToPosition">
+        <parameters name="position" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current WindowCovering state of the device.">
+        <returnValue name="state" type="WindowCovering">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//WindowCovering"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.IasZone" version="1.0.0" description="Security sensor such as a contact or water leak sensor (cluster ssIasZone)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current IasZone state of the device.">
+        <returnValue name="state" type="IasZone">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//IasZone"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Occupancy" version="1.0.0" description="Occupancy or motion sensor (cluster msOccupancySensing)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Occupancy state of the device.">
+        <returnValue name="state" type="Occupancy">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Occupancy"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Illuminance" version="1.0.0" description="Light sensor (cluster msIlluminanceMeasurement)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Illuminance state of the device.">
+        <returnValue name="state" type="Illuminance">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Illuminance"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Temperature" version="1.0.0" description="Temperature sensor (cluster msTemperatureMeasurement)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Temperature state of the device.">
+        <returnValue name="state" type="Temperature">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Temperature"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Humidity" version="1.0.0" description="Humidity sensor (cluster msRelativeHumidity)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Humidity state of the device.">
+        <returnValue name="state" type="Humidity">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Humidity"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.ElectricityMeter" version="1.0.0" description="Measures power and energy (clusters haElectricalMeasurement, seMetering)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current ElectricityMeter state of the device.">
+        <returnValue name="state" type="ElectricityMeter">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//ElectricityMeter"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Thermostat" version="1.0.0" description="Heating or cooling control (cluster hvacThermostat)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Thermostat state of the device.">
+        <returnValue name="state" type="Thermostat">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Thermostat"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Pressure" version="1.0.0" description="Air pressure sensor (cluster msPressureMeasurement)." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current Pressure state of the device.">
+        <returnValue name="state" type="Pressure">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Pressure"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.AirQuality" version="1.0.0" description="Air quality sensor: particulate matter, volatile organic compounds, CO2." addedBy="zigbee-runtime">
+      <operations name="getState" description="Current AirQuality state of the device.">
+        <returnValue name="state" type="AirQuality">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//AirQuality"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Fan" version="1.0.0" description="Fan or air purifier (cluster hvacFanCtrl or vendor clusters)." addedBy="zigbee-runtime">
+      <operations name="setFanMode">
+        <parameters name="mode" type="EString">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current Fan state of the device.">
+        <returnValue name="state" type="Fan">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Fan"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="shelly.Switch" version="1.0.0" description="Switchable output (relay or light channel)." addedBy="shelly-runtime">
+      <operations name="on"/>
+      <operations name="off"/>
+      <operations name="toggle"/>
+      <operations name="getState" description="Current Switch state of the device.">
+        <returnValue name="state" type="Switch">
+          <eType xsi:type="ecore:EClass" href="urn:shelly-model:core:1.0#//Switch"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="shelly.Input" version="1.0.0" description="Wired switch input SW." addedBy="shelly-runtime">
+      <operations name="getState" description="Current Input state of the device.">
+        <returnValue name="state" type="Input">
+          <eType xsi:type="ecore:EClass" href="urn:shelly-model:core:1.0#//Input"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="shelly.PowerMeter" version="1.0.0" description="Power measurement of the output." addedBy="shelly-runtime">
+      <operations name="getState" description="Current PowerMeter state of the device.">
+        <returnValue name="state" type="PowerMeter">
+          <eType xsi:type="ecore:EClass" href="urn:shelly-model:core:1.0#//PowerMeter"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="shelly.ColorLight" version="1.0.0" description="RGBW output in color mode." addedBy="shelly-runtime">
+      <operations name="setColor" description="Switches the output on with the given color. Missing arguments keep the current value.">
+        <parameters name="red" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="green" index="1" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="blue" index="2" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="white" index="3" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+        <parameters name="gain" index="4" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current ColorLight state of the device.">
+        <returnValue name="state" type="ColorLight">
+          <eType xsi:type="ecore:EClass" href="urn:shelly-model:core:1.0#//ColorLight"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.Battery" version="1.0.0" description="Battery bank as seen by the battery monitor or BMS (service com.victronenergy.battery)." addedBy="victron-runtime">
+      <operations name="getState" description="Current Battery state of the device.">
+        <returnValue name="state" type="Battery">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//Battery"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.BatteryCells" version="1.0.0" description="Cell level data of a BMS." addedBy="victron-runtime">
+      <operations name="getState" description="Current BatteryCells state of the device.">
+        <returnValue name="state" type="BatteryCells">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//BatteryCells"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.BatteryLimits" version="1.0.0" description="Charge and discharge limits that a BMS gives to the system (DVCC)." addedBy="victron-runtime">
+      <operations name="getState" description="Current BatteryLimits state of the device.">
+        <returnValue name="state" type="BatteryLimits">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//BatteryLimits"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.GridMeter" version="1.0.0" description="Three-phase energy meter at the grid connection (service com.victronenergy.grid). Positive power = import from the grid, negative = export." addedBy="victron-runtime">
+      <operations name="getState" description="Current GridMeter state of the device.">
+        <returnValue name="state" type="GridMeter">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//GridMeter"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.PvInverter" version="1.0.0" description="AC-coupled PV inverter (service com.victronenergy.pvinverter)." addedBy="victron-runtime">
+      <operations name="getState" description="Current PvInverter state of the device.">
+        <returnValue name="state" type="PvInverter">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//PvInverter"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.InverterCharger" version="1.0.0" description="Inverter/charger on VE.Bus, e.g. MultiPlus-II (service com.victronenergy.vebus). Single-phase values are on L1." addedBy="victron-runtime">
+      <operations name="getState" description="Current InverterCharger state of the device.">
+        <returnValue name="state" type="InverterCharger">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//InverterCharger"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="victron.EnergySystem" version="1.0.0" description="Calculated overview of the whole installation (service com.victronenergy.system, dbus-systemcalc). Totals are sums over L1..L3." addedBy="victron-runtime">
+      <operations name="getState" description="Current EnergySystem state of the device.">
+        <returnValue name="state" type="EnergySystem">
+          <eType xsi:type="ecore:EClass" href="urn:victron-model:core:1.0#//EnergySystem"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="Switch" version="1.0.0" description="A single binary output (relay, LED, MOSFET). One implementation per channel." addedBy="tasmota-bridge-6643AC-publisher">
+      <operations name="getPower" description="Current state of the output. true = on.">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="setPower" description="Switch the output on or off. Returns the resulting state.">
+        <parameters name="on" type="boolean" description="true = on, false = off."/>
+        <returnValue name="result" type="boolean"/>
+      </operations>
+      <operations name="toggle" description="Invert the output. Returns the resulting state.">
+        <returnValue name="result" type="boolean"/>
+      </operations>
+    </catalog>
+    <catalog name="powerline.Assessed" version="1.0.0" description="Something the bridge judges after every poll." addedBy="powerline-bridge">
+      <operations name="getState" description="Current Assessed state of the device.">
+        <returnValue name="state" type="Assessed">
+          <eType xsi:type="ecore:EClass" href="urn:powerline-model:core:1.0#//Assessed"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="powerline.Coordination" version="1.0.0" description="Who coordinates the network (central coordinator, CCo) and whether all adapters reach a good rate. The CCo beacons for everyone; when it is the worst coupled node it slows the whole network down. Change it by power-cycling the current CCo (automatic re-election), never by flashing the PIB." addedBy="powerline-bridge">
+      <operations name="getState" description="Current Coordination state of the device.">
+        <returnValue name="state" type="Coordination">
+          <eType xsi:type="ecore:EClass" href="urn:powerline-model:core:1.0#//Coordination"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="powerline.Throughput" version="1.0.0" description="Throughput of one adapter, combined from the reports of all stations. sendRate is the best rate any other station measures RECEIVING from this adapter, receiveRate the best rate any other station measures SENDING to it. An adapter with sendRate 0 and a healthy receiveRate has a dead transmit direction; a power-cycle usually clears it." addedBy="powerline-bridge">
+      <operations name="getState" description="Current Throughput state of the device.">
+        <returnValue name="state" type="Throughput">
+          <eType xsi:type="ecore:EClass" href="urn:powerline-model:core:1.0#//Throughput"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="zigbee.Network" version="1.0.0" description="The Zigbee network of one coordinator. Offers pairing: permitJoin opens the network, a device that joins is interviewed (node and simple descriptors, genBasic), matched to a catalog class by its model id, bound and configured for reporting, and then offered like every other device." addedBy="zigbee-runtime">
+      <operations name="permitJoin" description="Opens the network for new devices. 0 closes it again; the maximum is 254 seconds.">
+        <parameters name="seconds" type="EInt">
+          <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current Network state of the device.">
+        <returnValue name="state" type="Network">
+          <eType xsi:type="ecore:EClass" href="urn:zigbee-model:core:1.0#//Network"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="BrokerEvents" version="1.0.0" description="What changes in the registry, as it happens, for everyone who listens. A consumer that falls behind, or connects anew, takes a fresh snapshot of what it looks up instead of catching up on events (FR-Sync-Reconnect)." addedBy="broker-self-publisher">
+      <operations name="events" description="Every lifecycle change of a registration: registered, modified, unregistering, retired, an upgrade available. A stream every receiver shares; the broker ends it when an event could not be delivered, and every receiver takes a fresh snapshot. A receiver that says which consumer it is (the request parameter consumerId) ties the connection to that consumer's session.">
+        <returnValue name="result" upperBound="-1" description="The event, with the reference, implementation, provider and contracts it is about." delivery="BROADCAST">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/services/1.0#//ServiceEvent"/>
+        </returnValue>
+      </operations>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="Tags" version="1.0.0" description="The tag overlay (#272): a tree of categories put on contracts and implementations. Reading needs service-consumer, changing service-admin. A tag is named by its path, the ids from the root down joined by '/'; a path a tag had before a rename is accepted too, and answers carry the current one." addedBy="broker-self-publisher">
+      <operations name="tags" description="The whole tree: a registry holding only the tags, without assignments.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="putTag" description="Create a tag, or change name, description and selfAssignable of the one that is there." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.1 /0/@catalog.38/@exceptions.2">
+        <parameters name="parentPath" type="string" optional="true" description="The parent; empty for a root."/>
+        <parameters name="id" index="1" type="string" description="The tag's id: no '/', unique among its siblings."/>
+        <parameters name="name" index="2" type="string" optional="true"/>
+        <parameters name="description" index="3" type="string" optional="true"/>
+        <parameters name="selfAssignable" index="4" type="boolean" optional="true" defaultValue="false" description="Whether a target may give itself this tag."/>
+        <returnValue name="result" type="string" description="The tag's path."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="moveTag" description="Rename a tag, move it under another parent, or both. The tag and every descendant remember the path they had." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.1 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="newParentPath" index="1" type="string" optional="true" description="The new parent; empty for a root."/>
+        <parameters name="newId" index="2" type="string" optional="true" description="The new id; empty keeps it."/>
+        <returnValue name="result" type="string" description="The tag's new path."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeTag" description="Remove a tag with its subtree and every assignment to any of them." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="assign" description="Put a tag on a target. Twice changes nothing; the target need not exist yet." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.1 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" description="contract or implementation"/>
+        <parameters name="key" index="2" type="string" description="A contract's interface name, or provider name and contract name joined by '/'."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="unassign" description="Take an administrator's assignment away; tags carried for another reason stay." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="find" description="The keys of the targets of a kind that carry the tags. A tag counts for its ancestors. Only targets the registry holds right now; a path no tag has matches nothing.">
+        <parameters name="paths" type="string" upperBound="-1"/>
+        <parameters name="mode" index="1" optional="true" defaultValue="ANY" description="ANY: at least one of the paths; ALL: every one.">
+          <eType xsi:type="ecore:EEnum" href="http://eclipse.org/fennec/tags/1.0#//MatchMode"/>
+        </parameters>
+        <parameters name="kind" index="2" type="string"/>
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//FoundTargets"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="tagsOf" description="The tags a target carries, each with where it comes from.">
+        <parameters name="kind" type="string"/>
+        <parameters name="key" index="1" type="string"/>
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TaggedTarget"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-consumer</scopes>
+        </security>
+      </operations>
+      <operations name="requestedTags" description="What targets asked for at registration and may not give themselves — the tag does not exist or is not self-assignable — oldest first: a registry holding only the open requests.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="acceptRequestedTag" description="Grant a request: the tag is created where it is missing, with the parents it needs, and assigned to the target." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.1 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="discardRequestedTag" description="Turn a request down. Nothing is blocked: it comes back with the next registration that asks for it." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string"/>
+        <parameters name="key" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="putRule" description="Every target of the kind whose properties match the LDAP filter carries the tag. Applied when a query asks, so it covers what is there already." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.1 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" optional="true" defaultValue="implementation" description="Which kind of target the rule looks at; implementations have properties, contracts none."/>
+        <parameters name="filter" index="2" type="string" description="An LDAP filter (RFC 4515, as in OSGi) over the target's properties, e.g. (payment.scheme=card)."/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="removeRule" description="Take a rule away." exceptions="/0/@catalog.38/@exceptions.0 /0/@catalog.38/@exceptions.2">
+        <parameters name="path" type="string"/>
+        <parameters name="kind" index="1" type="string" optional="true" defaultValue="implementation"/>
+        <parameters name="filter" index="2" type="string"/>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="rules" description="The rules, in a registry holding them together with the tree they reference.">
+        <returnValue name="result">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagRegistry"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <operations name="changes" description="Every change to the tag registry — a tag put, moved or removed, an assignment, a rule, a request filed, accepted or discarded — after it was kept and in the order it was made. A stream every receiver shares; a receiver that falls behind is ended and reads the registry again when it comes back.">
+        <returnValue name="result" upperBound="-1" delivery="BROADCAST">
+          <eType xsi:type="ecore:EClass" href="http://eclipse.org/fennec/tags/1.0#//TagChange"/>
+        </returnValue>
+        <security authenticated="true">
+          <scopes>service-admin</scopes>
+        </security>
+      </operations>
+      <exceptions name="UnknownTag" description="No tag has this path, neither now nor before a rename — or no such request or rule." type="UnknownTagException">
+        <properties xsi:type="services:IntProperty" name="code" value="300"/>
+      </exceptions>
+      <exceptions name="InvalidTag" description="The tree would break — an empty id, a '/' in it, an id taken among the siblings, a tag under itself — or a rule's filter cannot be read." type="InvalidTagException">
+        <properties xsi:type="services:IntProperty" name="code" value="301"/>
+      </exceptions>
+      <exceptions name="TagNotKept" description="The change could not be written and was rolled back." type="TagStoreException">
+        <properties xsi:type="services:IntProperty" name="code" value="302"/>
+      </exceptions>
+      <security authenticated="true"/>
+    </catalog>
+    <catalog name="matter.IlluminanceMeasurement" version="1.0.0" description="Illuminance Measurement cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current IlluminanceMeasurement state of the endpoint.">
+        <returnValue name="state" type="IlluminanceMeasurementCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//illuminancemeasurement/IlluminanceMeasurementCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the IlluminanceMeasurement state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="IlluminanceMeasurementCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//illuminancemeasurement/IlluminanceMeasurementCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.OccupancySensing" version="1.0.0" description="Occupancy Sensing cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current OccupancySensing state of the endpoint.">
+        <returnValue name="state" type="OccupancySensingCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//occupancysensing/OccupancySensingCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the OccupancySensing state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="OccupancySensingCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//occupancysensing/OccupancySensingCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.OnOff" version="1.0.0" description="On/Off cluster" addedBy="matter-runtime">
+      <operations name="off"/>
+      <operations name="on"/>
+      <operations name="toggle"/>
+      <operations name="offWithEffect">
+        <parameters name="request" type="OffWithEffectCommand">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//onoff/OffWithEffectCommand"/>
+        </parameters>
+      </operations>
+      <operations name="onWithRecallGlobalScene"/>
+      <operations name="onWithTimedOff">
+        <parameters name="request" type="OnWithTimedOffCommand">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//onoff/OnWithTimedOffCommand"/>
+        </parameters>
+      </operations>
+      <operations name="getState" description="Current OnOff state of the endpoint.">
+        <returnValue name="state" type="OnOffCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//onoff/OnOffCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the OnOff state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="OnOffCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//onoff/OnOffCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.ElectricalPowerMeasurement" version="1.0.0" description="Electrical Power Measurement cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current ElectricalPowerMeasurement state of the endpoint.">
+        <returnValue name="state" type="ElectricalPowerMeasurementCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//electricalpowermeasurement/ElectricalPowerMeasurementCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the ElectricalPowerMeasurement state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="ElectricalPowerMeasurementCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//electricalpowermeasurement/ElectricalPowerMeasurementCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.ElectricalEnergyMeasurement" version="1.0.0" description="Electrical Energy Measurement cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current ElectricalEnergyMeasurement state of the endpoint.">
+        <returnValue name="state" type="ElectricalEnergyMeasurementCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//electricalenergymeasurement/ElectricalEnergyMeasurementCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the ElectricalEnergyMeasurement state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="ElectricalEnergyMeasurementCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//electricalenergymeasurement/ElectricalEnergyMeasurementCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.PowerTopology" version="1.0.0" description="Power Topology cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current PowerTopology state of the endpoint.">
+        <returnValue name="state" type="PowerTopologyCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//powertopology/PowerTopologyCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the PowerTopology state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="PowerTopologyCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//powertopology/PowerTopologyCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.TemperatureMeasurement" version="1.0.0" description="Temperature Measurement cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current TemperatureMeasurement state of the endpoint.">
+        <returnValue name="state" type="TemperatureMeasurementCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//temperaturemeasurement/TemperatureMeasurementCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the TemperatureMeasurement state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="TemperatureMeasurementCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//temperaturemeasurement/TemperatureMeasurementCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+    <catalog name="matter.WaterContentMeasurement" version="1.0.0" description="Water Content Measurement cluster" addedBy="matter-runtime">
+      <operations name="getState" description="Current WaterContentMeasurement state of the endpoint.">
+        <returnValue name="state" type="WaterContentMeasurementCluster">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//watercontentmeasurement/WaterContentMeasurementCluster"/>
+        </returnValue>
+      </operations>
+      <operations name="stateChanges" description="Every change of the WaterContentMeasurement state of the endpoint (the whole state after the change). A receiver gets the current state when it subscribes; the reachability of the node is the CloudEvents attribute &quot;online&quot;.">
+        <returnValue name="state" type="WaterContentMeasurementCluster" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST">
+          <eType xsi:type="ecore:EClass" href="https://iwoms.org/emf/matter/1.6.1/clusters#//watercontentmeasurement/WaterContentMeasurementCluster"/>
+        </returnValue>
+      </operations>
+    </catalog>
+  </services:RemoteServiceRegistry>
+  <services:ServiceProvider name="ddsr-broker" version="1.0.0" symbolicName="org.eclipse.fennec.services.broker">
+    <implementations name="ddsr-broker-catalog" version="1.0.0" description="The broker's catalog API, served from this document by the generic REST distribution." implementationId="ddsr-broker:catalog:1.0.0" serviceInterfaces="/0/@catalog.0">
+      <flavors xsi:type="services:RestFlavor" name="broker-catalog-rest" host="http://localhost:8887" basePath="/ddsr/rest/catalog">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="listCatalog" operation="/0/@catalog.0/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="getCatalogEntry" operation="/0/@catalog.0/@operations.1" path="/{name}">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.1/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.1/@parameters.1" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="addCatalogEntry" operation="/0/@catalog.0/@operations.2" method="POST" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.2/@parameters.0"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.2/@parameters.1" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.1" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="deprecateCatalogEntry" operation="/0/@catalog.0/@operations.3" method="PUT" path="/{name}/deprecate">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.2"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.3/@parameters.3" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeCatalogEntry" operation="/0/@catalog.0/@operations.4" method="DELETE" path="/{name}">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.0/@operations.4/@parameters.2" binding="HEADER" wireName="X-DDSR-Requestor"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.2" status="409"/>
+          <exceptionBindings exception="/0/@catalog.0/@exceptions.3" status="409"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-implementations" version="1.0.0" description="The broker's implementation registry API, served from this document by the generic REST distribution." implementationId="ddsr-broker:implementations:1.0.0" serviceInterfaces="/0/@catalog.1">
+      <flavors xsi:type="services:RestFlavor" name="broker-implementations-rest" host="http://localhost:8887" basePath="/ddsr/rest/implementations">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="publishImplementation" operation="/0/@catalog.1/@operations.0" method="POST" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.0/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.0" status="422"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.3" status="409"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="modifyImplementation" operation="/0/@catalog.1/@operations.1" method="PUT" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.1/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.3" status="409"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="withdrawImplementation" operation="/0/@catalog.1/@operations.2" method="POST" path="/withdraw">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.2/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="withdrawImplementationViaDelete" operation="/0/@catalog.1/@operations.2" method="DELETE" path="/">
+          <consumes>application/xml</consumes>
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.1/@operations.2/@parameters.0"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.1" status="403"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.2" status="404"/>
+          <exceptionBindings exception="/0/@catalog.1/@exceptions.4" status="503"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-lookup" version="1.0.0" description="The broker's lookup API, served from this document by the generic REST distribution." implementationId="ddsr-broker:lookup:1.0.0" serviceInterfaces="/0/@catalog.2">
+      <flavors xsi:type="services:RestFlavor" name="broker-lookup-rest" host="http://localhost:8887" basePath="/ddsr/rest/references">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="getServiceReferences" operation="/0/@catalog.2/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.0" binding="QUERY" wireName="interface"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.2" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.3" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.0/@parameters.4" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="heartbeat" operation="/0/@catalog.2/@operations.1" method="PUT" path="/{referenceId}/heartbeat">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.2/@operations.1/@parameters.0" binding="PATH"/>
+          <parameterBindings parameter="/0/@catalog.2/@operations.1/@parameters.1" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.2/@exceptions.0" status="400"/>
+          <exceptionBindings exception="/0/@catalog.2/@exceptions.1" status="404"/>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+    <implementations name="ddsr-broker-events" version="1.0.0" description="The broker's lifecycle events, served from this document by the generic REST distribution as a broadcast over Server-Sent Events." implementationId="ddsr-broker:events:1.0.0" serviceInterfaces="/0/@catalog.37">
+      <flavors xsi:type="services:RestFlavor" name="broker-events-rest" host="http://192.168.50.10:8887" basePath="/ddsr/rest/events">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="events" operation="/0/@catalog.37/@operations.0" path="/">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:0xd44867fffeb45b9b" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x60b647fffef8449f" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x000b57fffec6c6bf" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x000b57fffe900c0d" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x000b57fffe140309" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x4c5bb3fffe9ff8a3" version="1.0.0"/>
+  <services:ServiceProvider name="zigbee-runtime:0x60b647fffe262d31" version="1.0.0"/>
+  <services:ServiceProvider name="shelly-runtime:shelly1-40F5201D4930" version="1.0.0">
+    <implementations name="buero" version="1.0.0" description="Shelly1 (shelly1-40F5201D4930)" implementationId="shelly:shelly1-40F5201D4930" serviceInterfaces="/0/@catalog.21 /0/@catalog.22">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8091" basePath="/devices/shelly1-40F5201D4930">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.on" operation="/0/@catalog.21/@operations.0" method="POST" path="/on">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.off" operation="/0/@catalog.21/@operations.1" method="POST" path="/off">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.toggle" operation="/0/@catalog.21/@operations.2" method="POST" path="/toggle">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Input.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="shelly.deviceId" value="shelly1-40F5201D4930"/>
+      <properties xsi:type="services:StringProperty" name="shelly.model" value="Shelly1"/>
+      <properties xsi:type="services:StringProperty" name="shelly.ipAddress" value="192.168.60.131"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="shelly-runtime:shelly1-8CAAB54B4F98" version="1.0.0">
+    <implementations name="Kizi" version="1.0.0" description="Shelly1 (shelly1-8CAAB54B4F98)" implementationId="shelly:shelly1-8CAAB54B4F98" serviceInterfaces="/0/@catalog.21 /0/@catalog.22">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8091" basePath="/devices/shelly1-8CAAB54B4F98">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.on" operation="/0/@catalog.21/@operations.0" method="POST" path="/on">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.off" operation="/0/@catalog.21/@operations.1" method="POST" path="/off">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.toggle" operation="/0/@catalog.21/@operations.2" method="POST" path="/toggle">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Input.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="shelly.deviceId" value="shelly1-8CAAB54B4F98"/>
+      <properties xsi:type="services:StringProperty" name="shelly.model" value="Shelly1"/>
+      <properties xsi:type="services:StringProperty" name="shelly.ipAddress" value="192.168.60.147"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="shelly-runtime:shellyrgbw2-AFA3AD" version="1.0.0">
+    <implementations name="shellyrgbw2-AFA3AD" version="1.0.0" description="ShellyRGBW2Color (shellyrgbw2-AFA3AD)" implementationId="shelly:shellyrgbw2-AFA3AD" serviceInterfaces="/0/@catalog.21 /0/@catalog.22 /0/@catalog.23 /0/@catalog.24">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8091" basePath="/devices/shellyrgbw2-AFA3AD">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.on" operation="/0/@catalog.21/@operations.0" method="POST" path="/on">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.off" operation="/0/@catalog.21/@operations.1" method="POST" path="/off">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.toggle" operation="/0/@catalog.21/@operations.2" method="POST" path="/toggle">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Switch.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.Input.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.PowerMeter.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.ColorLight.setColor" operation="/0/@catalog.24/@operations.0" method="POST" path="/setColor">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="shelly.ColorLight.getState" operation="/0/@catalog.21/@operations.3" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="shelly.deviceId" value="shellyrgbw2-AFA3AD"/>
+      <properties xsi:type="services:StringProperty" name="shelly.model" value="ShellyRGBW2Color"/>
+      <properties xsi:type="services:StringProperty" name="shelly.ipAddress" value="192.168.60.199"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="victron-runtime:grid-30" version="1.0.0">
+    <implementations name="Grid meter" version="1.0.0" description="VictronGridMeter (grid-30)" implementationId="victron:b827eb78e0c8:grid-30" serviceInterfaces="/0/@catalog.28">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8092" basePath="/devices/grid-30">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.GridMeter.getState" operation="/0/@catalog.28/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="victron.deviceId" value="grid-30"/>
+      <properties xsi:type="services:StringProperty" name="victron.portalId" value="b827eb78e0c8"/>
+      <properties xsi:type="services:StringProperty" name="victron.service" value="com.victronenergy.grid/30"/>
+      <properties xsi:type="services:StringProperty" name="victron.model" value="VictronGridMeter"/>
+      <properties xsi:type="services:StringProperty" name="victron.productName" value="Grid meter"/>
+      <properties xsi:type="services:StringProperty" name="victron.serial" value="BO09800290015"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="victron-runtime:vebus-290" version="1.0.0">
+    <implementations name="MultiPlus-II 48/5000/70-50" version="1.0.0" description="VictronVeBus (vebus-290)" implementationId="victron:b827eb78e0c8:vebus-290" serviceInterfaces="/0/@catalog.30">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8092" basePath="/devices/vebus-290">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.InverterCharger.getState" operation="/0/@catalog.30/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="victron.deviceId" value="vebus-290"/>
+      <properties xsi:type="services:StringProperty" name="victron.portalId" value="b827eb78e0c8"/>
+      <properties xsi:type="services:StringProperty" name="victron.service" value="com.victronenergy.vebus/290"/>
+      <properties xsi:type="services:StringProperty" name="victron.model" value="VictronVeBus"/>
+      <properties xsi:type="services:StringProperty" name="victron.productName" value="MultiPlus-II 48/5000/70-50"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="victron-runtime:pvinverter-50" version="1.0.0">
+    <implementations name="Kostal_pico5_5" version="1.0.0" description="VictronPvInverter (pvinverter-50)" implementationId="victron:b827eb78e0c8:pvinverter-50" serviceInterfaces="/0/@catalog.29">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8092" basePath="/devices/pvinverter-50">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.PvInverter.getState" operation="/0/@catalog.29/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="victron.deviceId" value="pvinverter-50"/>
+      <properties xsi:type="services:StringProperty" name="victron.portalId" value="b827eb78e0c8"/>
+      <properties xsi:type="services:StringProperty" name="victron.service" value="com.victronenergy.pvinverter/50"/>
+      <properties xsi:type="services:StringProperty" name="victron.model" value="VictronPvInverter"/>
+      <properties xsi:type="services:StringProperty" name="victron.productName" value="Kostal_pico5_5"/>
+      <properties xsi:type="services:StringProperty" name="victron.serial" value="0"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="victron-runtime:system-0" version="1.0.0">
+    <implementations name="Venus OS GX" version="1.0.0" description="VictronSystem (system-0)" implementationId="victron:b827eb78e0c8:system-0" serviceInterfaces="/0/@catalog.31">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8092" basePath="/devices/system-0">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.EnergySystem.getState" operation="/0/@catalog.31/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="victron.deviceId" value="system-0"/>
+      <properties xsi:type="services:StringProperty" name="victron.portalId" value="b827eb78e0c8"/>
+      <properties xsi:type="services:StringProperty" name="victron.service" value="com.victronenergy.system/0"/>
+      <properties xsi:type="services:StringProperty" name="victron.model" value="VictronSystem"/>
+      <properties xsi:type="services:StringProperty" name="victron.serial" value="b827eb78e0c8"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="victron-runtime:battery-1" version="1.0.0">
+    <implementations name="SerialBattery(Daly)" version="1.0.0" description="VictronBattery (battery-1)" implementationId="victron:b827eb78e0c8:battery-1" serviceInterfaces="/0/@catalog.25 /0/@catalog.26 /0/@catalog.27">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8092" basePath="/devices/battery-1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.Battery.getState" operation="/0/@catalog.25/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.BatteryCells.getState" operation="/0/@catalog.25/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="victron.BatteryLimits.getState" operation="/0/@catalog.25/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="victron.deviceId" value="battery-1"/>
+      <properties xsi:type="services:StringProperty" name="victron.portalId" value="b827eb78e0c8"/>
+      <properties xsi:type="services:StringProperty" name="victron.service" value="com.victronenergy.battery/1"/>
+      <properties xsi:type="services:StringProperty" name="victron.model" value="VictronBattery"/>
+      <properties xsi:type="services:StringProperty" name="victron.productName" value="SerialBattery(Daly)"/>
+      <properties xsi:type="services:StringProperty" name="victron.serial" value="20240522"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="tasmota-bridge-6643AC" symbolicName=""/>
+  <services:ServiceProvider name="powerline-bridge:adapter-34e894d57e79" version="1.0.0">
+    <implementations name="COVR .2" version="1.0.0" description="PowerlineAdapter (adapter-34e894d57e79)" implementationId="powerline:adapter-34e894d57e79" serviceInterfaces="/0/@catalog.33 /0/@catalog.35">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/adapter-34e894d57e79">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Throughput.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="adapter-34e894d57e79"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="adapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineAdapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.mac" value="34:E8:94:D5:7E:79"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="powerline-bridge:adapter-e848b8e2a848" version="1.0.0">
+    <implementations name="Victron (Venus OS)" version="1.0.0" description="PowerlineAdapter (adapter-e848b8e2a848)" implementationId="powerline:adapter-e848b8e2a848" serviceInterfaces="/0/@catalog.33 /0/@catalog.35">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/adapter-e848b8e2a848">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Throughput.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="adapter-e848b8e2a848"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="adapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineAdapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.mac" value="E8:48:B8:E2:A8:48"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="powerline-bridge:network-dbd2297f43d60c" version="1.0.0">
+    <implementations name="Powerline network" version="1.0.0" description="PowerlineNetwork (network-dbd2297f43d60c)" implementationId="powerline:network-dbd2297f43d60c" serviceInterfaces="/0/@catalog.33 /0/@catalog.34">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/network-dbd2297f43d60c">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Coordination.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="network-dbd2297f43d60c"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="network"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineNetwork"/>
+      <properties xsi:type="services:StringProperty" name="powerline.nid" value="DB:D2:29:7F:43:D6:0C"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="powerline-bridge:adapter-984827271849" version="1.0.0">
+    <implementations name="COVR .3 / Pi 3" version="1.0.0" description="PowerlineAdapter (adapter-984827271849)" implementationId="powerline:adapter-984827271849" serviceInterfaces="/0/@catalog.33 /0/@catalog.35">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/adapter-984827271849">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Throughput.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="adapter-984827271849"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="adapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineAdapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.mac" value="98:48:27:27:18:49"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="powerline-bridge:adapter-40ae3030e22b" version="1.0.0">
+    <implementations name="Main router (COVR .1)" version="1.0.0" description="PowerlineAdapter (adapter-40ae3030e22b)" implementationId="powerline:adapter-40ae3030e22b" serviceInterfaces="/0/@catalog.33 /0/@catalog.35">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/adapter-40ae3030e22b">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Throughput.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="adapter-40ae3030e22b"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="adapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineAdapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.mac" value="40:AE:30:30:E2:2B"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="powerline-bridge:adapter-c471545990f6" version="1.0.0">
+    <implementations name="COVR .4" version="1.0.0" description="PowerlineAdapter (adapter-c471545990f6)" implementationId="powerline:adapter-c471545990f6" serviceInterfaces="/0/@catalog.33 /0/@catalog.35">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8093" basePath="/devices/adapter-c471545990f6">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Assessed.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="powerline.Throughput.getState" operation="/0/@catalog.33/@operations.0" path="">
+          <consumes>a</consumes>
+          <consumes>p</consumes>
+          <consumes>l</consumes>
+          <consumes>i</consumes>
+          <consumes>c</consumes>
+          <consumes>t</consumes>
+          <consumes>o</consumes>
+          <consumes>n</consumes>
+          <consumes>/</consumes>
+          <consumes>j</consumes>
+          <consumes>s</consumes>
+          <produces>a</produces>
+          <produces>p</produces>
+          <produces>l</produces>
+          <produces>i</produces>
+          <produces>c</produces>
+          <produces>t</produces>
+          <produces>o</produces>
+          <produces>n</produces>
+          <produces>/</produces>
+          <produces>j</produces>
+          <produces>s</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="powerline.deviceId" value="adapter-c471545990f6"/>
+      <properties xsi:type="services:StringProperty" name="powerline.kind" value="adapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.model" value="PowerlineAdapter"/>
+      <properties xsi:type="services:StringProperty" name="powerline.mac" value="C4:71:54:59:90:F6"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:network" version="1.0.0">
+    <implementations name="zigbee-runtime network" version="1.0.0" description="Zigbee network: pairing of new devices" implementationId="zigbee:network" serviceInterfaces="/0/@catalog.36">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/network">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Network.permitJoin" operation="/0/@catalog.36/@operations.0" method="POST" path="/permitJoin">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Network.getState" operation="/0/@catalog.36/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0xd44867fffeb45b9b" version="1.0.0">
+    <implementations name="0xd44867fffeb45b9b" version="1.0.0" description="E2013 (PARASOLL Door/Window Sensor)" implementationId="zigbee:0xd44867fffeb45b9b" serviceInterfaces="/0/@catalog.7 /0/@catalog.8 /0/@catalog.11">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0xd44867fffeb45b9b">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Battery.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.IasZone.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0xd44867fffeb45b9b"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="E2013"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="PARASOLL Door/Window Sensor"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x60b647fffef8449f" version="1.0.0">
+    <implementations name="0x60b647fffef8449f" version="1.0.0" description="LED2101G4 (TRADFRI bulb E14 WS globe 470lm)" implementationId="zigbee:0x60b647fffef8449f" serviceInterfaces="/0/@catalog.3 /0/@catalog.4 /0/@catalog.5 /0/@catalog.7">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x60b647fffef8449f">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.on" operation="/0/@catalog.3/@operations.0" method="POST" path="/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.off" operation="/0/@catalog.3/@operations.1" method="POST" path="/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.toggle" operation="/0/@catalog.3/@operations.2" method="POST" path="/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.moveToLevel" operation="/0/@catalog.4/@operations.0" method="POST" path="/moveToLevel">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.ColorTemperature.moveToColorTemp" operation="/0/@catalog.5/@operations.0" method="POST" path="/moveToColorTemp">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.ColorTemperature.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x60b647fffef8449f"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="LED2101G4"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="TRADFRI bulb E14 WS globe 470lm"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x000b57fffec6c6bf" version="1.0.0">
+    <implementations name="0x000b57fffec6c6bf" version="1.0.0" description="LED1623G12 (TRADFRI bulb E27 W opal 1000lm)" implementationId="zigbee:0x000b57fffec6c6bf" serviceInterfaces="/0/@catalog.3 /0/@catalog.4 /0/@catalog.7">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x000b57fffec6c6bf">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.on" operation="/0/@catalog.3/@operations.0" method="POST" path="/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.off" operation="/0/@catalog.3/@operations.1" method="POST" path="/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.toggle" operation="/0/@catalog.3/@operations.2" method="POST" path="/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.moveToLevel" operation="/0/@catalog.4/@operations.0" method="POST" path="/moveToLevel">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x000b57fffec6c6bf"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="LED1623G12"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="TRADFRI bulb E27 W opal 1000lm"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x000b57fffe900c0d" version="1.0.0">
+    <implementations name="0x000b57fffe900c0d" version="1.0.0" description="LED1649C5 (TRADFRI bulb E14 W op/ch 400lm)" implementationId="zigbee:0x000b57fffe900c0d" serviceInterfaces="/0/@catalog.3 /0/@catalog.4 /0/@catalog.7">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x000b57fffe900c0d">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.on" operation="/0/@catalog.3/@operations.0" method="POST" path="/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.off" operation="/0/@catalog.3/@operations.1" method="POST" path="/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.toggle" operation="/0/@catalog.3/@operations.2" method="POST" path="/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.moveToLevel" operation="/0/@catalog.4/@operations.0" method="POST" path="/moveToLevel">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x000b57fffe900c0d"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="LED1649C5"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="TRADFRI bulb E14 W op/ch 400lm"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x000b57fffe140309" version="1.0.0">
+    <implementations name="0x000b57fffe140309" version="1.0.0" description="LED1623G12 (TRADFRI bulb E27 opal 1000lm)" implementationId="zigbee:0x000b57fffe140309" serviceInterfaces="/0/@catalog.3 /0/@catalog.4 /0/@catalog.7">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x000b57fffe140309">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.on" operation="/0/@catalog.3/@operations.0" method="POST" path="/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.off" operation="/0/@catalog.3/@operations.1" method="POST" path="/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.toggle" operation="/0/@catalog.3/@operations.2" method="POST" path="/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.moveToLevel" operation="/0/@catalog.4/@operations.0" method="POST" path="/moveToLevel">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x000b57fffe140309"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="LED1623G12"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="TRADFRI bulb E27 opal 1000lm"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x4c5bb3fffe9ff8a3" version="1.0.0">
+    <implementations name="0x4c5bb3fffe9ff8a3" version="1.0.0" description="E2201 (RODRET Dimmer)" implementationId="zigbee:0x4c5bb3fffe9ff8a3" serviceInterfaces="/0/@catalog.7 /0/@catalog.8 /0/@catalog.9">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x4c5bb3fffe9ff8a3">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Battery.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.ActionSource.getState" operation="/0/@catalog.7/@operations.1" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x4c5bb3fffe9ff8a3"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="E2201"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="RODRET Dimmer"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="zigbee-runtime:zigbee:0x60b647fffe262d31" version="1.0.0">
+    <implementations name="0x60b647fffe262d31" version="1.0.0" description="LED2101G4 (TRADFRI bulb E14 WS globe 470lm)" implementationId="zigbee:0x60b647fffe262d31" serviceInterfaces="/0/@catalog.3 /0/@catalog.4 /0/@catalog.5 /0/@catalog.7">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.50.10:8090" basePath="/devices/0x60b647fffe262d31">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.on" operation="/0/@catalog.3/@operations.0" method="POST" path="/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.off" operation="/0/@catalog.3/@operations.1" method="POST" path="/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.toggle" operation="/0/@catalog.3/@operations.2" method="POST" path="/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.OnOff.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.moveToLevel" operation="/0/@catalog.4/@operations.0" method="POST" path="/moveToLevel">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Level.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.ColorTemperature.moveToColorTemp" operation="/0/@catalog.5/@operations.0" method="POST" path="/moveToColorTemp">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.ColorTemperature.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.identify" operation="/0/@catalog.7/@operations.0" method="POST" path="/identify">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="zigbee.Identify.getState" operation="/0/@catalog.3/@operations.3" path="">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.ieeeAddress" value="0x60b647fffe262d31"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.model" value="LED2101G4"/>
+      <properties xsi:type="services:StringProperty" name="zigbee.modelId" value="TRADFRI bulb E14 WS globe 470lm"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:1/1" version="1.0.0">
+    <implementations name="MYGGSPRAY wrlss mtn sensor (1/1)" version="1.0.0" description="IlluminanceMeasurement on endpoint 1 of Matter node 1" implementationId="matter:1/1" serviceInterfaces="/0/@catalog.39">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/1/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.IlluminanceMeasurement.getState" operation="/0/@catalog.39/@operations.0" path="/IlluminanceMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.IlluminanceMeasurement.stateChanges" operation="/0/@catalog.39/@operations.1" path="/IlluminanceMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="MYGGSPRAY wrlss mtn sensor"/>
+      <properties xsi:type="services:StringProperty" name="matter.serialNumber" value="7843294728487603107"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:1/2" version="1.0.0">
+    <implementations name="MYGGSPRAY wrlss mtn sensor (1/2)" version="1.0.0" description="OccupancySensing on endpoint 2 of Matter node 1" implementationId="matter:1/2" serviceInterfaces="/0/@catalog.40">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/1/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OccupancySensing.getState" operation="/0/@catalog.40/@operations.0" path="/OccupancySensing">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OccupancySensing.stateChanges" operation="/0/@catalog.40/@operations.1" path="/OccupancySensing/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="MYGGSPRAY wrlss mtn sensor"/>
+      <properties xsi:type="services:StringProperty" name="matter.serialNumber" value="7843294728487603107"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:2/1" version="1.0.0">
+    <implementations name="GRILLPLATS Plug (2/1)" version="1.0.0" description="OnOff on endpoint 1 of Matter node 2" implementationId="matter:2/1" serviceInterfaces="/0/@catalog.41">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/2/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.off" operation="/0/@catalog.41/@operations.0" method="POST" path="/OnOff/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.on" operation="/0/@catalog.41/@operations.1" method="POST" path="/OnOff/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.toggle" operation="/0/@catalog.41/@operations.2" method="POST" path="/OnOff/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.offWithEffect" operation="/0/@catalog.41/@operations.3" method="POST" path="/OnOff/offWithEffect">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.onWithRecallGlobalScene" operation="/0/@catalog.41/@operations.4" method="POST" path="/OnOff/onWithRecallGlobalScene">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.onWithTimedOff" operation="/0/@catalog.41/@operations.5" method="POST" path="/OnOff/onWithTimedOff">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.getState" operation="/0/@catalog.41/@operations.6" path="/OnOff">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.stateChanges" operation="/0/@catalog.41/@operations.7" path="/OnOff/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="GRILLPLATS Plug"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:2/2" version="1.0.0">
+    <implementations name="GRILLPLATS Plug (2/2)" version="1.0.0" description="ElectricalPowerMeasurement, ElectricalEnergyMeasurement, PowerTopology on endpoint 2 of Matter node 2" implementationId="matter:2/2" serviceInterfaces="/0/@catalog.42 /0/@catalog.43 /0/@catalog.44">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/2/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalPowerMeasurement.getState" operation="/0/@catalog.42/@operations.0" path="/ElectricalPowerMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalPowerMeasurement.stateChanges" operation="/0/@catalog.42/@operations.1" path="/ElectricalPowerMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalEnergyMeasurement.getState" operation="/0/@catalog.42/@operations.0" path="/ElectricalEnergyMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalEnergyMeasurement.stateChanges" operation="/0/@catalog.42/@operations.1" path="/ElectricalEnergyMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.PowerTopology.getState" operation="/0/@catalog.42/@operations.0" path="/PowerTopology">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.PowerTopology.stateChanges" operation="/0/@catalog.42/@operations.1" path="/PowerTopology/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="GRILLPLATS Plug"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:3/1" version="1.0.0">
+    <implementations name="TIMMERFLOTTE temp/hmd sensor (3/1)" version="1.0.0" description="TemperatureMeasurement on endpoint 1 of Matter node 3" implementationId="matter:3/1" serviceInterfaces="/0/@catalog.45">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/3/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.TemperatureMeasurement.getState" operation="/0/@catalog.45/@operations.0" path="/TemperatureMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.TemperatureMeasurement.stateChanges" operation="/0/@catalog.45/@operations.1" path="/TemperatureMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="3"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="TIMMERFLOTTE temp/hmd sensor"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:3/2" version="1.0.0">
+    <implementations name="TIMMERFLOTTE temp/hmd sensor (3/2)" version="1.0.0" description="WaterContentMeasurement on endpoint 2 of Matter node 3" implementationId="matter:3/2" serviceInterfaces="/0/@catalog.46">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/3/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.WaterContentMeasurement.getState" operation="/0/@catalog.46/@operations.0" path="/WaterContentMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.WaterContentMeasurement.stateChanges" operation="/0/@catalog.46/@operations.1" path="/WaterContentMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="3"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="TIMMERFLOTTE temp/hmd sensor"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:4/1" version="1.0.0">
+    <implementations name="TIMMERFLOTTE temp/hmd sensor (4/1)" version="1.0.0" description="TemperatureMeasurement on endpoint 1 of Matter node 4" implementationId="matter:4/1" serviceInterfaces="/0/@catalog.45">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/4/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.TemperatureMeasurement.getState" operation="/0/@catalog.45/@operations.0" path="/TemperatureMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.TemperatureMeasurement.stateChanges" operation="/0/@catalog.45/@operations.1" path="/TemperatureMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="4"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="TIMMERFLOTTE temp/hmd sensor"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:4/2" version="1.0.0">
+    <implementations name="TIMMERFLOTTE temp/hmd sensor (4/2)" version="1.0.0" description="WaterContentMeasurement on endpoint 2 of Matter node 4" implementationId="matter:4/2" serviceInterfaces="/0/@catalog.46">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/4/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.WaterContentMeasurement.getState" operation="/0/@catalog.46/@operations.0" path="/WaterContentMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.WaterContentMeasurement.stateChanges" operation="/0/@catalog.46/@operations.1" path="/WaterContentMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="4"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="TIMMERFLOTTE temp/hmd sensor"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:5/1" version="1.0.0">
+    <implementations name="GRILLPLATS Plug (5/1)" version="1.0.0" description="OnOff on endpoint 1 of Matter node 5" implementationId="matter:5/1" serviceInterfaces="/0/@catalog.41">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/5/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.off" operation="/0/@catalog.41/@operations.0" method="POST" path="/OnOff/off">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.on" operation="/0/@catalog.41/@operations.1" method="POST" path="/OnOff/on">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.toggle" operation="/0/@catalog.41/@operations.2" method="POST" path="/OnOff/toggle">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.offWithEffect" operation="/0/@catalog.41/@operations.3" method="POST" path="/OnOff/offWithEffect">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.onWithRecallGlobalScene" operation="/0/@catalog.41/@operations.4" method="POST" path="/OnOff/onWithRecallGlobalScene">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.onWithTimedOff" operation="/0/@catalog.41/@operations.5" method="POST" path="/OnOff/onWithTimedOff">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.getState" operation="/0/@catalog.41/@operations.6" path="/OnOff">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OnOff.stateChanges" operation="/0/@catalog.41/@operations.7" path="/OnOff/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="5"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="GRILLPLATS Plug"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:5/2" version="1.0.0">
+    <implementations name="GRILLPLATS Plug (5/2)" version="1.0.0" description="ElectricalPowerMeasurement, ElectricalEnergyMeasurement, PowerTopology on endpoint 2 of Matter node 5" implementationId="matter:5/2" serviceInterfaces="/0/@catalog.42 /0/@catalog.43 /0/@catalog.44">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/5/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalPowerMeasurement.getState" operation="/0/@catalog.42/@operations.0" path="/ElectricalPowerMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalPowerMeasurement.stateChanges" operation="/0/@catalog.42/@operations.1" path="/ElectricalPowerMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalEnergyMeasurement.getState" operation="/0/@catalog.42/@operations.0" path="/ElectricalEnergyMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.ElectricalEnergyMeasurement.stateChanges" operation="/0/@catalog.42/@operations.1" path="/ElectricalEnergyMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.PowerTopology.getState" operation="/0/@catalog.42/@operations.0" path="/PowerTopology">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.PowerTopology.stateChanges" operation="/0/@catalog.42/@operations.1" path="/PowerTopology/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="5"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="GRILLPLATS Plug"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:6/1" version="1.0.0">
+    <implementations name="MYGGSPRAY wrlss mtn sensor (6/1)" version="1.0.0" description="IlluminanceMeasurement on endpoint 1 of Matter node 6" implementationId="matter:6/1" serviceInterfaces="/0/@catalog.39">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/6/1">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.IlluminanceMeasurement.getState" operation="/0/@catalog.39/@operations.0" path="/IlluminanceMeasurement">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.IlluminanceMeasurement.stateChanges" operation="/0/@catalog.39/@operations.1" path="/IlluminanceMeasurement/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="6"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="1"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="MYGGSPRAY wrlss mtn sensor"/>
+      <properties xsi:type="services:StringProperty" name="matter.serialNumber" value="7843294728487603221"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="matter-runtime:6/2" version="1.0.0">
+    <implementations name="MYGGSPRAY wrlss mtn sensor (6/2)" version="1.0.0" description="OccupancySensing on endpoint 2 of Matter node 6" implementationId="matter:6/2" serviceInterfaces="/0/@catalog.40">
+      <flavors xsi:type="services:RestFlavor" name="rest" host="http://192.168.60.106:8094" basePath="/nodes/6/2">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OccupancySensing.getState" operation="/0/@catalog.40/@operations.0" path="/OccupancySensing">
+          <consumes>application/json</consumes>
+          <produces>application/json</produces>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="matter.OccupancySensing.stateChanges" operation="/0/@catalog.40/@operations.1" path="/OccupancySensing/stateChanges">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="matter.nodeId" value="6"/>
+      <properties xsi:type="services:StringProperty" name="matter.endpoint" value="2"/>
+      <properties xsi:type="services:StringProperty" name="matter.vendorName" value="IKEA of Sweden"/>
+      <properties xsi:type="services:StringProperty" name="matter.productName" value="MYGGSPRAY wrlss mtn sensor"/>
+      <properties xsi:type="services:StringProperty" name="matter.serialNumber" value="7843294728487603221"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceProvider name="ddsr-tags" version="1.0.0" symbolicName="org.eclipse.fennec.services.broker">
+    <implementations name="ddsr-tags" version="1.0.0" description="The tag overlay (#272) beside the broker, served from this document by the generic REST distribution." implementationId="ddsr-tags:tags:1.0.0" serviceInterfaces="/0/@catalog.38">
+      <flavors xsi:type="services:RestFlavor" name="tags-rest" host="http://192.168.50.10:8887" basePath="/ddsr/rest/tags">
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="tags" operation="/0/@catalog.38/@operations.0" path="/tree">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="putTag" operation="/0/@catalog.38/@operations.1" method="PUT" path="/tag">
+          <produces>text/plain</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.1/@parameters.0" binding="QUERY" wireName="parent"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.1/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.1/@parameters.2" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.1/@parameters.3" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.1/@parameters.4" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="moveTag" operation="/0/@catalog.38/@operations.2" method="POST" path="/tag/move">
+          <produces>text/plain</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.2/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.2/@parameters.1" binding="QUERY" wireName="parent"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.2/@parameters.2" binding="QUERY" wireName="id"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeTag" operation="/0/@catalog.38/@operations.3" method="DELETE" path="/tag">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.3/@parameters.0" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="assign" operation="/0/@catalog.38/@operations.4" method="PUT" path="/assignment">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.4/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.4/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.4/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="unassign" operation="/0/@catalog.38/@operations.5" method="DELETE" path="/assignment">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.5/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.5/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.5/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="find" operation="/0/@catalog.38/@operations.6" path="/find">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.6/@parameters.0" binding="QUERY" wireName="path"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.6/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.6/@parameters.2" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="tagsOf" operation="/0/@catalog.38/@operations.7" path="/of">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.7/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.7/@parameters.1" binding="QUERY"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="requestedTags" operation="/0/@catalog.38/@operations.8" path="/requests">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="acceptRequestedTag" operation="/0/@catalog.38/@operations.9" method="PUT" path="/request">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.9/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.9/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.9/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="discardRequestedTag" operation="/0/@catalog.38/@operations.10" method="DELETE" path="/request">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.10/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.10/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.10/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="putRule" operation="/0/@catalog.38/@operations.11" method="PUT" path="/rule">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.11/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.11/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.11/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.1" status="409"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="removeRule" operation="/0/@catalog.38/@operations.12" method="DELETE" path="/rule">
+          <returnCodes>204</returnCodes>
+          <parameterBindings parameter="/0/@catalog.38/@operations.12/@parameters.0" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.12/@parameters.1" binding="QUERY"/>
+          <parameterBindings parameter="/0/@catalog.38/@operations.12/@parameters.2" binding="QUERY"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.0" status="404"/>
+          <exceptionBindings exception="/0/@catalog.38/@exceptions.2" status="503"/>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="rules" operation="/0/@catalog.38/@operations.13" path="/rules">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <operationFlavors xsi:type="services:RestOperationFlavor" name="changes" operation="/0/@catalog.38/@operations.14" path="/changes">
+          <produces>application/xml</produces>
+          <returnCodes>200</returnCodes>
+        </operationFlavors>
+        <securitySchemes xsi:type="services:ConnectionScheme" name="none" kind="CONNECTION"/>
+        <contentTypes>application/xml</contentTypes>
+      </flavors>
+    </implementations>
+  </services:ServiceProvider>
+</xmi:XMI>

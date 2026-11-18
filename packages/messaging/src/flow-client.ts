@@ -18,6 +18,8 @@ export interface FlowClientOptions {
   originLabel?: string;
   fetcher?: typeof fetch;
   log?: (message: string) => void;
+  /** Payload models for stream values over REST (default: env DDSR_FLOW_MODELS); see MessagingOptions.modelPaths. */
+  modelPaths?: string[];
 }
 
 export interface Observation {
@@ -51,6 +53,7 @@ export class FlowClient {
     this.messaging = new Messaging({
       brokerUrl: options.url, events: options.events ?? 'none', mqttUrl: options.mqttUrl,
       callBrokerUrl: options.callBrokerUrl, originLabel: options.originLabel, fetcher: options.fetcher, log: options.log,
+      callBase: options.callBase, modelPaths: options.modelPaths,
     });
     // Every registry event drops both cached catalogs.
     if ((options.events ?? 'none') !== 'none') this.messaging.watch(() => this.rest.invalidate());
