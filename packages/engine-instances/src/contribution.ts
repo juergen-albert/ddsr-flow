@@ -1,6 +1,6 @@
-// The editor part of the bundle instances (prepared for step 2 of the split; the editor still
-// imports its palette and panels statically). Boxes come from the view "Modelle" (a class becomes
-// a box), sources from the palette of their own bundle (DDSR): no palette entry here.
+// The editor contribution of the bundle instances (data; its editor part src/editor brings the
+// panels). Boxes come from the view "Modelle" (a class becomes a box), sources from the palette of
+// their own bundle (DDSR): no palette entry here.
 import type { EditorContribution } from '@ddsr-flow/engine';
 import { instancesBundle } from './instances.js';
 import { INSTANCES_NS } from './validation.js';

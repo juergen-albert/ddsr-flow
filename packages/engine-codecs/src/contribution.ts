@@ -1,5 +1,5 @@
-// The editor part of the bundle codecs (prepared for step 2 of the split; the editor still
-// imports its palette and panel statically: palette.ts, CodecPanel.vue).
+// The editor contribution of the bundle codecs (data; its editor part src/editor brings the code
+// of the entries and CodecPanel.vue).
 import type { EditorContribution } from '@ddsr-flow/engine';
 import { CODECS_NS, codecsBundle } from './handlers.js';
 

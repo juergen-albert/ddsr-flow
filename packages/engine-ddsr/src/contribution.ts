@@ -1,5 +1,5 @@
-// The editor part of the bundle DDSR (prepared for step 2 of the split; the editor still imports
-// its palette and panels statically). The validation part has no transport (runs in the browser).
+// The editor contribution of the bundle DDSR (data; its editor part src/editor brings the code of
+// the entries and the panels). The validation part has no transport (runs in the browser).
 import type { EditorContribution } from '@ddsr-flow/engine-spi';
 import { DDSR_NS, ddsrValidationBundle } from './validation.js';
 

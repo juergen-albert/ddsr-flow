@@ -95,6 +95,20 @@ Engine: Kern (BPMN-Grundlagen, Token, Routing, `Mailbox`, Clock, Registry, Prüf
 exportiert `contribution` (Palette, Inspektor, Prüfteil) für Schritt 2. Tests: **406 grün** (2 volle Läufe). Details:
 `engine-spi.md` §6, `metamodel.md` „Pakete je Bündel“.
 
+**18.11. (contrib-worker): Editor aus den Bündeln (Schritt 2 von 2).** Jedes Bündel hat einen
+Editor-Teil (Export `./editor`: Beitrag, EPackages, Code der Einträge, Panels, Texte auf der Fläche);
+die Panels liegen jetzt bei ihren Bündeln (Box/Frist → instances, Quelle/Instanz/Bindung → ddsr,
+Codec → codecs, Signal → signals, Node-RED-Formular → red). Der Server nennt seine Bündel
+(`GET /api/bundles`), der Editor lädt deren Editor-Teile mit TSM im Browser (Fallback plain) und baut
+daraus Palette, Inspektor, Package-Registry, Prüfung und Sprachauswahl. Ohne ein Bündel
+(`FLOW_BUNDLES_WITHOUT=operators`): keine Einträge, keine Panels; seine Elemente erscheinen als
+„unbekannt (fehlt ein Bundle?)“ und kommen beim Speichern unverändert zurück (rohes XML; `@emfts/core`
+hat kein AnyType). Live geprüft (:1887/:5187): Palette wie main, ohne operators Filter/Log unbekannt,
+Speichern byte-gleich bis auf die Änderung. Offen: Sonderformen der Fläche (Box, Quelle, Instanz,
+Filter-Trichter, Log-Blatt, Live-Chips) und die Helfer der Panels liegen noch im Kern; die generierten
+Klassen aller Pakete sind weiter im Editor-Build (`@ddsr-flow/model`); ein fremd gebautes Bündel
+bräuchte die geteilten Bibliotheken (TSM `__tsm__`, `createTsmExternals`). Details: `engine-spi.md` §6.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

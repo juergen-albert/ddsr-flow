@@ -113,7 +113,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 // the types of the broker's catalog: the engine's type checks and the loop warning run live, not only after saving
 const oracle = computed(() => (contracts.value ? oracleFromCatalog(contracts.value) : undefined));
 watch(rev, () => { serverProblems.value = []; });
-watch([rev, oracle], () => {
+// doc too: another model may open with the same rev (0) and no catalog
+watch([doc, rev, oracle], () => {
   clearTimeout(timer);
   timer = setTimeout(() => { problems.value = doc.value?.problems(oracle.value) ?? []; }, 250);
 }, { immediate: true });
@@ -596,7 +597,7 @@ watch(() => {
           <button v-for="r in roots" :key="(r as any).id" :class="{ active: selected === r }" @click="selected = r">{{ kind(r) }}: {{ labelOf(r) }}</button>
         </div>
         <template v-if="selected">
-          <h3>{{ kind(selected) }} <small>{{ (selected as any).id }}</small></h3>
+          <h3>{{ selectedUnknown?.type ?? kind(selected) }} <small>{{ (selected as any).id }}</small></h3>
           <div v-for="(sc, i) in selectedContract" :key="i" class="contract-card">
             <div class="contract-card-head">
               <span>Vertrag <b>{{ sc.use.name }}</b> <small v-if="sc.contract?.version">v{{ sc.contract.version }}</small></span>

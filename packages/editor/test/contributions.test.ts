@@ -144,7 +144,8 @@ describe('editor parts of the bundles', () => {
     (doc.byId('end-1') as unknown as { name: string }).name = 'fertig';
     const saved = doc.toFiles('mit-filter');
     expect(saved.xmi).toContain(raw!);
-    expect(saved.xmi).toMatch(/xmlns:ops="http:\/\/eclipse.org\/fennec\/flow\/operators\/1.0"/);
+    // the declaration of ops comes back where it was: the root element as before
+    expect(saved.xmi.split('\n')[1]).toBe(files.xmi.split('\n')[1]);
     expect(saved.xmi).not.toContain('BusinessRuleTask');
     expect(saved.flowdi).toContain('mit-filter.xmi#filter-1');
     // with the bundle again: the filter as before, the edit kept

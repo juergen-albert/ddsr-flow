@@ -1,5 +1,5 @@
-// The editor part of the bundle operators (prepared for step 2 of the split; the editor still
-// imports its palette and panels statically: palette.ts, OperatorPanel.vue, the log line).
+// The editor contribution of the bundle operators (data; its editor part src/editor brings the
+// code of "Sammeln" and the texts on the canvas; the panel "operator" is the core editor's).
 import type { EditorContribution } from '@ddsr-flow/engine';
 import { OPERATORS_NS, operatorsBundle } from './operators.js';
 

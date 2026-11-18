@@ -1,6 +1,6 @@
-// The editor part of the bundle signals (prepared for step 2 of the split; the editor still
-// imports its palette and panel statically: palette.ts, signal.ts, SignalPanel.vue). The classes
-// are BPMN (flow.ecore): the entries create flow events with a SignalEventDefinition.
+// The editor contribution of the bundle signals (data; its editor part src/editor brings the code
+// of the entries and SignalPanel.vue). The classes are BPMN (flow.ecore): the entries create flow
+// events with a SignalEventDefinition.
 import { FLOW_NS, type EditorContribution } from '@ddsr-flow/engine';
 import { signalsBundle } from './handler.js';
 

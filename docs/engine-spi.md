@@ -283,12 +283,59 @@ ein Bundle?)`, ohne signals derselbe Text für `SignalEventDefinition` (Test `en
 
 **Beitrag für den Editor** (`contribution`, Export `./contribution` jedes Bündels; Typ
 `EditorContribution` in `engine-spi/src/contribution.ts`, nur TS): EPackages (nsURI, Präfix,
-Klassen), Einträge der Palette als Daten (Schlüssel, Gruppe, Text, Klasse, Attribute, Definitionen),
-Inspektor-Panel je Klasse (eine ID: `box`, `source`, `deadline`, `operator`, `codec`, `signal`,
-`instance`, `red-task`), Sprachen, Prüfteil (`validation`: ein `EngineBundle` ohne Transport). In
-Schritt 1 importiert der Editor die Bündel noch statisch und prüft mit den Prüfteilen der Beiträge
-(`editor/src/engine-registry.ts`); ein Test hält Beiträge und Palette gleich (`editor/test/contributions.test.ts`).
-Schritt 2 (anderer Auftrag) baut Palette und Inspektor aus den Beiträgen.
+Klassen), Einträge der Palette als Daten (Schlüssel, Gruppe, `order`, Text, Klasse, Attribute,
+Ausdruck, Definitionen), Inspektor-Panel je Klasse (eine ID), Sprachen, Prüfteil (`validation`: ein
+`EngineBundle` ohne Transport).
+
+**Editor-Teil eines Bündels** (Schritt 2, 2026-11-18): Export `./editor` jedes Bündels
+(`src/editor/index.ts`, TS- und Vue-Quellen; `tsc` des Bündels lässt `src/editor` aus, das Vite des
+Editors baut ihn mit, je Bündel ein eigener Chunk). Er exportiert `editorBundle: EditorBundle` (Typ in
+`editor/src/editor-bundles.ts`, über `@ddsr-flow/editor/sdk`) und `activate(context)` als TSM-Modul:
+
+| Teil | Inhalt |
+|---|---|
+| `contribution` | der Beitrag oben |
+| `epackages` | die EPackage-Objekte der Klassen (die Package-Registry des Editors) |
+| `create` | Code für Paletteneinträge, denen die Daten nicht reichen (Broker binden, Signal anlegen, …); sonst erzeugt der Editor das Element aus den Daten (`createFromEntry`) |
+| `panels` | Inspektor-Panels je ID: `load()` (Vue-Komponente, erst beim ersten Zeigen geladen), `when(o)`, `order` |
+| `subtitle`, `definitionText` | Text unter dem Namen eines Knotens bzw. einer Ereignisdefinition auf der Fläche |
+
+Die Panels liegen bei ihren Bündeln: `BoxPanel`, `DeadlinePanel` → instances; `SourcePanel`,
+`InstancePanel`, `BindingPanel` → ddsr; `CodecPanel` → codecs; `SignalPanel` → signals; `RedTaskForm`
+→ red (auch für `RedConfig`). Im Kern bleiben `OperatorPanel` (Weichen; „Sammeln“ von operators nennt
+dieselbe Panel-ID `operator`), `TriggerPanel`, `ExpressionField`, das generische Formular
+(`ObjectEditor`, für Panels per `inject(OBJECT_EDITOR)`), Fläche, Drähte, Laden/Speichern,
+Live-Ansicht, „Modelle“. Ein Panel bekommt alle Inspektor-Props (`node`, `doc`, `rev`, `api`,
+`activity`, `classes`, …) und nimmt, was es deklariert (`inheritAttrs: false`). Das SDK
+(`editor/src/sdk.ts`) gibt den Editor-Teilen die Helfer, die ihre Panels brauchen.
+
+**Laden im Browser:** der Server nennt seine Bündel (`GET /api/bundles` → `{ mode, bundles: [{ id,
+version, name, editor }] }`; `editor` = `<paket>/editor`). Der Editor (`editor/src/bundle-loader.ts`)
+lädt je Bündel den Editor-Teil als TSM-Modul `<paket>/editor` (`ModuleLoader` im Browser; der gebaute
+Chunk geht als `container` an `loadModule`, ein unbekannter Eintrag als URL an TSM) und folgt den
+Diensten `flow.editor.bundle` der TSM-Registry: stoppt ein Modul, verschwinden seine Einträge und
+Panels. Ohne TSM (`?bundles=plain`, Server mit `FLOW_BUNDLES=plain`, oder TSM schlägt fehl) nimmt er
+dieselben Teile direkt. Daraus baut der Editor: Palette (Kern + Bündel, nach `order`; Node-RED-Typen
+nur mit Bündel red), Inspektor (`panelsFor`), Package-Registry (`editorPackages`), Prüf-Registry
+(Handler, Sprachen und Typregeln der Prüfteile), Sprachauswahl der Ausdrücke, Texte auf der Fläche.
+Die Toolbar zeigt „n Bundles“ (Titel: Modus und Liste). Ein Server ohne einzelne Bündel:
+`FLOW_BUNDLES_WITHOUT=operators,lang-js` (Paketname oder letzter Teil).
+
+**Elemente eines fehlenden Bündels** (`editor/src/unknown.ts`): `@emfts/core` hat kein AnyType und
+behält unbekannte Inhalte nicht (der Loader meldet „Factory not found“ und verwirft das Element samt
+Inhalt; `RECORD_UNKNOWN_FEATURE` ist nur ein Name). Darum schneidet der Editor vor dem Parsen jedes
+Element aus, dessen `xsi:type` in einem Namensraum liegt, den keine geladene Package kennt, und setzt
+einen Platzhalter einer Kernklasse mit derselben id (und demselben Namen) ein: `flowElements` →
+`BusinessRuleTask`, `eventDefinitions` → `MessageEventDefinition`, `rootElements` → `Message`. Drähte,
+Shapes und Bindungen, die auf die id zeigen, bleiben gültig. Die Fläche zeigt „unbekannt (fehlt ein
+Bundle?)“, der Inspektor Klasse und Namensraum statt Formular, die Prüfung einen Fehler je Element.
+Beim Speichern ersetzt der Editor den Platzhalter wieder durch das rohe XML und setzt die nötigen
+`xmlns` auf das Wurzelelement: das Element kommt Byte für Byte zurück (Test
+`editor/test/contributions.test.ts`, live geprüft). Ein gelöschter Platzhalter bleibt gelöscht. Ein
+Bindungsmodell mit Klassen eines fehlenden Bündels speichert der Editor unverändert. Grenzen: ein
+bekanntes Element, das in ein unbekanntes hinein zeigt (Draht an einen Port einer unbekannten Box),
+verliert diesen Verweis; ein unbekanntes Element in einem anderen Feature öffnet das Modell nicht
+(Meldung statt stillem Verlust).
 
 Die DDSR-Prüfung (`@ddsr-flow/engine-ddsr/validation`) hat keinen Transport und läuft im Browser;
 der Editor prüft mit dem Kern und den Prüfteilen aller Bündel des Servers (`packages/editor/src/engine-registry.ts`).

@@ -163,6 +163,8 @@ export function restoreUnknown(xml: string, kept: KeptUnknown): string {
   const missing = [...kept.namespaces].filter(([p]) => !root.attrs.has(`xmlns:${p}`) && used.some((u) => u.raw.includes(`${p}:`)));
   if (!missing.length) return out;
   const decl = missing.map(([p, uri]) => ` xmlns:${p}="${escapeAttr(uri)}"`).join('');
-  const at = root.selfClosing ? root.end - 2 : root.end - 1;
+  // after the last declaration of the root (where the document had them), else at the end of its tag
+  const decls = [...out.slice(root.start, root.end).matchAll(/\sxmlns:[\w.-]+="[^"]*"/g)].at(-1);
+  const at = decls ? root.start + decls.index! + decls[0].length : root.selfClosing ? root.end - 2 : root.end - 1;
   return out.slice(0, at) + decl + out.slice(at);
 }
