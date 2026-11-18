@@ -11,10 +11,10 @@ import { ContractsResource } from '@ddsr-flow/catalog';
 import {
   FlowBindFactory, FlowBindPackage, type Binding, type ElementBinding, type FlowBinding,
 } from './org/eclipse/fennec/flow/bind/index.js';
-import { DdsrBindFactory, DdsrBindPackage, type Broker } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
+import { DdsrBindFactory, DdsrBindPackage, type Broker, type ProviderEndpoint } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
 import { addResource, flowResourceSet } from './resources.js';
 import { modelUri } from './uris.js';
-import type { LegacyBroker } from './legacy-binding.js';
+import type { LegacyBroker, LegacyTransport } from './legacy-binding.js';
 
 // (the packages are touched in resources.ts, after the flow package: they depend on it)
 export const FLOWBIND_NS = FlowBindPackage.eNS_URI;
@@ -23,7 +23,7 @@ export const DDSRBIND_NS = DdsrBindPackage.eNS_URI;
 export const BINDING_EXT = '.flowbind';
 export const bindingUri = (name: string) => URI.createURI(`temp://flow/${name}${BINDING_EXT}`);
 
-export { hasLegacyBinding, splitBinding, type LegacyBroker } from './legacy-binding.js';
+export { hasLegacyBinding, splitBinding, type LegacyBroker, type LegacyTransport } from './legacy-binding.js';
 
 /** Resolves the binding of an element of the flow model (the engine's view of a .flowbind). */
 export type BindingResolver = (element: EObject) => EObject | undefined;
@@ -53,10 +53,75 @@ export function bindingOf(o: EObject, fb: FlowBinding | undefined = bindingModel
   return elementBindingOf(o, fb)?.binding;
 }
 
-/** The DDSR broker of an element, when its binding is one. */
+/** The DDSR broker of an element, when its binding is one (or the endpoint of a provider, through its broker). */
 export function brokerFor(o: EObject, fb: FlowBinding | undefined = bindingModelOf(o)): Broker | undefined {
   const b = bindingOf(o, fb) as unknown as EObject | undefined;
+  if (isA(b, 'ProviderEndpoint')) return (b as unknown as ProviderEndpoint).broker ?? undefined;
   return isA(b, 'Broker') ? (b as unknown as Broker) : undefined;
+}
+
+/** The endpoint of a provider (its broker and its MQTT transport), when it has one. */
+export function providerEndpointOf(o: EObject, fb: FlowBinding | undefined = bindingModelOf(o)): ProviderEndpoint | undefined {
+  const b = bindingOf(o, fb) as unknown as EObject | undefined;
+  return isA(b, 'ProviderEndpoint') ? (b as unknown as ProviderEndpoint) : undefined;
+}
+
+/** The transport a provider is served over: from its endpoint; empty values fall back to the broker (mqttUrl) or the default topic. */
+export function providerTransport(o: EObject, fb: FlowBinding | undefined = bindingModelOf(o)): { mqttUrl?: string; channel?: string } {
+  const e = providerEndpointOf(o, fb);
+  return { mqttUrl: e?.mqttUrl || brokerFor(o, fb)?.mqttUrl || undefined, channel: e?.channel || undefined };
+}
+
+/**
+ * The broker of an element: binds it (replaces its binding), or, for a provider with an endpoint,
+ * sets the broker of the endpoint (its transport stays).
+ */
+export function setBrokerOf(o: EObject, broker: Broker | undefined, fb: FlowBinding | undefined = bindingModelOf(o)): void {
+  const e = providerEndpointOf(o, fb);
+  if (e) { if ((e.broker as unknown) !== broker) e.broker = broker as never; return; }
+  setBinding(o, broker, fb);
+}
+
+/**
+ * Sets the transport of a provider (mqttUrl, channel). With a value, the provider is bound to an
+ * endpoint (created with the broker it had); with none, the endpoint goes and the provider is bound
+ * to its broker again.
+ */
+export function setProviderTransport(o: EObject, t: LegacyTransport, fb: FlowBinding | undefined = bindingModelOf(o)): ProviderEndpoint | undefined {
+  if (!fb) return undefined;
+  const mqttUrl = t.mqttUrl?.trim() || undefined, channel = t.channel?.trim() || undefined;
+  let e = providerEndpointOf(o, fb);
+  if (!mqttUrl && !channel) {
+    if (e) {
+      setBinding(o, e.broker ?? undefined, fb);
+      if (!fb.elements.toArray().some((x) => (x.binding as unknown) === e)) fb.bindings.remove(e as never);
+    }
+    return undefined;
+  }
+  if (!e) {
+    const broker = brokerFor(o, fb);
+    const id = (o as { id?: string }).id ?? 'provider';
+    const used = new Set(fb.bindings.toArray().map((b) => b.id));
+    let eid = `${id}-endpoint`;
+    for (let n = 2; used.has(eid); n++) eid = `${id}-endpoint-${n}`;
+    e = createProviderEndpoint({ id: eid, broker });
+    fb.bindings.add(e as never);
+    setBinding(o, e, fb);
+  }
+  if (e.mqttUrl !== mqttUrl) e.mqttUrl = mqttUrl;
+  if (e.channel !== channel) e.channel = channel;
+  return e;
+}
+
+/** A new endpoint of a provider (its broker, MQTT URL, topic prefix). */
+export function createProviderEndpoint(settings: { id?: string; name?: string; broker?: Broker; mqttUrl?: string; channel?: string }): ProviderEndpoint {
+  const e = DdsrBindFactory.eINSTANCE.createProviderEndpoint();
+  if (settings.id) e.id = settings.id;
+  if (settings.name) e.name = settings.name;
+  if (settings.broker) e.broker = settings.broker as never;
+  if (settings.mqttUrl) e.mqttUrl = settings.mqttUrl;
+  if (settings.channel) e.channel = settings.channel;
+  return e;
 }
 
 /** The brokers of a binding model (or of the binding model in the resource set of o). */
@@ -174,7 +239,8 @@ function setFromStrings(o: EObject, values: Record<string, string | undefined>):
  * elements; see legacy-binding.ts) into a binding model. A broker with the id of an existing
  * binding replaces its settings; an element gets the broker the old model named.
  */
-export function applyLegacyBinding(fb: FlowBinding, defs: EObject, brokers: LegacyBroker[], refs: Map<string, string>): void {
+export function applyLegacyBinding(fb: FlowBinding, defs: EObject, brokers: LegacyBroker[], refs: Map<string, string>,
+  providers: Map<string, LegacyTransport> = new Map()): void {
   const byBindingId = new Map<string, Binding>();
   for (const b of fb.bindings.toArray()) if (b.id) byBindingId.set(b.id, b);
   for (const lb of brokers) {
@@ -187,12 +253,17 @@ export function applyLegacyBinding(fb: FlowBinding, defs: EObject, brokers: Lega
     fb.bindings.add(b as never);
     if (b.id) byBindingId.set(b.id, b as unknown as Binding);
   }
-  if (!refs.size) return;
+  if (!refs.size && !providers.size) return;
   const byId = new Map<string, EObject>();
   for (const o of defs.eAllContents()) { const id = (o as { id?: string }).id; if (id) byId.set(id, o); }
   for (const [elementId, brokerId] of refs) {
     const o = byId.get(elementId);
     const b = byBindingId.get(brokerId);
     if (o && b) setBinding(o, b, fb);
+  }
+  // the transport of a provider (mqttUrl, channel): an endpoint with the broker it had
+  for (const [elementId, t] of providers) {
+    const o = byId.get(elementId);
+    if (o) setProviderTransport(o, t, fb);
   }
 }

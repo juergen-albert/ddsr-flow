@@ -7,7 +7,7 @@ import type {
   TimerEventDefinition, ImplementationSelector,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
-import { brokerFor, brokersOf } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, providerTransport } from '@ddsr-flow/model';
 
 /** The broker of an element: from the binding model (.flowbind), not from the flow model. */
 const brokerOf = (o: unknown) => brokerFor(o as EObject);
@@ -113,7 +113,7 @@ export function validate(defs: Definitions): Problem[] {
     if (!own && !p.contract) error(at, 'a provider needs a contract (from the catalog) or an ownContract');
     if (own && p.contract) error(at, 'a provider has either a contract from the catalog or an ownContract, not both');
     contractRef(at, p.contract, false);
-    if (!p.mqttUrl && !brokerOf(p)?.mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl on the provider or its broker');
+    if (!providerTransport(at).mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl in its binding (endpoint) or on its broker');
     const ops = handled.get(p) ?? [];
     for (const op of new Set(ops)) if (ops.filter((x) => x === op).length > 1) error(at, `operation ${op} is handled by more than one start event`);
     if (own) {

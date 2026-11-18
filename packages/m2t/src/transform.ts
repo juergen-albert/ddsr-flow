@@ -6,7 +6,7 @@ import type {
   TimerEventDefinition, Process, Rule, Activity,
 } from '@ddsr-flow/model';
 import { EcoreUtil, type EObject } from '@emfts/core';
-import { brokerFor, brokersOf, positionOf, saveXmi } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, positionOf, providerTransport, saveXmi } from '@ddsr-flow/model';
 
 /** The broker of an element: from the binding model (.flowbind), not from the flow model. */
 const brokerOf = (o: unknown) => brokerFor(o as EObject);
@@ -80,7 +80,8 @@ export function toFlows(defs: Definitions): RedNode[] {
       id: nid(p.id), type: 'ddsr-provider', name: p.implementationId, broker: nid(brokerOf(p)?.id),
       contract: ownName ?? refName(p.contract)?.contract ?? '', ownContract: own ? saveXmi(EcoreUtil.copy(own)) : '',
       implementationId: p.implementationId, properties: p.properties.toArray(),
-      mqttUrl: p.mqttUrl || brokerOf(p)?.mqttUrl || '', channel: p.channel ?? '',
+      // the transport is in the binding model (ddsrbind:ProviderEndpoint, else the broker's mqttUrl)
+      mqttUrl: providerTransport(p as unknown as EObject).mqttUrl ?? '', channel: providerTransport(p as unknown as EObject).channel ?? '',
     };
   }
 

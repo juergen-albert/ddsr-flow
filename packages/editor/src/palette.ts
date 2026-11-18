@@ -5,7 +5,7 @@
 // instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, brokerFor, createBroker, setBinding, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
+  DdsrFactory, FlowFactory, brokerFor, createBroker, setBinding, setBrokerOf, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
   LogLevel, RegistryEvents, TimerMode, Transport,
 } from '@ddsr-flow/model';
@@ -65,7 +65,8 @@ export function newBroker(doc: FlowDocument): Broker {
 
 /** Binds an element (also one not yet in the model) to a broker of the binding model. */
 export function bindBroker(doc: FlowDocument, o: unknown, b: Broker | undefined): void {
-  setBinding(o as EObject, b as never, doc.binding);
+  // a provider with an endpoint (its own MQTT transport) keeps it: only the broker of the endpoint changes
+  setBrokerOf(o as EObject, b, doc.binding);
 }
 
 function providerOf(doc: FlowDocument): DdsrProvider {

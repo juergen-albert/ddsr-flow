@@ -76,11 +76,11 @@ export function loadXmi(xmi: string, options: LoadOptions | string = {}): EObjec
   const resource = new XMIResource(URI.createURI(baseUri));
   addResource(flowResourceSet(contracts), resource);
   const text = xmi.includes(' x="') || xmi.includes(' y="') ? splitLayout(xmi).xmi : xmi;
-  const { xmi: clean, brokers, refs } = splitBinding(text);
+  const { xmi: clean, brokers, refs, providers } = splitBinding(text);
   resource.loadFromString(clean);
   const contents = resource.getContents();
   const first = contents.size() ? (contents.get(0) as EObject) : undefined;
-  if (first && (brokers.length || refs.size)) applyLegacyBinding(attachBinding(first), first, brokers, refs);
+  if (first && (brokers.length || refs.size || providers.size)) applyLegacyBinding(attachBinding(first), first, brokers, refs, providers);
   const roots: EObject[] = [];
   for (let i = 0; i < contents.size(); i++) roots.push(contents.get(i));
   return roots;

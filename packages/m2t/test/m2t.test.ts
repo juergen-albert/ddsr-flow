@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { brokerFor, brokersOf, diagramOf, loadFlow, loadXmi, saveFlow, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, diagramOf, setProviderTransport, loadFlow, loadXmi, saveFlow, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { BasicEAttribute, URI, type EObject } from '@emfts/core';
 import { operationRef } from '@ddsr-flow/catalog';
 import { toFlows, toFlowsJson, TransformError, validate, type RedNode } from '../src/index.js';
@@ -166,7 +166,13 @@ describe('model to flows.json', () => {
     const prov = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'presence-provider') as unknown as EObject;
     brokerFor(prov)!.mqttUrl = undefined;
     const messages = validate(defs).map((x) => x.message);
-    expect(messages).toContain('a provider is served over MQTT: set mqttUrl on the provider or its broker');
+    expect(messages).toContain('a provider is served over MQTT: set mqttUrl in its binding (endpoint) or on its broker');
+    // the transport of the provider is in the binding model (ddsrbind:ProviderEndpoint)
+    setProviderTransport(prov, { mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/hall/' });
+    expect(validate(defs).map((x) => x.message)).not.toContain('a provider is served over MQTT: set mqttUrl in its binding (endpoint) or on its broker');
+    const node = toFlows(defs).find((n) => n.type === 'ddsr-provider')!;
+    expect(node).toMatchObject({ mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/hall/' });
+    expect(brokerFor(prov)?.id).toBe('broker-local');
   });
 
   it('refuses an invalid model with the reasons', () => {

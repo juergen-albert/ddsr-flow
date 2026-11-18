@@ -4,6 +4,7 @@ import type { EObject } from '@emfts/core';
 import {
   attachBinding, bindingModelOf, bindingOf, bindingResolver, brokerFor, brokersOf, createBroker, hasLegacyBinding, loadFlow, loadXmi,
   migrateFlow, positionOf, removeBindings, saveFlow, setBinding, splitBinding, splitLayout, FlowBindFactory, FlowFactory, DdsrFactory,
+  providerEndpointOf, providerTransport, setBrokerOf, setProviderTransport,
 } from '../src/index.js';
 
 // an old flow model (before .flowdi and .flowbind): positions on the nodes, ddsr:Broker as root element
@@ -121,5 +122,59 @@ describe('binding model (.flowbind)', () => {
     expect(fb.elements.size()).toBe(1);
     setBinding(s as unknown as EObject, undefined);
     expect(fb.elements.size()).toBe(0);
+  });
+});
+
+describe('transport of a provider (ddsrbind:ProviderEndpoint)', () => {
+  const NS = 'xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0"';
+  // a provider before 2026-11-19: mqttUrl and channel in the flow model; the old broker form too
+  const OLD_PROVIDER = `<?xml version="1.0" encoding="UTF-8"?>\n<flow:Definitions ${NS} xmi:version="2.0" id="prov">\n`
+    + '  <rootElements xsi:type="ddsr:Broker" id="b1" url="http://localhost:18887/ddsr/rest" mqttUrl="mqtt://localhost:18830"/>\n'
+    + '  <rootElements xsi:type="ddsr:DdsrProvider" id="p1" broker="b1" implementationId="flow:x" mqttUrl="mqtt://serve:1883" channel="ddsr/rpc/x/"/>\n'
+    + '</flow:Definitions>';
+
+  it('an old provider: mqttUrl and channel move into an endpoint with its broker (migration like splitBinding)', () => {
+    const split = splitBinding(OLD_PROVIDER);
+    expect(split.providers.get('p1')).toEqual({ mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/x/' });
+    expect(split.xmi).not.toMatch(/mqttUrl|channel/);
+    expect(hasLegacyBinding(split.xmi)).toBe(false);
+    const { value: files, errors } = quietly(() => loadFlow(OLD_PROVIDER, undefined, { name: 'prov' }));
+    expect(errors).toEqual([]);
+    expect(files.migrated).toBe(true);
+    const p = byId(files.defs, 'p1');
+    expect(brokerFor(p)?.id).toBe('b1');
+    expect(providerEndpointOf(p)).toMatchObject({ id: 'p1-endpoint', mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/x/' });
+    const texts = saveFlow(files, 'prov');
+    expect(texts.xmi).not.toMatch(/mqttUrl|channel/);
+    expect(texts.flowbind).toContain('xsi:type="ddsrbind:ProviderEndpoint"');
+    // read again: the same
+    const again = loadFlow(texts.xmi, texts.flowdi, { name: 'prov', flowbind: texts.flowbind });
+    expect(again.migrated).toBe(false);
+    expect(providerTransport(byId(again.defs, 'p1'))).toEqual({ mqttUrl: 'mqtt://serve:1883', channel: 'ddsr/rpc/x/' });
+    // a model saved after .flowbind but before this change: provider still with mqttUrl, broker in the .flowbind
+    const between = OLD_PROVIDER.replace(/\s*<rootElements xsi:type="ddsr:Broker"[^>]*\/>/, '').replace(' broker="b1"', '');
+    const migrated = migrateFlow(between, 'prov', { flowbind: texts.flowbind.replace(/<bindings xsi:type="ddsrbind:ProviderEndpoint"[^>]*\/>/, '').replace('binding="p1-endpoint"', 'binding="b1"') });
+    expect(migrated).toBeDefined();
+    expect(migrated!.flowbind).toContain('mqttUrl="mqtt://serve:1883"');
+    expect(migrated!.xmi).not.toMatch(/mqttUrl|channel/);
+  });
+
+  it('set and cleared: an endpoint keeps the broker; no values bind the broker directly again', () => {
+    const files = loadFlow(OLD_PROVIDER.replace(/ mqttUrl="mqtt:\/\/serve:1883" channel="ddsr\/rpc\/x\/"/, ''), undefined, { name: 'prov' });
+    const p = byId(files.defs, 'p1');
+    expect(providerEndpointOf(p)).toBeUndefined();
+    expect(providerTransport(p)).toEqual({ mqttUrl: 'mqtt://localhost:18830', channel: undefined });
+    setProviderTransport(p, { channel: 'c/' });
+    expect(providerEndpointOf(p)?.broker?.id).toBe('b1');
+    expect(providerTransport(p)).toEqual({ mqttUrl: 'mqtt://localhost:18830', channel: 'c/' });
+    const other = createBroker({ id: 'b2', url: 'http://other' });
+    files.binding.bindings.add(other as never);
+    setBrokerOf(p, other);
+    expect(brokerFor(p)?.id).toBe('b2');
+    expect(providerEndpointOf(p)?.channel).toBe('c/');
+    setProviderTransport(p, {});
+    expect(providerEndpointOf(p)).toBeUndefined();
+    expect(brokerFor(p)?.id).toBe('b2');
+    expect(files.binding.bindings.toArray().map((b) => b.eClass().getName())).toEqual(['Broker', 'Broker']);
   });
 });

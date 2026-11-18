@@ -209,7 +209,7 @@ const rebase = (text: string, name: string) => text.replace(/href="[^"#:/]*\.xmi
 export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions = {}): FlowFiles {
   const contracts = options.contracts ?? new ContractsResource();
   const layout = splitLayout(xmi);
-  const { xmi: clean, brokers, refs } = splitBinding(layout.xmi);
+  const { xmi: clean, brokers, refs, providers } = splitBinding(layout.xmi);
   const positions = layout.positions;
   const name = options.name ?? /<[\w:]*Definitions\b[^>]*?\sid="([^"]*)"/.exec(clean)?.[1] ?? 'flow';
   const rs = flowResourceSet(contracts);
@@ -252,8 +252,8 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
     binding = newBindingModel(defs);
     bindingResource.getContents().push(binding as unknown as EObject);
   }
-  if (brokers.length || refs.size) applyLegacyBinding(binding, defs, brokers, refs);
-  return { defs, diagram, binding, contracts, migrated: positions.size > 0 || brokers.length > 0 || refs.size > 0 };
+  if (brokers.length || refs.size || providers.size) applyLegacyBinding(binding, defs, brokers, refs, providers);
+  return { defs, diagram, binding, contracts, migrated: positions.size > 0 || brokers.length > 0 || refs.size > 0 || providers.size > 0 };
 }
 
 /** The documents of a flow as text. */
@@ -293,7 +293,7 @@ export function saveFlow(files: { defs: EObject; diagram: FlowDiagram; binding?:
 export function migrateFlow(xmi: string, name?: string, stored: { flowdi?: string; flowbind?: string } = {}): FlowTexts | undefined {
   const layout = splitLayout(xmi);
   const split = splitBinding(layout.xmi);
-  if (!layout.positions.size && !split.brokers.length && !split.refs.size) return undefined;
+  if (!layout.positions.size && !split.brokers.length && !split.refs.size && !split.providers.size) return undefined;
   const files = loadFlow(xmi, stored.flowdi, { name, flowbind: stored.flowbind });
   // the flow model keeps its text (only x/y and the brokers go); diagram and binding are saved
   const texts = saveFlow(files, name);
