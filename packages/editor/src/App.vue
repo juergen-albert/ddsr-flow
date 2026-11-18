@@ -190,6 +190,8 @@ function createNew() {
 }
 async function save(): Promise<boolean> {
   if (!doc.value) return false;
+  // a save that would lose references into unknown elements: refused, the server file stays as it is
+  if (doc.value.saveLock) { status.value = doc.value.saveLock; return false; }
   busy.value = true;
   try {
     // three documents: the flow model (deployed, no layout, no broker), the display model (.flowdi)
@@ -527,7 +529,7 @@ watch(() => {
         <option v-for="f in flows" :key="f.name" :value="f.name">{{ f.name }}{{ f.deployed ? ' ●' : '' }}</option>
       </select>
       <button @click="createNew">Neu</button>
-      <button :disabled="!doc || busy" @click="save">Speichern</button>
+      <button :disabled="!doc || busy" :class="{ locked: !!doc?.saveLock }" :title="doc?.saveLock ?? ''" @click="save">{{ doc?.saveLock ? 'Speichern gesperrt' : 'Speichern' }}</button>
       <button :disabled="!doc || busy" class="primary" @click="deploy">Deploy</button>
       <button :disabled="!doc || busy || !deployed" @click="undeploy">Zurückziehen</button>
       <button :disabled="!doc" @click="loadCatalog(true)">Katalog laden</button>

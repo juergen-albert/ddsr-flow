@@ -11,7 +11,12 @@ import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
 import { validateForEngine } from './engine-registry';
 import { isKnownNamespace } from './editor-bundles';
-import { extractUnknown, hasUnknown, restoreUnknown, type KeptUnknown, type UnknownElement } from './unknown';
+import {
+  extractUnknown, hasUnknown, lossesOf, lostHrefs, restoreAttributes, restoreProxyTypes, restoreUnknown, type KeptAttribute, type KeptUnknown, type UnknownElement,
+} from './unknown';
+
+/** The message when a save would lose something (German, problem list and save button). */
+export const SAVE_LOCKED = 'Speichern gesperrt: Verweise auf unbekannte Elemente (fehlt ein Bundle?)';
 import type { TypeOracle } from '@ddsr-flow/engine/validate';
 import { typeProblems } from './types.js';
 
@@ -72,6 +77,10 @@ export class FlowDocument {
   private readonly kept: KeptUnknown | undefined;
   /** The binding model as it was stored, when it has classes of a missing bundle: saved unchanged. */
   readonly keptBinding: string | undefined;
+  /** Reference attributes the editor could not resolve (into an unknown element): written back on save. */
+  private keptAttributes: KeptAttribute[] = [];
+  /** Set when a save would lose something the editor cannot keep: saving is refused (toFiles throws). */
+  saveLock: string | undefined;
 
   constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false, binding?: FlowBinding,
     kept?: { unknown?: KeptUnknown; binding?: string }) {
@@ -98,11 +107,30 @@ export class FlowDocument {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
     const contracts = new ContractsResource();
     // classes of packages the editor does not know (no bundle for them) stay as raw XML (unknown.ts)
-    const { xmi: known, kept } = extractUnknown(migrateNamespaces(xmi), isKnownNamespace);
+    const stored = migrateNamespaces(xmi);
+    const { xmi: known, kept } = extractUnknown(stored, isKnownNamespace);
     const binding = flowbind && hasUnknown(migrateNamespaces(flowbind), isKnownNamespace) ? flowbind : undefined;
     const files = loadFlow(known, flowdi, { contracts, name, flowbind });
     if (kind(files.defs) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
-    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated || hasLegacyNamespaces(xmi), files.binding, { unknown: kept, binding });
+    const doc = new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated || hasLegacyNamespaces(xmi), files.binding, { unknown: kept, binding });
+    if (doc.kept) doc.checkLosses(stored, flowdi, flowbind, name);
+    return doc;
+  }
+
+  /**
+   * With unknown elements: saves once and compares with the stored documents. A reference attribute
+   * that did not resolve is kept and written back; any other loss locks saving (nothing is written).
+   */
+  private checkLosses(stored: string, flowdi: string | undefined, flowbind: string | undefined, name?: string): void {
+    const first = this.toFiles(name);
+    const losses = lossesOf(stored, first.xmi);
+    this.keptAttributes = losses.attributes;
+    const lost = [
+      ...losses.lost,
+      ...lostHrefs(flowdi, first.flowdi).map((h) => `Anzeige ${h}`),
+      ...(this.keptBinding ? [] : lostHrefs(flowbind, first.flowbind).map((h) => `Bindung ${h}`)),
+    ];
+    if (lost.length) this.saveLock = `${SAVE_LOCKED} – ${lost.slice(0, 3).join(', ')}${lost.length > 3 ? ` (+${lost.length - 3})` : ''}`;
   }
 
   /** The kept element of a placeholder, when o stands for an element of an unknown class. */
@@ -147,7 +175,7 @@ export class FlowDocument {
     // Saved from its own resource: its resource set holds the contracts, so references stay resolvable.
     const resource = (this.defs as unknown as EObject).eResource() as unknown as { saveToString?(): string } | null;
     const xmi = resource?.saveToString ? resource.saveToString() : saveXmi(this.defs as unknown as EObject);
-    return this.kept ? restoreUnknown(xmi, this.kept) : xmi;
+    return this.kept ? restoreAttributes(restoreUnknown(xmi, this.kept), this.keptAttributes) : xmi;
   }
 
   /**
@@ -156,9 +184,16 @@ export class FlowDocument {
    * are dropped.
    */
   toFiles(name: string = this.name): FlowTexts {
+    if (this.saveLock) throw new Error(this.saveLock);
     const texts = saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram, binding: this.binding }, name);
-    // elements of unknown classes go back as they were; so does a binding model with classes of a missing bundle
-    return { ...texts, xmi: this.kept ? restoreUnknown(texts.xmi, this.kept) : texts.xmi, flowbind: this.keptBinding ?? texts.flowbind };
+    if (!this.kept) return texts;
+    // elements of unknown classes go back as they were, with the references into them; so does a
+    // binding model with classes of a missing bundle; proxies of placeholders keep their type
+    return {
+      xmi: restoreAttributes(restoreUnknown(texts.xmi, this.kept), this.keptAttributes),
+      flowdi: restoreProxyTypes(texts.flowdi, this.kept),
+      flowbind: this.keptBinding ?? restoreProxyTypes(texts.flowbind, this.kept),
+    };
   }
 
   /** The brokers of the binding model. */
@@ -182,7 +217,8 @@ export class FlowDocument {
     const own: Problem[] = [...this.unknown].filter(([o]) => all.has(o)).map(([o, u]) => ({
       severity: 'error', element: at(o).id ?? u.id, message: `${u.type.split(':').pop()}: unbekannt (fehlt ein Bundle?) – bleibt beim Speichern unverändert`,
     }));
-    return [...own, ...[...structure, ...typeProblems(this.all())].filter((p) => !placeholders.has(p.element))];
+    const lock: Problem[] = this.saveLock ? [{ severity: 'error', element: this.defs.id ?? '', message: this.saveLock }] : [];
+    return [...lock, ...own, ...[...structure, ...typeProblems(this.all())].filter((p) => !placeholders.has(p.element))];
   }
 
   /** True when the model has instance sources, boxes, log nodes or manual starts (the server deploys it to the engine). */

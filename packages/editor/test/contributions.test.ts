@@ -2,6 +2,7 @@
 // editor parts of the bundles the server has (editor-bundles.ts, bundle-loader.ts). A bundle that
 // is not there gives no entries and no panels; its elements in a model are unknown and are saved
 // unchanged (unknown.ts).
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import { EPackageRegistry } from '@emfts/core';
@@ -9,11 +10,11 @@ import { SPLIT_PACKAGES, type FlowElementsContainer, type FlowNode } from '@ddsr
 import { allItems } from './bundles-setup';
 import { BUILT_EDITORS, loadPlain, loadWithTsm, tsm, WORKSPACE_BUNDLES } from '../src/bundle-loader';
 import { contributions, editorBundles, editorRegistry, isKnownNamespace, panelsFor, useEditorBundles, type EditorBundle } from '../src/editor-bundles';
-import { FlowDocument, kind } from '../src/document.js';
+import { FlowDocument, kind, SAVE_LOCKED } from '../src/document.js';
 import { createFromEntry, dropClass, paletteItems, redItems } from '../src/palette.js';
 import { connect, place } from '../src/ops.js';
 import { createRedTask } from '../src/red.js';
-import { extractUnknown, restoreUnknown } from '../src/unknown.js';
+import { extractUnknown, lossesOf, lostHrefs, restoreUnknown } from '../src/unknown.js';
 
 const all = [...editorBundles.value];
 afterEach(() => useEditorBundles(all));
@@ -179,6 +180,57 @@ describe('editor parts of the bundles', () => {
     const opened = FlowDocument.parse(xmi);
     expect(opened.unknown.size).toBe(2);
     expect(opened.problems().map((x) => x.element)).toEqual(expect.arrayContaining(['t1', 's']));
+  });
+
+  it('without the bundle instances: a model with a box and wires to its ports saves without loss', () => {
+    const fixture = (ext: string) => readFileSync(new URL(`./fixtures/built-box.${ext}`, import.meta.url), 'utf8');
+    const [xmi, flowdi, flowbind] = [fixture('xmi'), fixture('flowdi'), fixture('flowbind')];
+    useEditorBundles(without('instances'));
+    const doc = FlowDocument.parse(xmi, flowdi, 'built-box', flowbind);
+    expect(doc.unknownOf(doc.byId('box-1'))?.type).toBe('inst:InstanceBox');
+    expect(doc.saveLock).toBeUndefined();
+    (doc.byId('end-1') as unknown as { name: string }).name = 'fertig';
+    const saved = doc.toFiles('built-box');
+    // every element, every reference (wires to the ports, the deadline's attachedToRef) and every href is there
+    expect(lossesOf(xmi, saved.xmi)).toEqual({ attributes: [], lost: [] });
+    expect(saved.xmi).toContain(/<flowElements xsi:type="inst:InstanceBox"[\s\S]*?<\/flowElements>/.exec(xmi)![0]);
+    expect(lostHrefs(flowdi, saved.flowdi)).toEqual([]);
+    expect(lostHrefs(flowbind, saved.flowbind)).toEqual([]);
+    expect(saved.flowdi).toContain('xsi:type="inst:InstanceBox" href="built-box.xmi#box-1"');
+    expect(saved.flowdi).not.toContain('BusinessRuleTask');
+  });
+
+  it('a reference into an unknown element (a port inside it) is kept and written back', () => {
+    const xmi = `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:x="urn:x" id="d">
+  <rootElements xsi:type="flow:Process" id="p">
+    <flowElements xsi:type="x:Box" id="b" name="Box"><port id="b-on"/></flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="e" name="Ende"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w" sourceRef="b" targetRef="e" sourceElement="b-on"/>
+  </rootElements>
+</flow:Definitions>`;
+    const doc = FlowDocument.parse(xmi);
+    expect(doc.saveLock).toBeUndefined();
+    const saved = doc.toFiles('d').xmi;
+    expect(saved).toContain('sourceRef="b" targetRef="e" sourceElement="b-on"');
+    expect(lossesOf(xmi, saved).lost).toEqual([]);
+    // the wire removed: its reference goes with it
+    doc.processes()[0].flowElements.remove(doc.byId('w') as never);
+    expect(doc.toFiles('d').xmi).not.toContain('b-on"/>\n    <flowElements xsi:type="flow:SequenceFlow"');
+  });
+
+  it('a loss the editor cannot keep locks saving: no file is written', () => {
+    const xmi = `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:x="urn:x" id="d">
+  <rootElements xsi:type="flow:Process" id="p">
+    <flowElements xsi:type="x:Box" id="b" name="Box"><port id="b-on"/></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w" sourceRef="b" targetRef="b"><sourceElement href="#b-on"/></flowElements>
+  </rootElements>
+</flow:Definitions>`;
+    const doc = FlowDocument.parse(xmi);
+    expect(doc.saveLock?.startsWith(SAVE_LOCKED)).toBe(true);
+    expect(() => doc.toFiles('d')).toThrow(SAVE_LOCKED);
+    expect(doc.problems().some((p) => p.message.startsWith(SAVE_LOCKED))).toBe(true);
   });
 
   it('an unknown element where no placeholder can stand: the model does not open (no silent loss)', () => {
