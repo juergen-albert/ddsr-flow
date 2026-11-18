@@ -12,6 +12,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { EPackageRegistry, type EObject } from '@emfts/core';
 import { deserializeFromXmi } from '@ddsr/client';
+import { quietUnresolved } from '@ddsr-flow/catalog';
 
 export const MODELS_ENV = 'DDSR_FLOW_MODELS';
 
@@ -45,7 +46,7 @@ export function registerPackage(root: unknown): string[] {
 
 /** Reads an Ecore document and registers its packages; returns their nsURIs. */
 export function registerEcore(ecore: string, uri = 'temp://payload-model.ecore'): string[] {
-  const read = deserializeFromXmi(ecore, uri);
+  const read = quietUnresolved(uri, () => deserializeFromXmi(ecore, uri));
   const roots = (Array.isArray(read) ? read : [read]) as EObject[];
   return roots.filter((r) => r.eClass().getName() === 'EPackage').flatMap((r) => registerPackage(r));
 }

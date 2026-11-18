@@ -12,7 +12,7 @@ import type {
   ServiceOperation, ServiceOperationFlavor,
 } from '@ddsr/model';
 import { MqttEventSource, MqttFlavorPlugin } from '@ddsr/transport-mqtt';
-import { buildRequest, idMatcher, operationCallsVia } from '@ddsr-flow/catalog';
+import { buildRequest, idMatcher, operationCallsVia, quietUnresolved } from '@ddsr-flow/catalog';
 import { PayloadModels } from './payload-models.js';
 import { classifierAt, toPlain, typeNamespaces, withLiterals, xmiToPlain } from './plain-values.js';
 import { RestStream, readEvent, type Decoded } from './rest-stream.js';
@@ -112,7 +112,8 @@ export class Messaging {
         const url = `${this.options.brokerUrl.replace(/\/+$/, '')}/catalog/`;
         const response = await this.fetcher(url, { headers: { accept: 'application/xml' } });
         if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
-        const read = deserializeFromXmi(await response.text(), 'services:registry');
+        const text = await response.text();
+        const read = quietUnresolved(url, () => deserializeFromXmi(text, 'services:registry'));
         const roots = (Array.isArray(read) ? read : [read]) as EObject[];
         const registry = roots.find((r) => className(r) === 'RemoteServiceRegistry') as unknown as RemoteServiceRegistry | undefined;
         if (!registry) throw new Error(`${url} holds no RemoteServiceRegistry`);

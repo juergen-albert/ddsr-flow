@@ -1,4 +1,4 @@
-export { SERVICES_NS, servicesPackage, loadXmi } from './services.js';
+export { SERVICES_NS, servicesPackage, loadXmi, quietUnresolved } from './services.js';
 export {
   CATALOG_PATH, REGISTRY_URI, readCatalog, implementationKey, contractNamed, operationsOf, idMatcher, implementationsOf,
   type Catalog,
