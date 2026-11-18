@@ -339,3 +339,15 @@ oder Ausnahme-Ausgang, Standard verwerfen) und **Set im Wert** (Kopie mit geänd
 an der Box bleibt im Modell (alte Flows), der Editor bietet es nicht mehr an. Set an einer Instanz = Aufruf einer
 Setter-Operation (gibt es schon); eigene Instanzen mit eigenem Zustand: späteres Thema. **Wertform vereinheitlichen:**
 Enums überall als Literal-Name (`getState` lieferte Zahl, `stateChanges` Namen). Worker: getset-worker, shape-worker.
+
+**18.11. (Koordinator): Get/Set und Wertform fertig.** Übernommen: shape-worker (Enums überall als Literal, eine
+Stelle `withLiterals` in `plain-values.ts`; Ursache: JSON der Matter-Runtime schreibt Zahlen, XMI Namen),
+getset-worker (`ops:GetTask` „Holen“, `ops:SetTask` „Setzen“, `ops:PathStep`, `MissingValue` DROP/EXCEPTION,
+FailureKind `path`, Pfad-Panel), models-worker (`GET /api/models`, `/api/models/content` nur für diesen Rechner,
+CSA-Lizenz; Editor lädt die Nutzlast-Modelle des Katalogs; Klassen in Unterpaketen werden gefunden). Eigener
+Fix: GET mit STREAM/BROADCAST ist keine Zustandslesung (stateChanges-SSE endet nie). Tests **493 grün** (2 Läufe).
+Server läuft mit `DDSR_FLOW_MODELS` (Matter-Modell). `melder-pi` hat jetzt „belegt?“ (occupancy.occupied, Draht
+boolean) → Log „Belegt“; live `Belegt: false` für 1/2 und 6/2. Offen: Matter-Runtime-JSON sollte Literale
+schreiben; `featureMap` drei Formen; Datentypen aus types.ecore (Uint16, Map32) noch nicht in den Typfamilien
+(`family` über instanceClassName); Node-RED-Abbildung von Get/Set (change); 404-Anfragen für unbekannte Pakete
+je Katalogladen; Pi-Broker hat kein `/models`.
