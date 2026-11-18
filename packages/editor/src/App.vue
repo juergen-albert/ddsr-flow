@@ -32,6 +32,7 @@ import { RED_DEFS, type RedNodeDef } from './red';
 import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
+import { loadPayloadModels } from './models';
 import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
 import { loadEditorBundles, WORKSPACE_BUNDLES } from './bundle-loader';
 import { OBJECT_EDITOR } from './sdk';
@@ -136,8 +137,16 @@ async function loadCatalog(refresh = false) {
   if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
   contractsError.value = '';
   const forDoc = doc.value!;
-  void api.catalogXmi(b.url, b.callBase || undefined, refresh).then((x) => { if (doc.value === forDoc) forDoc.useCatalog(x); })
-    .catch((err) => { status.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
+  void api.catalogXmi(b.url, b.callBase || undefined, refresh).then(async (x) => {
+    if (doc.value !== forDoc) return;
+    forDoc.useCatalog(x);
+    // the payload models of the catalog's classes (return types by nsURI) from the server; then the
+    // types resolve: the views compute again (rev). No model: free names, as before.
+    let flowXmi = '';
+    try { flowXmi = forDoc.toXmi(); } catch { /* only the catalog */ }
+    const loaded = await loadPayloadModels([x, flowXmi], (ns) => api.payloadModel(ns, b.url).catch(() => undefined));
+    if (loaded.length && doc.value === forDoc) forDoc.rev.value++;
+  }).catch((err) => { status.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
   void api.contracts(b.url, b.callBase || undefined, refresh).then((m) => { contracts.value = m; })
     .catch((err) => { contracts.value = undefined; contractsError.value = `Katalog nicht lesbar: ${(err as Error).message}`; });
   try {

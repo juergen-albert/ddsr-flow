@@ -2,8 +2,8 @@
 // plain value (JSON: objects, lists, primitives). The engine works on the names only; the typed
 // features of the steps (PathStep.feature) give the editor the types and the set node the type of
 // its literal. A list on the path (a many feature) takes the step on each element, in order.
-import { EPackageRegistry, URI, type EObject } from '@emfts/core';
-import { parseLiteral } from '@ddsr-flow/engine';
+import { URI, type EObject } from '@emfts/core';
+import { parseLiteral, registeredObject } from '@ddsr-flow/engine';
 
 /** One step of a path (PathStep): the name, and the feature when the type is known. */
 export interface StepLike { name?: string | null; feature?: EObject | null }
@@ -42,10 +42,9 @@ export function featureRef(feature: EObject): EObject {
 export function resolveFeature(f: EObject | null | undefined): EObject | undefined {
   if (!f) return undefined;
   if (!isProxy(f)) return f;
-  const m = /^(.*)#\/\/([^/]+)\/([^/]+)$/.exec(proxyURI(f));
-  const pkg = m ? EPackageRegistry.INSTANCE.getEPackage(m[1]) : null;
-  const c = pkg?.getEClassifier(m![2]) as unknown as { getEStructuralFeature?(n: string): EObject | null } | null | undefined;
-  return c?.getEStructuralFeature?.(m![3]) ?? f;
+  // nsURI#//Class/feature, also through subpackages (nsURI#//sub/Class/feature)
+  const found = registeredObject(proxyURI(f)) as unknown as { eClass(): { getName(): string } } | undefined;
+  return found && /^E(Attribute|Reference)$/.test(found.eClass().getName()) ? found as unknown as EObject : f;
 }
 
 /** The names of the steps of a path (the name; without one, the name of the feature). */

@@ -21,6 +21,8 @@ import {
   choicesAt, featureType, getOutputType, pathInputType, pathSubtitle, removeStep, setLiteralType, setStep, stepsOf,
 } from '../../engine-operators/src/editor/path.js';
 import { featureName } from '../../engine-operators/src/path.js';
+import { loadPayloadModels, missingNsURIs } from '../src/models.js';
+import { registeredObject } from '@ddsr-flow/engine';
 
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
 const item = (key: string) => allItems().find((i) => i.key === key)!;
@@ -169,5 +171,53 @@ describe('attribute outputs of a box (decision 2026-11-18)', () => {
     } finally {
       expanded.delete(expandKey(box, 'getCatalogEntry'));
     }
+  });
+});
+
+describe('payload models from the server (DDSR #256): the classes the catalog names by nsURI', () => {
+  // the catalog of the Pi: matter.OccupancySensing gives OccupancySensingCluster
+  // (https://…/clusters#//occupancysensing/OccupancySensingCluster); the package is the small test
+  // model messaging/fixtures/sse/test-clusters.ecore (not the Matter cluster model)
+  const piCatalog = readFileSync(new URL('../../catalog/test/fixtures/pi-catalog-2026-11-18.xmi', import.meta.url), 'utf8');
+  const clusters = readFileSync(new URL('../../messaging/fixtures/sse/test-clusters.ecore', import.meta.url), 'utf8');
+  const CLUSTERS = 'https://iwoms.org/emf/matter/1.6.1/clusters';
+
+  it('a package registered after the catalog makes the path typed: occupancy ▸ occupied gives boolean', async () => {
+    const doc = FlowDocument.create('melder');
+    doc.useCatalog(piCatalog);
+    const p = doc.processes()[0] as unknown as FlowElementsContainer;
+    const box = dropClass(doc, p, 'matter.OccupancySensing', 40, 60).box as unknown as FlowNode;
+    choosePort(box, 'outputs', 'stateChanges', true);
+    const row = instanceRows(box).find((r) => r.name === 'stateChanges' && !r.feature && !r.parameter)!;
+    const node = place(p, item('get').create(doc), 400, 60);
+    expect(typeof connect(doc, box, node, { sourceElement: row.op })).not.toBe('string');
+    // no model: the name of the class, but free names and the output any
+    expect(text(pathInputType(node))).toBe('OccupancySensingCluster');
+    expect(choicesAt(node, 0)).toBeUndefined();
+    setStep(node, 0, 'occupancy');
+    setStep(node, 1, 'occupied');
+    expect(text(outputType(node))).toBe('beliebig');
+
+    // the editor asks the server for the packages the catalog refers to; one that the server does not have stays unknown
+    const asked: string[] = [];
+    const loaded = await loadPayloadModels([piCatalog], async (ns) => { asked.push(ns); return ns === CLUSTERS ? clusters : undefined; });
+    expect(asked).toContain(CLUSTERS);
+    expect(loaded).toEqual(expect.arrayContaining([CLUSTERS, 'https://iwoms.org/emf/matter/1.6.1/cluster/occupancysensing']));
+    expect(missingNsURIs(piCatalog)).not.toContain(CLUSTERS);
+
+    // the same node, now typed: the steps are features, the output is boolean
+    expect(names(choicesAt(node, 0))).toEqual(expect.arrayContaining(['occupancy', 'occupancySensorType', 'holdTime']));
+    expect(names(choicesAt(node, 1))).toEqual(['occupied']);
+    expect(text(outputType(node))).toBe('boolean');
+    // a second load asks for nothing that is registered now
+    asked.length = 0;
+    expect(await loadPayloadModels([piCatalog], async (ns) => { asked.push(ns); return undefined; })).toEqual([]);
+    expect(asked).not.toContain(CLUSTERS);
+  });
+
+  it('a feature reference through a subpackage (nsURI#//sub/Class/feature) resolves', () => {
+    const f = registeredObject(`${CLUSTERS}#//occupancysensing/Occupancy/occupied`);
+    expect(featureName(f)).toBe('occupied');
+    expect(registeredObject(`${CLUSTERS}#//occupancysensing/Nothing`)).toBeUndefined();
   });
 });

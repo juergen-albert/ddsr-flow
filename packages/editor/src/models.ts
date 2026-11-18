@@ -2,7 +2,7 @@
 // the model's broker), the Model Atlas (metamodels by nsURI, REST) and uploaded .ecore files.
 // Each source yields EPackages; packagesModel() turns them into the structure the class diagram
 // shows. Sources are editor state for now (not yet part of the flow model).
-import { EResourceSetImpl, registerEcorePackage, type EObject, type EPackage } from '@emfts/core';
+import { EPackageRegistry, EResourceSetImpl, registerEcorePackage, type EObject, type EPackage } from '@emfts/core';
 import { loadXmi, packagesModel, type CatalogModel } from '@ddsr-flow/catalog';
 
 export const ATLAS_DEFAULT = { url: 'https://model.modelatlas.cloud/atlas/rest', scope: 'dimcity' };
@@ -25,6 +25,59 @@ export function parseEcore(text: string, uri = 'upload.ecore'): EPackage {
   const root = resource.getContents().get(0) as EObject | undefined;
   if (!root || root.eClass().getName() !== 'EPackage') throw new Error('keine EPackage-Wurzel');
   return root as unknown as EPackage;
+}
+
+/** Registers a package and its subpackages by nsURI (a reference may name the subpackage's nsURI); returns the nsURIs. */
+export function registerPackages(pkg: EPackage): string[] {
+  const out: string[] = [];
+  const visit = (p: EPackage) => {
+    const ns = p.getNsURI();
+    if (ns) {
+      EPackageRegistry.INSTANCE.set(ns, p);
+      out.push(ns);
+    }
+    for (const s of p.getESubpackages().toArray()) visit(s as EPackage);
+  };
+  visit(pkg);
+  return out;
+}
+
+const NS_URI = /\bnsURI="([^"]+)"/g;
+/** A reference into another package: <nsURI>#//… in an href or a type attribute (eType, eSuperTypes). */
+const REF = /(?:^|[\s"])([a-z][a-z0-9+.-]*:[^"#\s]+)#\/\//gi;
+
+/** The nsURIs a document refers to that it does not define itself and that are not registered. */
+export function missingNsURIs(text: string): string[] {
+  const own = new Set([...text.matchAll(NS_URI)].map((m) => m[1]));
+  return [...new Set([...text.matchAll(REF)].map((m) => m[1]))]
+    .filter((ns) => !own.has(ns) && !EPackageRegistry.INSTANCE.getEPackage(ns));
+}
+
+/**
+ * Payload models (DDSR #256): the packages of the classes the catalog names by nsURI (the return
+ * type of an operation: https://…/clusters#//occupancysensing/OccupancySensingCluster). The editor
+ * does not have them; the server has them (GET /api/models/content: its local Ecore files, else the
+ * broker). Loads each package the documents refer to and that is not registered, the packages it
+ * refers to first, and registers it with its subpackages; then type references resolve
+ * (types.ts classifierOf). A package that no one has stays unknown (free names, type any). Returns
+ * the nsURIs registered now.
+ */
+export async function loadPayloadModels(documents: string[], fetchEcore: (nsUri: string) => Promise<string | undefined>): Promise<string[]> {
+  const registered: string[] = [];
+  const asked = new Set<string>();
+  const load = async (ns: string): Promise<void> => {
+    if (asked.has(ns) || EPackageRegistry.INSTANCE.getEPackage(ns)) return;
+    asked.add(ns);
+    let text: string | undefined;
+    try { text = await fetchEcore(ns); } catch { return; }
+    if (text === undefined || EPackageRegistry.INSTANCE.getEPackage(ns)) return;
+    for (const dep of missingNsURIs(text)) await load(dep);
+    try {
+      registered.push(...registerPackages(parseEcore(text, `${ns}.ecore`)));
+    } catch { /* not an Ecore: stays unknown */ }
+  };
+  for (const ns of new Set(documents.flatMap((d) => missingNsURIs(d)))) await load(ns);
+  return registered;
 }
 
 /** Model Atlas REST (docs/models-and-instances.md, section 8): list and fetch metamodels by nsURI. */

@@ -78,6 +78,38 @@ function localFiles(paths: string[]): string[] {
   return out;
 }
 
+/** The local Ecore files (files or directories) with the nsURIs they define and use. */
+function readLocal(paths: string[], log: (message: string) => void): LocalFile[] {
+  const files: LocalFile[] = [];
+  for (const path of localFiles(paths)) {
+    try {
+      const text = readFileSync(path, 'utf8');
+      const defines = [...text.matchAll(NS_URI)].map((m) => m[1]);
+      const uses = [...new Set([...text.matchAll(HREF)].map((m) => m[1]))].filter((u) => !defines.includes(u));
+      files.push({ path, text, defines, uses });
+    } catch (err) {
+      log(`payload model ${path}: ${(err as Error).message}`);
+    }
+  }
+  return files;
+}
+
+/**
+ * The packages of the local Ecore files (default: DDSR_FLOW_MODELS), also the subpackages: the
+ * nsURI and the file that defines it. The files are read again on each call (no cache).
+ */
+export function localModels(paths: string[] = modelPathsFromEnv()): Array<{ nsURI: string; path: string }> {
+  return readLocal(paths, () => undefined).flatMap((f) => f.defines.map((nsURI) => ({ nsURI, path: f.path })));
+}
+
+/**
+ * The Ecore text of the local file that defines the package (also a subpackage: the whole file),
+ * or undefined.
+ */
+export function localModelText(nsURI: string, paths: string[] = modelPathsFromEnv()): string | undefined {
+  return readLocal(paths, () => undefined).find((f) => f.defines.includes(nsURI))?.text;
+}
+
 export class PayloadModels {
   private local?: Promise<void>;
   private readonly misses = new Map<string, number>();
@@ -100,18 +132,7 @@ export class PayloadModels {
 
   /** All local Ecore files, each after the files whose packages it refers to. */
   private async loadLocal(): Promise<void> {
-    const paths = this.options.paths ?? modelPathsFromEnv();
-    const files: LocalFile[] = [];
-    for (const path of localFiles(paths)) {
-      try {
-        const text = readFileSync(path, 'utf8');
-        const defines = [...text.matchAll(NS_URI)].map((m) => m[1]);
-        const uses = [...new Set([...text.matchAll(HREF)].map((m) => m[1]))].filter((u) => !defines.includes(u));
-        files.push({ path, text, defines, uses });
-      } catch (err) {
-        this.log(`payload model ${path}: ${(err as Error).message}`);
-      }
-    }
+    const files = readLocal(this.options.paths ?? modelPathsFromEnv(), this.log);
     const pending = [...files];
     const definedBy = (ns: string) => pending.some((f) => f.defines.includes(ns));
     while (pending.length) {

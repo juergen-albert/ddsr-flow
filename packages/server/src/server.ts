@@ -27,6 +27,12 @@
 //   GET    /api/catalog?url=&callBase=   contracts and implementations of a broker
 //   GET    /api/contracts?url=&callBase= the same in full: signatures, exceptions, offers, data types
 //   GET    /api/catalog/xmi?url=&callBase= the catalog document itself (the editor resolves references with it)
+//   GET    /api/models                   the payload models of the server: [{ nsUri, file }] (local Ecore files of
+//                                        DDSR_FLOW_MODELS, also subpackages); only for requests from this host
+//   GET    /api/models/content?nsUri=&url=  the Ecore (XMI) of a payload model: the local file that defines
+//                                        it, else GET <broker url>/models?nsURI= of the broker; 404 when none has it.
+//                                        Only for requests from this host (the models can have a licence that does
+//                                        not allow to give them on: they go to the editor on this host only)
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
 //   GET    /api/engine                   engine models: boxes with their active instances, and the latest engine events
@@ -41,14 +47,14 @@
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
 import { Broker, catalogModel, get, implementationKey, all, liveOperations, servicesPackage } from '@ddsr-flow/catalog';
 import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, hasLegacyNamespaces, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
-import { FlowClient } from '@ddsr-flow/messaging';
+import { FlowClient, localModelText, localModels, modelPathsFromEnv } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { checkAgainstCatalog } from './catalog-check.js';
@@ -71,7 +77,12 @@ export interface ServerOptions {
   bundles?: 'tsm' | 'plain';
   /** Bundles the server does not load (package name or its last part; env FLOW_BUNDLES_WITHOUT, comma-separated). */
   without?: string[];
+  /** Payload models (Ecore files or directories) for GET /api/models; default: env DDSR_FLOW_MODELS. */
+  modelPaths?: string[];
 }
+
+/** A request from this host (loopback); the payload models go only there. */
+const fromThisHost = (req: Request) => /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
 
 /** The editor build shipped with the workspace, if it was built. */
 function defaultEditorDir(): string | undefined {
@@ -817,6 +828,30 @@ export class FlowServer {
       } catch (err) {
         res.status(502).json({ error: (err as Error).message });
       }
+    });
+    // The payload models (DDSR #256) for the editor: the classes the catalog names by nsURI
+    // (return types of operations). The same sources as the messaging (payload-models.ts): the local
+    // Ecore files, then the broker. Never to another host.
+    app.get('/api/models', (req, res) => {
+      if (!fromThisHost(req)) return res.status(403).json({ error: 'payload models only for this host' });
+      res.set('cache-control', 'no-store');
+      res.json(localModels(this.options.modelPaths ?? modelPathsFromEnv()).map((m) => ({ nsUri: m.nsURI, file: basename(m.path) })));
+    });
+    app.get('/api/models/content', async (req, res) => {
+      if (!fromThisHost(req)) return res.status(403).json({ error: 'payload models only for this host' });
+      const nsUri = String(req.query.nsUri ?? '');
+      if (!nsUri) return res.status(400).json({ error: 'nsUri is needed' });
+      res.set('cache-control', 'no-store');
+      const local = localModelText(nsUri, this.options.modelPaths ?? modelPathsFromEnv());
+      if (local !== undefined) return res.type('application/xml').send(local);
+      const url = String(req.query.url ?? '');
+      if (/^https?:\/\//.test(url)) {
+        try {
+          const r = await fetch(`${url.replace(/\/+$/, '')}/models?nsURI=${encodeURIComponent(nsUri)}`, { headers: { accept: 'application/xml' } });
+          if (r.ok) return res.type('application/xml').send(await r.text());
+        } catch { /* no model from the broker */ }
+      }
+      res.status(404).json({ error: `no payload model ${nsUri}` });
     });
     app.get('/api/contracts', async (req, res) => {
       const url = String(req.query.url ?? '');

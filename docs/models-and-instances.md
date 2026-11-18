@@ -47,6 +47,24 @@ Im Modell: `ModelSource` (abstrakt) mit `CatalogModelSource` (Verweis auf `Broke
 verweist auf eine abgelegte Datei). Die Klasse einer Box ist ein Querverweis
 (`href` mit nsURI + Klassenname), wie heute bei Verträgen.
 
+**Nutzlastmodelle im Editor (DDSR #256, 2026-11-18).** Der Katalog nennt die Rückgabetypen der
+Operationen nur über nsURI (z. B. `https://iwoms.org/emf/matter/1.6.1/clusters#//occupancysensing/OccupancySensingCluster`).
+Das Paket hat zunächst nur der Server (`DDSR_FLOW_MODELS`, sonst Broker `GET /models`; siehe
+wires-and-messaging.md, „Nutzlastmodell“). Der Server gibt es dem Editor:
+
+- `GET /api/models`: die Pakete der lokalen Ecore-Dateien (auch Unterpakete) mit Dateinamen;
+- `GET /api/models/content?nsUri=&url=`: das Ecore der Datei, die das Paket definiert (ein Unterpaket:
+  die ganze Datei), sonst `GET <url>/models?nsURI=` des Brokers; 404, wenn keiner es hat.
+
+Beide antworten nur auf Anfragen von diesem Rechner (Loopback; sonst 403): `clusters.ecore` hat eine
+CSA-Lizenz, das Modell geht nicht an andere Rechner und nicht ins Repo. Der Editor lädt nach dem
+Katalog die Pakete, auf die Katalog und Flow-Modell verweisen und die nicht registriert sind
+(`models.ts` `loadPayloadModels`; abhängige Pakete zuerst), registriert sie mit Unterpaketen und
+erhöht `rev`. Dann lösen die Typverweise auf (`classifierOf`, `registeredObject` in
+`@ddsr-flow/engine`: Pfad durch Unterpakete, Klasse, Feature): der Holen-Knoten bietet die Features
+als Schritte an (`occupancy ▸ occupied: boolean`), die Ausgabe ist typisiert. Hat der Server kein
+Modell, bleibt es wie vorher: freie Namen, Typ „beliebig“.
+
 ## 4. Instanzquellen
 
 Eine Instanzquelle ist ein Knoten mit **einem Ausgang vom Typ „Instanzen von X“**. Er meldet

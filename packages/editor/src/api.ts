@@ -119,6 +119,16 @@ export class Api {
     return r.text();
   }
 
+  /**
+   * The Ecore of a payload model the server has (its local files, else the broker url): the classes
+   * the catalog names by nsURI. Undefined when none has it (404) or the server is older.
+   */
+  async payloadModel(nsUri: string, url?: string): Promise<string | undefined> {
+    const q = new URLSearchParams({ nsUri, ...(url ? { url } : {}) });
+    const r = await this.fetcher(`${this.base}/models/content?${q}`);
+    return r.ok ? r.text() : undefined;
+  }
+
   /** The broker's contracts in full (signatures, exceptions, offers, data types). */
   contracts(url: string, callBase?: string, refresh = false): Promise<CatalogModel> {
     const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });

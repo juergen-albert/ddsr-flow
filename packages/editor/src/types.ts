@@ -10,12 +10,13 @@
 // gateways and events pass their input through). Which type the ports of the other nodes have
 // (box, source, DDSR instance, cast, serializer, Node-RED, log, filter) the editor parts of their
 // bundles say (EditorBundle.wires: outputType, inputType, passThrough; docs/engine-spi.md §6).
-import { EPackageRegistry, type EObject } from '@emfts/core';
+import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
+import { registeredObject } from '@ddsr-flow/engine';
 import { manualDef } from './trigger.js';
 import { wireContributions } from './editor-bundles.js';
 
@@ -38,14 +39,16 @@ export interface WireType {
 
 /**
  * The classifier of a type reference when it is resolved: the object, or for a proxy nsURI#//Name
- * (a class reference of a manual start or a cast) the classifier of a registered package; else undefined.
+ * (a class reference of a manual start or a cast) or nsURI#//sub/Name (a class of a payload model in
+ * the catalog) the classifier of a registered package; else undefined. A package registered later
+ * (models.ts loadPayloadModels) is found the next time.
  */
 export function classifierOf(t: unknown): EObject | undefined {
   const c = t as { eIsProxy?(): boolean; eClass?(): unknown; eProxyURI?(): unknown } | null | undefined;
   if (!c?.eClass) return undefined;
   if (!c.eIsProxy?.()) return c as unknown as EObject;
-  const m = /^(.*)#\/\/([^/]+)$/.exec(String(c.eProxyURI?.() ?? ''));
-  return (m ? EPackageRegistry.INSTANCE.getEPackage(m[1])?.getEClassifier(m[2]) as unknown as EObject | null : undefined) ?? undefined;
+  const found = registeredObject(String(c.eProxyURI?.() ?? '')) as unknown as { eClass(): { getName(): string } } | undefined;
+  return found && /^E(Class|Enum|DataType)$/.test(found.eClass().getName()) ? found as unknown as EObject : undefined;
 }
 
 export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
