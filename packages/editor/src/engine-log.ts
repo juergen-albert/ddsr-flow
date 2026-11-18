@@ -68,6 +68,17 @@ export function toEntry(e: LogEntry): LogEntry {
   return { ...e, level: e.level ?? EVENT_LEVEL[type] ?? 'info', message: e.message ? `${text}: ${e.message}` : text };
 }
 
+/**
+ * The node column of a log line: the name the event carries (log nodes, filters), else the name of
+ * its element (or of its box) in the open model (cast-failed, exception, … carry only the id), else the id.
+ */
+export function entryLabel(e: Pick<LogEntry, 'name' | 'element' | 'box'>, nameOf?: (id: string) => string | undefined): string {
+  if (e.name) return e.name;
+  const id = e.element || e.box;
+  if (!id) return '';
+  return nameOf?.(id) || id;
+}
+
 /** Short one-line JSON of a value. */
 export function preview(v: unknown, max = 80): string {
   if (v === undefined) return '–';

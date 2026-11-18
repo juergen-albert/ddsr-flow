@@ -10,7 +10,7 @@ import { basicItems, dropClass } from '../src/palette.js';
 import { choosePort } from '../src/boxes.js';
 import { instanceRows } from '../src/instance.js';
 import { text, wireType } from '../src/types.js';
-import { EngineLog, filterLog, instancesIn, preview, type LogEntry } from '../src/engine-log.js';
+import { EngineLog, entryLabel, filterLog, instancesIn, preview, toEntry, type LogEntry } from '../src/engine-log.js';
 
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
 const item = (key: string) => basicItems().find((i) => i.key === key)!;
@@ -72,5 +72,19 @@ describe('log entries', () => {
     expect(log.activity.value).toBeUndefined();
     log.add(e(1, 'info'));
     expect(log.entries.value.map((x) => x.seq)).toEqual([1]);
+  });
+});
+
+describe('log line names', () => {
+  it('shows the name of the element from the model when the event has none (cast-failed carries only the id)', () => {
+    const names: Record<string, string> = { 'cast-1': 'Cast an?', 'box-1': 'Steckdose' };
+    const nameOf = (id: string) => names[id];
+    const failed = toEntry({ seq: 1, type: 'cast-failed', at: 0, deployment: 'd', element: 'cast-1', message: 'not a boolean' });
+    expect(entryLabel(failed, nameOf)).toBe('Cast an?');
+    expect(entryLabel({ element: 'cast-9' }, nameOf)).toBe('cast-9');
+    expect(entryLabel({ box: 'box-1' }, nameOf)).toBe('Steckdose');
+    // a name in the event wins (log nodes, filters)
+    expect(entryLabel({ name: 'Log', element: 'cast-1' }, nameOf)).toBe('Log');
+    expect(entryLabel({}, nameOf)).toBe('');
   });
 });

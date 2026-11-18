@@ -4,9 +4,9 @@
 // unhandled), live from the engine. Filter by level and instance; a click on
 // an entry selects its log node, a click on the value opens it.
 import { computed, nextTick, ref, watch } from 'vue';
-import { filterLog, instancesIn, LEVELS, pretty, preview, type EngineLog, type LogLevelName } from '../engine-log';
+import { entryLabel, filterLog, instancesIn, LEVELS, pretty, preview, type EngineLog, type LogLevelName } from '../engine-log';
 
-const props = defineProps<{ log?: EngineLog; deployed: boolean }>();
+const props = defineProps<{ log?: EngineLog; deployed: boolean; /** The name of a model element by id (events without a name). */ nameOf?: (id: string) => string | undefined }>();
 const emit = defineEmits<{ select: [string]; close: [] }>();
 
 const level = ref<LogLevelName>('debug');
@@ -68,7 +68,7 @@ watch(() => shown.value.length, async () => {
         <div class="line">
           <span class="time">{{ time(e.at) }}</span>
           <span class="level">{{ e.level ?? 'info' }}</span>
-          <span class="node" :class="{ event: e.type && e.type !== 'log' }" :title="e.element || e.box">{{ e.name || e.element || e.box }}</span>
+          <span class="node" :class="{ event: e.type && e.type !== 'log' }" :title="e.element || e.box">{{ entryLabel(e, nameOf) }}</span>
           <span v-if="e.instance" class="instance" :title="e.box ? `Box ${e.box}${e.operation ? ', ' + e.operation : ''}` : ''">{{ e.instance }}</span>
           <span class="message">{{ e.message }}</span>
         </div>

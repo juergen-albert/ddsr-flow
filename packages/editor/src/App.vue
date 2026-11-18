@@ -436,6 +436,8 @@ function liveName(id: string | undefined): string {
   const o = elementById(id) as unknown as { name?: string; id?: string } | undefined;
   return o?.name || id || '?';
 }
+/** The name of a model element by id, if it has one (the log panel: events that carry only the id). */
+const modelName = (id: string) => (elementById(id) as unknown as { name?: string } | undefined)?.name || undefined;
 const liveClass = (box: string) => { const o = elementById(box); return o && isBox(o) ? shortClass(o as unknown as FlowNode) : undefined; };
 function liveElement(id: string) {
   liveSel.value = undefined;
@@ -489,7 +491,7 @@ watch(() => {
                   @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
-      <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" @select="selectElement" @close="showLog = false" />
+      <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" :name-of="modelName" @select="selectElement" @close="showLog = false" />
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
       <div v-if="overlay" class="overlay">
         <div class="overlay-head">
