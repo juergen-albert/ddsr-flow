@@ -351,3 +351,12 @@ boolean) → Log „Belegt“; live `Belegt: false` für 1/2 und 6/2. Offen: Mat
 schreiben; `featureMap` drei Formen; Datentypen aus types.ecore (Uint16, Map32) noch nicht in den Typfamilien
 (`family` über instanceClassName); Node-RED-Abbildung von Get/Set (change); 404-Anfragen für unbekannte Pakete
 je Katalogladen; Pi-Broker hat kein `/models`.
+
+**18.11. Matter-Runtime: JSON mit Literalen.** matter-json-worker: JSON schreibt Enums als Literal (wie XMI),
+`featureMap` überall Zahl (Modell: `types:Map32`; lesbar über das Feature-EEnum), Bitmap-Klassen bleiben Objekte;
+unbekannte Enum-Zahl im XMI → `unknown`. Auf dem Pi eingespielt (deploy/deploy.sh, Container neu mit denselben
+Optionen). Sicherungen: Pi `~/backup-2026-11-18-vor-json-literals/opt-matter-model.tgz`, Image-Tag
+`matter-runtime:backup-2026-11-18-vor-json-literals`; lokal `~/dev2/backup/matter-model-2026-11-18-vor-json-literals.tgz`.
+Geprüft: `1/2` OccupancySensing `"PIR"`, `featureMap: 2`, `online: true`; `melder-pi` hat sich selbst neu verbunden.
+**Entscheidung Markus 18.11.:** Produktsprache Englisch (Oberfläche, Meldungen); Usability-Runde (Icons, Kopieren/Einfügen,
+Layout nach Daanse Board) nach der Umstellung.
