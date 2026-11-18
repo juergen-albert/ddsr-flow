@@ -326,3 +326,8 @@ nicht verdrahtet“); `metamodel.md` mit `inst:`/`ops:`/`codecs:`. Screenshots v
 die Log-Farben. Tests **440 grün** (2 volle Läufe). Offen: Cast-/Ausdrucks-Meldungen der Laufzeit und Zeitspuren
 der Konformität (`no result within`) noch englisch; `instance.ts` (Zeilen), `boxes.ts`, `codec.ts`, `red.ts` als
 SDK-Helfer im Kern (ohne generierte Klassen).
+
+**18.11. (Koordinator): Bewegungsmelder auf dem Pi läuft bis in den Flow.** sse-worker übernommen (BROADCAST/STREAM
+über REST/SSE in `packages/messaging`, Nutzlast ohne Modell generisch als JSON; mit `DDSR_FLOW_MODELS` voll).
+461 Tests. Lese-Flow `melder-pi` (Datenordner des Servers, nur Log, schaltet nichts) deployt: `matter:1/2`, `matter:6/2`
+aktiv, Werte kommen als push (`stateChanges`) mit `occupancy.occupied`, `online`. Echte Bewegung noch nicht gesehen.
