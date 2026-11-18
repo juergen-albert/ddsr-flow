@@ -1,7 +1,7 @@
 // Edits of the model from the canvas: place, connect, remove. Everything goes through the
 // model; the view follows its notifications.
 import type { EObject } from '@emfts/core';
-import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, setWaypoints, waypointsOf, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portOffset } from './instance.js';
 import { refName } from '@ddsr-flow/catalog';
@@ -73,7 +73,13 @@ export function place(container: FlowElementsContainer, n: FlowNode, x: number, 
 export function moveBy(n: FlowNode, dx: number, dy: number): void {
   const p = positionOf(n as unknown as EObject) ?? { x: 0, y: 0 };
   placeAt(n, p.x + dx, p.y + dy);
-  if (isA(n as unknown as EObject, 'SubProcess')) for (const inner of nodesOf(n as unknown as FlowElementsContainer)) moveBy(inner, dx, dy);
+  if (!isA(n as unknown as EObject, 'SubProcess')) return;
+  for (const inner of nodesOf(n as unknown as FlowElementsContainer)) moveBy(inner, dx, dy);
+  // the bend points of the wires inside a rule move with it
+  for (const f of flowsOf(n as unknown as FlowElementsContainer)) {
+    const wps = waypointsOf(f as unknown as EObject);
+    if (wps.length) setWaypoints(f as unknown as EObject, wps.map((w) => ({ x: w.x + dx, y: w.y + dy })));
+  }
 }
 
 /** Where a wire attaches at a DDSR instance or a box: the operation (and attribute of its result). */

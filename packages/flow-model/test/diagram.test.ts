@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { EObject } from '@emfts/core';
 import {
   attachDiagram, FlowFactory, hasLegacyLayout, loadFlow, loadXmi, migrateFlow, positionOf, removeShapes, saveFlow, saveXmi,
-  setPosition, shapeOf, splitLayout, type Definitions, type Process,
+  setPosition, setWaypoints, shapeOf, splitLayout, waypointsOf, type Definitions, type Process,
 } from '../src/index.js';
 
 // an old flow model (before .flowdi): positions on the flow nodes
@@ -112,5 +112,27 @@ describe('display model (.flowdi)', () => {
 
   it('the flow model has no layout', () => {
     expect(saveXmi(loadFlow(OLD).defs)).not.toMatch(/\s[xy]="/);
+  });
+});
+
+describe('waypoints of wires (flowdi Edge)', () => {
+  it('are saved in the .flowdi, read again, and no points removes the edge', () => {
+    const files = loadFlow(OLD, undefined, { name: 'auto-off' });
+    const flow = [files.defs, ...files.defs.eAllContents()].find((o) => o.eClass().getName() === 'SequenceFlow')!;
+    expect(waypointsOf(flow)).toEqual([]);
+    setWaypoints(flow, [{ x: 100.4, y: 200 }, { x: 150, y: 260 }]);
+    expect(waypointsOf(flow)).toEqual([{ x: 100, y: 200 }, { x: 150, y: 260 }]);
+    setWaypoints(flow, [{ x: 120, y: 210 }]);
+    expect(waypointsOf(flow)).toEqual([{ x: 120, y: 210 }]);
+    const texts = saveFlow(files, 'auto-off');
+    expect(texts.flowdi).toContain('<waypoints x="120" y="210"/>');
+    expect(texts.xmi).not.toContain('waypoints');
+    const again = loadFlow(texts.xmi, texts.flowdi, { name: 'auto-off' });
+    const id = (flow as { id?: string }).id!;
+    const flow2 = byId(again.defs, id);
+    expect(waypointsOf(flow2)).toEqual([{ x: 120, y: 210 }]);
+    setWaypoints(flow2, []);
+    expect(again.diagram.edges.size()).toBe(0);
+    expect(saveFlow(again, 'auto-off').flowdi).not.toContain('<edges');
   });
 });

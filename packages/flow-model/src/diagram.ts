@@ -6,7 +6,7 @@
 import type { EObject } from '@emfts/core';
 import { URI, XMIResource } from '@emfts/core';
 import { ContractsResource } from '@ddsr-flow/catalog';
-import { FlowDiFactory, FlowDiPackage, type FlowDiagram, type Shape } from './org/eclipse/fennec/flow/di/index.js';
+import { FlowDiFactory, FlowDiPackage, type Edge, type FlowDiagram, type Shape } from './org/eclipse/fennec/flow/di/index.js';
 import { addResource, flowResourceSet } from './resources.js';
 import { splitLayout, type Position } from './legacy-layout.js';
 import { splitBinding } from './legacy-binding.js';
@@ -89,6 +89,40 @@ export function setPosition(o: EObject, x: number, y: number, d: FlowDiagram | u
   if (s.x !== x) s.x = x;
   if (s.y !== y) s.y = y;
   return s;
+}
+
+/** The edge of a wire (SequenceFlow) in a diagram (default: the diagram of its resource set). */
+export function edgeOf(flow: EObject, d: FlowDiagram | undefined = diagramOf(flow)): Edge | undefined {
+  return d?.edges.toArray().find((e) => (e.element as unknown) === flow);
+}
+
+/** The bend points of a wire (BPMN DI waypoints); empty: the editor draws the wire from its ports. */
+export function waypointsOf(flow: EObject): Position[] {
+  return (edgeOf(flow)?.waypoints.toArray() ?? []).map((p) => ({ x: p.x ?? 0, y: p.y ?? 0 }));
+}
+
+/**
+ * Sets the bend points of a wire: creates its edge when needed; no points removes the edge (the
+ * automatic path again). Unchanged points are not written (no notification).
+ */
+export function setWaypoints(flow: EObject, points: Position[], d: FlowDiagram | undefined = diagramOf(flow)): void {
+  if (!d) return;
+  let e = edgeOf(flow, d);
+  if (!points.length) { if (e) d.edges.remove(e); return; }
+  if (!e) {
+    e = FlowDiFactory.eINSTANCE.createEdge();
+    e.element = flow as never;
+    d.edges.add(e);
+  }
+  const list = e.waypoints;
+  while (list.size() > points.length) list.remove(list.get(list.size() - 1));
+  points.forEach((p, i) => {
+    const x = Math.round(p.x), y = Math.round(p.y);
+    let w = i < list.size() ? list.get(i) : undefined;
+    if (!w) { w = FlowDiFactory.eINSTANCE.createPoint(); w.x = x; w.y = y; list.add(w); return; }
+    if (w.x !== x) w.x = x;
+    if (w.y !== y) w.y = y;
+  });
 }
 
 /** Removes the shapes and edges of an element and of everything it contains. */

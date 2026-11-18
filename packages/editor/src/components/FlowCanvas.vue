@@ -19,6 +19,8 @@ import { conditionLabel, cutText, filterCondition, isDefault, placeLabels, wireP
 import { codecText } from '../codec';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 import LiveOverlay from './LiveOverlay.vue';
+import { waypointsOf, setWaypoints } from '@ddsr-flow/model';
+import { isBackwards, lowLine, middleOf, wireEnds, wirePath, withWaypoint, type Point, type WireEnds } from '../wire-path';
 import type { LiveSelection, LiveView } from '../live-view';
 
 const props = defineProps<{
@@ -80,41 +82,34 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number; lx: number; ly: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; ends: WireEnds; wps: Point[]; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number; lx: number; ly: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
-      const s = boxOf(f.sourceRef);
-      const t = boxOf(f.targetRef);
-      const so = f.sourceElement ? portPoint(f.sourceRef, portKey(f.sourceElement, f.sourceFeature), 'out')
-        : (redOutputs(f.sourceRef) ?? 1) > 1 ? redPortPoint(f.sourceRef, Number(f.sourcePort || 0)) : undefined;
-      // into a box without an operation: its input "Instanzen" (top of the left border)
-      const to = f.targetElement ? portPoint(f.targetRef, portKey(f.targetElement), 'in')
-        : isBox(f.targetRef) ? { x: t.x, y: t.y + INSTANCES_Y } : undefined;
-      const sx = so?.x ?? s.x + s.w, sy = so?.y ?? s.y + s.h / 2, tx = to?.x ?? t.x, ty = to?.y ?? t.y + t.h / 2;
-      const dx = Math.max(30, Math.abs(tx - sx) / 2);
+      // the ends at the ports; the path automatic, or through the bend points of its flowdi Edge
+      const ends = wireEnds(f.sourceRef, f.targetRef, f as unknown as Ports);
+      const wps = waypointsOf(f as unknown as EObject);
+      const { sx, sy, tx, ty } = ends;
       // backwards (or to the same node): around below both nodes instead of through them
-      const back = tx < sx + 20;
-      const low = Math.max(s.y + s.h, t.y + t.h) + 28;
-      const d = back
-        ? `M ${sx} ${sy} C ${sx + 40} ${sy}, ${sx + 40} ${low}, ${sx} ${low} L ${tx} ${low} C ${tx - 40} ${low}, ${tx - 40} ${ty}, ${tx} ${ty}`
-        : `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`;
+      const back = !wps.length && isBackwards(ends);
+      const low = lowLine(ends);
+      const d = wirePath(ends, wps);
       // every wire has a type: from its output, through gateways and waits (scripts: any)
       const wt = wireType(f);
       const type = wt.type.kind !== 'any' && wt.type.kind !== 'untyped' ? typeText(wt.type) : undefined;
       // The pill and the condition only where they fit between the two nodes (port labels are inside
       // the nodes; a pill wider than the gap would cover them); else the colour and the tooltip tell.
-      const room = back ? Infinity : tx - sx;
+      const room = back || wps.length ? Infinity : tx - sx;
       // the condition of a wire after a gateway, or "sonst" on its default: always shown (clicking it selects the wire)
       const condition = conditionLabel(f);
       // the condition in the middle of the wire, below its pill (placeLabels below moves it off other pills and labels)
       const pill = !!type && room > pillWidth(type) + 16;
-      const mid = back ? { x: (sx + tx) / 2, y: low - 6 } : wirePoint(sx, sy, tx, ty, 0.5);
+      const mid = wps.length ? middleOf(ends, wps) : back ? { x: (sx + tx) / 2, y: low - 6 } : wirePoint(sx, sy, tx, ty, 0.5);
       const at = { x: mid.x, y: mid.y + (pill ? 14 : 0) };
       out.push({
         type, pill, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
-        flow: f, d,
-        label: condition, otherwise: isDefault(f), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
+        flow: f, d, ends, wps,
+        label: condition, otherwise: isDefault(f), mx: wps.length ? mid.x : (sx + tx) / 2, my: wps.length ? mid.y - 6 : back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -309,6 +304,7 @@ function onMove(e: MouseEvent) {
     return;
   }
   const p = point(e);
+  if (bending.value) { bend(p); return; }
   if (moving.value) {
     moveBy(moving.value.node, p.x - moving.value.x, p.y - moving.value.y);
     moving.value = { ...moving.value, x: p.x, y: p.y };
@@ -316,6 +312,44 @@ function onMove(e: MouseEvent) {
     mouse.value = p;
   }
 }
+// --- bend points of wires (flowdi Edge.waypoints): drag a wire or double-click it to add one, drag a point to move it, double-click a point to remove it ---
+type EdgeView = { flow: SequenceFlow; ends: WireEnds; wps: Point[] };
+/** A wire pressed (index undefined: a point is added once the mouse moves) or a bend point dragged. */
+const bending = shallowRef<{ flow: SequenceFlow; ends: WireEnds; wps: Point[]; index?: number; x: number; y: number } | undefined>();
+function onEdgeDown(e: EdgeView, ev: MouseEvent) {
+  emit('select', e.flow as unknown as EObject);
+  if (ev.button !== 0) return;
+  const p = point(ev);
+  bending.value = { flow: e.flow, ends: e.ends, wps: e.wps, x: p.x, y: p.y };
+}
+function onEdgeDouble(e: EdgeView, ev: MouseEvent) {
+  setWaypoints(e.flow as unknown as EObject, withWaypoint(e.ends, e.wps, point(ev)).points);
+}
+function onWaypointDown(e: EdgeView, index: number, ev: MouseEvent) {
+  emit('select', e.flow as unknown as EObject);
+  const p = point(ev);
+  bending.value = { flow: e.flow, ends: e.ends, wps: e.wps, index, x: p.x, y: p.y };
+}
+function removeWaypoint(e: EdgeView, index: number) {
+  bending.value = undefined;
+  setWaypoints(e.flow as unknown as EObject, e.wps.filter((_, i) => i !== index));
+}
+/** While a wire or a bend point is dragged: add the point (first move), then move it. */
+function bend(p: Point) {
+  const b = bending.value!;
+  if (b.index === undefined) {
+    if (Math.hypot(p.x - b.x, p.y - b.y) < 4) return;
+    const { points, index } = withWaypoint(b.ends, b.wps, p);
+    bending.value = { ...b, wps: points, index };
+    setWaypoints(b.flow as unknown as EObject, points);
+    return;
+  }
+  const points = b.wps.map((w, i) => (i === b.index ? { x: p.x, y: p.y } : w));
+  bending.value = { ...b, wps: points };
+  setWaypoints(b.flow as unknown as EObject, points);
+}
+/** The bend points of the selected wire get handles. */
+const bentEdge = computed(() => edges.value.find((e) => props.selected === (e.flow as unknown)));
 function onNodeUp(node: FlowNode) {
   if (linking.value && (linking.value.node !== node || isInstance(node))) emit('connect', { from: linking.value.node, to: node, ports: linking.value.ports });
   linking.value = undefined;
@@ -324,6 +358,7 @@ function onUp() {
   if (panning.value && !panning.value.moved) emit('select', undefined);
   panning.value = undefined;
   moving.value = undefined;
+  bending.value = undefined;
   linking.value = undefined;
 }
 const linkStart = computed(() => {
@@ -435,10 +470,19 @@ const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) =
       </g>
 
       <g class="edges">
-        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
+        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]"
+           @mousedown.stop="onEdgeDown(e, $event)" @dblclick.stop="onEdgeDouble(e, $event)">
           <path :d="e.d" class="hit" />
           <path :d="e.d" class="line" :marker-end="`url(#arrow-${e.family})`" />
-          <title>{{ e.problem ?? (e.type ? 'Typ ' + e.type : 'untypisiert') }}{{ e.flow.conditionExpression?.body ? ' · wenn ' + e.flow.conditionExpression.body : '' }}</title>
+          <title>{{ e.problem ?? (e.type ? 'Typ ' + e.type : 'untypisiert') }}{{ e.flow.conditionExpression?.body ? ' · wenn ' + e.flow.conditionExpression.body : '' }}
+Ziehen oder Doppelklick: Knickpunkt einfügen</title>
+        </g>
+        <!-- the bend points of the selected wire: drag to move, double-click to remove -->
+        <g v-if="bentEdge" class="waypoints">
+          <circle v-for="(w, i) in bentEdge.wps" :key="i" class="waypoint" :cx="w.x" :cy="w.y" r="5"
+                  @mousedown.stop="onWaypointDown(bentEdge, i, $event)" @dblclick.stop="removeWaypoint(bentEdge, i)">
+            <title>Knickpunkt – ziehen zum Verschieben, Doppelklick entfernt ihn</title>
+          </circle>
         </g>
         <path v-if="linkStart" class="pending" :d="`M ${linkStart.x} ${linkStart.y} L ${mouse.x} ${mouse.y}`" />
       </g>
@@ -707,5 +751,7 @@ const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) =
 .node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
 .node.source .handle { stroke: var(--t-instances); opacity: 1; }
 .out-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t-instances); text-anchor: end; }
+.waypoint { fill: var(--panel); stroke: var(--accent); stroke-width: 2; cursor: move; }
+.waypoint:hover { stroke-width: 3; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>
