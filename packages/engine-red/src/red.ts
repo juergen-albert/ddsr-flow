@@ -149,25 +149,34 @@ export class RedRuntime {
     const id = `${this.host.name}/${task.id}/${++seq}`;
     const delivery = deliveryOfTask(task);
     this.host.emit({ type: 'call', element: task.id, operation: task.type, value: payload, message: delivery });
-    const out = (m: RedMessage) => {
-      this.host.emit({ type: delivery === 'STREAM' ? 'value' : 'result', element: task.id, operation: task.type, value: m.payload });
-      this.host.fire(this.flowsOf(task, m.port), token, { value: m.payload });
+    const out = (m: RedMessage, t: Token = token) => {
+      this.host.emit({ type: delivery === 'STREAM' ? 'value' : 'result', element: task.id, operation: task.type, value: m.payload, token: t.id });
+      this.host.fire(this.flowsOf(task, m.port), t, { value: m.payload });
     };
     switch (delivery) {
       case 'NONE':
         session.call(task.id!, payload, id);
         return;
       case 'STREAM': {
+        // the token of the call waits at the task while answers come; each answer is its own token
         if (token.signal.aborted) throw new Cancelled();
-        const end = () => this.pending.delete(id);
+        let open = true;
+        const end = () => {
+          if (!open) return;
+          open = false;
+          this.pending.delete(id);
+          this.host.end(token, 'aborted');
+        };
         this.pending.set(id, {
           message: (m) => {
             if (token.signal.aborted) return end();
             if (m.port < 0) {
-              end();
+              open = false;
+              this.pending.delete(id);
+              token.signal.removeEventListener('abort', end);
               return this.host.fail(token, new FlowFailure('stream', `Node-RED ${task.type}: ${m.error ?? 'error'}`, what));
             }
-            out(m);
+            out(m, this.host.fork(token));
           },
         });
         token.signal.addEventListener('abort', end, { once: true });

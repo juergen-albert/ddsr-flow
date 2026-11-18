@@ -111,12 +111,22 @@ describe('Node-RED adapter of the engine', () => {
   it('STREAM: every answer to the call leaves; NONE: no answer is waited for', async () => {
     const red = new FakeRed();
     red.answer = (task, payload, id) => [1, 2, 3].map((n) => ({ task, port: 0, payload: `${payload}${n}`, call: id }));
-    const { engine, logs } = start(red);
+    const { engine, logs, events } = start(red);
     await engine.deploy(model(RED.replace('timeout="PT0.2S"', 'delivery="STREAM"')), 'r');
     red.source('inject', 'a');
     await until('three logs', () => logs('log').length === 3);
     expect(logs('log')).toEqual(['a1', 'a2', 'a3']);
+    // each value is its own token (live view); the token of the call waits at the task
+    const call = events.find((e) => e.type === 'call' && e.element === 'change')!;
+    const callToken = events.find((e) => e.type === 'token-moved' && e.element === 'change')!.token;
+    const values = events.filter((e) => e.type === 'value' && e.element === 'change').map((e) => e.token);
+    expect(call).toBeDefined();
+    expect(new Set(values).size).toBe(3);
+    expect(values).not.toContain(callToken);
+    const ended = events.filter((e) => e.type === 'token-ended' && e.element === 'log').map((e) => e.token);
+    expect(ended.sort()).toEqual([...values].sort());
     await engine.undeploy('r');
+    expect(events.find((e) => e.type === 'token-ended' && e.token === callToken)?.reason).toBe('aborted');
 
     await engine.deploy(model(RED.replace('timeout="PT0.2S"', 'delivery="NONE"')), 'n');
     red.source('inject', 'b');
