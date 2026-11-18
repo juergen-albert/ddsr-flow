@@ -230,3 +230,11 @@ Vite neu starten (Vite merkt sich fehlgeschlagene Importe; `--force` leert den C
 den Node-Prozess selbst beenden, nicht nur die `sh -c`-Hülle.
 
 Koordinator wiederherstellen: `dev/coordinator.sh` (siehe `coordinator-brief.md`).
+
+**18.11. (spät): Bündelung fertig (Schritt 1 + 2).** Metamodell: `flow` (BPMN-Kern), `instances` (inst),
+`operators` (ops), `codecs`; Migration der `xsi:type` beim Laden (Sicherungen `data/flows-backup-2026-11-18-vor-split`
+und `-vor-contrib`). 8 TSM-Bundles (instances, operators, codecs, lang-ocl, lang-js, signals, ddsr, red), Server
+`GET /api/bundles`, `FLOW_BUNDLES_WITHOUT=<name>`; der Editor lädt den Editor-Teil je Bundle per TSM im Browser
+(Palette, Panels, EPackages, Prüfung). Fehlt ein Bundle: Elemente „unbekannt“, Speichern verlustfrei oder gesperrt.
+Tests **417 grün** (3 volle Läufe); `engine-ddsr/test/live.test.ts` (lokaler Stack) wackelt selten unter Last.
+Noch im Kern: Sonderformen der Fläche (Box, Quelle, Filter, Log, Live-Chips), generierte Modellklassen im Editor-Build.
