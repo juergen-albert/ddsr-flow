@@ -1,0 +1,208 @@
+# Drähte und Messaging (Konzept, Entwurf 1)
+
+Stand 2026-11-18, zur Diskussion. Auftrag Markus (18.11.): DDSR nutzt seit dem neuesten Stand
+EMF-Messaging; Drähte mitmodellieren, Aspekte des Messaging berücksichtigen; Parallelität,
+Sequenzierung, Abhängigkeiten, zeitliche Bedingungen – ist das bei uns sinnvoll abgebildet?
+Dazu die Vorgaben vom selben Tag: Anzeige- und Ausführungsmodell trennen, Modell erweiterbar
+(eigene EPackages, TSM-Bündel), Engine-Schnittstellen sprachneutral (Java-Implementierung
+möglich), Regeln neu durchdenken.
+
+Quellen: `[engine.ts]` = `packages/engine/src/engine.ts`; DDSR = `emf.services` Stand
+`origin/snapshot` (Pfade relativ dazu); Gecko = `org.gecko.messaging`, Zweig `osgitech`
+(den nutzt DDSR: `cnf/ext/central.mvn`, „Gecko Messaging 2.0 (branch osgitech)“; der Zweig
+`main` ist veraltet, 2024). **Vermutung** markiert alles, was nicht belegt ist.
+
+## 1. Heute: was ein Draht in unserer Engine ist
+
+Ein Draht ist eine **Übergabe im Speicher**: `fire()` kopiert die Nachricht flach und startet je
+Draht einen eigenen asynchronen Ablauf, ohne zu warten `[engine.ts fire/enter]`. Kein Puffer,
+keine QoS, keine Quittung. Messaging gibt es nur an den Rändern: Instanzquelle (Registry-Ereignisse
+über SSE/MQTT oder Abfrage, `ddsr.ts watch`), Aufrufe einer Box über `FlowClient` (REST oder
+MESSAGING, `ddsr:Broker.transport`), Node-RED-Stücke (Aufruf-ID `msg._flowCall`, `red.ts`).
+
+| Aspekt | Verhalten heute (Beleg) | Lücke |
+|---|---|---|
+| Parallele Tokens | Jeder Wert ist ein eigener Token; beliebig viele laufen gleichzeitig, je Instanz und je Auslöser unbegrenzt `[engine.ts fire]` | keine Grenze, keine Wahl |
+| Reihenfolge | Instanzereignisse je Instanz in Reihenfolge (`BoxRuntime.handle`, Kette je id). Tokens auf einem Draht: **keine** Garantie – Skripte, OCL, Aufrufe sind `await`; ein späterer Token kann einen früheren überholen. ONCE-Antworten in beliebiger Folge (Entscheidung 3, `models-and-instances.md` §7) | „je Instanz geordnet“ nicht wählbar |
+| Gleichzeitige Aufrufe in eine Instanz | Keine Serialisierung: `Activation.call` läuft für jeden Token sofort `[engine.ts]` | kein „seriell“, „nur der neueste“, „verwerfen solange beschäftigt“ |
+| Parameter-Eingänge | „Letzter Wert je Parameter“ (`Activation.args`) – ein verstecktes *combine-latest* | nicht modelliert, nicht sichtbar |
+| Fork | Mehrere Drähte aus einem Ausgang = Kopien, parallel. Nur flache Kopie: das Objekt im `payload` teilen sich die Zweige (**Vermutung**: ein JS-Skript, das es ändert, wirkt im Nachbarzweig) | |
+| Join / `ParallelGateway` | **Nicht ausgeführt**: `validate.ts` lehnt ab („not executed by the engine yet“); ebenso `EventBasedGateway` | kein „nach A und B“, keine Barriere |
+| Abhängigkeiten zwischen Flows | Keine. Deployments sind unabhängig; Message/Signal-Ereignisse werden nicht ausgeführt. Zwei Deployments mit einer Box auf `matter:2/1` rufen sie unabhängig auf | kein Signal zwischen Flows, kein Konfliktschutz |
+| Zeitlimit | Nur für ONCE: `InstanceBox.callTimeout` (Vorgabe 10 s), `RedTask.timeout` `[calls.ts once]` | kein Leerlauf-Zeitlimit für Ströme, kein „innerhalb von“ für eine Folge |
+| Timer | `IntermediateCatchEvent` = `sleep` je Token (jedes, auch ohne Timer-Definition: 0 ms). Zyklus-Start feuert, ohne auf den vorigen Durchlauf zu warten `[engine.ts startEvent]` | kein Neustart (Entprellen) |
+| Throttle/Debounce | `CatchEvent.throttle` steht im Modell, die Engine **ignoriert** es; nur der alte Weg nach Node-RED erzeugt `delay` (`m2t/src/transform.ts:272`) | nicht ausgeführt |
+| Überlappung | Abfrage alle 2 s → Filter → 5 s → `off`: mehrere `off` je Ausschalten (Befund 17.11., `status.md`) | Folge der fehlenden Regel je Instanz |
+| Rückkopplung | `changes → Log → setOn` schwang endlos (Befund 18.11., `status.md`); nur eine Warnung im Editor | keine Entprellung, kein Schutz |
+| Fehler | Fehler → Exception-Ausgang der Box, sonst `unhandled` `[engine.ts fail]` | kein Retry, keine Dead-Letter-Ablage |
+| Abbruch | `AbortSignal` beim Ende der Aktivierung; der Anbieter rechnet weiter (`engine-results.md`, Befunde) | |
+| Strom-Ende | `sink.end` wird verworfen: kein Ereignis, kein Token (`openStream`, `end: () => undefined`); `messaging.ts subscribe` meldet das Ende gar nicht | Ende und Grund unsichtbar |
+| Gegendruck | Keiner. `messaging.ts subscribe` holt den nächsten Wert sofort nach `onValue`, die Engine wartet nicht. Der Kredit der DDSR-Session (s. u.) bremst also nie an der Engine; Arbeit staut sich in der Engine (**Vermutung**: Speicher wächst bei schnellen Strömen ohne Grenze) | |
+
+**Kurz:** Heute gilt „jeder Wert ist ein unabhängiger, ungebremster Ablauf“. Das reicht für
+einfache Reaktionen. Für das Steuern von Geräten fehlen: Regel je Instanz (seriell / neuester /
+verwerfen), Join mit Korrelation, Entprellen/Drosseln, sichtbares Strom-Ende, Gegendruck,
+Signale zwischen Flows.
+
+## 2. Was DDSR und Gecko Messaging bieten
+
+| Konzept | Quelle | Im Flow-Modell sichtbar? |
+|---|---|---|
+| `Delivery` VALUE / PROMISE / STREAM / **BROADCAST** (geteilter Strom, kein Gegendruck) | `services.ecore` `Delivery`; Commit `7f9df95` | Ja, als Art des Ports. Heute bildet `ddsr.ts deliveryOf` BROADCAST auf STREAM ab – BROADCAST sollte eigene Art werden |
+| `OverflowPolicy` FAIL / DISCARD_OLDEST / BLOCK je Empfänger-Puffer | `Parameter.overflow`, `7f9df95`; Gecko `queuePolicy` (`spec/messaging.md` §7) | Ja: Puffer-Politik am Draht, **dieselben Literale** |
+| Duplex-Session für STREAM: open/accept/ready, **Credit**, Lease mit Ping, Ende mit **Grund** (`declared:<code>`/`failed`) | `docs/WIRE_FORMAT.md` „A stream as the answer“; `7da9899`, `850239c`; Gecko §9.7 | Ende + Grund ja (Ausgang/Exception). Credit nein, aber die Engine muss ihn weitergeben |
+| Ein Fehler überholt die Werte davor nicht | `95f55fd` | Ordnungsregel übernehmen |
+| QoS 0/1/2, retain, Quittung, Requeue, `groupHeader` | `MessagingQos` in `services.ecore`; Gecko §3, §6, §8 | Nein: Bindung. Im Ausführungsmodell höchstens als Anforderung |
+| Korrelation SYNCHRONOUS / HEADER_BASED / TOPIC_BASED (CloudEvents `correlationid`, `replyto`) | `docs/WIRE_CHANNELS.md` §5 (Entwurf), umgesetzt in `#101` | Nein. Unsere Korrelation ist die **Instanz** (Herkunft im Token) |
+| `InteractionStyle`, `OperationChannel`, `StreamOptions` | `WIRE_CHANNELS.md` §2–4 (**Entwurf** v2, nicht gebaut) | Folgt aus Delivery; nicht doppeln |
+| Reihenfolge: je Abo in Empfangsfolge; Registry-Ereignisse je Dienst geordnet, nicht dienstübergreifend | Gecko §7; `docs/EVENTING.md` „What you are guaranteed“ | Passt zu Ordnung „je Instanz“ |
+| Link gibt auf → zieht Angebote zurück | `4eaa210` | Instanzen werden `removed`; Verbindungsstatus als Ereignis |
+
+Daneben: **Fennec emf.streaming** (`eclipse-fennec/emf.streaming`, Inkubation) – Änderungsströme
+von EMF-Modellen, „lanes per object“, Keyframes, Gegendruck, Transport über Gecko. **Vermutung:**
+guter Kandidat für eine zweite Art Instanzquelle (Änderungen statt Abfragen). **EMFTs ESB**
+(`emfts-esb-model/model/ESB.ecore`): `Route`, `Channel` (QUEUE/TOPIC), `AggregateProcessor`
+(`correlationExpression`, `completionSize`, `completionTimeout`), `ErrorHandler`
+(RETRY/SKIP/HALT, `deadLetterChannel`); Transporte AMQP, NATS, WS. Vorlage für Join und
+Fehlerpolitik.
+
+## 3. Vorschlag: der Draht als typisierter Kanal
+
+Grundsatz: Das Ausführungsmodell sagt **was** (Reihenfolge, Parallelität, Puffer, Zeit,
+Korrelation), nie **wie** (Transport). Leer = heutiges Verhalten, damit alte Modelle gleich laufen.
+
+```
+flow:SequenceFlow
+  policy : WirePolicy [0..1] (containment)   // leer: Vorgabe des Ziels
+flow:WirePolicy
+  ordering    : Ordering    = NONE        // NONE | PER_KEY | GLOBAL
+  concurrency : Concurrency = PARALLEL    // PARALLEL | SERIAL | LATEST | DROP_WHILE_BUSY
+  maxInFlight : EInt = 0                  // 0 = ohne Grenze (nur PARALLEL)
+  buffer      : EInt = 0                  // 0 = ohne Grenze
+  overflow    : Overflow = FAIL           // FAIL | DISCARD_OLDEST | BLOCK (= DDSR OverflowPolicy)
+  ttl         : EString                   // ISO-8601: ein Wert verfällt im Puffer
+  guarantee   : Guarantee = AT_MOST_ONCE  // Anforderung an die Bindung, nicht ihr Mittel
+  key         : FormalExpression [0..1]   // Korrelation; leer = Instanz (Herkunft)
+```
+
+Semantik: Vor dem Ziel steht je **Schlüssel** (Vorgabe: die Instanz) ein Postfach. `SERIAL`
+= der nächste Token erst, wenn das Ziel für den vorigen fertig ist (Box: Ergebnis, Fehler oder
+Zeitlimit des Aufrufs). `LATEST` = es wartet höchstens einer, ein neuer ersetzt ihn.
+`DROP_WHILE_BUSY` = verwerfen, solange einer läuft (Ereignis `dropped`, nie still).
+`overflow = BLOCK` gibt den Gegendruck nach vorn weiter – bis in die DDSR-Session (kein neuer
+Credit, solange das Postfach voll ist). Damit ist die Engine ein **Aktor je Instanz**, wie es
+Gecko für ein Abo vorgibt („parallel processing ... buffers behind it“, §7).
+
+**Zeit-Operatoren** sind sichtbare Knoten (wie Filter und Cast), weil sie den Strom ändern:
+
+| Operator | BPMN-Anker | Vorschlag |
+|---|---|---|
+| Verzögern | Timer-`IntermediateCatchEvent` | gibt es |
+| Entprellen (debounce) | Timer-Catch | `restart = true`: ein neuer Token desselben Schlüssels startet den Timer neu, der alte endet |
+| Drosseln (throttle) | `CatchEvent.throttle` (gibt es im Modell) | in der Engine ausführen, je Schlüssel |
+| Fenster / Sammeln | – | `flow:AggregateTask` (Muster ESB: `key`, `size`, `timeout`, `mode`) |
+| Innerhalb von (Frist) | Timer-`BoundaryEvent` an der Box; `EventBasedGateway` | Frist für einen Aufruf; „B innerhalb 10 s nach A, sonst …“ |
+| „nach A und B“ | `ParallelGateway` (Join) | je Schlüssel ein Token je Eingang (`mode = ALL`) oder neuester je Eingang (`LATEST`, wie heute die Parameter); `timeout` → Exception Art `timeout` |
+
+Beispiel Steckdose (heute mehrere `off`): Abfrage → `an?` → **Timer 5 s mit `restart`** →
+`off`. Je Instanz läuft nur ein Timer; jede neue „an“-Meldung startet ihn neu; genau ein `off`.
+
+**Abhängigkeiten zwischen Flows:** BPMN `Signal`/`Message` mit `IntermediateThrowEvent` und
+`StartEvent`/Catch (Klassen gibt es in `flow.ecore`). Der Korrelationsschlüssel einer Message ist
+die Instanz-ID. Ob das Signal im selben Prozess bleibt oder über einen Broker geht, entscheidet
+die Bindung (§4), nicht das Modell.
+
+**Konflikte:** Schreiben zwei Flows auf dieselbe Operation einer Instanz, braucht es eine Regel
+(siehe §5, „Vorrang“).
+
+## 4. Modelle trennen, erweitern, sprachneutral spezifizieren
+
+Drei Ressourcen je Flow (Vorgabe 1 von Markus):
+
+```
+auto-off.flow      Ausführung   flow/ddsr/red-Elemente, ohne x/y                 → wird deployt
+auto-off.flowdi    Anzeige      FlowDiagram · Shape(element, bounds) · Edge(element, waypoints, label)
+auto-off.flowbind  Bindung      Broker, Verbindungen der Instanzquellen, Transport je Signal/Message,
+                                Ziel-Engine, Geheimnisse nur als Verweis
+```
+
+- `.flowdi` nach BPMN-DI (`BPMNShape`/`BPMNEdge`); `FlowNode.x/y` (`flow.ecore`) wandern dorthin,
+  der Leser nimmt alte Dateien noch an (Migration beim Öffnen).
+- `ddsr:Broker` ist heute ein `RootElement` im Flow (`ddsr.ecore`) – gehört in `.flowbind`.
+  Die Instanzquelle nennt dann nur die Klasse und einen Bindungsnamen.
+- Bindung je Kanal: `LOCAL` | `DDSR_MESSAGING` (MessagingFlavor) | `GECKO` (MQTT/AMQP: Kanal,
+  QoS, retain) | `ESB` (NATS/AMQP). Ein Prüfer vergleicht `guarantee` mit dem, was der Transport
+  kann (wie die Kreuzprüfung in `WIRE_CHANNELS.md` §7).
+
+**Erweiterungen** sind eigene EPackages (wie heute `ddsr.ecore`, `red.ecore`): Klassen erben von
+`flow:Task`, `flow:CatchEvent` oder `flow:InstanceSource`. Zu jeder Klasse gehört ein Handler,
+registriert unter `nsURI#Name`. Eine Klasse ohne Handler ist ein Prüffehler (heute: „not executed
+by the engine yet“).
+
+**Engine-SPI** (sprachneutral, als Ecore + Text; TS als TSM-Bündel, Java als OSGi-DS-Dienste):
+
+| Schnittstelle | Heute | Ergänzung |
+|---|---|---|
+| `ElementHandler` (compile, arrive, ports) | `switch` in `arrive` `[engine.ts]` | Registry je EClass |
+| `InstanceSourceConnector` (watch, target, once, stream, send) | `Connector` in `types.ts` | Strom: `end(reason)`, `request(n)` (Credit) |
+| `Transport` (publish, subscribe, request, openSession) | – | wie Gecko-API, damit Java sie direkt nutzt |
+| `Codec` | `codecs.ts` | |
+| `ValidationRule` je EClass | `validate.ts` | |
+| `Clock` | `setTimeout` in `calls.ts` | nötig für virtuelle Zeit |
+| Ereignismodell (`EngineEvent`) | `types.ts` | als `trace.ecore`: Grundlage der Konformität |
+
+**Konformitätssuite:** je Fall `model.flow`, ein Skript der Instanzquelle (Instanzen,
+Antworten, Zeiten) und `expected.trace` (Ereignisfolge in virtueller Zeit). Vergleich je Schlüssel
+geordnet, wo `ordering = PER_KEY`, sonst als Menge. TS- und Java-Engine laufen dieselben Fälle.
+TSM: SPEC §1.4 nennt Laden auf dem Server als Nicht-Ziel, §9.4 sagt aber, der Loader läuft in Node
+(Module über `container`/`entryResolver` oder `file:`), nur die Laufzeit für geteilte
+Bibliotheken bleibt im Browser (`~/dev2/EMFTs/tsm/SPEC.md`). DDSR hat schon `ddsr-tsm`
+(`ddsr-ts-client/packages/ddsr-tsm`). **Vermutung:** für Engine-Bündel im Server reicht das, die
+geteilten Bibliotheken müssen wir prüfen.
+
+## 5. Regeln
+
+Heute: `flow:Rule` (Event-Unterprozess; `mode` REACTIVE/DECISION, `priority`, `enabled`,
+`author`) und `BusinessRuleTask → Rule` stehen in `flow.ecore`, die Engine führt beides nicht aus.
+Die Regelsprache ist Marks Idee (`emf.matter/docs/rule-language.md`, `rules-in-flow.md`).
+
+| Möglichkeit | Stärke | Schwäche |
+|---|---|---|
+| A. Regel = Flow (Auslöser → Bedingung → Zeit → Aufruf an der Box) | eine Engine, sichtbar, Live-Ansicht gilt | kein Vorrang, keine Konfliktlösung |
+| B. Klassische Regel-Engine (Agenda, Salience, Refraktion, Rete) | viele Regeln über gemeinsame Fakten | zweite Engine, schwer darzustellen, zweite Semantik |
+| C. DECISION wie DMN (reine Funktion, Tabelle, Trefferpolitik UNIQUE/FIRST/PRIORITY/COLLECT) | testbar, ohne Nebenwirkung | nur Entscheidungen, keine Reaktion |
+
+**Empfehlung:** A + C, dazu eine kleine Schicht aus B statt einer ganzen Regel-Engine:
+1. Reaktive Regeln **sind** Flows. `flow:Rule` wird Autorenform (Text der Regelsprache ↔ Flow-
+   Fragment), keine eigene Laufzeit. `throttle`, `after`, `for` werden die Zeit-Operatoren aus §3.
+2. Entscheidungen als Knoten `DecisionTask` (Tabelle oder OCL, Trefferpolitik) – das ist
+   `BusinessRuleTask` mit `mode = DECISION`.
+3. **Vorrang** dort, wo Regeln kollidieren: am Eingang einer Box (Instanz + Operation). Kommen
+   Tokens aus mehreren Prozessen/Deployments, entscheidet `priority` des Prozesses und eine
+   Politik (`HIGHEST_WINS` in einem Zeitfenster, `LAST_WINS`). Das ist der Kern einer Agenda,
+   ohne Rete.
+
+## 6. Offene Fragen an Markus
+
+1. Vorgabe für Aufrufe in eine Box: `PARALLEL` (wie heute) oder `SERIAL` je Instanz?
+2. Zeit-Operatoren als eigene Knoten (Vorschlag) oder als Attribute am Draht?
+3. Join: Barriere „je Eingang ein Token“ oder „neuester je Eingang“ als Vorgabe?
+4. Signale zwischen Flows: zuerst nur `LOCAL` + `DDSR_MESSAGING`?
+5. `ddsr:Broker` aus dem Ausführungsmodell in `.flowbind` – einverstanden (Migration alter XMI)?
+6. Form der SPI-Spezifikation (Ecore + Text, oder IDL wie AsyncAPI/TypeSpec)? Wer baut die
+   Java-Engine (Fennec/Mark)?
+7. Regeln: A + C + Vorrang – einverstanden, und mit Mark (`rules.ecore`) abstimmen?
+8. BROADCAST als eigene Port-Art (kein Gegendruck, Overflow aus dem Vertrag) – ja?
+
+**Schritte** (je klein, je mit Tests):
+1. Strom-Ende sichtbar (Ereignis `stream-ended` mit Grund); `messaging.ts` holt den nächsten Wert
+   erst, wenn die Engine ihn angenommen hat (Gegendruck bis zur Session).
+2. `Clock`-SPI und `trace`-Format; fünf Konformitätsfälle aus vorhandenen Tests.
+3. `WirePolicy` mit `concurrency` + `key`; Postfach je (Ziel, Schlüssel) in der Engine.
+4. Timer mit `restart` und `CatchEvent.throttle` in der Engine; Beispiel `matter-plug-auto-off`
+   gibt genau ein `off` (Test).
+5. `ParallelGateway`-Join mit Schlüssel und `timeout`; Timer-Boundary an der Box; `EventBasedGateway`.
+6. `.flowdi` abtrennen (x/y raus, Migration beim Öffnen).
+7. `.flowbind` mit Broker und Signal über `LOCAL`/`DDSR_MESSAGING`.
+8. SPI-Text + Handler-Registry; `ddsr` und `red` als TSM-Bündel.
+9. `DecisionTask` und Vorrang am Box-Eingang.

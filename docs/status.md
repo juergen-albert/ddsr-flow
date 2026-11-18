@@ -113,6 +113,9 @@ Editor:
 - **17.11. Serialisierer/Cast** (`codecs.md`): `SerializeTask` (JSON/XMI → Text), `CastTask` (→ primitiv oder
   Klasse, streng); Fehler → Exception der Box bzw. „cast-failed“; Editor bietet „Cast/Serialisierer
   einfügen“. 248 Tests.
+- **18.11. Konzept Drähte und Messaging** (`wires-and-messaging.md`, Entwurf 1, wartet auf Markus):
+  Semantik heute (Lücken), Draht als Kanal (`WirePolicy`), Zeit-Operatoren, Join, Modelle
+  `.flow`/`.flowdi`/`.flowbind`, Engine-SPI + Konformitätssuite, Regeln; 8 offene Fragen.
 - **18.11. Feinschliff** (Polish-Worker): Log-Leiste zeigt auch `filtered` (debug), `cast-failed`
   (error), `exception` (warn) und `unhandled` (error) als Zeilen mit kurzem deutschem Text;
   Bedingungen im Inspektor (Filter, Weichen-Drähte) mit Auswahl „OCL / JavaScript“ statt URI und
