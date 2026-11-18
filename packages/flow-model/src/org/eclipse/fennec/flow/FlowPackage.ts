@@ -14,6 +14,7 @@ import { CodecFormat } from './CodecFormat.js';
 import { RuleMode } from './RuleMode.js';
 import { Concurrency } from './Concurrency.js';
 import { TimerMode } from './TimerMode.js';
+import { JoinMode } from './JoinMode.js';
 
 /**
  * Flow Package
@@ -138,6 +139,7 @@ export class FlowPackage extends BasicEPackage {
     EXCLUSIVE_GATEWAY__DEFAULT: null as unknown as EAttribute | EReference,
     PARALLEL_GATEWAY: null as unknown as EClass,
     PARALLEL_GATEWAY__TIMEOUT: null as unknown as EAttribute | EReference,
+    PARALLEL_GATEWAY__JOIN_MODE: null as unknown as EAttribute | EReference,
     EVENT_BASED_GATEWAY: null as unknown as EClass,
     ACTIVITY: null as unknown as EClass,
     ACTIVITY__DATA_INPUT_ASSOCIATIONS: null as unknown as EAttribute | EReference,
@@ -155,6 +157,10 @@ export class FlowPackage extends BasicEPackage {
     LOG_TASK__MESSAGE: null as unknown as EAttribute | EReference,
     FILTER_TASK: null as unknown as EClass,
     FILTER_TASK__CONDITION: null as unknown as EAttribute | EReference,
+    AGGREGATE_TASK: null as unknown as EClass,
+    AGGREGATE_TASK__KEY: null as unknown as EAttribute | EReference,
+    AGGREGATE_TASK__SIZE: null as unknown as EAttribute | EReference,
+    AGGREGATE_TASK__TIMEOUT: null as unknown as EAttribute | EReference,
     SERIALIZE_TASK: null as unknown as EClass,
     SERIALIZE_TASK__FORMAT: null as unknown as EAttribute | EReference,
     CAST_TASK: null as unknown as EClass,
@@ -192,6 +198,7 @@ export class FlowPackage extends BasicEPackage {
     RULE_MODE: null as unknown as EEnum,
     CONCURRENCY: null as unknown as EEnum,
     TIMER_MODE: null as unknown as EEnum,
+    JOIN_MODE: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -1077,6 +1084,15 @@ export class FlowPackage extends BasicEPackage {
     parallelGatewayClass.getEStructuralFeatures().push(parallelGateway_timeout);
     FlowPackage.Literals.PARALLEL_GATEWAY__TIMEOUT = parallelGateway_timeout;
 
+    // Create joinMode feature
+    const parallelGateway_joinMode = new BasicEAttribute();
+    parallelGateway_joinMode.setName('joinMode');
+    parallelGateway_joinMode.setLowerBound(0);
+    parallelGateway_joinMode.setUpperBound(1);
+    parallelGateway_joinMode.setDefaultValueLiteral("BARRIER");
+    parallelGatewayClass.getEStructuralFeatures().push(parallelGateway_joinMode);
+    FlowPackage.Literals.PARALLEL_GATEWAY__JOIN_MODE = parallelGateway_joinMode;
+
     // Create EventBasedGateway class
     const eventBasedGatewayClass = new BasicEClass();
     eventBasedGatewayClass.setName('EventBasedGateway');
@@ -1226,6 +1242,41 @@ export class FlowPackage extends BasicEPackage {
     filterTask_condition.setUpperBound(1);
     filterTaskClass.getEStructuralFeatures().push(filterTask_condition);
     FlowPackage.Literals.FILTER_TASK__CONDITION = filterTask_condition;
+
+    // Create AggregateTask class
+    const aggregateTaskClass = new BasicEClass();
+    aggregateTaskClass.setName('AggregateTask');
+    aggregateTaskClass.setAbstract(false);
+    aggregateTaskClass.setInterface(false);
+    this.getEClassifiers().push(aggregateTaskClass);
+    aggregateTaskClass.setEPackage(this);
+    FlowPackage.Literals.AGGREGATE_TASK = aggregateTaskClass;
+
+    // Create key feature
+    const aggregateTask_key = new BasicEReference();
+    aggregateTask_key.setContainment(true);
+    aggregateTask_key.setName('key');
+    aggregateTask_key.setLowerBound(0);
+    aggregateTask_key.setUpperBound(1);
+    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_key);
+    FlowPackage.Literals.AGGREGATE_TASK__KEY = aggregateTask_key;
+
+    // Create size feature
+    const aggregateTask_size = new BasicEAttribute();
+    aggregateTask_size.setName('size');
+    aggregateTask_size.setLowerBound(0);
+    aggregateTask_size.setUpperBound(1);
+    aggregateTask_size.setDefaultValueLiteral("0");
+    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_size);
+    FlowPackage.Literals.AGGREGATE_TASK__SIZE = aggregateTask_size;
+
+    // Create timeout feature
+    const aggregateTask_timeout = new BasicEAttribute();
+    aggregateTask_timeout.setName('timeout');
+    aggregateTask_timeout.setLowerBound(0);
+    aggregateTask_timeout.setUpperBound(1);
+    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_timeout);
+    FlowPackage.Literals.AGGREGATE_TASK__TIMEOUT = aggregateTask_timeout;
 
     // Create SerializeTask class
     const serializeTaskClass = new BasicEClass();
@@ -1756,6 +1807,38 @@ export class FlowPackage extends BasicEPackage {
     FlowPackage.Literals.TIMER_MODE = timerModeEnumType;
     this.getEClassifiers().push(timerModeEnumType);
 
+    // Create JoinMode enum
+    const joinModeEnumType = new BasicEEnum();
+    joinModeEnumType.setName('JoinMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BARRIER");
+      literal.setValue(0);
+      literal.setLiteral("BARRIER");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(JoinMode.BARRIER);
+      joinModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LATEST");
+      literal.setValue(1);
+      literal.setLiteral("LATEST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(JoinMode.LATEST);
+      joinModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How a join (ParallelGateway with several incoming flows) goes on: BARRIER (one token on each incoming flow per key), LATEST (combine latest: each new value with the latest values of the other incoming flows).");
+      joinModeEnumType.getEAnnotations().push(annotation);
+    }
+    FlowPackage.Literals.JOIN_MODE = joinModeEnumType;
+    this.getEClassifiers().push(joinModeEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -1801,6 +1884,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SCRIPT_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.FILTER_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
+    (FlowPackage.Literals.AGGREGATE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SERIALIZE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.CAST_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SEND_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
@@ -1880,6 +1964,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SIGNAL__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.EXCLUSIVE_GATEWAY__DEFAULT as BasicEReference).setEType(FlowPackage.Literals.SEQUENCE_FLOW);
     (FlowPackage.Literals.PARALLEL_GATEWAY__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.PARALLEL_GATEWAY__JOIN_MODE as BasicEAttribute).setEType(FlowPackage.Literals.JOIN_MODE);
     (FlowPackage.Literals.ACTIVITY__DATA_INPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.ACTIVITY__DATA_OUTPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.SERVICE_TASK__IMPLEMENTATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
@@ -1889,6 +1974,9 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.LOG_TASK__LEVEL as BasicEAttribute).setEType(FlowPackage.Literals.LOG_LEVEL);
     (FlowPackage.Literals.LOG_TASK__MESSAGE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.FILTER_TASK__CONDITION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.AGGREGATE_TASK__KEY as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.AGGREGATE_TASK__SIZE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FlowPackage.Literals.AGGREGATE_TASK__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SERIALIZE_TASK__FORMAT as BasicEAttribute).setEType(FlowPackage.Literals.CODEC_FORMAT);
     (FlowPackage.Literals.CAST_TASK__TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.CAST_TASK__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);

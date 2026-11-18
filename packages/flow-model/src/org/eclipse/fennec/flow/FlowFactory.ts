@@ -66,6 +66,8 @@ import type { LogTask } from './LogTask.js';
 import { LogTaskImpl } from './LogTaskImpl.js';
 import type { FilterTask } from './FilterTask.js';
 import { FilterTaskImpl } from './FilterTaskImpl.js';
+import type { AggregateTask } from './AggregateTask.js';
+import { AggregateTaskImpl } from './AggregateTaskImpl.js';
 import type { SerializeTask } from './SerializeTask.js';
 import { SerializeTaskImpl } from './SerializeTaskImpl.js';
 import type { CastTask } from './CastTask.js';
@@ -307,6 +309,13 @@ export class FlowFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new AggregateTask instance
+   */
+  createAggregateTask(): AggregateTask {
+    return new AggregateTaskImpl();
+  }
+
+  /**
    * Create a new SerializeTask instance
    */
   createSerializeTask(): SerializeTask {
@@ -425,6 +434,8 @@ export class FlowFactory extends BasicEFactory {
         return this.createLogTask();
       case 'FilterTask':
         return this.createFilterTask();
+      case 'AggregateTask':
+        return this.createAggregateTask();
       case 'SerializeTask':
         return this.createSerializeTask();
       case 'CastTask':

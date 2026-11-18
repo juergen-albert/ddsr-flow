@@ -7,6 +7,7 @@
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { Gateway } from './Gateway.js';
+import type { JoinMode } from './JoinMode.js';
 
 /**
  * ParallelGateway
@@ -14,5 +15,6 @@ import type { Gateway } from './Gateway.js';
  */
 export interface ParallelGateway extends Gateway {
   timeout?: string;
+  joinMode?: JoinMode;
 
 }

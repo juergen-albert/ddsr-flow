@@ -336,13 +336,18 @@
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Join only: ISO-8601 duration from the first token of a key; when the barrier is not complete by then, its tokens end and a failure of kind timeout goes to the exception output. Empty: no timeout."/>
+        <details key="documentation" value="Join only: ISO-8601 duration from the first token of a key; when the barrier is not complete by then, its tokens end and a failure of kind timeout goes to the exception output. Empty: no timeout. Not used with joinMode LATEST."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="joinMode" eType="#//JoinMode" defaultValueLiteral="BARRIER">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Extension to BPMN (wires-and-messaging.md, 2026-11-18), join only. BARRIER (default): one token on each incoming flow per key. LATEST (combine latest): the latest value of each incoming flow per key is kept; each new value goes on with the list of the latest values when every incoming flow had a value at least once. Executed by the engine."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="EventBasedGateway" eSuperTypes="#//Gateway">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="BPMN: EventBasedGateway. The first of the following catch events wins."/>
+      <details key="documentation" value="BPMN: EventBasedGateway. Its outgoing flows go to intermediate catch events (a timer with timeDuration, or a signal). Per token the first of these events that occurs wins: the token goes on out of that catch event; the waits of the others are cancelled. Executed by the engine."/>
     </eAnnotations>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Activity" abstract="true" eSuperTypes="#//FlowNode">
@@ -398,6 +403,26 @@
     <eStructuralFeatures xsi:type="ecore:EReference" name="condition" eType="#//FormalExpression" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="The condition: OCL (default language, self = the value) or JavaScript. It must give true to pass the token on."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="AggregateTask" eSuperTypes="#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (wires-and-messaging.md section 3, 2026-11-18): collects values to a list (a window). One window per key; the first value opens it. The window is complete when it has size values, or when timeout is over (from its first value); then one token goes on with the list of the values in arrival order (the other tokens end: joined). A window that is empty at the timeout gives nothing. Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="key" eType="#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The key of a window (OCL or JavaScript, a value). Empty: the instance the token runs for."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="size" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt" defaultValueLiteral="0">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The number of values that completes a window. 0: no size (timeout only)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="ISO-8601 duration from the first value of a window; then the window is complete. Empty: no timeout (size only)."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -586,5 +611,12 @@
     <eLiterals name="DELAY"/>
     <eLiterals name="RESTART" value="1"/>
     <eLiterals name="KEEP_FIRST" value="2"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="JoinMode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="How a join (ParallelGateway with several incoming flows) goes on: BARRIER (one token on each incoming flow per key), LATEST (combine latest: each new value with the latest values of the other incoming flows)."/>
+    </eAnnotations>
+    <eLiterals name="BARRIER"/>
+    <eLiterals name="LATEST" value="1"/>
   </eClassifiers>
 </ecore:EPackage>

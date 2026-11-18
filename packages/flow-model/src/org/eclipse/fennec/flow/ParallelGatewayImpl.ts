@@ -7,6 +7,7 @@
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
 import type { Gateway } from './Gateway.js';
+import { JoinMode } from './JoinMode.js';
 import { GatewayImpl } from './GatewayImpl.js';
 import type { ParallelGateway } from './ParallelGateway.js';
 import { FlowPackage } from './FlowPackage.js';
@@ -18,9 +19,11 @@ import { FlowPackage } from './FlowPackage.js';
 export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway {
   // Feature ID Constants (eLiterals)
   static readonly TIMEOUT: number = 3;
+  static readonly JOIN_MODE: number = 4;
 
   // Private fields
   private _timeout?: string;
+  private _joinMode: JoinMode = JoinMode.BARRIER;
 
   /**
    * Returns the EClass of this object
@@ -54,6 +57,30 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
     }
   }
 
+  get joinMode(): JoinMode {
+    return this._joinMode!;
+  }
+
+  set joinMode(value: JoinMode) {
+    const oldValue = this._joinMode;
+    this._joinMode = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(ParallelGatewayImpl.JOIN_MODE),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => ParallelGatewayImpl.JOIN_MODE,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -64,6 +91,8 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
     switch (featureID) {
       case ParallelGatewayImpl.TIMEOUT:
         return this.timeout;
+      case ParallelGatewayImpl.JOIN_MODE:
+        return this.joinMode;
       default:
         return super.eGet(feature);
     }
@@ -79,6 +108,10 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
         this.timeout = newValue as string;
         super.eSet(feature, newValue);
         break;
+      case ParallelGatewayImpl.JOIN_MODE:
+        this.joinMode = newValue as JoinMode;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -92,6 +125,8 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
     switch (featureID) {
       case ParallelGatewayImpl.TIMEOUT:
         return this._timeout !== undefined;
+      case ParallelGatewayImpl.JOIN_MODE:
+        return this._joinMode !== JoinMode.BARRIER;
       default:
         return super.eIsSet(feature);
     }
@@ -105,6 +140,9 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
     switch (featureID) {
       case ParallelGatewayImpl.TIMEOUT:
         this._timeout = undefined;
+        return;
+      case ParallelGatewayImpl.JOIN_MODE:
+        this._joinMode = JoinMode.BARRIER;
         return;
       default:
         super.eUnset(feature);
