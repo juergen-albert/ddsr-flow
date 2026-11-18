@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model';
-import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
+import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument } from '../src/document.js';
 import { connect, place } from '../src/ops.js';
 import { basicItems, dropClass } from '../src/palette.js';

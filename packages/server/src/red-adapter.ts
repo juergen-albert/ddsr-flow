@@ -9,7 +9,7 @@
 // and Node-RED run in one process). A RedTask without input (inject, mqtt in) is a source.
 import type { Definitions, RedConfig, RedProperty, RedTask } from '@ddsr-flow/model';
 import type { EObject } from '@emfts/core';
-import { RED_OWN, RED_UNSUPPORTED, type RedAdapter, type RedMessage, type RedSession } from '@ddsr-flow/engine';
+import { RED_OWN, RED_UNSUPPORTED, type RedAdapter, type RedMessage, type RedSession } from '@ddsr-flow/engine-red';
 import { redId } from '@ddsr-flow/m2t';
 import type { RedNodeDef } from './red-defs.js';
 import type { NodeRedRuntime } from './runtime.js';

@@ -49,7 +49,8 @@ import { Broker, catalogModel, get, implementationKey, all, liveOperations, serv
 import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
-import { Engine, EngineValidationError, TriggerError, applyLive, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
+import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
+import { loadBundles, type LoadedBundles } from './bundles.js';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 import { NodeRedAdapter, redProblems } from './red-adapter.js';
@@ -66,6 +67,8 @@ export interface ServerOptions {
   catalogCheck?: boolean;
   /** Directory of the editor build; default the dist of @ddsr-flow/editor, false: no editor. */
   editorDir?: string | false;
+  /** How the engine bundles (DDSR, Node-RED) are loaded: tsm (default; env FLOW_BUNDLES) or plain. */
+  bundles?: 'tsm' | 'plain';
 }
 
 /** The editor build shipped with the workspace, if it was built. */
@@ -96,7 +99,13 @@ export class FlowServer {
   /** Runs the Node-RED nodes of engine models in the embedded Node-RED. */
   readonly red = new NodeRedAdapter(this.runtime, () => this.runtime.deployChanged(this.flows()));
   /** Executes the models with instance boxes. */
-  readonly engine = new Engine({ onEvent: (e) => this.engineEvent(e), red: this.red });
+  /** The handlers, connectors, languages and codecs of the engine: the core, then the bundles (start). */
+  readonly engineRegistry = coreRegistry();
+  /** The bundles, once loaded (start): TSM modules or plain. */
+  bundles?: LoadedBundles;
+  readonly engine = new Engine({
+    registry: this.engineRegistry, onEvent: (e) => this.engineEvent(e), services: (id) => this.bundles?.service(id),
+  });
   /** The latest engine events (for GET /api/engine and the replay of the stream), with a sequence number. */
   private readonly engineEvents: Array<EngineEvent & { seq: number }> = [];
   private engineSeq = 0;
@@ -243,6 +252,9 @@ export class FlowServer {
     if (editor) app.use(express.static(editor));
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
+    const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
+    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red });
+    if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
     // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
     this.migrateDeployedList();
@@ -265,6 +277,7 @@ export class FlowServer {
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();
     await this.engine.close();
+    await this.bundles?.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
     this.clients.clear();
     await this.runtime.stop();
@@ -360,9 +373,9 @@ export class FlowServer {
     const defs = this.model(name);
     if (usesEngine(defs)) {
       const red = [...defs.eAllContents()].some((o) => o.eClass().getName() === 'RedTask') ? redProblems(defs, await this.redDefs.all()) : [];
-      if (this.options.catalogCheck === false) return [...validateForEngine(defs as never), ...red];
+      if (this.options.catalogCheck === false) return [...validateForEngine(defs as never, { registry: this.engineRegistry }), ...red];
       const { types, problems } = await this.typesOf(defs);
-      return [...validateForEngine(defs as never, { types }), ...red, ...problems];
+      return [...validateForEngine(defs as never, { types, registry: this.engineRegistry }), ...red, ...problems];
     }
     const own = validate(defs as never);
     if (own.some((p) => p.severity === 'error') || this.options.catalogCheck === false) return own;

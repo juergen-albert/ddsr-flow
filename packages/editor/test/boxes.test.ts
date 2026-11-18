@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import { FlowFactory, brokerFor, positionOf, splitBinding, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
-import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
+import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
 import { basicItems, dropClass } from '../src/palette.js';

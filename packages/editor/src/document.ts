@@ -9,7 +9,7 @@ import {
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
-import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
+import { validateForEngine } from './engine-registry';
 import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';

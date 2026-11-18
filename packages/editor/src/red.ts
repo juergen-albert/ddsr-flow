@@ -5,7 +5,7 @@
 import type { InjectionKey, Ref } from 'vue';
 import type { EObject } from '@emfts/core';
 import { RedFactory, type RedConfig, type RedProperty, type RedTask } from '@ddsr-flow/model';
-import { RED_OWN, RED_UNSUPPORTED } from '@ddsr-flow/engine/validate';
+import { RED_OWN, RED_UNSUPPORTED } from '@ddsr-flow/engine-red';
 import type { FlowDocument } from './document.js';
 
 /** One property of a node type (server: red-defs.ts RedField). */
