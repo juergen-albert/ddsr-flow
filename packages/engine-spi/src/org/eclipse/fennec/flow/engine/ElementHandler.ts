@@ -19,4 +19,6 @@ export interface ElementHandler extends EObject {
   classKey(): string;
   validate(element: EObject, context: ValidationContext): void;
   compile(elements: EObject, context: DeploymentContext): ElementRuntime;
+  outputType(element: EObject, flow: EObject, inputType: string): string;
+  inputProblem(element: EObject, flow: EObject, type: string): string;
 }

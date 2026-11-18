@@ -17,6 +17,15 @@ describe('engine SPI as Ecore', () => {
     for (const id of Object.values(SERVICE)) expect(ecore).toContain(`name="${id.slice('flow.engine.'.length)}"`);
   });
 
+  it('has the type rules of wires on ElementHandler and fork on DeploymentContext (same as the TS binding)', () => {
+    const classText = (name: string) => ecore.slice(ecore.indexOf(`name="${name}" abstract="true"`), ecore.indexOf('</eClassifiers>', ecore.indexOf(`name="${name}" abstract="true"`)));
+    const handler = classText('ElementHandler');
+    expect([...handler.matchAll(/eOperations name="(\w+)"/g)].map((m) => m[1])).toEqual(['classKey', 'validate', 'compile', 'outputType', 'inputProblem']);
+    expect(handler).toMatch(/name="outputType"[\s\S]*name="element"[\s\S]*name="flow"[\s\S]*name="inputType"/);
+    expect(handler).toMatch(/name="inputProblem"[\s\S]*name="element"[\s\S]*name="flow"[\s\S]*name="type"/);
+    expect(classText('DeploymentContext')).toContain('eOperations name="fork" eType="#//Token"');
+  });
+
   it('has a trace class for every engine event type, and back', () => {
     for (const t of ENGINE_EVENT_TYPES) {
       const c = traceClass(t);

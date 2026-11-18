@@ -31,6 +31,7 @@ export interface DeploymentContext extends EObject {
   end(token: Token, reason: TokenEndReason, message: string): void;
   fail(token: Token, failure: Failure): void;
   outside(payload: unknown): Token;
+  fork(token: Token): Token;
   compile(expression: EObject, role: ExpressionRole): CompiledExpression;
   service(id: string): unknown;
 }

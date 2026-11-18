@@ -79,11 +79,13 @@ Schreibweise: Operationen wie im Ecore. „wartet“ heißt: in TS ein `Promise`
 | `classKey(): String` | `nsURI#Name` der EClass. Unterklassen ohne eigenen Handler nutzen ihn (die nächste Oberklasse gewinnt). |
 | `validate(element, ValidationContext)` | prüft ein Element; meldet Fehler und Warnungen über den Kontext. Läuft auch im Editor (Browser). |
 | `compile(elements[], DeploymentContext): ElementRuntime` | einmal je Deploy, mit **allen** Elementen dieser Klasse aus den Prozessen des Modells. Darf warten (Ausdrücke übersetzen, Sitzung öffnen). Ohne Ergebnis: die Elemente nehmen keine Token an. |
+| `outputType(element, flow, inputType): String` | Typregel der Drähte (optional, nur Prüfung): welcher Typ über `flow` aus dem Element kommt. `inputType`: der Typ, der hineinkommt (ein Typ, sonst `any`). `null`: `any`. Node-RED: `node-red` (untypisiert). |
+| `inputProblem(element, flow, type): String` | Typregel der Drähte (optional, nur Prüfung): warum ein Wert vom Typ `type` über `flow` nicht hineindarf (Text des Prüffehlers), oder `null`. Node-RED: ein Objekt nur über einen Serialisierer. |
 
-Für strenge Typen der Drähte (Entscheidung 5 vom 2026-11-17) darf ein Handler zusätzlich angeben
-(nur TS-Bindung, im Ecore noch nicht): `outputType(element, flow, inputType)` – welcher Typ aus dem
-Element kommt (Node-RED: `node-red`, also untypisiert) – und `inputProblem(element, flow, type)` –
-warum ein Wert dieses Typs nicht hineindarf (Node-RED: „Serialisierer nötig“).
+Die Typregeln setzen die strengen Typen der Drähte um (Entscheidung 5 vom 2026-11-17). Typnamen
+sind die des Katalogs (`boolean`, `string[]`, Klassenname), dazu `any` und `node-red`. In der
+TS-Bindung sind beide Operationen optional, und `inputType` ist eine Funktion (der Kern rechnet
+den Eingangstyp nur aus, wenn der Handler ihn braucht); im Ecore ist `inputType` ein Wert.
 
 ### 3.2 `ElementRuntime` (die Elemente einer Klasse in einem Deploy)
 
@@ -107,6 +109,7 @@ warum ein Wert dieses Typs nicht hineindarf (Node-RED: „Serialisierer nötig�
 | `drop(Token, reason, element, operation)` | Token nicht angenommen (nie still): Ereignis `dropped`, dann Ende |
 | `fail(Token, Failure)` | der Fehler geht an den Exception-Ausgang der Box, aus der das Token zuletzt kam; ohne einen: `unhandled`, Token endet mit `error` |
 | `outside(payload, correlation?): Token` | ein neues Token von außen (keine Herkunft). `correlation`: die Instanz, die ein Box-Eingang ruft (Signale). |
+| `fork(Token): Token` | eine Kopie des Tokens mit neuer ID (gleiche Herkunft, gleiches Abbruchsignal): ein Element, das für ein Token mehrere weiterschickt (Node-RED STREAM: jeder Wert ein eigenes Token, Live-Ansicht). |
 | `compile(FormalExpression, ExpressionRole): CompiledExpression` | übersetzt mit der registrierten Sprache ihrer URI (leer: OCL) |
 | `evaluate(fn, Token, element)` (nur TS) | wertet aus; ein Fehler wird `Failure` der Art `script` |
 | `service(id)` | ein Dienst eines anderen Bündels, z. B. `flow.red.adapter` |
@@ -272,8 +275,6 @@ und seinen Handlern. Konformität: dieselben Fälle (Modell + Skript der Quelle 
 - Viele-wertige Parameter und Ergebnisse von EOperations (`compile(elements[])`, `outgoing()`)
   erzeugt `emfts-codegen` als Einzelwert (Ticket C5 in `tickets-emfts-codegen.md`); maßgeblich ist das
   Ecore (`upperBound="-1"`).
-- `outputType`/`inputProblem` (strenge Typen) sind nur in der TS-Bindung; ins Ecore, wenn eine
-  zweite Engine sie braucht.
 - Die Registry übernimmt TSM-Dienste beim Start; Bündel, die zur Laufzeit kommen oder gehen,
   bräuchten einen Listener der TSM-Registry (`unregister` ist vorbereitet).
 - `SignalTransport` zwischen Engines (DDSR-Messaging) und die Auswahl je Signal über

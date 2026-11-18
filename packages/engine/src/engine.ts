@@ -577,6 +577,11 @@ class Deployment implements CoreHost {
     return { id: options.id ?? this.nextToken(), at: options.at, msg: { payload }, origins: [], signal: this.signal, correlation: options.correlation };
   }
 
+  /** A copy of the token with a new id (same origins and signal). */
+  fork(token: Token): Token {
+    return { ...token, id: this.nextToken(), msg: { ...token.msg } };
+  }
+
   async stop(): Promise<void> {
     for (const s of this.subscriptions.splice(0)) await Promise.resolve(s.close()).catch(() => undefined);
     for (const r of this.runtimes) await Promise.resolve(r.stop?.()).catch(() => undefined);

@@ -8,7 +8,9 @@
 // - operations that wait return a Promise; the cancel signal is an AbortSignal;
 // - StreamSubscription.request(n) is the promise that StreamSink.value returns (it resolves when the
 //   engine accepted the value: one new credit); cancel is the AbortSignal of the stream call;
-// - a token is a plain object; a handler reads id, msg and signal and passes it on.
+// - a token is a plain object; a handler reads id, msg and signal and passes it on;
+// - ElementHandler.outputType gets the incoming type as a function (computed only when asked);
+//   the Ecore form gets it as a value. outputType and inputProblem are optional (Ecore: null).
 import type { EObject } from '@emfts/core';
 import type { Definitions, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model';
 import type { Clock, Closable, Connector, EngineEvent, FlowFailure, TokenEndReason } from './types.js';
@@ -106,6 +108,8 @@ export interface DeploymentContext {
   fail(token: Token, failure: FlowFailure): void;
   /** A new token from outside (no origin). correlation: the instance a box input calls (signals). */
   outside(payload: unknown, options?: { correlation?: string; id?: string; at?: string }): Token;
+  /** A copy of the token with a new id: the same origins and signal (e.g. each value of a stream: its own token). */
+  fork(token: Token): Token;
   /** Compiles an expression with the registered language of its URI. */
   compile(expression: FormalExpression | null | undefined, role: ExpressionRole): Promise<Evaluate>;
   /** Evaluates a compiled expression for a token; a throw becomes a FlowFailure of kind script. */
