@@ -22,10 +22,10 @@ import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { DdsrConnector } from './ddsr.js';
 import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
-import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem } from './types.js';
+import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem, type TokenEndReason } from './types.js';
 import { manualOf, validate, type TypeOracle } from './validate.js';
 import { ManualStart, TriggerError } from './manual.js';
-import { RedRuntime, redTasksOf, type RedAdapter } from './red.js';
+import { RedRuntime, deliveryOfTask, redTasksOf, type RedAdapter } from './red.js';
 import { runCodec, type ClassResolver } from './codecs.js';
 
 export interface EngineOptions {
@@ -158,6 +158,10 @@ interface Origin { box: BoxRuntime; activation: Activation }
 
 /** What runs along the wires: the message, its origins and the signal that stops it. */
 interface Token {
+  /** Stable id for the live view (token-moved, token-ended); a fork gets a new one. */
+  id: string;
+  /** The element the token is at now (live view). */
+  at?: string;
   msg: Msg;
   /** The boxes and instances the token came out of, oldest first; one per box. */
   origins: Origin[];
@@ -169,7 +173,10 @@ interface Token {
 function fromActivation(a: Activation, msg: Msg, before?: Token): Token {
   const others = (before?.origins ?? []).filter((o) => o.box !== a.box);
   const origins = [...others, { box: a.box, activation: a }];
-  return { msg: { ...msg, instance: a.instance.data, instanceId: a.instance.id }, origins, signal: signalOf(origins, a.box.deployment.signal) };
+  return {
+    id: before?.id ?? a.box.deployment.nextToken(), at: a.box.node.id ?? undefined,
+    msg: { ...msg, instance: a.instance.data, instanceId: a.instance.id }, origins, signal: signalOf(origins, a.box.deployment.signal),
+  };
 }
 
 function signalOf(origins: Origin[], deployment: AbortSignal): AbortSignal {
@@ -188,6 +195,9 @@ class Deployment {
   /** The manual starts by element id, and the number of tokens they sent. */
   private readonly manual = new Map<string, ManualStart>();
   private triggered = 0;
+  private tokenSeq = 0;
+  /** Ids of the tokens that moved and did not end yet (live view). */
+  private readonly running = new Set<string>();
   readonly callTimeoutMs: number;
   /** The Node-RED nodes of the model (red.ts). */
   private red?: RedRuntime<Token>;
@@ -202,6 +212,30 @@ class Deployment {
     try {
       this.options.onEvent?.({ at: Date.now(), deployment: this.name, ...event });
     } catch { /* a listener must not stop the engine */ }
+  }
+
+  /** A new token id. */
+  nextToken(): string {
+    return `${this.name}#${++this.tokenSeq}`;
+  }
+
+  /** Live view: the token goes along a wire (it is at the target now). */
+  private moved(flow: SequenceFlow, token: Token): void {
+    token.at = flow.targetRef?.id ?? undefined;
+    this.running.add(token.id);
+    this.emit({
+      type: 'token-moved', token: token.id, from: flow.sourceRef?.id ?? undefined, flow: flow.id ?? undefined, element: token.at,
+      box: token.origins.at(-1)?.box.node.id ?? undefined, instance: token.msg.instanceId, value: cut(token.msg.payload).value,
+    });
+  }
+
+  /** Live view: the token ends where it is (once; tokens that never moved are not reported). */
+  ended(token: Token, reason: TokenEndReason, message?: string): void {
+    if (!this.running.delete(token.id)) return;
+    this.emit({
+      type: 'token-ended', token: token.id, reason, element: token.at, box: token.origins.at(-1)?.box.node.id ?? undefined,
+      instance: token.msg.instanceId, ...(message ? { message } : {}),
+    });
   }
 
   /** The flows out of a node (for a box: out of all its outputs). */
@@ -281,7 +315,7 @@ class Deployment {
   /** A start event at process level: once at the deploy, once after timeDuration, or every timeCycle. */
   private async startEvent(s: FlowNode): Promise<void> {
     const t = timerOf(s);
-    const token = (): Token => ({ msg: { payload: Date.now() }, origins: [], signal: this.signal });
+    const token = (): Token => ({ id: this.nextToken(), at: s.id ?? undefined, msg: { payload: Date.now() }, origins: [], signal: this.signal });
     const manual = this.manual.get(s.id!);
     if (manual?.cycle) {
       // a manual start with a repeat: like a timer start, each time the value of the start
@@ -326,13 +360,13 @@ class Deployment {
     const value = await m.value();
     const token = `${this.name}/${elementId}#${++this.triggered}`;
     this.emit({ type: 'triggered', element: elementId, name: m.node.name ?? undefined, value, token });
-    this.fire(this.outgoingOf(m.node), { msg: { payload: value }, origins: [], signal: this.signal });
+    this.fire(this.outgoingOf(m.node), { id: token, at: elementId, msg: { payload: value }, origins: [], signal: this.signal });
     return token;
   }
 
   /** A token from outside (no origin): a start event, a Node-RED source. */
   outside(msg: Msg): Token {
-    return { msg, origins: [], signal: this.signal };
+    return { id: this.nextToken(), msg, origins: [], signal: this.signal };
   }
 
   async stop(): Promise<void> {
@@ -354,15 +388,35 @@ class Deployment {
 
   /** Sends the token along each flow (a copy of its message each), without waiting. */
   fire(flows: SequenceFlow[] | undefined, token: Token): void {
-    for (const f of flows ?? []) void this.enter(f, { ...token, msg: { ...token.msg } });
+    this.fireEach((flows ?? []).map((f): [SequenceFlow, Token] => [f, token]));
+  }
+
+  /**
+   * Sends tokens along flows, without waiting. The first copy keeps the id of its token, the
+   * others are forks with new ids (live view).
+   */
+  fireEach(sends: Array<[SequenceFlow, Token]>): void {
+    const used = new Set<string>();
+    for (const [f, t] of sends) {
+      const id = used.has(t.id) ? this.nextToken() : t.id;
+      used.add(t.id);
+      void this.enter(f, { ...t, id, msg: { ...t.msg } });
+    }
+  }
+
+  /** fire(), and the token ends where it is when there is no flow. */
+  private fireOrEnd(flows: SequenceFlow[] | undefined, token: Token): void {
+    if (flows?.length) this.fire(flows, token);
+    else this.ended(token, 'end');
   }
 
   private async enter(flow: SequenceFlow, token: Token): Promise<void> {
-    if (token.signal.aborted) return;
+    if (token.signal.aborted) return this.ended(token, 'aborted');
+    this.moved(flow, token);
     try {
       await this.arrive(flow, token);
     } catch (err) {
-      if (isCancelled(err) || token.signal.aborted) return;
+      if (isCancelled(err) || token.signal.aborted) return this.ended(token, 'aborted');
       this.fail(err instanceof FlowFailure ? err : new FlowFailure('script', (err as Error)?.message ?? String(err), { element: flow.targetRef?.id, cause: err }), token);
     }
   }
@@ -382,31 +436,35 @@ class Deployment {
           if (test && (await this.evaluate(test, msg, f.id)) === true) return this.fire([f], token);
         }
         if (g.default) this.fire([g.default], token);
+        else this.ended(token, 'end', 'no condition was true');
         return;
       }
       case 'FilterTask': {
         // true: the token passes on unchanged; else it ends, with an event (never silent)
-        if ((await this.evaluate(this.values.get(node)!, msg, node.id)) === true) return this.fire(this.outgoingOf(node), token);
-        this.emit({ type: 'filtered', box: at?.box.node.id, instance: msg.instanceId, element: node.id, name: node.name ?? undefined, value: cut(msg.payload).value });
-        return;
+        if ((await this.evaluate(this.values.get(node)!, msg, node.id)) === true) return this.fireOrEnd(this.outgoingOf(node), token);
+        this.emit({ type: 'filtered', box: at?.box.node.id, instance: msg.instanceId, element: node.id, name: node.name ?? undefined, value: cut(msg.payload).value, token: token.id });
+        return this.ended(token, 'filtered');
       }
       case 'IntermediateCatchEvent': {
         const ms = this.timers.get(node) ?? 0;
-        this.emit({ type: 'timer-started', box: at?.box.node.id, instance: msg.instanceId, element: node.id, value: ms });
+        this.emit({ type: 'timer-started', box: at?.box.node.id, instance: msg.instanceId, element: node.id, value: ms, token: token.id });
         await sleep(ms, token.signal);
-        this.emit({ type: 'timer-fired', box: at?.box.node.id, instance: msg.instanceId, element: node.id });
-        return this.fire(this.outgoingOf(node), token);
+        this.emit({ type: 'timer-fired', box: at?.box.node.id, instance: msg.instanceId, element: node.id, token: token.id });
+        return this.fireOrEnd(this.outgoingOf(node), token);
       }
       case 'ScriptTask': {
         const payload = await this.evaluate(this.values.get(node)!, msg, node.id);
         if (token.signal.aborted) throw new Cancelled();
-        return this.fire(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
+        return this.fireOrEnd(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
       }
       case 'LogTask':
         await this.log(node as unknown as LogTask, token);
-        return this.fire(this.outgoingOf(node), token);
+        return this.fireOrEnd(this.outgoingOf(node), token);
       case 'RedTask':
-        return this.red!.call(node as unknown as RedTask, token);
+        await this.red!.call(node as unknown as RedTask, token);
+        // NONE: sent, no answer: the token ends here
+        if (deliveryOfTask(node as unknown as RedTask) === 'NONE') this.ended(token, 'end');
+        return;
       case 'SerializeTask':
       case 'CastTask': {
         // codecs.ts; a failure goes to the box the token came out of last (enter -> fail)
@@ -416,12 +474,13 @@ class Deployment {
         } catch (err) {
           if (!(err instanceof FlowFailure) || err.kind !== 'cast' || at) throw err;
           // no box: the token ends, never silent
-          return this.emit({ type: 'cast-failed', element: node.id, instance: msg.instanceId, message: err.message, value: err.toJSON() });
+          this.emit({ type: 'cast-failed', element: node.id, instance: msg.instanceId, message: err.message, value: err.toJSON(), token: token.id });
+          return this.ended(token, 'cast-failed', err.message);
         }
-        return this.fire(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
+        return this.fireOrEnd(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
       }
       case 'EndEvent':
-        return;
+        return this.ended(token, 'end');
       default:
         throw new FlowFailure('script', `${kind(node)} is not executed by the engine`, { element: node.id });
     }
@@ -475,11 +534,13 @@ class Deployment {
     }) : [];
     if (!handlers.length) {
       this.emit({ type: 'unhandled', box: box?.node.id, instance: instanceId, element: failure.details.element, message: failure.message, value });
-      return;
+      return this.ended(token, 'error', failure.message);
     }
     const out = where?.activation ? fromActivation(where.activation, token.msg, token) : token;
     const msg: Msg = { ...out.msg, payload: value, error: value };
-    for (const h of handlers) this.fire(this.outgoingOf(h as unknown as FlowNode), { ...out, msg });
+    const sends = handlers.flatMap((h) => this.outgoingOf(h as unknown as FlowNode).map((f): [SequenceFlow, Token] => [f, { ...out, msg }]));
+    if (sends.length) this.fireEach(sends);
+    else this.ended(token, 'error', failure.message);
   }
 }
 
@@ -564,7 +625,9 @@ class BoxRuntime {
   input(flow: SequenceFlow, token: Token): void {
     const own = token.origins.find((o) => o.box === this);
     const targets = own ? (own.activation.signal.aborted ? [] : [own.activation]) : [...this.activations.values()];
-    for (const a of targets) void a.call(flow, token);
+    if (!targets.length) return this.deployment.ended(token, own ? 'aborted' : 'end', own ? undefined : 'no instance selected');
+    // one token per instance: the first keeps the id, the others are forks
+    targets.forEach((a, i) => void a.call(flow, i ? { ...token, id: this.deployment.nextToken() } : token));
   }
 
   /** Resolves when the instance events so far are handled. */
@@ -586,7 +649,7 @@ class BoxRuntime {
     const { instance } = event;
     const d = this.deployment;
     if (d.signal.aborted) return;
-    d.emit({ type: `instance-${event.type}`, box: this.node.id, instance: instance.id });
+    d.emit({ type: `instance-${event.type}`, box: this.node.id, instance: instance.id, ...(event.type === 'removed' ? {} : { value: cut(instance.data).value }) });
     if (event.type === 'removed') {
       this.seen.delete(instance.id);
       this.end(instance.id, 'removed');
@@ -598,7 +661,7 @@ class BoxRuntime {
       selected = await this.selector(instance.id, instance.data);
     } catch (err) {
       d.fail(new FlowFailure('selector', `selector: ${(err as Error)?.message ?? err}`, { element: this.node.id, cause: err }),
-        { msg: { payload: instance.data, instance: instance.data, instanceId: instance.id }, origins: [], signal: d.signal }, { box: this });
+        { id: d.nextToken(), msg: { payload: instance.data, instance: instance.data, instanceId: instance.id }, origins: [], signal: d.signal }, { box: this });
     }
     if (d.signal.aborted) return;
     const active = this.activations.get(instance.id);
@@ -670,18 +733,28 @@ class Activation {
 
   private async openStream(op: string, args: Record<string, unknown>, token: Token): Promise<void> {
     let previous: unknown;
-    await this.connector.stream(this.instance, op, args, {
-      value: (v) => {
-        if (token.signal.aborted) return;
-        this.d.emit({ type: 'value', box: this.box.node.id, instance: this.instance.id, operation: op, value: v });
-        this.output(op, v, { ...token, msg: { ...token.msg, previous } });
-        previous = v;
-      },
-      end: () => undefined,
-      error: (err) => {
-        if (!token.signal.aborted) this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
-      },
-    }, token.signal);
+    // the token that opened the stream waits at the box while it is open; each value is a new token
+    const onAbort = () => this.d.ended(token, 'aborted');
+    const done = () => token.signal.removeEventListener('abort', onAbort);
+    token.signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      await this.connector.stream(this.instance, op, args, {
+        value: (v) => {
+          if (token.signal.aborted) return;
+          this.d.emit({ type: 'value', box: this.box.node.id, instance: this.instance.id, operation: op, value: v });
+          this.output(op, v, { ...token, id: this.d.nextToken(), at: this.box.node.id ?? undefined, msg: { ...token.msg, previous } });
+          previous = v;
+        },
+        end: () => { done(); this.d.ended(token, 'end'); },
+        error: (err) => {
+          done();
+          if (!token.signal.aborted) this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
+        },
+      }, token.signal);
+    } catch (err) {
+      done();
+      throw err;
+    }
     if (!token.signal.aborted) this.d.emit({ type: 'stream-opened', box: this.box.node.id, instance: this.instance.id, operation: op });
   }
 
@@ -692,14 +765,14 @@ class Activation {
     try {
       await this.invoke(flow, token);
     } catch (err) {
-      if (isCancelled(err) || token.signal.aborted) return;
+      if (isCancelled(err) || token.signal.aborted) return this.d.ended(token, 'aborted');
       this.d.fail(err instanceof FlowFailure ? err : asFailure(err, { element: flow.id, operation: opName(flow.targetElement) }), token, this.own);
     }
   }
 
   private async invoke(flow: SequenceFlow, token: Token): Promise<void> {
     const { msg, signal } = token;
-    if (signal.aborted) return;
+    if (signal.aborted) return this.d.ended(token, 'aborted');
     const op = opName(flow.targetElement);
     const parameter = refName(flow.targetElement ?? undefined)?.parameter;
     const what = { element: flow.id, operation: op };
@@ -759,7 +832,8 @@ class Activation {
           if (signal.aborted) throw new Cancelled();
           throw asFailure(err, what);
         }
-        return;
+        // sent, no answer: the token ends at the box
+        return this.d.ended(token, 'end');
     }
   }
 
@@ -767,10 +841,13 @@ class Activation {
   private output(op: string, value: unknown, token: Token): void {
     const { plain, attributes } = this.box.portFlows(op);
     const out: Token = { ...token, msg: { ...token.msg, payload: value, operation: op } };
-    this.d.fire(plain, out);
+    const sends: Array<[SequenceFlow, Token]> = plain.map((f): [SequenceFlow, Token] => [f, out]);
     for (const [attr, f] of attributes) {
       const v = value && typeof value === 'object' ? (value as Record<string, unknown>)[attr] : undefined;
-      this.d.fire([f], { ...out, msg: { ...out.msg, payload: v } });
+      sends.push([f, { ...out, msg: { ...out.msg, payload: v } }]);
     }
+    // no wire out of this output: the token ends at the box
+    if (sends.length) this.d.fireEach(sends);
+    else this.d.ended(out, 'end');
   }
 }

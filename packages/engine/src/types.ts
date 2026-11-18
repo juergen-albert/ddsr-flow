@@ -114,7 +114,11 @@ export interface EngineEvent {
     | 'filtered'
     | 'triggered'
     /** a cast failed for a token that came out of no box: the token ends */
-    | 'cast-failed';
+    | 'cast-failed'
+    /** live view (live.ts): a token went along a wire (from, flow, element = the target) */
+    | 'token-moved'
+    /** live view: a token ended at element (reason) */
+    | 'token-ended';
   deployment: string;
   box?: string;
   instance?: string;
@@ -126,10 +130,18 @@ export interface EngineEvent {
   name?: string;
   /** The level of a log event: debug, info, warn, error. */
   level?: LogLevelName;
-  /** The id of the token a manual start sent (triggered events). */
+  /** The id of the token: the one a manual start sent (triggered), the one that moved or ended, the one that waits (timer-started, filtered). */
   token?: string;
+  /** token-moved: the element the token came from, and the wire. */
+  from?: string;
+  flow?: string;
+  /** token-ended: why the token ended. */
+  reason?: TokenEndReason;
   /** True when value is the cut JSON text of a value that was too large. */
   truncated?: boolean;
 }
+
+/** Why a token ended: at an end or a node without outgoing wires, a filter, its origin instance went (or undeploy), an unhandled failure, a failed cast outside a box. */
+export type TokenEndReason = 'end' | 'filtered' | 'aborted' | 'error' | 'cast-failed';
 
 export type LogLevelName = 'debug' | 'info' | 'warn' | 'error';
