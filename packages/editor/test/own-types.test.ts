@@ -40,8 +40,8 @@ describe('own data types', () => {
     expect(fits(featureType(feature('flag')), value('boolean'))).toBe(true);
     expect(fits(featureType(feature('label')), value('string'))).toBe(true);
     expect(fits(featureType(feature('amount')), value('number'))).toBe(true);
-    expect(fits(featureType(feature('flag')), value('integer'))).toMatch(/passt nicht/);
-    expect(fits(featureType(feature('octets')), value('integer'))).toMatch(/passt nicht/);
+    expect(fits(featureType(feature('flag')), value('integer'))).toMatch(/does not match/);
+    expect(fits(featureType(feature('octets')), value('integer'))).toMatch(/does not match/);
     // the label is only shown: two own types of one family are the same type
     expect(sameType(small, featureType(feature('derived')))).toBe(true);
     expect(sameType(small, featureType(feature('plain')))).toBe(true);

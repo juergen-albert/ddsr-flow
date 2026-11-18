@@ -67,7 +67,7 @@ describe('palette and inspector of Node-RED nodes', () => {
     def('junction'), def('unknown'), def('tls-config'),
   ];
 
-  it('"Bausteine" shows only the node types engine models can use; "source" only for nodes that send without an input', () => {
+  it('"Blocks" shows only the node types engine models can use; "source" only for nodes that send without an input', () => {
     const items = redItems(TYPES);
     expect(items.map((i) => i.label)).toEqual(['inject', 'function', 'mqtt in', 'debug']);
     expect(Object.fromEntries(items.map((i) => [i.label, i.hint ?? '']))).toEqual({ inject: 'source', function: '', 'mqtt in': 'source', debug: '' });
