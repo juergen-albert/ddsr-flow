@@ -3,7 +3,7 @@
 // The wire is the DDSR TS client's (@ddsr/client, @ddsr/transport-mqtt); this module only
 // finds the implementation, operation and flavor a flow names.
 import '@ddsr/model';
-import type { EObject } from '@emfts/core';
+import { EPackageRegistry, type EObject } from '@emfts/core';
 import {
   RestEventSource, decodeResult, declaredByCode, deserializeFromXmi, toArray, type DdsrEventSource, type EventSubscription,
 } from '@ddsr/client';
@@ -14,7 +14,7 @@ import type {
 import { MqttEventSource, MqttFlavorPlugin } from '@ddsr/transport-mqtt';
 import { buildRequest, idMatcher, operationCallsVia } from '@ddsr-flow/catalog';
 import { PayloadModels } from './payload-models.js';
-import { toPlain, typeNamespaces, xmiToPlain } from './plain-values.js';
+import { classifierAt, toPlain, typeNamespaces, withLiterals, xmiToPlain } from './plain-values.js';
 import { RestStream, readEvent, type Decoded } from './rest-stream.js';
 
 export type EventTransport = 'sse' | 'mqtt' | 'none';
@@ -165,6 +165,31 @@ export class Messaging {
       .filter((o) => ['BROADCAST', 'STREAM'].includes(String(o.returnValue?.delivery ?? ''))).map((o) => o.name) : [];
   }
 
+  /**
+   * A result of contract.operation in the one shape of a flow (plain-values.ts): a model object
+   * as plain JSON (toPlain); a JSON answer (a REST call) along the return type of the operation,
+   * enum attributes as their literal (withLiterals). The return type comes from the catalog and
+   * the payload models (local files, the broker); when it stays unknown, the value stays as it came.
+   */
+  async plainResult(implementation: ServiceImplementation, contract: string, operation: string, value: unknown): Promise<unknown> {
+    if (value === null || value === undefined || typeof value !== 'object') return value;
+    const c = toArray<ServiceInterface>(implementation.serviceInterfaces).find((x) => x.name === contract);
+    const op = c && toArray<ServiceOperation>(c.operations).find((o) => o.name === operation);
+    return withLiterals(value, op ? await this.returnType(op) : undefined);
+  }
+
+  /** The classifier of an operation's return value, or undefined when its model is unknown. */
+  private async returnType(op: ServiceOperation): Promise<unknown> {
+    const type = op.returnValue?.eType as unknown as { eIsProxy?(): boolean; eProxyURI?(): unknown; eClass?(): unknown } | undefined;
+    if (!type) return undefined;
+    if (!type.eIsProxy?.()) return type;
+    const uri = String(type.eProxyURI?.() ?? '');
+    const ns = uri.split('#')[0];
+    if (!ns) return undefined;
+    if ((await this.models.ensure([ns])).length) return undefined;
+    return classifierAt(uri, EPackageRegistry.INSTANCE);
+  }
+
   /** Calls contract.operation over messaging on every matching implementation. */
   async invoke(contract: string, operation: string, implementationId: string, args: Record<string, unknown>, multiple = false):
     Promise<Array<{ implementationId: string; result: unknown }>> {
@@ -209,14 +234,19 @@ export class Messaging {
         if (delivery !== 'BROADCAST' && delivery !== 'STREAM') {
           throw new Error(`${contract}.${operation} returns a ${delivery}, not a stream; call it instead`);
         }
-        const values = className(t.flavor) === 'MessagingFlavor'
+        const messaging = className(t.flavor) === 'MessagingFlavor';
+        const values = messaging
           ? (await this.call(t, args)) as AsyncIterable<unknown>
           : this.restStream(contract, t, args, delivery);
         const it = values[Symbol.asyncIterator]();
         iterators.push(it);
         const id = t.implementation.implementationId;
+        // the values of a REST stream are plain already (decodeEvent); those over messaging are model objects
+        const take = messaging
+          ? async (v: unknown) => onValue(await this.plainResult(t.implementation, contract, operation, v), id)
+          : (v: unknown) => onValue(v, id);
         // after close() neither an end nor an error is reported (a closed iterator may still answer done)
-        void drain(it, (v) => onValue(v, id), (err) => { if (!closed) onError(err, id); }, () => { if (!closed) onEnd?.(id); });
+        void drain(it, take, (err) => { if (!closed) onError(err, id); }, () => { if (!closed) onEnd?.(id); });
       }
     } catch (err) {
       close(); // the streams opened before the failure

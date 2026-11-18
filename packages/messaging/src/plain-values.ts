@@ -7,6 +7,8 @@
 //   ServiceInvocationResult without the model: attributes and contained elements by name,
 //   "true"/"false" as booleans, decimal numbers as numbers. Without the model it cannot know
 //   defaults: an attribute at its default (e.g. onOff=false) is missing.
+// - withLiterals: a JSON value (the answer of a REST call) in the shape of toPlain, along the
+//   type of the model: enum attributes as their literal on every path.
 
 type Feature = {
   getName(): string;
@@ -59,6 +61,68 @@ export function toPlain(value: unknown, depth = 0): unknown {
     }
   }
   return out;
+}
+
+// ---- one shape for every path (Lücke 2) ----
+// A REST call answers JSON that the provider wrote without the model's help: the Matter runtime
+// writes an enum as its number (occupancySensorType: 0), the XMI of a stream as its literal
+// ("PIR"). A flow sees the literal on every path: withLiterals puts a JSON value into the shape
+// of toPlain, along the type the model declares.
+
+type Classifier = { eClass(): { getName(): string } };
+type EnumLike = Classifier & {
+  getEEnumLiteral(nameOrValue: string | number): { getLiteral(): string | null; getName(): string | null } | null;
+  getEEnumLiteralByLiteral(literal: string): { getLiteral(): string | null; getName(): string | null } | null;
+};
+type ClassLike = Classifier & {
+  getEStructuralFeature(name: string): (Feature & { getEType(): unknown }) | null;
+};
+
+const kindOf = (t: unknown) => (t && typeof (t as Classifier).eClass === 'function' ? (t as Classifier).eClass().getName() : undefined);
+
+function literalOf(type: EnumLike, v: unknown): unknown {
+  let lit = null;
+  if (typeof v === 'number' && Number.isInteger(v)) lit = type.getEEnumLiteral(v);
+  else if (typeof v === 'string') lit = type.getEEnumLiteralByLiteral(v) ?? type.getEEnumLiteral(v);
+  else if (v && typeof v === 'object' && typeof (v as { getLiteral?: unknown }).getLiteral === 'function') return scalar(v);
+  return lit ? (lit.getLiteral() ?? lit.getName()) : v; // a value the enum does not know stays as it came
+}
+
+/**
+ * A plain value (e.g. the JSON answer of a REST call) in the shape of toPlain: an attribute
+ * typed with an EEnum holds the literal (a number or a literal object becomes the literal),
+ * contained objects and lists are walked along the model. Keys the type does not know (e.g.
+ * `online`) stay. Without a type (the model is unknown) the value stays as it came.
+ */
+export function withLiterals(value: unknown, type: unknown, depth = 0): unknown {
+  if (value === null || value === undefined || depth > 32) return value;
+  if (isEObject(value)) return toPlain(value);
+  if (Array.isArray(value)) return value.map((v) => withLiterals(v, type, depth));
+  const kind = kindOf(type);
+  if (kind === 'EEnum') return literalOf(type as EnumLike, value);
+  if (kind !== 'EClass' || typeof value !== 'object') return value;
+  const cls = type as ClassLike;
+  const out: Record<string, unknown> = {};
+  for (const [name, v] of Object.entries(value as Record<string, unknown>)) {
+    const f = cls.getEStructuralFeature(name);
+    out[name] = f ? withLiterals(v, f.getEType(), depth + 1) : v;
+  }
+  return out;
+}
+
+/** The classifier a URI names (nsURI#//sub/Name, as an eType href), when its package is registered. */
+export function classifierAt(uri: string, registry: { getEPackage(nsURI: string): unknown }): unknown {
+  const hash = uri.indexOf('#');
+  if (hash < 0) return undefined;
+  type Pkg = { getName(): string | null; getEClassifier(name: string): unknown; getESubpackages(): { toArray(): Pkg[] } };
+  let pkg = registry.getEPackage(uri.slice(0, hash)) as Pkg | null;
+  const path = uri.slice(hash + 1).replace(/^\/\//, '').split('/').filter(Boolean);
+  if (!pkg || !path.length) return undefined;
+  for (const name of path.slice(0, -1)) {
+    pkg = pkg.getESubpackages().toArray().find((s) => s.getName() === name) ?? null;
+    if (!pkg) return undefined;
+  }
+  return pkg.getEClassifier(path[path.length - 1]) ?? undefined;
 }
 
 // ---- generic XMI reading (no model) ----

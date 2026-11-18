@@ -11,13 +11,14 @@ describe('FlowClient without a network', () => {
     const fetcher = (async (url: string) => {
       urls.push(url);
       if (url.endsWith('/catalog/')) return new Response(piCatalog);
+      if (url.includes('/models?')) return new Response('', { status: 404 }); // the payload model of the answer: unknown
       return new Response(JSON.stringify({ onOff: false }), { headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
-    const client = new FlowClient({ url: 'http://broker', callBase: 'http://relay/runtime', fetcher, transport: 'MESSAGING' });
+    const client = new FlowClient({ url: 'http://broker', callBase: 'http://relay/runtime', fetcher, transport: 'MESSAGING', modelPaths: [] });
     const [impl] = await client.messaging.implementations('matter.OnOff', 'matter:2/1');
     expect(client.messaging.offers(impl, 'matter.OnOff', 'getState')).toMatchObject({ rest: true, messaging: false, delivery: 'VALUE' });
     expect(await client.invoke('matter.OnOff', 'getState', 'matter:2/1', {})).toEqual([{ implementationId: 'matter:2/1', result: { onOff: false } }]);
-    expect(urls.at(-1)).toMatch(/^http:\/\/relay\/runtime\//);
+    expect(urls.filter((u) => !u.includes('/models?')).at(-1)).toMatch(/^http:\/\/relay\/runtime\//);
     expect(await client.messaging.streamOperations('matter.OnOff')).toEqual([]);
     await client.close();
   });

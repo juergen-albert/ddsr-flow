@@ -92,6 +92,18 @@ describe('Messaging.subscribe over REST (the Pi catalog, fake provider)', () => 
     sub.close();
   });
 
+  it('without the model a VALUE answer stays as the provider wrote it (getState: the enum as number)', async () => {
+    const answer = { clusterRevision: 5, occupancy: { occupied: false }, occupancySensorType: 0, online: true };
+    const fetcher = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/catalog/')) return new Response(SSE_FIXTURES.piCatalog(), { headers: { 'content-type': 'application/xml' } });
+      if (url.endsWith('/nodes/1/2/OccupancySensing')) return Response.json(answer);
+      return new Response('', { status: 404 });
+    }) as typeof fetch;
+    client = new FlowClient({ url: 'http://broker.test/ddsr/rest', fetcher, modelPaths: [] });
+    expect(await client.invoke('matter.OccupancySensing', 'getState', 'matter:1/2', {})).toEqual([{ implementationId: 'matter:1/2', result: answer }]);
+  });
+
   it('BROADCAST: a connection that breaks off is opened again (backoff), the values go on', async () => {
     fake = await startFakeSse({
       onStream: (c, n) => {

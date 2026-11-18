@@ -93,12 +93,12 @@ export class FlowClient {
     for (const impl of impls) {
       const offer = this.messaging.offers(impl, contract, operation);
       const id = impl.implementationId;
-      if (offer.messaging && (!offer.rest || this.options.transport === 'MESSAGING')) {
-        out.push(...(await this.messaging.invoke(contract, operation, id, args).catch(declaredAsName)));
-      } else {
+      const results = offer.messaging && (!offer.rest || this.options.transport === 'MESSAGING')
+        ? await this.messaging.invoke(contract, operation, id, args).catch(declaredAsName)
         // REST, also for an operation the implementation does not offer: Broker says why not.
-        out.push(...(await this.rest.invoke(contract, operation, id, args)));
-      }
+        : await this.rest.invoke(contract, operation, id, args);
+      // one shape on every path: enum attributes as their literal, as the stream values have them
+      for (const r of results) out.push({ ...r, result: await this.messaging.plainResult(impl, contract, operation, r.result) });
     }
     return out;
   }
@@ -143,7 +143,7 @@ export class FlowClient {
         }
         if (waiting) o.onMode?.('poll', `every ${Math.max(o.pollSeconds ?? 5, 1)} s`);
         waiting = false;
-        for (const s of states) changed(s.implementationId, s.state);
+        for (const s of states) changed(s.implementationId, await this.plainState(o.contract, s.implementationId, s.state));
       } catch (err) {
         o.onError(err as Error);
       } finally {
@@ -206,6 +206,28 @@ export class FlowClient {
 
   async close(): Promise<void> {
     await this.messaging.close();
+  }
+
+  /**
+   * A polled state (Broker.state: the merged answers of the REST readings) in the one shape of a
+   * flow: along the return type of every reading (VALUE over REST, no required parameter).
+   */
+  private async plainState(contract: string, implementationId: string, state: unknown): Promise<unknown> {
+    if (!state || typeof state !== 'object') return state;
+    const [impl] = await this.messaging.implementations(contract, implementationId);
+    if (!impl) return state;
+    let out: unknown = state;
+    for (const operation of await this.parametersFree(contract)) {
+      const offer = this.messaging.offers(impl, contract, operation);
+      if (offer.rest && (offer.delivery === 'VALUE' || offer.delivery === 'PROMISE')) out = await this.messaging.plainResult(impl, contract, operation, out);
+    }
+    return out;
+  }
+
+  /** Operations of a contract without parameters (from the catalog). */
+  private async parametersFree(contract: string): Promise<string[]> {
+    const c = contractNamed(await this.rest.catalog(), contract);
+    return all(c, 'operations').filter((o) => !all(o, 'parameters').length).map((o) => get(o, 'name') as string);
   }
 
   /** The operation to subscribe to, or undefined when the observation has to poll. */

@@ -421,8 +421,25 @@ Ohne Modell liest `xmiToPlain` das XMI ohne Modell: Attribute und enthaltene Ele
 `true`/`false` als boolean, Dezimalzahlen als Zahl. Ohne Modell fehlen Attribute, die der Anbieter beim
 Standardwert weglässt (EMF lässt Standardwerte weg; der Matter-Anbieter schreibt heute alle). Mit Modell
 sind alle Attribute da, auch die Standardwerte (z. B. `holdTime: 0`, `startUpOnOff: "Off"`).
-Unterschiede zu `getState` (JSON des Anbieters): `getState` hat `featureMap` als Objekt und Enums als Zahl
-(`occupancySensorType: 0`), der Strom Enums als Literal (`"PIR"`); mit Modell ist `featureMap` die Zahl.
+
+**Werteform (eine Form auf allen Wegen, Entscheidung Markus 2026-11-18):** Ein Enum-Attribut hat am Token
+immer das **Literal** (`occupancySensorType: "PIR"`), egal ob der Wert aus einem Aufruf (VALUE/PROMISE über
+REST oder Messaging), aus einem Strom (BROADCAST/STREAM über SSE oder Messaging) oder aus dem Abfragen
+(`FlowClient.observe` ohne Strom) kommt. Ursache des Unterschieds ist der Anbieter: der Matter-Anbieter
+schreibt im JSON (Antwort von `getState`, auch `stateChanges?format=json`) die Zahl des Enums
+(`occupancySensorType: 0`), im XMI das Literal. Die Umwandlung ist an einer Stelle: `withLiterals` in
+`plain-values.ts` geht das JSON entlang des Rückgabetyps der Operation durch (Typ aus dem Katalog,
+`returnValue.eType`, Paket über die Nutzlastmodelle oben): Zahl oder Literal-Objekt → Literal, enthaltene
+Objekte und Listen rekursiv, Schlüssel, die der Typ nicht kennt, bleiben. Ein Modell-Objekt (XMI, MQTT)
+wird mit `toPlain` umgewandelt. Aufrufer: `FlowClient.invoke` (also auch `DdsrConnector.once` und
+`/api/invoke`), `FlowClient.observe` (Abfragen) und `Messaging.subscribe` (Werte über Messaging).
+**Ohne Modell** bleibt der Wert, wie er kam (`getState`: die Zahl). `online` ist Transport-Information
+(Erreichbarkeit des Knotens): im Strom aus der CloudEvent-Erweiterung, bei `getState` schreibt der
+Matter-Anbieter es selbst ins JSON; beide Wege haben es also, ddsr-flow fügt es nur im Strom hinzu.
+Weiter verschieden (Sache des Anbieters, nicht umgewandelt): `featureMap` ist im JSON ein Objekt aus
+Booleans, im Modell `Map32` (Zahl) und im XMI nicht gesetzt (mit Modell `0`); mit Modell hat der Strom
+zusätzlich die Standardwerte nicht gesetzter Attribute (`holdTime: 0`), `getState` nur, was der Anbieter
+schreibt. Test: `packages/messaging/test/value-shape.test.ts`.
 
 **Tests:** `packages/messaging/test/rest-stream.test.ts` (falscher Anbieter
 `@ddsr-flow/messaging/testing` `startFakeSse`, echte Frames des Pi in `packages/messaging/fixtures/sse/`,
@@ -432,5 +449,5 @@ Live, nur lesend, standardmäßig übersprungen: `DDSR_PI_LIVE=1 npx vitest run 
 (`stateChanges` von `matter:1/2`, `matter:6/2`, `matter:2/1`, 20 s; `DDSR_PI_LIVE_SECONDS`, `DDSR_PI_BROKER`).
 
 **Offen:** `FlowClient.observe` (Node-RED-Knoten) schiebt weiter nur über Messaging und fragt sonst ab
-(Werteform von `getState` und Strom unterscheiden sich, s. o.). Werte über den MQTT-Weg bleiben, wie sie
-sind (EObject eines Modell-Typs wird nicht in JSON umgewandelt).
+(die Werteform ist jetzt dieselbe, s. o.). Das Abfragen (`Broker.state`) liest jede GET-Operation ohne
+Parameter, auch den SSE-Pfad von `stateChanges`.
