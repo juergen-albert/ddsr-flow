@@ -259,10 +259,14 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
 | `flow:InstancePort` | `concurrency : Concurrency = INHERIT` | nur Eingänge: eigene Regel, INHERIT = wie die Box |
 | `flow:IntermediateCatchEvent` | `timerMode : TimerMode = DELAY` | neuer Token desselben Schlüssels: DELAY (jeder für sich), RESTART (Entprellen), KEEP_FIRST (neue verwerfen) |
 | `flow:ParallelGateway` | `timeout : EString` (ISO-8601) | nur Join: Frist ab dem ersten Token eines Schlüssels; danach Fehler Art `timeout` |
+| `flow:ParallelGateway` | `joinMode : JoinMode = BARRIER` | nur Join: BARRIER (ein Token je Eingang) oder LATEST (neuester Wert je Eingang, combine latest) |
+| `flow:EventBasedGateway` | (BPMN, gab es) | wird jetzt ausgeführt: das erste der folgenden Ereignisse (Timer, Signal) gewinnt, je Token |
+| `flow:AggregateTask` (neu, `Task`) | `key : FormalExpression [0..1]`, `size : EInt = 0`, `timeout : EString` | Sammeln: ein Fenster je Schlüssel (leer: Instanz), fertig bei `size` Werten oder nach `timeout`; Ausgabe: Liste |
 | `flow:CatchEvent` | `throttle` (gab es) | wird jetzt von der Engine ausgeführt, je Schlüssel |
 
 - `Concurrency` = `INHERIT | SERIAL | PARALLEL | LATEST | DROP_WHILE_BUSY` (INHERIT an der Box = SERIAL).
 - `TimerMode` = `DELAY | RESTART | KEEP_FIRST`.
+- `JoinMode` = `BARRIER | LATEST`.
 - Schlüssel ist die Instanz, für die der Token läuft (Herkunft); Tokens von außen haben den leeren Schlüssel.
 - Eine Frist an der Box ist ein `BoundaryEvent` mit `TimerEventDefinition` (`timeDuration`) – keine
   neue Klasse; der Exception-Ausgang bleibt das `BoundaryEvent` mit `ErrorEventDefinition`.
@@ -278,6 +282,11 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
 </flowElements>
 <flowElements xsi:type="flow:IntermediateCatchEvent" id="throttle-1" throttle="PT5S"/>
 <flowElements xsi:type="flow:ParallelGateway" id="join" timeout="PT2S"/>
+<flowElements xsi:type="flow:ParallelGateway" id="latest" joinMode="LATEST"/>
+<flowElements xsi:type="flow:EventBasedGateway" id="race"/>
+<flowElements xsi:type="flow:AggregateTask" id="collect" size="10" timeout="PT5S">
+  <key language="http://ecma-international.org/ecma-262" body="payload.room"/>
+</flowElements>
 ```
 
 ## Signale zwischen Flows (Engine, 2026-11-18)

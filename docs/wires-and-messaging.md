@@ -236,11 +236,12 @@ Metamodell: `metamodel.md`, Abschnitt „Drähte“).
 | 2. `Clock`, Spur | `Clock` real/virtuell; `runScenario` (Modell + Skript + erwartete Spur); Fälle in `conformance.test.ts`, `semantics.test.ts`. `trace.ecore` offen |
 | 3. Parallelität | statt `WirePolicy` am Draht: `concurrency` an Box und Eingang (Entscheidung 1), Vorgabe SERIAL; Postfach je (Eingang, Instanz); `dropped` nie still. `key`, `buffer`, `overflow`, `ordering` offen |
 | 4. Zeit | `timerMode` DELAY/RESTART/KEEP_FIRST, `throttle` je Instanz; Palette „Entprellen“, „Drosseln“. Beispiel Steckdose: KEEP_FIRST, genau ein `off` (Test) |
-| 5. Join, Frist | `ParallelGateway` Fork und Join (Barriere je Instanz, `timeout`); Timer-Boundary an der Box = Frist eines Aufrufs. `EventBasedGateway` offen |
+| 5. Join, Frist | `ParallelGateway` Fork und Join (Barriere je Instanz, `timeout`; `joinMode = LATEST`: neuester je Eingang); Timer-Boundary an der Box = Frist eines Aufrufs (Editor: „⏱ Frist hinzufügen“); `EventBasedGateway` (erstes Ereignis gewinnt); `AggregateTask` „Sammeln“ |
 | BROADCAST | eigene Lieferart in Engine und `ddsr.ts`, ohne Gegendruck; Editor-Port `⇉` |
 
-Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join „neuester je Eingang“,
-`AggregateTask`, `EventBasedGateway`, Signale zwischen Flows (Schritt 7), `trace.ecore`.
+Erledigt (18.11., Nachtrag): Timer-Boundary im Editor, Join „neuester je Eingang“, `AggregateTask`,
+`EventBasedGateway` (Einzelheiten `engine-results.md`, Abschnitt „Drähte“). Offen: Nachrichten-Ereignisse
+nach der Ereignis-Weiche.
 
 - **Schritt 6 erledigt (2026-11-18):** `.flowdi` abgetrennt. `flowdi.ecore` (`FlowDiagram`, `Shape`,
   `Edge`, `Point`, nach BPMN DI), `FlowNode.x/y` aus `flow.ecore` entfernt. Je Flow zwei Dateien:

@@ -163,13 +163,18 @@ Umsetzung der Schritte 1–5 aus `wires-and-messaging.md` §6 mit den Entscheidu
 | Warten | `IntermediateCatchEvent.timerMode` je Schlüssel (= Instanz des Tokens): DELAY (Vorgabe, jeder für sich), RESTART (Entprellen: der neue startet neu, der alte endet `replaced`), KEEP_FIRST (der wartende bleibt, neue enden `dropped`) |
 | Drosseln | `CatchEvent.throttle` (ISO-8601) wird jetzt ausgeführt: je Schlüssel höchstens ein Token je Zeitraum (der erste geht durch), die anderen enden `dropped`. Ein Warten ohne Timer und mit `throttle` ist ein reiner Drossel-Knoten |
 | `ParallelGateway` | Ein Eingang: Fork (Kopie je Ausgang). Mehrere Eingänge: **Join**, Barriere je Schlüssel, ein Token je Eingang; weiter geht ein Token mit der Liste der Werte in der Reihenfolge der Eingänge (Ereignis `joined`, die anderen enden `joined`). `ParallelGateway.timeout`: nicht vollständig → Fehler Art `timeout` an den Exception-Ausgang der Box, aus der der Token kam |
-| Frist an der Box | `BoundaryEvent` + `TimerEventDefinition` (`timeDuration`) an der Box: ist ein Aufruf nicht rechtzeitig fertig, geht der Token aus diesem Ausgang; mit `cancelActivity` (Vorgabe) endet der Aufruf ohne Fehler |
+| Join „neuester je Eingang“ | `ParallelGateway.joinMode = LATEST` (Vorgabe `BARRIER`): je Schlüssel gilt der neueste Wert jedes Eingangs (combine latest). Hatte jeder Eingang einmal einen Wert, geht **jeder neue Wert** weiter, als Liste der neuesten Werte in der Reihenfolge der Eingänge (Ereignis `joined`); vorher endet das Token `joined` (sein Wert bleibt). Die Werte eines Schlüssels gehen, wenn die Instanz seines ersten Tokens geht. `timeout` gilt hier nicht (Warnung) |
+| Ereignis-Weiche | `EventBasedGateway`: danach nur `IntermediateCatchEvent` mit einem Timer (`timeDuration`) oder einem Signal (Nachrichten: noch nicht, Prüffehler), ohne Drosseln/Zeitart, je Ereignis nur der Draht von der Weiche; mindestens zwei Zweige. Je Token wartet die Weiche auf alle Zweige; das erste Ereignis gewinnt: das Token geht über dessen Draht und aus dem Ereignis weiter (`timer-fired` bzw. `signal-caught` mit dem Wert des Signals), die anderen Wartezeiten enden (kein Ereignis). Signale nur derselben Instanz (Korrelation wie bei „Auf Signal warten“); geht die Instanz, endet das Token `aborted` |
+| Sammeln | `AggregateTask` (`key`, `size`, `timeout`): ein Fenster je Schlüssel (leer: die Instanz; sonst der Wert des Ausdrucks `key`); der erste Wert öffnet es. Fertig bei `size` Werten oder nach `timeout` ab dem ersten Wert, was zuerst kommt; dann geht das letzte Token mit der Liste der Werte weiter (Ereignis `joined`, die anderen enden `joined`). Ein leeres Fenster (Tokens abgebrochen) gibt nichts. Ohne `size` und `timeout`: Prüffehler |
+| Frist an der Box | `BoundaryEvent` + `TimerEventDefinition` (`timeDuration`) an der Box: ist ein Aufruf nicht rechtzeitig fertig, geht der Token aus diesem Ausgang; mit `cancelActivity` (Vorgabe) endet der Aufruf ohne Fehler. Editor: „⏱ Frist hinzufügen“ im Box-Inspektor, gezeichnet am unteren Rand rechts vom Exception-Ausgang, Inspektor mit Dauer und „Aufruf abbrechen“ |
+| Node-RED STREAM | jede Antwort ist ein eigenes Token (`DeploymentContext.fork`, Live-Ansicht); das Token des Aufrufs wartet am Knoten und endet `aborted` beim Zurückziehen |
 | Strom-Ende | Ereignis `stream-ended` mit Grund `completed`, `failed`, `declared:<code>`, `cancelled`; ein gescheitertes Ende geht zusätzlich an den Exception-Ausgang (Art `stream`) |
 | Gegendruck | STREAM: höchstens `streamWindow` (Vorgabe 16) Tokens eines Stroms laufen zugleich; darüber nimmt die Engine den nächsten Wert erst an, wenn einer endet. `messaging.ts subscribe` holt den nächsten Wert erst danach – die DDSR-Session gibt Credit nur für genommene Werte (`@ddsr/transport-mqtt` `took()`), so bremst die Engine den Anbieter. Der TS-Client erlaubt keinen eigenen Credit-Wert; wirksam ist der Puffer der Session |
 | BROADCAST | eigene Lieferart (Entscheidung 8): geteilter Strom ohne Gegendruck; die Engine nimmt jeden Wert sofort an. Editor: Port `changes ⇉ boolean` |
 | Live-Ansicht | `token-ended` hat neue Gründe `replaced`, `dropped`, `joined`; neue Ereignisse `dropped` (mit `reason`), `joined`, `stream-ended`. Zähler am Knoten: ⤼ (verworfen/ersetzt), ⋈ (zusammengeführt) |
 | Uhr | `Clock` (`engine/src/clock.ts`): `realClock`, `VirtualClock` (`advance`, `advanceTo`). Timer, Zeitlimits, Zeit-Starts und `at` der Ereignisse laufen über `EngineOptions.clock` |
-| Editor | Palette „Entprellen“ (RESTART, 1 s), „Drosseln“ (throttle 5 s), „Parallel / Zusammenführen“; Inspektor zeigt die Literale deutsch („erster bleibt, neue verwerfen (KEEP_FIRST)“) |
+| Editor | Palette „Entprellen“ (RESTART, 1 s), „Drosseln“ (throttle 5 s), „Parallel / Zusammenführen“, „Ereignis-Weiche“, „Sammeln“ (10 Werte / 5 s); Inspektor zeigt die Literale deutsch („erster bleibt, neue verwerfen (KEEP_FIRST)“), Art des Zusammenführens, Anzahl und Zeitlimit |
+| Prüftexte | Meldungen der Kern-Handler, der manuellen Starts und von `validate.ts` sind deutsch (gleiche Bedeutung; „Cast nötig“ bleibt der Anfang, den der Editor liest). Laufzeit-Fehler (Cast, Codec) bleiben englisch |
 
 Beispiel `docs/examples/matter-plug-auto-off.xmi`: das Warten `5 s` steht auf **KEEP_FIRST**. Abfrage
 alle 2 s → `an?` → 5 s → `off` gibt in virtueller Zeit **genau ein** `off` je Einschalten (Test
@@ -188,7 +193,7 @@ Zeile je Engine-Ereignis, stabil:
 
 `ms` = virtuelle Zeit ab Deploy. Token-IDs und Texte (`message`) gehören nicht dazu. Vorgabe: alle
 Typen außer `token-moved`, `deployed`, `undeployed`. Fälle: `conformance.test.ts`,
-`semantics.test.ts`. Das EMF-konforme `trace.ecore` folgt später mit derselben Form.
+`semantics.test.ts`, `operators.test.ts` (Ereignis-Weiche, Join LATEST, Sammeln). Das EMF-konforme `trace.ecore` folgt später mit derselben Form.
 
 ## Befunde
 
