@@ -248,3 +248,8 @@ operators: wie vorher, nur die DDSR-Quelle ist jetzt die Grundform, weil ihre Fo
 Tests **424 grün** (+7 `shapes.test.ts`). Offen: Regeln von `connect` (Box, Instanz, Filter) und die
 Typen der Ports (`types.ts`) noch im Kern; Live-Chips nur per Typprüfung, nicht live geprüft.
 
+
+**18.11. (Koordinator): Schritt 3 übernommen** (b11f50e). Auf `main` gebaut, Typprüfung grün, 424 Tests: ein
+voller Lauf grün, zwei Läufe mit 1–2 Ausfällen in `server.test.ts` („deploys a second model…“, Flur-Modell
+teilt die Fake-Steckdose) und `engine-ddsr/test/live.test.ts` – beide einzeln grün, beide gegen den geteilten
+lokalen Stack. Offen: diese zwei Tests unter Last stabil machen. Browser: `matter-steckdose` sieht aus wie vorher.
