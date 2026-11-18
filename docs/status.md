@@ -113,8 +113,20 @@ Editor:
 - **17.11. Serialisierer/Cast** (`codecs.md`): `SerializeTask` (JSON/XMI → Text), `CastTask` (→ primitiv oder
   Klasse, streng); Fehler → Exception der Box bzw. „cast-failed“; Editor bietet „Cast/Serialisierer
   einfügen“. 248 Tests.
-- Offen: Live-Ansicht (`live-view.md`); Log-Leiste zeigt Ereignisse
-  `filtered` noch nicht (nur im Ereignisstrom). ~~Palette mit catch/link/comment; generische
+- **18.11. Feinschliff** (Polish-Worker): Log-Leiste zeigt auch `filtered` (debug), `cast-failed`
+  (error), `exception` (warn) und `unhandled` (error) als Zeilen mit kurzem deutschem Text;
+  Bedingungen im Inspektor (Filter, Weichen-Drähte) mit Auswahl „OCL / JavaScript“ statt URI und
+  Textfeld in Monospace (Modellwerte bleiben, OCL wird nicht geschrieben); Bedingungen an Drähten
+  unter der Typ-Pille, ohne Überlappung (auch bei 3+ Ausgängen); Typ-Pillen mit Kurznamen
+  (`int`, `double` statt `integer`, `number`); Warnung „Schleife möglich“, wenn Werte einer Box
+  (BROADCAST/STREAM) ohne Filter oder Weiche einen Eingang derselben Box erreichen (braucht die
+  Typen des Katalogs, d. h. Server-Prüfung nach dem Speichern). Live (:1896, `vplug-p:a`): die
+  Schleife changes → Log → setOn schwang tatsächlich endlos (an/aus alle ~100 ms) – Warnung
+  berechtigt. „Cast einfügen“ im Browser geprüft: Cast → boolean zwischen den Enden, verdrahtet.
+- Offen: Live-Ansicht (`live-view.md`); ~~Log-Leiste zeigt Ereignisse `filtered` nicht~~ – erledigt
+  18.11. Kleinigkeiten: „Cast einfügen“ setzt den Knoten bei rückwärts laufendem Draht links oberhalb
+  der Quelle (Drähte machen Schleifen); `cast-failed` trägt keinen Knotennamen (Log zeigt die id);
+  Schleifen-Warnung im Editor erst nach dem Speichern (Editor-Prüfung ohne Katalog-Typen). ~~Palette mit catch/link/comment; generische
   RedTask-Felder; Filter + Bedingungen an Drähten~~ – erledigt 17.11.
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
