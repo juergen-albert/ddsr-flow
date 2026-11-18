@@ -98,6 +98,17 @@ Umgesetzt nach Abschnitt 5:
   Token-Ansicht (Herkunft, Element, Wert, Weg mit Zeiten, Restzeit). Gewählte Instanz betont,
   andere blass. Nach Neuladen: Schnappschuss, dann Ereignisse mit größerer `seq`.
 
-Offen: Zustand als Formular aus der `EClass` (jetzt Tabelle mit JSON-Baum); Verlauf je Feld
-(die Ereignisse mit Zeit sind gespeichert); Drähte der gewählten Instanz betonen;
-Node-RED-Ströme (`RedTask` STREAM) geben jedem Wert noch dieselbe Token-ID.
+Nachtrag 2026-11-19:
+- **Drähte der gewählten Instanz betont**: `LiveView.flows` merkt je Instanz die Drähte ihrer
+  Tokens (Wege der laufenden Tokens im Schnappschuss, dann `token-moved`); diese Drähte dicker,
+  die anderen blass.
+- **Zustand als Formular** (`state-form.ts`): je Ergebnisklasse ein Abschnitt mit allen Attributen
+  (geerbte zuerst), Felder typisiert wie im Inspektor, nur lesend; primitive Ergebnisse unter
+  „Ergebnisse“ (Name der Operation). Quelle der Typen: Katalog des Brokers und „Modelle“ (Atlas,
+  Upload) als `TypeInfo`, kein Composer-`FormView` (eine echte `EClass` gibt es nur für geladene
+  Pakete). Befund: der Broker liefert die Pakete der Ergebnisklassen nicht (Matter `OnOffCluster`,
+  T5) – dann bleibt der JSON-Baum, mit Hinweis „Paket nicht geladen“. Die virtuelle Steckdose hat
+  nur `boolean`-Ergebnisse.
+
+Offen: Verlauf je Feld (die Ereignisse mit Zeit sind gespeichert); Node-RED-Ströme (`RedTask` STREAM)
+geben jedem Wert noch dieselbe Token-ID.

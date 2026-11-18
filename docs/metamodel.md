@@ -353,7 +353,7 @@ getrennt. Das Ausführungsmodell (`<name>.xmi`, das deployt wird) hat **kein Lay
 |---|---|---|
 | `FlowDiagram` (id, name, `element`, `shapes`, `edges`) | `BPMNDiagram` + `BPMNPlane` | Wurzel der `.flowdi`; `element` zeigt auf `flow:Definitions` |
 | `Shape` (`element`, x, y, width, height, collapsed) | `BPMNShape` + `dc:Bounds`, `isExpanded` | ein platziertes Element; x/y = linke obere Ecke. width/height 0: der Editor berechnet die Größe (Boxen, Instanzquellen) |
-| `Edge` (`element`, `waypoints`, `label`) | `BPMNEdge` + `di:waypoint`, `BPMNLabel` | ein Draht (`SequenceFlow`); ohne Wegpunkte zeichnet der Editor ihn aus den Ports. Heute nicht genutzt |
+| `Edge` (`element`, `waypoints`, `label`) | `BPMNEdge` + `di:waypoint`, `BPMNLabel` | ein Draht (`SequenceFlow`); ohne Wegpunkte zeichnet der Editor ihn aus den Ports. Knickpunkte (2026-11-19): Draht ziehen oder Doppelklick fügt einen ein, Punkt ziehen verschiebt, Doppelklick entfernt; `waypointsOf`/`setWaypoints`. `label` noch nicht genutzt |
 | `Point` (x, y) | `dc:Point` | |
 
 Die Verweise gehen über Dokumentgrenzen, relativ, über die id:
@@ -403,6 +403,7 @@ an `DdsrInstanceSource`, `DdsrInstance`, `DdsrServiceTask`, `DdsrStateEventDefin
 | `ElementBinding` (`element`, `binding`) | `flowbind` | ein Element des Ausführungsmodells nutzt eine Bindung (höchstens ein Eintrag je Element) |
 | `SignalBinding` (`transport`: `SignalTransport` = `LOCAL`) | `flowbind` | Transport eines `flow:Signal` (Entscheidung 4: LOCAL); DDSR-Messaging kommt mit dem Bündel |
 | `Broker` (url, callBase, transport, events, mqttUrl) | `ddsrbind` | DDSR-Broker; Attribute wie früher `ddsr:Broker`. Enums `Transport`, `RegistryEvents` liegen mit ihm in `ddsrbind` |
+| `ProviderEndpoint` (`broker`, mqttUrl, channel) | `ddsrbind` | (2026-11-19) Transport eines `DdsrProvider`: Broker plus MQTT-URL und Topic-Präfix (bis dahin `DdsrProvider.mqttUrl`/`channel` im Ausführungsmodell). Ohne eigene Werte ist der Anbieter direkt an seinen Broker gebunden |
 
 ```xml
 <flowbind:FlowBinding … id="vplug-off-binding">
@@ -491,8 +492,11 @@ Process "spike"
 
 - ~~Layout steht noch in `FlowNode.x/y`~~ – erledigt 2026-11-18: Anzeigemodell `.flowdi` (oben).
 - ~~Broker im Ausführungsmodell~~ – erledigt 2026-11-18: Bindungsmodell `.flowbind` (oben).
-  Offen: `DdsrProvider.mqttUrl`/`channel` sind noch Transport im Ausführungsmodell; Signale
-  zwischen Flows (`SignalBinding` LOCAL) führt die Engine noch nicht aus.
+  ~~`DdsrProvider.mqttUrl`/`channel` im Ausführungsmodell~~ – erledigt 2026-11-19:
+  `ddsrbind:ProviderEndpoint`; `splitBinding` nimmt die beiden Attribute aus alten Dateien,
+  `applyLegacyBinding` legt den Endpunkt mit dem Broker des Anbieters an (Server: Start, GET, PUT;
+  Editor: Öffnen). API `providerEndpointOf`, `providerTransport`, `setProviderTransport`, `setBrokerOf`;
+  M2T liest `providerTransport`. Inspektor „Bindung (.flowbind)“ eines Anbieters: „MQTT-URL“, „Kanal“.
 - `Property`-Gültigkeit (Rule, Process, global) und Zustand über Neustarts (Marks offene Frage).
 - `DdsrStateEventDefinition` neben `ConditionalEventDefinition` braucht `parallelMultiple = true`
   – prüfen, ob eine eigene, kombinierte Form im Editor leichter ist.

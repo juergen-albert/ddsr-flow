@@ -69,6 +69,13 @@ Broker; Bindung zeigt per href aufs Element; Migration beim Serverstart; Sicheru
 geladen mit **TSM** (npm `@eclipse-daanse/tsm` 0.1.0-next.1; `FLOW_BUNDLES=plain` als Ausweg),
 **Signale zwischen Flows (LOCAL)**. Tests: **354 grün**.
 
+**19.11. (editor-open):** Offene Editor-Punkte: Katalog lädt nach Änderung der Broker-URL selbst
+neu (verzögert); „Cast/Serialisierer einfügen“ bei rückwärts laufendem Draht rechts der Quelle und
+unter beiden Knoten (keine Schleifen); Log-Leiste zeigt den Knotennamen aus dem Modell; Live-Ansicht
+betont die Drähte der gewählten Instanz, Zustand als Formular aus den Ergebnistypen; Knickpunkte an
+Drähten (`.flowdi` `Edge.waypoints`); Warnung „Schleife möglich“ live (Editor-Prüfung mit den Typen
+des Katalogs); `DdsrProvider.mqttUrl`/`channel` → `ddsrbind:ProviderEndpoint` mit Migration.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
@@ -152,7 +159,8 @@ Editor:
 - Offen: Live-Ansicht (`live-view.md`); ~~Log-Leiste zeigt Ereignisse `filtered` nicht~~ – erledigt
   18.11. Kleinigkeiten: „Cast einfügen“ setzt den Knoten bei rückwärts laufendem Draht links oberhalb
   der Quelle (Drähte machen Schleifen); `cast-failed` trägt keinen Knotennamen (Log zeigt die id);
-  Schleifen-Warnung im Editor erst nach dem Speichern (Editor-Prüfung ohne Katalog-Typen). ~~Palette mit catch/link/comment; generische
+  Schleifen-Warnung im Editor erst nach dem Speichern (Editor-Prüfung ohne Katalog-Typen) – alle drei
+  erledigt 19.11. ~~Palette mit catch/link/comment; generische
   RedTask-Felder; Filter + Bedingungen an Drähten~~ – erledigt 17.11.
 - **War geplant für den Editor (erledigt, s. o.):** Box mit Selektor-Badge, Exception-Ausgang am Rand, Klasse aus
   „Modelle“ auf die Fläche ziehen, Instanzliste der Quelle.
