@@ -212,10 +212,12 @@ describe('parallel gateway: fork and join (barrier per instance)', () => {
     ]);
   });
 
-  it('is valid for the engine; an event-based gateway is not executed yet', () => {
+  it('is valid for the engine; an event-based gateway is executed, but only before catch events', () => {
     expect(validate(model(JOIN), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const ebg = JOIN.replace('xsi:type="flow:ParallelGateway" id="fork"', 'xsi:type="flow:EventBasedGateway" id="fork"');
-    expect(validate(model(ebg), { registry: testRegistry }).map((p) => p.message)).toContain('EventBasedGateway is not executed by the engine: kein Handler für http://eclipse.org/fennec/flow/1.0#EventBasedGateway registriert (fehlt ein Bundle?)');
+    const messages = validate(model(ebg), { registry: testRegistry }).map((p) => p.message);
+    expect(messages.some((m) => m.includes('kein Handler'))).toBe(false);
+    expect(messages).toContain('Nach einer Ereignis-Weiche folgt ein Zwischenereignis (Warten oder Auf Signal warten)');
   });
 });
 

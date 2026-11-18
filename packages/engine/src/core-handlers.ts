@@ -4,7 +4,7 @@
 // handlers call it through CoreHost (engine.ts); a bundle only gets the DeploymentContext.
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, ExclusiveGateway, FilterTask, FlowNode, InstanceBox, IntermediateCatchEvent, LogTask, ParallelGateway, ScriptTask,
+  AggregateTask, BoundaryEvent, ExclusiveGateway, FilterTask, FormalExpression, FlowNode, InstanceBox, IntermediateCatchEvent, LogTask, ParallelGateway, ScriptTask,
   SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
 import type { DeploymentContext, ElementHandler, ElementRuntime, Evaluate, Token, ValidationContext } from '@ddsr-flow/engine-spi';
@@ -26,6 +26,8 @@ export interface CoreHost extends DeploymentContext {
   /** A wait (timer, throttle) or a signal catch in the flow. */
   wait(node: IntermediateCatchEvent, token: Token): Promise<void>;
   parallel(node: ParallelGateway, flow: SequenceFlow, token: Token): void;
+  /** An event-based gateway: the first of the catch events after it wins. */
+  eventGateway(node: EObject, token: Token): Promise<void>;
   log(node: LogTask, token: Token, message: Evaluate | undefined): Promise<void>;
   /** Throws the signal of a throw event (IntermediateThrowEvent, EndEvent) with the payload of the token. */
   throwSignal(node: FlowNode, token: Token): void;
@@ -158,14 +160,113 @@ const catchEvent: ElementHandler = bound({
 const parallelGateway: ElementHandler = bound({
   classKey: key('ParallelGateway'),
   validate(n, ctx) {
-    const g = n as unknown as { timeout?: string | null };
+    const g = n as unknown as { timeout?: string | null; joinMode?: string | null };
+    const join = ctx.incoming(n).length >= 2;
+    const latest = String(g.joinMode ?? 'BARRIER') === 'LATEST';
     if (!ctx.incoming(n).length) ctx.error(n, 'a parallel gateway needs an incoming flow');
+    if (latest && !join) ctx.warning(n, 'joinMode LATEST gilt nur an einem Zusammenführen (mehrere eingehende Drähte)');
     if (g.timeout?.trim()) {
       if (durationMs(g.timeout) === undefined) ctx.error(n, `timeout "${g.timeout}" is not an ISO-8601 duration`);
-      else if (ctx.incoming(n).length < 2) ctx.warning(n, 'the timeout counts only at a join (several incoming flows)');
+      else if (!join) ctx.warning(n, 'the timeout counts only at a join (several incoming flows)');
+      else if (latest) ctx.warning(n, 'Das Zeitlimit gilt nur bei joinMode BARRIER');
     }
   },
 }, (d, e, flow, token) => d.parallel(e as unknown as ParallelGateway, flow, token));
+
+const eventBasedGateway: ElementHandler = bound({
+  classKey: key('EventBasedGateway'),
+  validate(n, ctx) {
+    const out = ctx.outgoing(n);
+    if (!ctx.incoming(n).length) ctx.error(n, 'Eine Ereignis-Weiche braucht einen eingehenden Draht');
+    if (out.length < 2) ctx.error(n, 'Eine Ereignis-Weiche braucht mindestens zwei ausgehende Drähte (zu Warte- oder Signal-Ereignissen)');
+    for (const f of out) {
+      const c = f.targetRef as unknown as EObject | undefined;
+      if (!c || kind(c) !== 'IntermediateCatchEvent') {
+        ctx.error(f, 'Nach einer Ereignis-Weiche folgt ein Zwischenereignis (Warten oder Auf Signal warten)');
+        continue;
+      }
+      const defs = definitionsOf(c);
+      const e = c as unknown as { throttle?: string | null; timerMode?: string | null };
+      if (defs.some((d) => kind(d) === 'MessageEventDefinition')) ctx.error(c, 'Nachrichten-Ereignisse führt die Engine noch nicht aus');
+      else if (defs.length !== 1 || !['TimerEventDefinition', 'SignalEventDefinition'].includes(kind(defs[0]))) {
+        ctx.error(c, 'Nach einer Ereignis-Weiche: genau ein Timer oder ein Signal');
+      }
+      if (e.throttle?.trim() || String(e.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(c, 'Nach einer Ereignis-Weiche: kein Drosseln und keine Zeitart (nur Warten)');
+      if (ctx.incoming(c).length !== 1) ctx.error(c, 'Ein Ereignis nach einer Ereignis-Weiche hat nur den Draht von der Weiche');
+    }
+  },
+}, (d, e, _flow, token) => d.eventGateway(e, token));
+
+/** A window of an aggregate: its tokens in arrival order, its timer. */
+interface Window { tokens: Token[]; timer?: unknown; aborts: Map<Token, () => void> }
+
+const aggregateTask: ElementHandler = {
+  classKey: key('AggregateTask'),
+  validate(n, ctx) {
+    const a = n as unknown as { key?: FormalExpression | null; size?: number | null; timeout?: string | null };
+    const size = Number(a.size ?? 0);
+    const timeout = a.timeout?.trim();
+    if (!Number.isInteger(size) || size < 0) ctx.error(n, `Größe ${a.size} ist keine ganze Zahl ≥ 0`);
+    if (timeout && durationMs(timeout) === undefined) ctx.error(n, `Zeitlimit „${timeout}“ ist keine ISO-8601-Dauer`);
+    if (!size && !timeout) ctx.error(n, 'Sammeln braucht eine Größe oder ein Zeitlimit (sonst wird das Fenster nie fertig)');
+    if (a.key?.body?.trim()) ctx.expression(n, a.key, 'Schlüssel', 'VALUE');
+    if (ctx.outgoing(n).length > 1) ctx.warning(n, 'Sammeln hat mehrere ausgehende Drähte: jeder bekommt die Liste');
+  },
+  compile: (elements, ctx) => {
+    const windows = new Map<EObject, Map<string, Window>>();
+    return perElement(elements, ctx, async (e) => {
+      const a = e as unknown as AggregateTask;
+      return {
+        key: a.key?.body?.trim() ? await ctx.compile(a.key, 'VALUE') : undefined,
+        size: Number(a.size ?? 0),
+        ms: durationMs(a.timeout ?? undefined),
+      };
+    }, async (e, _flow, token, p) => {
+      const keyValue = p.key ? await ctx.evaluate(p.key, token, e) : token.msg.instanceId ?? '';
+      const k = typeof keyValue === 'string' ? keyValue : JSON.stringify(keyValue) ?? '';
+      let byKey = windows.get(e);
+      if (!byKey) windows.set(e, (byKey = new Map()));
+      const keyed = byKey;
+      let w = keyed.get(k);
+      const complete = (win: Window) => {
+        if (keyed.get(k) === win) keyed.delete(k);
+        if (win.timer !== undefined) ctx.clock.clearTimer(win.timer);
+        for (const [t, onAbort] of win.aborts) t.signal.removeEventListener('abort', onAbort);
+        const tokens = win.tokens.splice(0);
+        // an empty window (its tokens aborted) gives nothing
+        if (!tokens.length) return;
+        const last = tokens[tokens.length - 1];
+        const values = tokens.map((t) => t.msg.payload);
+        const node = e as unknown as FlowNode;
+        ctx.emit({ type: 'joined', element: node.id ?? undefined, box: host(ctx).boxOf(last), instance: last.msg.instanceId, value: cut(values).value, token: last.id });
+        for (const t of tokens) if (t !== last) ctx.end(t, 'joined');
+        ctx.fire(ctx.outgoing(e), last, { value: values });
+      };
+      if (!w) {
+        const created: Window = (w = { tokens: [], aborts: new Map() });
+        keyed.set(k, created);
+        if (p.ms !== undefined) created.timer = ctx.clock.setTimer(() => { created.timer = undefined; complete(created); }, p.ms);
+      }
+      const win = w;
+      win.tokens.push(token);
+      const onAbort = () => {
+        const i = win.tokens.indexOf(token);
+        if (i >= 0) win.tokens.splice(i, 1);
+        win.aborts.delete(token);
+        ctx.end(token, 'aborted');
+      };
+      token.signal.addEventListener('abort', onAbort, { once: true });
+      win.aborts.set(token, onAbort);
+      if (p.size > 0 && win.tokens.length >= p.size) complete(win);
+    }).then((runtime) => ({
+      ...runtime,
+      stop() {
+        for (const byKey of windows.values()) for (const w of byKey.values()) if (w.timer !== undefined) ctx.clock.clearTimer(w.timer);
+        windows.clear();
+      },
+    }));
+  },
+};
 
 const exclusiveGateway: ElementHandler = {
   classKey: key('ExclusiveGateway'),
@@ -300,11 +401,11 @@ const boundaryEvent: ElementHandler = {
 
 /** The handlers of the core. */
 export const CORE_HANDLERS: readonly ElementHandler[] = [
-  instanceBox, startEvent, endEvent, throwEvent, catchEvent, parallelGateway, exclusiveGateway, filterTask, scriptTask, logTask,
+  instanceBox, startEvent, endEvent, throwEvent, catchEvent, parallelGateway, eventBasedGateway, aggregateTask, exclusiveGateway, filterTask, scriptTask, logTask,
   codecHandler('SerializeTask'), codecHandler('CastTask'), boundaryEvent,
 ];
 
 /** Pass-through nodes for the strict types of wires: what goes out is what comes in. */
-export const PASS_THROUGH = new Set(['ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
+export const PASS_THROUGH = new Set(['ExclusiveGateway', 'EventBasedGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
 
 export { formatOf };

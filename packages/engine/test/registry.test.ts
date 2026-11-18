@@ -32,7 +32,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 describe('core registry', () => {
   it('has a handler for each flow element the engine runs, the languages OCL, JavaScript, glob and the codecs JSON, XMI', () => {
     const r = coreRegistry();
-    for (const n of ['InstanceBox', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent']) {
+    for (const n of ['InstanceBox', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'AggregateTask', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent']) {
       expect(r.handlers.has(`${FLOW_NS}#${n}`), n).toBe(true);
     }
     expect([...r.languages.keys()]).toEqual(['http://www.omg.org/spec/OCL', 'http://ecma-international.org/ecma-262', 'http://eclipse.org/fennec/flow/glob']);

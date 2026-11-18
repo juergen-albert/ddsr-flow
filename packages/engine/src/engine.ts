@@ -75,7 +75,7 @@ export interface BoxStatus { id: string; name?: string; classifier?: string; act
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /** Elements that only the engine executes. */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition', 'AggregateTask', 'EventBasedGateway'];
 
 /** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
@@ -247,6 +247,8 @@ class Deployment implements CoreHost {
   private readonly throttled = new Map<EObject, Map<string, number>>();
   /** Joins: per gateway and key. */
   private readonly barriers = new Map<EObject, Map<string, Barrier>>();
+  /** Joins with joinMode LATEST: per gateway and key the latest value of each incoming flow. */
+  private readonly latest = new Map<EObject, Map<string, Map<SequenceFlow, unknown>>>();
   /** The manual starts by element id, and the number of tokens they sent. */
   private readonly manual = new Map<string, ManualStart>();
   private triggered = 0;
@@ -443,6 +445,67 @@ class Deployment implements CoreHost {
       if (token.signal.aborted) return reject(new Cancelled());
       waits.add(entry);
       token.signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /**
+   * An event-based gateway: the token waits at each of the catch events after it (a timer or a
+   * signal). The first event that occurs wins: the token goes on out of that catch event; the
+   * other waits are cancelled. The token aborts with its signal (instance gone, undeploy).
+   */
+  eventGateway(node: EObject, token: Token): Promise<void> {
+    const branches = this.outgoingOf(node as unknown as FlowNode).map((f) => ({ flow: f, event: f.targetRef as unknown as EObject }));
+    return new Promise<void>((resolve, reject) => {
+      let over = false;
+      const cleanups: Array<() => void> = [];
+      const finish = () => {
+        over = true;
+        token.signal.removeEventListener('abort', onAbort);
+        for (const c of cleanups.splice(0)) c();
+      };
+      const onAbort = () => {
+        if (over) return;
+        finish();
+        reject(new Cancelled());
+      };
+      /** One branch wins: the token goes along its flow to the catch event and on out of it. */
+      const win = (flow: SequenceFlow, then: () => void) => {
+        if (over) return;
+        finish();
+        this.moved(flow, token);
+        then();
+        resolve();
+      };
+      if (token.signal.aborted) return reject(new Cancelled());
+      token.signal.addEventListener('abort', onAbort, { once: true });
+      for (const { flow, event } of branches) {
+        const id = (event as { id?: string }).id ?? undefined;
+        const out = () => this.outgoingOf(event as unknown as FlowNode);
+        if (signalDefOf(event)) {
+          const waits = this.signalWaits.get(event) ?? new Set();
+          this.signalWaits.set(event, waits);
+          const entry = {
+            token,
+            take: (m: SignalMessage) => win(flow, () => {
+              this.emit({
+                type: 'signal-caught', element: id, name: m.name, box: this.boxOf(token), instance: token.msg.instanceId,
+                value: cut(m.payload).value, token: token.id, message: `from ${m.deployment}`,
+              });
+              this.fire(out(), token, { value: m.payload });
+            }),
+          };
+          waits.add(entry);
+          cleanups.push(() => waits.delete(entry));
+        } else {
+          const ms = durationMs(timerOf(event)?.timeDuration) ?? 0;
+          this.emit({ type: 'timer-started', box: this.boxOf(token), instance: token.msg.instanceId, element: id, value: ms, token: token.id });
+          const timer = this.clock.setTimer(() => win(flow, () => {
+            this.emit({ type: 'timer-fired', box: this.boxOf(token), instance: token.msg.instanceId, element: id, token: token.id });
+            this.fire(out(), token);
+          }), ms);
+          cleanups.push(() => this.clock.clearTimer(timer));
+        }
+      }
     });
   }
 
@@ -673,6 +736,7 @@ class Deployment implements CoreHost {
   parallel(node: ParallelGateway, flow: SequenceFlow, token: Token): void {
     const ins = this.incoming_.get(node as unknown as FlowNode) ?? [];
     if (ins.length <= 1) return this.fire(this.outgoingOf(node as unknown as FlowNode), token);
+    if (String(node.joinMode ?? 'BARRIER') === 'LATEST') return this.latestJoin(node, ins, flow, token);
     const key = keyOf(token);
     const barriers = mapOf(this.barriers, node);
     let b = barriers.get(key);
@@ -717,6 +781,32 @@ class Deployment implements CoreHost {
       }
     };
     settle();
+  }
+
+  /**
+   * A join with joinMode LATEST (combine latest), per key: the value of the token is the latest of
+   * its incoming flow. When every incoming flow had a value at least once, the token goes on with
+   * the list of the latest values (in the order of the incoming flows); before that it ends (joined,
+   * its value is kept). The values of a key go when the instance of its first token goes.
+   */
+  private latestJoin(node: ParallelGateway, ins: SequenceFlow[], flow: SequenceFlow, token: Token): void {
+    const key = keyOf(token);
+    const byKey = mapOf(this.latest, node);
+    let values = byKey.get(key);
+    if (!values) {
+      const created = (values = new Map());
+      byKey.set(key, created);
+      if (token.signal !== this.signal) {
+        token.signal.addEventListener('abort', () => { if (byKey.get(key) === created) byKey.delete(key); }, { once: true });
+      }
+    }
+    values.set(flow, token.msg.payload);
+    if (!ins.every((f) => values!.has(f))) return this.ended(token, 'joined');
+    const list = ins.map((f) => values!.get(f));
+    this.emit({
+      type: 'joined', element: node.id ?? undefined, box: this.boxOf(token), instance: token.msg.instanceId, value: cut(list).value, token: token.id,
+    });
+    this.fire(this.outgoingOf(node as unknown as FlowNode), token, { value: list });
   }
 
   private joinTimeout(node: ParallelGateway, key: string, barrier: Barrier, ms: number): void {
