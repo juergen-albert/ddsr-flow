@@ -6,9 +6,9 @@ import { all, get } from '@ddsr-flow/catalog';
 import { FlowClient, type FlowClientOptions, type RegistryEvent } from '@ddsr-flow/messaging';
 import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from './types.js';
 
-/** DDSR delivery of a return value -> delivery kind of the engine. */
+/** DDSR delivery of a return value -> delivery kind of the engine (BROADCAST: own kind, no backpressure). */
 export function deliveryOf(ddsr: string | undefined): Delivery {
-  return ddsr === 'STREAM' || ddsr === 'BROADCAST' ? 'STREAM' : 'ONCE';
+  return ddsr === 'STREAM' ? 'STREAM' : ddsr === 'BROADCAST' ? 'BROADCAST' : 'ONCE';
 }
 
 /** The instance view of an implementation: self of a selector. */
@@ -138,9 +138,11 @@ export class DdsrConnector implements Connector {
 
   async stream(instance: Instance, operation: string, args: Record<string, unknown>, sink: StreamSink, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
+    // backpressure: the next value only when the engine accepted this one (the session grants credit then)
     const sub = await this.client.messaging.subscribe(this.contract, operation, instance.id, args,
-      (value) => { if (!signal.aborted) sink.value(value); },
-      (err) => { if (!signal.aborted) sink.error(err); });
+      (value) => (signal.aborted ? undefined : sink.value(value)),
+      (err) => { if (!signal.aborted) sink.error(err); },
+      () => { if (!signal.aborted) sink.end('completed'); });
     if (signal.aborted) sub.close();
     else signal.addEventListener('abort', () => sub.close(), { once: true });
   }

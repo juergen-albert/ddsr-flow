@@ -5,10 +5,13 @@
 /**
  * How a call target answers (decision 3, 2026-11-17):
  * - ONCE: one result or one failure (also a timeout);
- * - STREAM: many values for one call, until the end or a cancel;
+ * - STREAM: many values for one call, until the end or a cancel; with backpressure (the engine
+ *   takes the next value only when it accepted the previous one);
+ * - BROADCAST: a shared stream, without backpressure (decision 8, 2026-11-18): values that come
+ *   too fast are not held back;
  * - NONE: sent, no answer.
  */
-export type Delivery = 'ONCE' | 'STREAM' | 'NONE';
+export type Delivery = 'ONCE' | 'STREAM' | 'BROADCAST' | 'NONE';
 
 /** One instance of a class, as an instance source delivers it. */
 export interface Instance {
@@ -32,9 +35,14 @@ export interface CallTarget {
 
 /** Receives the values of a STREAM call. */
 export interface StreamSink {
-  value(value: unknown): void;
-  /** The stream ended on its own. */
-  end(): void;
+  /**
+   * One value. The promise resolves when the engine accepted it: a connector with backpressure
+   * takes the next value only then (DDSR: new credit for the session). BROADCAST: resolves at once.
+   */
+  value(value: unknown): void | Promise<void>;
+  /** The stream ended on its own (reason: default completed). */
+  end(reason?: string): void;
+  /** The stream failed; a message ending in "declared:<code>" or "failed" gives the reason. */
   error(error: Error): void;
 }
 
@@ -109,6 +117,12 @@ export interface EngineEvent {
     | 'activation-started' | 'activation-ended'
     | 'call' | 'result' | 'stream-opened' | 'value'
     | 'timer-started' | 'timer-fired'
+    /** a stream of an operation ended (reason: completed, failed, declared:<code>, cancelled) */
+    | 'stream-ended'
+    /** a token was not taken (reason: dropped, replaced): a busy box input, a throttle, a wait that keeps the first */
+    | 'dropped'
+    /** a join (ParallelGateway) had one token on each input: they go on as one (value: the values in input order) */
+    | 'joined'
     | 'exception' | 'unhandled' | 'log'
     /** A filter ended a token: its condition was not true (value: the value it stopped). */
     | 'filtered'
@@ -135,13 +149,21 @@ export interface EngineEvent {
   /** token-moved: the element the token came from, and the wire. */
   from?: string;
   flow?: string;
-  /** token-ended: why the token ended. */
-  reason?: TokenEndReason;
+  /** token-ended: why the token ended; stream-ended: why the stream ended; dropped: dropped or replaced. */
+  reason?: TokenEndReason | StreamEndReason;
   /** True when value is the cut JSON text of a value that was too large. */
   truncated?: boolean;
 }
 
-/** Why a token ended: at an end or a node without outgoing wires, a filter, its origin instance went (or undeploy), an unhandled failure, a failed cast outside a box. */
-export type TokenEndReason = 'end' | 'filtered' | 'aborted' | 'error' | 'cast-failed';
+/**
+ * Why a token ended: at an end or a node without outgoing wires, a filter, its origin instance
+ * went (or undeploy), an unhandled failure, a failed cast outside a box; replaced by a newer token
+ * of the same key (a wait with restart, a box input with LATEST), dropped (a busy box input with
+ * DROP_WHILE_BUSY, a throttle, a wait that keeps the first), joined (it went on in the token of a join).
+ */
+export type TokenEndReason = 'end' | 'filtered' | 'aborted' | 'error' | 'cast-failed' | 'replaced' | 'dropped' | 'joined';
+
+/** Why a stream ended: on its own, failed, with a declared exception of the contract, or stopped by the engine. */
+export type StreamEndReason = 'completed' | 'failed' | 'cancelled' | `declared:${string}`;
 
 export type LogLevelName = 'debug' | 'info' | 'warn' | 'error';

@@ -169,7 +169,8 @@ export function applyLive(s: LiveState, e: EngineEvent): boolean {
       const where = e.element ?? t.element;
       if (where && e.reason) {
         const c = (s.counts[where] ??= {});
-        c[e.reason] = (c[e.reason] ?? 0) + 1;
+        const r = e.reason as TokenEndReason;
+        c[r] = (c[r] ?? 0) + 1;
       }
       return true;
     }

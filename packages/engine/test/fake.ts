@@ -47,7 +47,22 @@ export class FakeConnector implements Connector {
 
   /** A stream value of an instance's operation. */
   push(id: string, operation: string, value: unknown): void {
-    for (const s of this.streams.get(`${id}/${operation}`) ?? []) s.value(value);
+    for (const s of this.streams.get(`${id}/${operation}`) ?? []) void s.value(value);
+  }
+
+  /** A stream value; resolves when every sink accepted it (backpressure). */
+  async offer(id: string, operation: string, value: unknown): Promise<void> {
+    await Promise.all([...(this.streams.get(`${id}/${operation}`) ?? [])].map((s) => s.value(value)));
+  }
+
+  /** The provider ends the streams of an operation (on its own, or failed). */
+  endStreams(id: string, operation: string, error?: Error): void {
+    const sinks = this.streams.get(`${id}/${operation}`);
+    for (const s of [...(sinks ?? [])]) {
+      sinks!.delete(s);
+      if (error) s.error(error);
+      else s.end();
+    }
   }
 
   openStreams(id: string, operation: string): number {

@@ -158,11 +158,15 @@ export class Messaging {
 
   /**
    * Receives the values of a BROADCAST or STREAM return value, of every matching implementation.
-   * Ends when close() is called; onError gets a failed stream (it is not restarted here).
+   * Ends when close() is called; onError gets a failed stream (it is not restarted here), onEnd a
+   * stream that the provider ended. Backpressure: when onValue returns a promise, the next value is
+   * taken only after it resolves; the DDSR session grants new credit only for taken values, so a
+   * slow receiver slows the provider (WIRE_FORMAT.md, "A stream as the answer").
    */
   async subscribe(
     contract: string, operation: string, implementationId: string, args: Record<string, unknown>,
-    onValue: (value: unknown, implementationId: string) => void, onError: (error: Error, implementationId: string) => void,
+    onValue: (value: unknown, implementationId: string) => void | Promise<void>, onError: (error: Error, implementationId: string) => void,
+    onEnd?: (implementationId: string) => void,
   ): Promise<{ implementationIds: string[]; close(): void }> {
     const targets = await this.targets(contract, operation, implementationId, true);
     const iterators: AsyncIterator<unknown>[] = [];
@@ -175,13 +179,7 @@ export class Messaging {
       const it = values[Symbol.asyncIterator]();
       iterators.push(it);
       const id = t.implementation.implementationId;
-      void (async () => {
-        try {
-          for (let next = await it.next(); !next.done; next = await it.next()) onValue(next.value, id);
-        } catch (err) {
-          onError(err as Error, id);
-        }
-      })();
+      void drain(it, (v) => onValue(v, id), (err) => onError(err, id), () => onEnd?.(id));
     }
     return {
       implementationIds: targets.map((t) => t.implementation.implementationId),
@@ -303,4 +301,19 @@ export function toRegistryEvent(e: ServiceEvent): RegistryEvent {
     timestamp: e.timestamp ? new Date(e.timestamp).toISOString() : undefined,
     referenceId: e.reference?.id,
   };
+}
+
+/**
+ * Takes the values of a stream one by one: the next only after onValue (and its promise) is done.
+ * onEnd: the stream ended on its own; onError: it failed. A closed iterator ends without a call.
+ */
+export async function drain(
+  it: AsyncIterator<unknown>, onValue: (value: unknown) => void | Promise<void>, onError: (error: Error) => void, onEnd?: () => void,
+): Promise<void> {
+  try {
+    for (let next = await it.next(); !next.done; next = await it.next()) await onValue(next.value);
+    onEnd?.();
+  } catch (err) {
+    onError(err as Error);
+  }
 }

@@ -22,7 +22,7 @@ import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { DdsrConnector } from './ddsr.js';
 import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
-import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem, type TokenEndReason } from './types.js';
+import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem, type StreamEndReason, type TokenEndReason } from './types.js';
 import { manualOf, validate, type TypeOracle } from './validate.js';
 import { ManualStart, TriggerError } from './manual.js';
 import { RedRuntime, deliveryOfTask, redTasksOf, type RedAdapter } from './red.js';
@@ -41,6 +41,12 @@ export interface EngineOptions {
   red?: RedAdapter;
   /** The classes a cast or serializer checks against (nsURI#//Name); default: the registered packages. */
   classes?: ClassResolver;
+  /**
+   * Backpressure of a STREAM: the number of tokens of one stream that may run at the same time
+   * (default 16). Above it the engine accepts the next value only when one of them ended; the
+   * connector then takes no new value (DDSR: no new credit for the session). BROADCAST has none.
+   */
+  streamWindow?: number;
 }
 
 export class EngineValidationError extends Error {
@@ -167,6 +173,32 @@ interface Token {
   origins: Origin[];
   /** Aborts on undeploy and when one of the origin instances ends. */
   signal: AbortSignal;
+  /** The stream whose value started the token (backpressure); its forks count too. */
+  flight?: Flight;
+}
+
+/**
+ * The running tokens of one stream. A value is accepted when at most the window run: the
+ * promise of the stream sink resolves then, and the connector takes the next value.
+ */
+class Flight {
+  private running = 0;
+  private waiting: Array<() => void> = [];
+  constructor(readonly window: number) {}
+  started(): void { this.running++; }
+  ended(): void {
+    this.running--;
+    while (this.running <= this.window && this.waiting.length) this.waiting.shift()!();
+  }
+  /** Resolves when the stream may deliver the next value. */
+  accepted(): Promise<void> | undefined {
+    if (this.running <= this.window) return undefined;
+    return new Promise((r) => this.waiting.push(r));
+  }
+  /** The stream ended or stopped: nobody waits any more. */
+  release(): void {
+    for (const r of this.waiting.splice(0)) r();
+  }
 }
 
 /** The token that came out of an output of an activation: its origin at that box is that instance. */
@@ -176,6 +208,7 @@ function fromActivation(a: Activation, msg: Msg, before?: Token): Token {
   return {
     id: before?.id ?? a.box.deployment.nextToken(), at: a.box.node.id ?? undefined,
     msg: { ...msg, instance: a.instance.data, instanceId: a.instance.id }, origins, signal: signalOf(origins, a.box.deployment.signal),
+    flight: before?.flight,
   };
 }
 
@@ -199,11 +232,13 @@ class Deployment {
   /** Ids of the tokens that moved and did not end yet (live view). */
   private readonly running = new Set<string>();
   readonly callTimeoutMs: number;
+  readonly streamWindow: number;
   /** The Node-RED nodes of the model (red.ts). */
   private red?: RedRuntime<Token>;
 
   constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions) {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
+    this.streamWindow = Math.max(1, options.streamWindow ?? 16);
   }
 
   get signal() { return this.controller.signal; }
@@ -222,7 +257,10 @@ class Deployment {
   /** Live view: the token goes along a wire (it is at the target now). */
   private moved(flow: SequenceFlow, token: Token): void {
     token.at = flow.targetRef?.id ?? undefined;
-    this.running.add(token.id);
+    if (!this.running.has(token.id)) {
+      this.running.add(token.id);
+      token.flight?.started();
+    }
     this.emit({
       type: 'token-moved', token: token.id, from: flow.sourceRef?.id ?? undefined, flow: flow.id ?? undefined, element: token.at,
       box: token.origins.at(-1)?.box.node.id ?? undefined, instance: token.msg.instanceId, value: cut(token.msg.payload).value,
@@ -232,6 +270,7 @@ class Deployment {
   /** Live view: the token ends where it is (once; tokens that never moved are not reported). */
   ended(token: Token, reason: TokenEndReason, message?: string): void {
     if (!this.running.delete(token.id)) return;
+    token.flight?.ended();
     this.emit({
       type: 'token-ended', token: token.id, reason, element: token.at, box: token.origins.at(-1)?.box.node.id ?? undefined,
       instance: token.msg.instanceId, ...(message ? { message } : {}),
@@ -570,6 +609,12 @@ function text(v: unknown): string {
   return t.length > MESSAGE_MAX ? `${t.slice(0, MESSAGE_MAX)}…` : t;
 }
 
+/** The reason of a failed stream: declared:<code> or failed (the DDSR client ends its message with it). */
+function streamEndOf(err: Error): StreamEndReason {
+  const m = /(declared:[^\s]+)\s*$/.exec(err?.message ?? '');
+  return m ? (m[1] as StreamEndReason) : 'failed';
+}
+
 function timerOf(e: EObject): TimerEventDefinition | undefined {
   const defs = (e as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
   return defs.find((d) => kind(d) === 'TimerEventDefinition') as TimerEventDefinition | undefined;
@@ -724,38 +769,65 @@ class Activation {
     const token = fromActivation(this, { payload: undefined });
     try {
       const target = await this.connector.target(this.instance, op);
-      if (this.signal.aborted || target.delivery !== 'STREAM') return;
-      await this.openStream(op, {}, token);
+      if (this.signal.aborted || (target.delivery !== 'STREAM' && target.delivery !== 'BROADCAST')) return;
+      await this.openStream(op, {}, token, target.delivery);
     } catch (err) {
       if (!this.signal.aborted) this.d.fail(new FlowFailure('stream', (err as Error)?.message ?? String(err), { operation: op, cause: err }), token, this.own);
     }
   }
 
-  private async openStream(op: string, args: Record<string, unknown>, token: Token): Promise<void> {
+  /**
+   * Opens a stream (STREAM with backpressure, BROADCAST without). Its end is never silent: an
+   * event stream-ended with the reason (completed, failed, declared:<code>, cancelled); a failed
+   * end also goes to the exception output.
+   */
+  private async openStream(op: string, args: Record<string, unknown>, token: Token, delivery: 'STREAM' | 'BROADCAST' = 'STREAM'): Promise<void> {
     let previous: unknown;
+    let open = false;
+    let over = false;
+    const flight = delivery === 'STREAM' ? new Flight(this.d.streamWindow) : undefined;
+    const ended = (reason: StreamEndReason, message?: string) => {
+      if (over) return false;
+      over = true;
+      token.signal.removeEventListener('abort', onAbort);
+      flight?.release();
+      this.d.emit({ type: 'stream-ended', box: this.box.node.id, instance: this.instance.id, operation: op, reason, ...(message ? { message } : {}) });
+      return true;
+    };
     // the token that opened the stream waits at the box while it is open; each value is a new token
-    const onAbort = () => this.d.ended(token, 'aborted');
-    const done = () => token.signal.removeEventListener('abort', onAbort);
+    const onAbort = () => {
+      if (open) ended('cancelled');
+      else over = true;
+      this.d.ended(token, 'aborted');
+    };
     token.signal.addEventListener('abort', onAbort, { once: true });
     try {
       await this.connector.stream(this.instance, op, args, {
         value: (v) => {
-          if (token.signal.aborted) return;
+          if (token.signal.aborted || over) return;
           this.d.emit({ type: 'value', box: this.box.node.id, instance: this.instance.id, operation: op, value: v });
-          this.output(op, v, { ...token, id: this.d.nextToken(), at: this.box.node.id ?? undefined, msg: { ...token.msg, previous } });
+          this.output(op, v, { ...token, id: this.d.nextToken(), at: this.box.node.id ?? undefined, msg: { ...token.msg, previous }, flight });
           previous = v;
+          return flight?.accepted();
         },
-        end: () => { done(); this.d.ended(token, 'end'); },
+        end: (reason) => {
+          if (token.signal.aborted || !ended((reason as StreamEndReason | undefined) ?? 'completed')) return;
+          this.d.ended(token, 'end');
+        },
         error: (err) => {
-          done();
-          if (!token.signal.aborted) this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
+          if (token.signal.aborted || !ended(streamEndOf(err), err.message)) return;
+          this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
         },
       }, token.signal);
     } catch (err) {
-      done();
+      over = true;
+      token.signal.removeEventListener('abort', onAbort);
       throw err;
     }
-    if (!token.signal.aborted) this.d.emit({ type: 'stream-opened', box: this.box.node.id, instance: this.instance.id, operation: op });
+    if (!token.signal.aborted && !over) {
+      open = true;
+      this.d.emit({ type: 'stream-opened', box: this.box.node.id, instance: this.instance.id, operation: op });
+    }
   }
 
   /** A token arrives at an input of the box for this instance: call the operation. Failures go to the exception output. */
@@ -819,8 +891,9 @@ class Activation {
         return;
       }
       case 'STREAM':
+      case 'BROADCAST':
         try {
-          return await this.openStream(op, args, token);
+          return await this.openStream(op, args, token, target.delivery);
         } catch (err) {
           if (signal.aborted) throw new Cancelled();
           throw new FlowFailure('stream', (err as Error)?.message ?? String(err), { ...what, cause: err });
