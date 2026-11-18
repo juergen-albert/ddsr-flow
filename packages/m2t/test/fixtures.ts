@@ -1,9 +1,9 @@
 // Test models. Switches only matter:2/1 (node 5 has a TV attached; project rule).
 import { readFileSync } from 'node:fs';
-import { loadXmi, type BoundaryEvent, type Definitions, type ExclusiveGateway } from '@ddsr-flow/model';
+import { createBroker, loadXmi, type BoundaryEvent, type Definitions, type ExclusiveGateway } from '@ddsr-flow/model';
 import { all, contractRef, exceptionRef, get, operationRef, parameterRef, servicesPackage } from '@ddsr-flow/catalog';
 import type { EObject } from '@emfts/core';
-import { JS, bind, broker, call, d, definitions, expr, f, flow, place, process, r, timer } from './builder.js';
+import { JS, addBroker, bind, bindTo, broker, call, d, definitions, expr, f, flow, place, process, r, timer } from './builder.js';
 
 const PLUG = 'matter:2/1';
 
@@ -84,7 +84,7 @@ export function nightLight(): Definitions {
   const start = place(rule, f.createStartEvent(), 'occupied-at-night', 'occupied at night', 100);
   const state = d.createDdsrStateEventDefinition();
   state.id = 'occupancy-state';
-  state.broker = b;
+  bindTo(state, b);
   state.contract = contractRef('matter.OccupancySensing');
   const sel = d.createImplementationSelector();
   sel.implementationId = 'matter:*/2';
@@ -123,14 +123,14 @@ export function nightLight(): Definitions {
  */
 export function autoOff(): Definitions {
   const defs = definitions('auto-off', 'auto off');
-  const b = d.createBroker();
+  const b = createBroker({ url: '' });
   b.id = 'broker-local';
   b.name = 'local';
   b.url = 'http://localhost:18887/ddsr/rest';
   b.transport = 'MESSAGING';
   b.events = 'MQTT';
   b.mqttUrl = 'mqtt://localhost:18830';
-  defs.rootElements.add(b);
+  addBroker(defs, b);
   const p = process(defs, 'plug', 'virtual plug');
   const sel = (id: string) => { const s = d.createImplementationSelector(); s.implementationId = id; return s; };
   const contract = () => contractRef('flow.test.VirtualPlug');
@@ -143,7 +143,7 @@ export function autoOff(): Definitions {
   const switchedOn = place(off, f.createStartEvent(), 'switched-on', 'switched on', 100);
   const state = d.createDdsrStateEventDefinition();
   state.id = 'plug-state';
-  state.broker = b;
+  bindTo(state, b);
   state.contract = contract();
   state.selector = sel('vplug:accept');
   state.operation = operationRef('flow.test.VirtualPlug', 'changes');
@@ -174,7 +174,7 @@ export function autoOff(): Definitions {
   const appeared = place(seen, f.createStartEvent(), 'appeared', 'plug registered or gone', 100, 300);
   const reg = d.createDdsrRegistryEventDefinition();
   reg.id = 'plug-registry';
-  reg.broker = b;
+  bindTo(reg, b);
   reg.contract = contract();
   reg.selector = sel('vplug:*');
   appeared.eventDefinitions.add(reg);
@@ -196,16 +196,16 @@ export function presence(): Definitions {
   servicesPackage();
   const own = loadXmi(readFileSync(new URL('../../messaging/fixtures/presence-contract.xmi', import.meta.url), 'utf8'))[0];
   const defs = definitions('presence', 'presence');
-  const b = d.createBroker();
+  const b = createBroker({ url: '' });
   b.id = 'broker-local';
   b.name = 'local';
   b.url = 'http://localhost:18887/ddsr/rest';
   b.events = 'SSE';
   b.mqttUrl = 'mqtt://localhost:18830';
-  defs.rootElements.add(b);
+  addBroker(defs, b);
   const prov = d.createDdsrProvider();
   prov.id = 'presence-provider';
-  prov.broker = b;
+  bindTo(prov, b);
   prov.ownContract = own;
   prov.implementationId = 'flow:presence';
   prov.properties.add('room=hall');
@@ -275,17 +275,17 @@ export function presence(): Definitions {
  */
 export function autoOffInstance(): Definitions {
   const defs = definitions('auto-off-instance', 'auto off (instance)');
-  const b = d.createBroker();
+  const b = createBroker({ url: '' });
   b.id = 'broker-local';
   b.name = 'local';
   b.url = 'http://localhost:18887/ddsr/rest';
   b.transport = 'MESSAGING';
   b.events = 'MQTT';
   b.mqttUrl = 'mqtt://localhost:18830';
-  defs.rootElements.add(b);
+  addBroker(defs, b);
   const p = process(defs, 'plug-process', 'virtual plug');
   const plug = d.createDdsrInstance();
-  plug.broker = b;
+  bindTo(plug, b);
   plug.contract = contractRef('flow.test.VirtualPlug');
   const sel = d.createImplementationSelector();
   sel.implementationId = 'vplug:accept';
@@ -313,17 +313,17 @@ export function autoOffInstance(): Definitions {
  */
 export function typedWires(): Definitions {
   const defs = definitions('typed-wires', 'typed wires');
-  const b = d.createBroker();
+  const b = createBroker({ url: '' });
   b.id = 'broker-local';
   b.name = 'local';
   b.url = 'http://localhost:18887/ddsr/rest';
   b.transport = 'MESSAGING';
   b.mqttUrl = 'mqtt://localhost:18830';
-  defs.rootElements.add(b);
+  addBroker(defs, b);
   const p = process(defs, 'typed-process', 'typed wires');
   const instance = (id: string, contract: string, impl: string, x: number, y: number) => {
     const n = d.createDdsrInstance();
-    n.broker = b;
+    bindTo(n, b);
     n.contract = contractRef(contract);
     const s = d.createImplementationSelector();
     s.implementationId = impl;

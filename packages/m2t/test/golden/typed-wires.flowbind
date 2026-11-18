@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowbind:FlowBinding xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowbind="http://eclipse.org/fennec/flow/bind/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsrbind="http://eclipse.org/fennec/flow/ddsr/bind/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="typed-wires-binding" name="typed wires">
+  <element xsi:type="flow:Definitions" href="typed-wires.xmi#typed-wires"/>
+  <bindings xsi:type="ddsrbind:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" mqttUrl="mqtt://localhost:18830"/>
+  <elements binding="broker-local">
+    <element xsi:type="ddsr:DdsrInstance" href="typed-wires.xmi#presence"/>
+  </elements>
+  <elements binding="broker-local">
+    <element xsi:type="ddsr:DdsrInstance" href="typed-wires.xmi#catalog"/>
+  </elements>
+</flowbind:FlowBinding>

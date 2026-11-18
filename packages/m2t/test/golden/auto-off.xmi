@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="auto-off" name="auto off">
-  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
   <rootElements xsi:type="flow:Process" id="plug" name="virtual plug">
     <flowElements xsi:type="flow:Rule" id="auto-off-rule" name="autoOff" triggeredByEvent="true">
       <flowElements xsi:type="flow:StartEvent" id="switched-on" name="switched on" parallelMultiple="true">
-        <eventDefinitions xsi:type="ddsr:DdsrStateEventDefinition" id="plug-state" broker="broker-local">
+        <eventDefinitions xsi:type="ddsr:DdsrStateEventDefinition" id="plug-state">
           <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
           <selector implementationId="vplug:accept"/>
           <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
@@ -16,7 +15,7 @@
       <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s">
         <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
       </flowElements>
-      <flowElements xsi:type="ddsr:DdsrServiceTask" id="set-off" name="setOn" broker="broker-local">
+      <flowElements xsi:type="ddsr:DdsrServiceTask" id="set-off" name="setOn">
         <dataInputAssociations id="set-off-on" target="on">
           <transformation language="http://ecma-international.org/ecma-262" body="false"/>
         </dataInputAssociations>
@@ -34,7 +33,7 @@ return msg;"/>
     </flowElements>
     <flowElements xsi:type="flow:Rule" id="registry-rule" name="registry" triggeredByEvent="true">
       <flowElements xsi:type="flow:StartEvent" id="appeared" name="plug registered or gone">
-        <eventDefinitions xsi:type="ddsr:DdsrRegistryEventDefinition" id="plug-registry" broker="broker-local">
+        <eventDefinitions xsi:type="ddsr:DdsrRegistryEventDefinition" id="plug-registry">
           <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
           <selector implementationId="vplug:*"/>
         </eventDefinitions>

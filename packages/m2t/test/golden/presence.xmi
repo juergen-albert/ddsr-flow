@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="presence" name="presence">
-  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" events="SSE" mqttUrl="mqtt://localhost:18830"/>
-  <rootElements xsi:type="ddsr:DdsrProvider" id="presence-provider" broker="broker-local" implementationId="flow:presence" properties="room=hall">
+  <rootElements xsi:type="ddsr:DdsrProvider" id="presence-provider" implementationId="flow:presence" properties="room=hall">
     <ownContract xsi:type="services:ServiceInterface" name="flow.test.Presence" version="1.0.0" description="Whether somebody is at home (provided by a flow)." tags="">
       <operations name="setPresent" description="Sets the presence. Returns the new value.">
         <parameters name="present" type="boolean"/>
@@ -10,7 +9,7 @@
       <operations name="isPresent">
         <returnValue name="result" type="boolean"/>
       </operations>
-      <operations name="setMode" description="away, home or holiday." exceptions="//@rootElements.1/@ownContract/@exceptions.0">
+      <operations name="setMode" description="away, home or holiday." exceptions="//@rootElements.0/@ownContract/@exceptions.0">
         <parameters name="mode" type="string"/>
         <returnValue name="result" type="string"/>
       </operations>
@@ -24,13 +23,13 @@
   </rootElements>
   <rootElements xsi:type="flow:Process" id="presence-process" name="presence">
     <flowElements xsi:type="flow:StartEvent" id="call-set" name="setPresent">
-      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-set-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.0"/>
+      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-set-def" provider="presence-provider" operation="//@rootElements.0/@ownContract/@operations.0"/>
     </flowElements>
     <flowElements xsi:type="flow:ScriptTask" id="store" name="store" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;present&apos;, !!msg.payload.present);
 msg.payload = flow.get(&apos;present&apos;);
 return msg;"/>
     <flowElements xsi:type="flow:IntermediateThrowEvent" id="cast" name="changes">
-      <eventDefinitions xsi:type="ddsr:DdsrBroadcastEventDefinition" id="cast-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.3"/>
+      <eventDefinitions xsi:type="ddsr:DdsrBroadcastEventDefinition" id="cast-def" provider="presence-provider" operation="//@rootElements.0/@ownContract/@operations.3"/>
     </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="reply-set" name="reply">
       <eventDefinitions xsi:type="ddsr:DdsrReplyEventDefinition" id="reply-set-def"/>
@@ -39,7 +38,7 @@ return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p2" sourceRef="store" targetRef="cast"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p3" sourceRef="cast" targetRef="reply-set"/>
     <flowElements xsi:type="flow:StartEvent" id="call-is" name="isPresent">
-      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-is-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.1"/>
+      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-is-def" provider="presence-provider" operation="//@rootElements.0/@ownContract/@operations.1"/>
     </flowElements>
     <flowElements xsi:type="flow:ScriptTask" id="read" name="read" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = !!flow.get(&apos;present&apos;);
 return msg;"/>
@@ -49,7 +48,7 @@ return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p4" sourceRef="call-is" targetRef="read"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p5" sourceRef="read" targetRef="reply-is"/>
     <flowElements xsi:type="flow:StartEvent" id="call-mode" name="setMode">
-      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-mode-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.2"/>
+      <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-mode-def" provider="presence-provider" operation="//@rootElements.0/@ownContract/@operations.2"/>
     </flowElements>
     <flowElements xsi:type="flow:ExclusiveGateway" id="valid" name="known mode?" default="p8"/>
     <flowElements xsi:type="flow:ScriptTask" id="keep-mode" name="keep-mode" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;mode&apos;, msg.payload.mode);

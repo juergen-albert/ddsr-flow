@@ -6,7 +6,10 @@ import type {
   TimerEventDefinition, Process, Rule, Activity,
 } from '@ddsr-flow/model';
 import { EcoreUtil, type EObject } from '@emfts/core';
-import { positionOf, saveXmi } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, positionOf, saveXmi } from '@ddsr-flow/model';
+
+/** The broker of an element: from the binding model (.flowbind), not from the flow model. */
+const brokerOf = (o: unknown) => brokerFor(o as EObject);
 import { refName } from '@ddsr-flow/catalog';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf, redId } from './util.js';
 import { validate, type Problem } from './validate.js';
@@ -49,8 +52,8 @@ export function toFlows(defs: Definitions): RedNode[] {
   const nid = (...p: Array<string | undefined>) => redId(ns, ...p);
   const result: RedNode[] = [];
 
+  for (const b of brokersOf(defs as unknown as EObject)) result.push(broker(b));
   for (const r of defs.rootElements) {
-    if (kind(r) === 'Broker') result.push(broker(r as Broker));
     if (kind(r) === 'RedConfig') result.push(redConfig(r as RedConfig));
     if (kind(r) === 'DdsrProvider') result.push(provider(r as DdsrProvider));
   }
@@ -74,10 +77,10 @@ export function toFlows(defs: Definitions): RedNode[] {
     const own = p.ownContract as EObject | undefined;
     const ownName = own ? own.eGet(own.eClass().getEStructuralFeature('name')!) as string : undefined;
     return {
-      id: nid(p.id), type: 'ddsr-provider', name: p.implementationId, broker: nid(p.broker.id),
+      id: nid(p.id), type: 'ddsr-provider', name: p.implementationId, broker: nid(brokerOf(p)?.id),
       contract: ownName ?? refName(p.contract)?.contract ?? '', ownContract: own ? saveXmi(EcoreUtil.copy(own)) : '',
       implementationId: p.implementationId, properties: p.properties.toArray(),
-      mqttUrl: p.mqttUrl || p.broker.mqttUrl || '', channel: p.channel ?? '',
+      mqttUrl: p.mqttUrl || brokerOf(p)?.mqttUrl || '', channel: p.channel ?? '',
     };
   }
 
@@ -167,7 +170,7 @@ export function toFlows(defs: Definitions): RedNode[] {
       id: nid(n.id, suffix), type, z, name: `${n.name || n.id} ${suffix.replace(/^[a-z]+-/, '')}`, ...extra,
       x: at0(n).x + dx, y: at0(n).y + row++ * 40, wires: Array.from({ length: outputs }, () => []),
     });
-    const props = { broker: nid(n.broker.id), ...contractProps(n.contract, n.selector) };
+    const props = { broker: nid(brokerOf(n)?.id), ...contractProps(n.contract, n.selector) };
     const nodes: RedNode[] = [];
     const inputs = new Map<string, string>();
     const outputs = new Map<string, { node: string; port: number }>();
@@ -255,13 +258,13 @@ export function toFlows(defs: Definitions): RedNode[] {
           nodes.push(base('provide', 'ddsr-provide', 1, { provider: nid(called.provider.id), operation: opName(called.operation) }));
         } else if (state) {
           nodes.push(base('in', 'ddsr-in', 1, {
-            broker: nid(state.broker.id), ...contractProps(state.contract, state.selector),
+            broker: nid(brokerOf(state)?.id), ...contractProps(state.contract, state.selector),
             pollInterval: durationSeconds(state.pollInterval) ?? 5, operation: opName(state.operation),
           }));
           if (condition) nodes.push(conditionNode(condition.condition, base, 'condition'));
         } else if (registry) {
           nodes.push(base('registry', 'ddsr-registry', 1, {
-            broker: nid(registry.broker.id), contract: refName(registry.contract)?.contract ?? '',
+            broker: nid(brokerOf(registry)?.id), contract: refName(registry.contract)?.contract ?? '',
             implementationId: registry.selector?.implementationId ?? '',
             types: registry.types.length ? registry.types.toArray() : ['REGISTERED', 'UNREGISTERING'],
           }));
@@ -303,7 +306,7 @@ export function toFlows(defs: Definitions): RedNode[] {
       case 'DdsrServiceTask': {
         const t = n as DdsrServiceTask;
         return single([base('call', 'ddsr-call', 1, {
-          broker: nid(t.broker.id), ...contractProps(t.contract, t.selector), operation: opName(t.operation),
+          broker: nid(brokerOf(t)?.id), ...contractProps(t.contract, t.selector), operation: opName(t.operation),
           inputs: bindings(t as unknown as Activity),
         })]);
       }

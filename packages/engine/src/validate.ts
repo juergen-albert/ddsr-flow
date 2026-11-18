@@ -10,6 +10,7 @@ import type {
   BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode, FormalExpression,
   InstanceBox, InstanceSource, LogTask, ManualEventDefinition, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
 } from '@ddsr-flow/model';
+import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
 import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';
 import type { Problem } from './types.js';
@@ -99,7 +100,8 @@ export function chosenPorts(b: InstanceBox, side: 'inputs' | 'outputs'): Set<str
   return new Set(b[side].toArray().map((p) => opName(p.operation)));
 }
 
-export function validate(defs: Definitions, options: { types?: TypeOracle } = {}): Problem[] {
+export function validate(defs: Definitions, options: { types?: TypeOracle; bindings?: BindingResolver } = {}): Problem[] {
+  const bindings: BindingResolver = options.bindings ?? ((e) => bindingOf(e) as unknown as EObject | undefined);
   const problems: Problem[] = [];
   const error = (o: EObject, message: string) => problems.push({ severity: 'error', element: idOf(o), message });
   const warn = (o: EObject, message: string) => problems.push({ severity: 'warning', element: idOf(o), message });
@@ -296,8 +298,9 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
     if (!classOf(s.classifier)) error(at, 'classifier is missing (the class of the instances)');
     if (kind(at) === 'DdsrInstanceSource') {
       const d = s as unknown as DdsrInstanceSource;
-      const b = d.broker as Broker | undefined;
-      if (!b) error(at, 'broker is missing');
+      const bound = bindings(at);
+      const b = bound?.eClass().getName() === 'Broker' ? (bound as unknown as Broker) : undefined;
+      if (!b) error(at, 'broker is missing (binding model .flowbind)');
       if (d.pollInterval && durationMs(d.pollInterval) === undefined) error(at, `"${d.pollInterval}" is not an ISO-8601 duration`);
       if (b && String(b.events ?? 'NONE') === 'NONE') warn(at, `broker ${b.id} has no registry events: the catalog is read every ${d.pollInterval || 'PT5S'}`);
     }

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="auto-off-instance" name="auto off (instance)">
-  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
   <rootElements xsi:type="flow:Process" id="plug-process" name="virtual plug">
-    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug" broker="broker-local">
+    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
       <selector implementationId="vplug:accept"/>
     </flowElements>

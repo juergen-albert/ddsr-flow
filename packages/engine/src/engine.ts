@@ -19,6 +19,7 @@ import type {
   FormalExpression, InstanceBox, InstanceSource, IntermediateCatchEvent, LogTask, ParallelGateway, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition,
 } from '@ddsr-flow/model';
+import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { realClock, type Clock } from './clock.js';
@@ -32,7 +33,7 @@ import { runCodec, type ClassResolver } from './codecs.js';
 
 export interface EngineOptions {
   /** The connector of an instance source; default: DDSR sources through FlowClient. */
-  connector?: (source: InstanceSource, definitions: Definitions) => Connector;
+  connector?: (source: InstanceSource, definitions: Definitions, bindings: BindingResolver) => Connector;
   /** Everything the engine does (activations, calls, timers, exceptions). */
   onEvent?: (event: EngineEvent) => void;
   /** Timeout of ONCE calls when the box sets none (ms, default 10000). */
@@ -71,11 +72,24 @@ export function usesEngine(definitions: EObject): boolean {
   return false;
 }
 
+/**
+ * The broker of a DDSR instance source, from the binding (.flowbind; the flow model names none).
+ * The one place that reads it: the DDSR bundle owns it.
+ */
+export function brokerOf(source: InstanceSource, bindings: BindingResolver = defaultBindings): Broker {
+  const b = bindings(source as unknown as EObject) as unknown as Broker | undefined;
+  if (!b || (b as unknown as EObject).eClass().getName() !== 'Broker') throw new Error(`instance source ${(source as { id?: string }).id ?? ''} has no broker in the binding model`);
+  return b;
+}
+
+/** Default resolver: the binding model in the resource set of the element. */
+export const defaultBindings: BindingResolver = (element) => bindingOf(element) as unknown as EObject | undefined;
+
 /** The connector of a DDSR instance source: one FlowClient per source, closed on undeploy. */
-export function ddsrConnector(source: InstanceSource): Connector {
+export function ddsrConnector(source: InstanceSource, _definitions?: Definitions, bindings: BindingResolver = defaultBindings): Connector {
   if (kind(source) !== 'DdsrInstanceSource') throw new Error(`no connector for ${kind(source)}`);
   const s = source as unknown as DdsrInstanceSource;
-  const b = s.broker as Broker;
+  const b = brokerOf(source, bindings);
   const events = String(b.events ?? 'NONE');
   return new DdsrConnector({
     url: b.url, callBase: b.callBase || undefined,
@@ -92,14 +106,18 @@ export class Engine {
 
   constructor(readonly options: EngineOptions = {}) {}
 
-  /** Validates and starts a model; a deployed model of the same name is replaced. Returns the warnings. */
-  deploy(definitions: Definitions, name?: string): Promise<Problem[]> {
+  /**
+   * Validates and starts a model; a deployed model of the same name is replaced. Returns the warnings.
+   * bindings: the binding of an element (broker of an instance source; .flowbind). Default: the
+   * binding model in the resource set of the model (loadFlow).
+   */
+  deploy(definitions: Definitions, name?: string, bindings: BindingResolver = defaultBindings): Promise<Problem[]> {
     const n = name ?? definitions.name ?? definitions.id ?? 'flow';
     return this.serial(async () => {
-      const problems = validate(definitions, { types: this.options.types });
+      const problems = validate(definitions, { types: this.options.types, bindings });
       if (problems.some((p) => p.severity === 'error')) throw new EngineValidationError(problems);
       await this.stop(n);
-      const d = new Deployment(n, definitions, this.options);
+      const d = new Deployment(n, definitions, this.options, bindings);
       this.deployments.set(n, d);
       try {
         await d.start();
@@ -247,7 +265,7 @@ class Deployment {
   /** The Node-RED nodes of the model (red.ts). */
   private red?: RedRuntime<Token>;
 
-  constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions) {
+  constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions, readonly bindings: BindingResolver = defaultBindings) {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
     this.streamWindow = Math.max(1, options.streamWindow ?? 16);
     this.clock = options.clock ?? realClock;
@@ -350,7 +368,7 @@ class Deployment {
         if (!isA(e, 'InstanceSource')) continue;
         const source = e as InstanceSource;
         const fed = this.outgoingOf(source).map((f) => this.boxes.get(f.targetRef as InstanceBox)).filter((b): b is BoxRuntime => !!b);
-        const connector = (this.options.connector ?? ddsrConnector)(source, this.definitions);
+        const connector = (this.options.connector ?? ddsrConnector)(source, this.definitions, this.bindings);
         this.connectors.push(connector);
         const watch = await connector.watch(
           (event) => { for (const b of fed) b.handle(event, connector); },

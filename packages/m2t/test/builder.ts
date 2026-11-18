@@ -1,6 +1,6 @@
 // Small builder for test models; keeps fixtures readable.
 import {
-  FlowFactory, DdsrFactory, RedFactory, attachDiagram, setPosition, type Broker, type Definitions, type FlowElementsContainer, type FlowNode,
+  FlowFactory, DdsrFactory, RedFactory, attachBinding, attachDiagram, bindingModelOf, createBroker, setBinding, setPosition, type Broker, type Definitions, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type Process, type SequenceFlow, type DdsrServiceTask, type Activity,
 } from '@ddsr-flow/model';
 import { contractRef, operationRef } from '@ddsr-flow/catalog';
@@ -16,17 +16,28 @@ export function definitions(id: string, name: string): Definitions {
   defs.id = id;
   defs.name = name;
   attachDiagram(defs as unknown as EObject);
+  attachBinding(defs as unknown as EObject);
   return defs;
 }
 
+/** Adds a broker to the binding model of defs (.flowbind; the flow model names no broker). */
+export function addBroker(defs: Definitions, b: Broker): Broker {
+  bindingModelOf(defs as unknown as EObject)!.bindings.add(b as never);
+  return b;
+}
+
+/** Binds an element to a broker (in the binding model of the broker; the element may be outside the model yet). */
+export function bindTo(o: unknown, b: Broker): void {
+  setBinding(o as EObject, b as never, bindingModelOf(b as unknown as EObject));
+}
+
 export function broker(defs: Definitions, id = 'broker-pi'): Broker {
-  const b = d.createBroker();
+  const b = createBroker({ url: '' });
   b.id = id;
   b.name = 'pi';
   b.url = 'http://192.168.60.106:8096/broker';
   b.callBase = 'http://192.168.60.106:8096/runtime';
-  defs.rootElements.add(b);
-  return b;
+  return addBroker(defs, b);
 }
 
 export function process(defs: Definitions, id: string, name: string): Process {
@@ -65,7 +76,7 @@ export function flow(c: FlowElementsContainer, id: string, from: FlowNode, to: F
 
 export function call(c: FlowElementsContainer, b: Broker, id: string, contract: string, operation: string, impl: string, x: number, y = 100): DdsrServiceTask {
   const t = d.createDdsrServiceTask();
-  t.broker = b;
+  bindTo(t, b);
   t.contract = contractRef(contract);
   t.operation = operationRef(contract, operation);
   const s = d.createImplementationSelector();

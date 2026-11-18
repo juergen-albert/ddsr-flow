@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { diagramOf, loadFlow, loadXmi, saveFlow, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, diagramOf, loadFlow, loadXmi, saveFlow, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { BasicEAttribute, URI, type EObject } from '@emfts/core';
 import { operationRef } from '@ddsr-flow/catalog';
 import { toFlows, toFlowsJson, TransformError, validate, type RedNode } from '../src/index.js';
@@ -25,15 +25,17 @@ describe('model to flows.json', () => {
       expect(files.xmi).not.toMatch(/\s[xy]="/);
       golden(`${name}.xmi`, files.xmi);
       golden(`${name}.flowdi`, files.flowdi);
+      expect(files.xmi).not.toMatch(/ddsr:Broker|\sbroker="/);
+      golden(`${name}.flowbind`, files.flowbind);
     });
 
-    it(`${name}: the same after an XMI round trip (flow model and display model)`, () => {
+    it(`${name}: the same after an XMI round trip (flow model, display model, binding model)`, () => {
       const defs = build() as unknown as EObject;
       const files = saveFlow({ defs, diagram: diagramOf(defs)! }, name);
-      const reloaded = loadFlow(files.xmi, files.flowdi, { name }).defs as unknown as Definitions;
+      const reloaded = loadFlow(files.xmi, files.flowdi, { name, flowbind: files.flowbind }).defs as unknown as Definitions;
       expect(toFlowsJson(reloaded)).toBe(toFlowsJson(build()));
-      // the flow model alone: the same flows, only the positions (and sizes of groups) are gone
-      const [alone] = loadXmi(files.xmi) as Definitions[];
+      // without the display model: the same flows, only the positions (and sizes of groups) are gone
+      const alone = loadFlow(files.xmi, undefined, { name, flowbind: files.flowbind }).defs as unknown as Definitions;
       expect(toFlowsJson(alone).replace(/"[xywh]": -?[\d.]+/g, '')).toBe(toFlowsJson(build()).replace(/"[xywh]": -?[\d.]+/g, ''));
     });
   }
@@ -140,7 +142,7 @@ describe('model to flows.json', () => {
 
   it('reports registry events without a source and MQTT without a URL', () => {
     const defs = autoOff();
-    const b = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'broker-local') as unknown as { events: string; mqttUrl?: string };
+    const b = brokersOf(defs as unknown as EObject).find((e) => e.id === 'broker-local') as unknown as { events: string; mqttUrl?: string };
     b.mqttUrl = undefined;
     expect(validate(defs).map((x) => x.message)).toContain('registry events over MQTT need mqttUrl');
     b.events = 'NONE';
@@ -161,8 +163,8 @@ describe('model to flows.json', () => {
 
   it('reports provider mistakes', () => {
     const defs = presence();
-    const prov = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'presence-provider') as unknown as { mqttUrl?: string; broker: { mqttUrl?: string } };
-    prov.broker.mqttUrl = undefined;
+    const prov = defs.rootElements.toArray().find((e) => (e as { id?: string }).id === 'presence-provider') as unknown as EObject;
+    brokerFor(prov)!.mqttUrl = undefined;
     const messages = validate(defs).map((x) => x.message);
     expect(messages).toContain('a provider is served over MQTT: set mqttUrl on the provider or its broker');
   });

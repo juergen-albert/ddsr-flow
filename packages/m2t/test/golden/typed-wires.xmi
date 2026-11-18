@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="typed-wires" name="typed wires">
-  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" mqttUrl="mqtt://localhost:18830"/>
   <rootElements xsi:type="flow:Process" id="typed-process" name="typed wires">
     <flowElements xsi:type="flow:StartEvent" id="start" name="1 s after deploy">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="start-timer" timeDuration="PT1S"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrInstance" id="presence" name="presence" broker="broker-local">
+    <flowElements xsi:type="ddsr:DdsrInstance" id="presence" name="presence">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence"/>
       <selector implementationId="flow:presence"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrInstance" id="catalog" name="catalog" broker="broker-local">
+    <flowElements xsi:type="ddsr:DdsrInstance" id="catalog" name="catalog">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#BrokerCatalog"/>
       <selector implementationId="ddsr-broker:catalog:1.0.0"/>
     </flowElements>

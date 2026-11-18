@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowbind:FlowBinding xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowbind="http://eclipse.org/fennec/flow/bind/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsrbind="http://eclipse.org/fennec/flow/ddsr/bind/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="toggle-twice-binding" name="toggle twice">
+  <element xsi:type="flow:Definitions" href="toggle-twice.xmi#toggle-twice"/>
+  <bindings xsi:type="ddsrbind:Broker" id="broker-pi" name="pi" url="http://192.168.60.106:8096/broker" callBase="http://192.168.60.106:8096/runtime"/>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read0"/>
+  </elements>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#toggle1"/>
+  </elements>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read1"/>
+  </elements>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#toggle2"/>
+  </elements>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read2"/>
+  </elements>
+</flowbind:FlowBinding>

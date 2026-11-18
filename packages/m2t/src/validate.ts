@@ -7,6 +7,10 @@ import type {
   TimerEventDefinition, ImplementationSelector,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
+import { brokerFor, brokersOf } from '@ddsr-flow/model';
+
+/** The broker of an element: from the binding model (.flowbind), not from the flow model. */
+const brokerOf = (o: unknown) => brokerFor(o as EObject);
 import { cycleSeconds, durationSeconds, isA, kind, languageOf } from './util.js';
 
 export interface Problem {
@@ -86,9 +90,7 @@ export function validate(defs: Definitions): Problem[] {
     if (!s || (!s.implementationId && !s.filter)) error(owner, 'selector needs an implementationId or a filter');
   };
 
-  for (const r of defs.rootElements) {
-    if (kind(r) !== 'Broker') continue;
-    const b = r as unknown as Broker;
+  for (const b of brokersOf(defs as unknown as EObject)) {
     if (eventsOf(b) === 'MQTT' && !b.mqttUrl) error(b as unknown as EObject, 'registry events over MQTT need mqttUrl');
     if (b.mqttUrl && !/^(mqtts?|tcp|ssl|wss?):\/\//.test(b.mqttUrl)) error(b as unknown as EObject, `"${b.mqttUrl}" is not an MQTT URL`);
   }
@@ -105,13 +107,13 @@ export function validate(defs: Definitions): Problem[] {
     if (kind(r) !== 'DdsrProvider') continue;
     const p = r as unknown as DdsrProvider;
     const at = p as unknown as EObject;
-    if (!p.broker) error(at, 'broker is missing');
+    if (!brokerOf(p)) error(at, 'broker is missing');
     if (!p.implementationId) error(at, 'implementationId is missing');
     const own = p.ownContract as EObject | undefined;
     if (!own && !p.contract) error(at, 'a provider needs a contract (from the catalog) or an ownContract');
     if (own && p.contract) error(at, 'a provider has either a contract from the catalog or an ownContract, not both');
     contractRef(at, p.contract, false);
-    if (!p.mqttUrl && !p.broker?.mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl on the provider or its broker');
+    if (!p.mqttUrl && !brokerOf(p)?.mqttUrl) error(at, 'a provider is served over MQTT: set mqttUrl on the provider or its broker');
     const ops = handled.get(p) ?? [];
     for (const op of new Set(ops)) if (ops.filter((x) => x === op).length > 1) error(at, `operation ${op} is handled by more than one start event`);
     if (own) {
@@ -169,13 +171,13 @@ export function validate(defs: Definitions): Problem[] {
       }
       if (k === 'DdsrServiceTask') {
         const t = n as DdsrServiceTask;
-        if (!t.broker) error(t, 'broker is missing');
+        if (!brokerOf(t)) error(t, 'broker is missing');
         contract(t, t.contract, t.selector);
         operationRef(t, t.operation, t.contract, true);
       }
       if (k === 'DdsrInstance') {
         const i = n as unknown as DdsrInstance;
-        if (!i.broker) error(n, 'broker is missing');
+        if (!brokerOf(i)) error(n, 'broker is missing');
         contract(n, i.contract, i.selector);
         if (i.pollInterval && durationSeconds(i.pollInterval) === undefined) error(n, `"${i.pollInterval}" is not an ISO-8601 duration`);
         const outs = outgoing(n).filter((f) => f.sourceElement);
@@ -272,7 +274,7 @@ export function validate(defs: Definitions): Problem[] {
         }
         case 'DdsrStateEventDefinition': {
           const s = d as DdsrStateEventDefinition;
-          if (!s.broker) error(ev, 'broker is missing');
+          if (!brokerOf(s)) error(ev, 'broker is missing');
           contract(ev, s.contract, s.selector);
           operationRef(ev, s.operation, s.contract, false);
           if (s.pollInterval && durationSeconds(s.pollInterval) === undefined) error(ev, `"${s.pollInterval}" is not an ISO-8601 duration`);
@@ -281,8 +283,8 @@ export function validate(defs: Definitions): Problem[] {
         case 'DdsrRegistryEventDefinition': {
           const r = d as DdsrRegistryEventDefinition;
           if (kind(ev) !== 'StartEvent') error(ev, 'a registry event starts a flow (start event only)');
-          if (!r.broker) error(ev, 'broker is missing');
-          else if (eventsOf(r.broker) === 'NONE') error(ev, `broker ${r.broker.id} has no registry events (set events to SSE or MQTT)`);
+          if (!brokerOf(r)) error(ev, 'broker is missing');
+          else if (eventsOf(brokerOf(r)!) === 'NONE') error(ev, `broker ${brokerOf(r)?.id} has no registry events (set events to SSE or MQTT)`);
           contractRef(ev, r.contract, false);
           for (const t of r.types.toArray()) if (!REGISTRY_TYPES.has(t)) error(ev, `"${t}" is not a registry event type (${[...REGISTRY_TYPES].join(', ')})`);
           break;

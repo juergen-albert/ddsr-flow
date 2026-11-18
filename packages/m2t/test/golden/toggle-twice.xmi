@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="toggle-twice" name="toggle twice">
-  <rootElements xsi:type="ddsr:Broker" id="broker-pi" name="pi" url="http://192.168.60.106:8096/broker" callBase="http://192.168.60.106:8096/runtime"/>
   <rootElements xsi:type="flow:Process" id="main" name="toggle matter:2/1 twice">
     <flowElements xsi:type="flow:StartEvent" id="start" name="on deploy">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="start-timer" timeDuration="PT0.5S"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read0" name="getState" broker="broker-pi">
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read0" name="getState">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff"/>
       <selector implementationId="matter:2/1"/>
       <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/getState"/>
@@ -13,7 +12,7 @@
     <flowElements xsi:type="flow:ScriptTask" id="keep" name="remember" scriptFormat="http://ecma-international.org/ecma-262" script="msg.before = msg.payload.onOff;
 node.log(&apos;FLOW before=&apos; + msg.before);
 return msg;"/>
-    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle1" name="toggle" broker="broker-pi">
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle1" name="toggle">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff"/>
       <selector implementationId="matter:2/1"/>
       <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/toggle"/>
@@ -21,7 +20,7 @@ return msg;"/>
     <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait1" name="2 s">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait1-timer" timeDuration="PT2S"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read1" name="getState" broker="broker-pi">
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read1" name="getState">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff"/>
       <selector implementationId="matter:2/1"/>
       <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/getState"/>
@@ -33,7 +32,7 @@ return msg;"/>
     <flowElements xsi:type="flow:ScriptTask" id="not-toggled" name="not toggled" scriptFormat="http://ecma-international.org/ecma-262" script="msg.toggled = false;
 node.warn(&apos;FLOW not toggled&apos;);
 return msg;"/>
-    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle2" name="toggle" broker="broker-pi">
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="toggle2" name="toggle">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff"/>
       <selector implementationId="matter:2/1"/>
       <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/toggle"/>
@@ -41,7 +40,7 @@ return msg;"/>
     <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait2" name="2 s">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait2-timer" timeDuration="PT2S"/>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read2" name="getState" broker="broker-pi">
+    <flowElements xsi:type="ddsr:DdsrServiceTask" id="read2" name="getState">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff"/>
       <selector implementationId="matter:2/1"/>
       <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/getState"/>
