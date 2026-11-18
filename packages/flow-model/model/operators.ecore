@@ -2,7 +2,7 @@
 <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="operators" nsURI="http://eclipse.org/fennec/flow/operators/1.0" nsPrefix="ops">
   <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-    <details key="documentation" value="Operators of a flow (extension to BPMN; own package since 2026-11-18): log, filter, aggregate. Engine bundle @ddsr-flow/engine-operators. Depends on flow."/>
+    <details key="documentation" value="Operators of a flow (extension to BPMN; own package since 2026-11-18): log, filter, aggregate, get, set. Engine bundle @ddsr-flow/engine-operators. Depends on flow."/>
   </eAnnotations>
   <eClassifiers xsi:type="ecore:EClass" name="LogTask" eSuperTypes="flow.ecore#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -44,6 +44,56 @@
         <details key="documentation" value="ISO-8601 duration from the first value of a window; then the window is complete. Empty: no timeout (size only)."/>
       </eAnnotations>
     </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="GetTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (decision of Markus, 2026-11-18): reads a value at a path of the value of the token (an attribute is not an event: the token that arrives is the trigger). One input, one output. The path goes from the type of the input through references to an attribute or a reference; the token goes on with the value at its end (the type of the output = the type of the last feature, many when a feature on the path is many: then the values of all elements, in order). A missing value on the path (null or not there): onMissing. Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="path" upperBound="-1" eType="#//PathStep" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The steps of the path, from the value of the token. Empty: the value itself."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="onMissing" eType="#//MissingValue" defaultValueLiteral="DROP"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SetTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (decision of Markus, 2026-11-18): the token goes on with a copy of its value in which the feature at the path has a new value (the value of the token is not changed). One input, one output; the type of the output = the type of the input. The new value: expression when it is set, else the literal value. A missing value before the last step of the path (null or not there): onMissing. Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="path" upperBound="-1" eType="#//PathStep" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The steps of the path, from the value of the token; the last step is the feature that gets the new value. Must not be empty."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="value" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The new value as a literal, read by the type of the last feature: true/false, a number, a text, the name of an enum literal, JSON for a class or a list. Without a typed feature: JSON, else the text."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="expression" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The new value as an expression: OCL (self = the value of the token) or JavaScript (msg, payload, instance). When it is set (not empty), value is not used."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="onMissing" eType="#//MissingValue" defaultValueLiteral="DROP"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PathStep">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One step of the path of a get or set node: the name of a property of the value (the engine works on plain values with it) and, when the type is known, the feature it stands for (typed path; the editor gives the type of the output from it)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="feature" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The EStructuralFeature (EAttribute or EReference) of the type of the value before this step (href=&quot;nsURI#//Class/feature&quot;). Empty: an untyped step (the name only). Typed EObject because the model of the type is loaded at run time."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="MissingValue">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What a get or set node does when a value on its path is missing: DROP (the token ends with an event filtered) or EXCEPTION (a failure of kind path goes to the exception output of the box the token came out of last)."/>
+    </eAnnotations>
+    <eLiterals name="DROP"/>
+    <eLiterals name="EXCEPTION" value="1"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="LogLevel">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

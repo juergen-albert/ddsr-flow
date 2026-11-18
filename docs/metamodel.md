@@ -9,7 +9,7 @@ Dateien (`packages/flow-model/model/`):
 |---|---|---|
 | `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks (`ScriptTask`), Ausdrücke, Signale, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
 | `instances.ecore` | `…/flow/instances/1.0` (Präfix `inst`) | (2026-11-18) `InstanceSource` (abstrakt), `InstanceBox`, `InstancePort`, `Concurrency`; Bündel `engine-instances` |
-| `operators.ecore` | `…/flow/operators/1.0` (`ops`) | (2026-11-18) `LogTask`, `FilterTask`, `AggregateTask`, `LogLevel`; Bündel `engine-operators` |
+| `operators.ecore` | `…/flow/operators/1.0` (`ops`) | (2026-11-18) `LogTask`, `FilterTask`, `AggregateTask`, `LogLevel`, `GetTask`, `SetTask`, `PathStep`, `MissingValue`; Bündel `engine-operators` |
 | `codecs.ecore` | `…/flow/codecs/1.0` (`codecs`) | (2026-11-18) `SerializeTask`, `CastTask`, `CodecFormat`; Bündel `engine-codecs` |
 | `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung (hängt von `instances` ab: `DdsrInstanceSource` erbt `inst:InstanceSource`): Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
@@ -32,7 +32,7 @@ flow ◀── instances ◀── ddsr        flow ◀── operators        f
 
 In den Beispielen dieses Dokuments heißen die verschobenen Klassen daher `inst:InstanceBox`,
 `inst:InstancePort`, `inst:InstanceSource`, `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`,
-`ops:LogLevel`, `codecs:SerializeTask`, `codecs:CastTask`, `codecs:CodecFormat` (auch in den
+`ops:LogLevel`, `ops:GetTask`, `ops:SetTask`, `ops:PathStep`, `ops:MissingValue`, `codecs:SerializeTask`, `codecs:CastTask`, `codecs:CodecFormat` (auch in den
 XML-Beispielen; ein altes Dokument mit `flow:` lädt weiter, siehe Migration).
 
 **Generierte Klassen je Bündel** (Entscheidung Markus, 2026-11-18, Schritt 4): das Paket
@@ -102,6 +102,7 @@ eine einfache Transformation.
 | `inst:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `ops:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
 | `ops:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
+| `ops:GetTask` (`path`, `onMissing`) · `ops:SetTask` (`path`, `value`/`expression`, `onMissing`) | Navigation `self.a.b` | – (Engine; in Node-RED wäre es `change` mit `set msg.payload` ← `msg.payload.a.b` bzw. `set msg.payload.a.b`; die Transformation kennt die Operatoren noch nicht) |
 | `codecs:SerializeTask` (`format` JSON/XMI) · `codecs:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
@@ -121,7 +122,9 @@ dar: Vertrag (Verweis), Selektor; den Broker nennt das Bindungsmodell. Ein- und 
   Nachricht ist das Argument (ein Parameter: `msg.payload`; mehrere: ein Objekt nach Namen).
 - Ein Draht **aus** einer Operation (`sourceElement`) führt ihr Ergebnis weiter, bei
   `BROADCAST`/`STREAM` die Werte, sobald sie kommen; mit `sourceFeature` (ein `EAttribute`
-  der Ergebnisklasse) nur dieses Attribut.
+  der Ergebnisklasse) nur dieses Attribut. (Seit 18.11. bietet der Editor an Boxen keine
+  Attribut-Ausgänge mehr an: ein Attribut ist kein Ereignis. Ein Attribut liest der Knoten
+  „Holen“ (`ops:GetTask`), wenn ein Token kommt. Alte Drähte mit `sourceFeature` laufen weiter.)
 - Dazwischen stehen die gewohnten Knoten (Weiche, Warten, Skript), wie in Node-RED.
 - Im Editor ist das **eine** Fläche. (Seit 17.11. bietet die Palette keine Instanzen mehr an; eine
   Klasse aus „Modelle“ wird zur Instanz-Box. Bestehende Modelle mit `DdsrInstance` laufen weiter.)
@@ -242,6 +245,48 @@ Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
 ```xml
 <flowElements xsi:type="ops:FilterTask" id="filter-1" name="an?">
   <condition body="self.onOff = true"/>
+</flowElements>
+```
+
+## Holen und Setzen (Engine, 2026-11-18)
+
+Entscheidung Markus 18.11.: ein **Attribut ist kein Ereignis**. Ein Attribut-Ausgang am Rand einer
+Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Task`s, Bündel operators):
+
+- `ops:GetTask` („Holen“): ein Eingang, ein Ausgang. Das Token geht mit dem Wert am Pfad seines
+  Werts weiter. Typen: Ausgang = Typ des letzten Features des Pfads, `[*]` sobald ein Feature auf
+  dem Pfad mehrwertig ist (dann die Werte aller Elemente, in Reihenfolge, Listen flach; Elemente
+  ohne Wert fallen weg). Leerer Pfad: der Wert selbst.
+- `ops:SetTask` („Setzen“): das Token geht mit einer **Kopie** seines Werts weiter, in der die
+  Eigenschaft am Pfad den neuen Wert hat (der Wert des Tokens bleibt gleich; kopiert werden die
+  Objekte auf dem Pfad, der Rest wird geteilt). Neuer Wert: `expression` (OCL `self` = Wert, oder
+  JavaScript `msg`, `payload`, `instance`), sonst das Literal `value`, gelesen nach dem Typ des
+  letzten Features (`true`/`false`, Zahl, Text, Name des Enum-Literals, JSON für Klasse oder Liste;
+  ohne Typ: JSON, sonst der Text). Typen: Ausgang = Typ des Eingangs. Pfad Pflicht.
+- `path`: Liste von `ops:PathStep` (`name`, `feature`). `feature` ist ein Querverweis (`EObject`)
+  auf das `EStructuralFeature` (EAttribute oder EReference) des Typs vor dem Schritt; der Pfad geht
+  über Referenzen bis zu einem Attribut oder einer Referenz. `name` hält den Namen: die Engine
+  arbeitet damit auf einfachen Werten (JSON), ohne Modell. Ein Schritt ohne `feature` ist untypisiert.
+- `onMissing` (`ops:MissingValue`): fehlt ein Wert auf dem Pfad (null oder nicht da; bei Setzen vor
+  dem letzten Schritt), dann `DROP` (Vorgabe): das Token endet (Grund `filtered`) mit Ereignis
+  `filtered` und `message` „Pfad a.b: kein Wert bei a“ – nie still; oder `EXCEPTION`: Fehler der
+  neuen Art **`path`** an den Exception-Ausgang der Box, aus der das Token zuletzt kam (ohne Box:
+  `unhandled`).
+- Editor: Palette „Ablauf“ → „Holen“, „Setzen“. Der Inspector bietet den Pfad Schritt für Schritt
+  an: nur die Features des Typs vor dem Schritt (der Typ kommt vom Draht in den Knoten: Ergebnis
+  einer Operation, Klasse eines manuellen Starts, ein anderes Holen). Ist der Typ unbekannt, ein
+  freier Name (Ausgang `beliebig`). Ein geänderter Schritt löscht die Schritte danach. Setzen: das
+  Literal nach dem Typ (Auswahl bei boolean und Enum). Untertitel: `.a.b` bzw. `a.b = Wert`.
+- Node-RED: die natürliche Abbildung ist der `change`-Knoten; die Transformation kennt die
+  Operatoren noch nicht (offen).
+
+```xml
+<flowElements xsi:type="ops:GetTask" id="get-1" name="besetzt?" onMissing="EXCEPTION">
+  <path name="occupancy"><feature xsi:type="ecore:EReference" href="…#//OccupancySensingCluster/occupancy"/></path>
+  <path name="occupied"><feature xsi:type="ecore:EAttribute" href="…#//OccupancyBitmap/occupied"/></path>
+</flowElements>
+<flowElements xsi:type="ops:SetTask" id="set-1" value="false">
+  <path name="occupancy"/><path name="occupied"/>
 </flowElements>
 ```
 

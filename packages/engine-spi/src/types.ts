@@ -82,7 +82,9 @@ export type FailureKind =
   /** a cast node refused the value (codecs.ts) */
   | 'cast'
   /** a serializer could not turn the value into text (codecs.ts) */
-  | 'serialize';
+  | 'serialize'
+  /** a get or set node found no value on its path (operators, onMissing EXCEPTION) */
+  | 'path';
 
 export class FlowFailure extends Error {
   constructor(

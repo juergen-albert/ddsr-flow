@@ -8,6 +8,7 @@
 import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage, BasicEEnum, BasicEEnumLiteral, BasicEAnnotation } from '@emfts/core';
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { OperatorsFactory } from './OperatorsFactory.js';
+import { MissingValue } from './MissingValue.js';
 import { LogLevel } from './LogLevel.js';
 
 /**
@@ -55,6 +56,18 @@ export class OperatorsPackage extends BasicEPackage {
     AGGREGATE_TASK__KEY: null as unknown as EAttribute | EReference,
     AGGREGATE_TASK__SIZE: null as unknown as EAttribute | EReference,
     AGGREGATE_TASK__TIMEOUT: null as unknown as EAttribute | EReference,
+    GET_TASK: null as unknown as EClass,
+    GET_TASK__PATH: null as unknown as EAttribute | EReference,
+    GET_TASK__ON_MISSING: null as unknown as EAttribute | EReference,
+    SET_TASK: null as unknown as EClass,
+    SET_TASK__PATH: null as unknown as EAttribute | EReference,
+    SET_TASK__VALUE: null as unknown as EAttribute | EReference,
+    SET_TASK__EXPRESSION: null as unknown as EAttribute | EReference,
+    SET_TASK__ON_MISSING: null as unknown as EAttribute | EReference,
+    PATH_STEP: null as unknown as EClass,
+    PATH_STEP__NAME: null as unknown as EAttribute | EReference,
+    PATH_STEP__FEATURE: null as unknown as EAttribute | EReference,
+    MISSING_VALUE: null as unknown as EEnum,
     LOG_LEVEL: null as unknown as EEnum,
   };
 
@@ -156,6 +169,135 @@ export class OperatorsPackage extends BasicEPackage {
     aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_timeout);
     OperatorsPackage.Literals.AGGREGATE_TASK__TIMEOUT = aggregateTask_timeout;
 
+    // Create GetTask class
+    const getTaskClass = new BasicEClass();
+    getTaskClass.setName('GetTask');
+    getTaskClass.setAbstract(false);
+    getTaskClass.setInterface(false);
+    this.getEClassifiers().push(getTaskClass);
+    getTaskClass.setEPackage(this);
+    OperatorsPackage.Literals.GET_TASK = getTaskClass;
+
+    // Create path feature
+    const getTask_path = new BasicEReference();
+    getTask_path.setContainment(true);
+    getTask_path.setName('path');
+    getTask_path.setLowerBound(0);
+    getTask_path.setUpperBound(-1);
+    getTaskClass.getEStructuralFeatures().push(getTask_path);
+    OperatorsPackage.Literals.GET_TASK__PATH = getTask_path;
+
+    // Create onMissing feature
+    const getTask_onMissing = new BasicEAttribute();
+    getTask_onMissing.setName('onMissing');
+    getTask_onMissing.setLowerBound(0);
+    getTask_onMissing.setUpperBound(1);
+    getTask_onMissing.setDefaultValueLiteral("DROP");
+    getTaskClass.getEStructuralFeatures().push(getTask_onMissing);
+    OperatorsPackage.Literals.GET_TASK__ON_MISSING = getTask_onMissing;
+
+    // Create SetTask class
+    const setTaskClass = new BasicEClass();
+    setTaskClass.setName('SetTask');
+    setTaskClass.setAbstract(false);
+    setTaskClass.setInterface(false);
+    this.getEClassifiers().push(setTaskClass);
+    setTaskClass.setEPackage(this);
+    OperatorsPackage.Literals.SET_TASK = setTaskClass;
+
+    // Create path feature
+    const setTask_path = new BasicEReference();
+    setTask_path.setContainment(true);
+    setTask_path.setName('path');
+    setTask_path.setLowerBound(0);
+    setTask_path.setUpperBound(-1);
+    setTaskClass.getEStructuralFeatures().push(setTask_path);
+    OperatorsPackage.Literals.SET_TASK__PATH = setTask_path;
+
+    // Create value feature
+    const setTask_value = new BasicEAttribute();
+    setTask_value.setName('value');
+    setTask_value.setLowerBound(0);
+    setTask_value.setUpperBound(1);
+    setTaskClass.getEStructuralFeatures().push(setTask_value);
+    OperatorsPackage.Literals.SET_TASK__VALUE = setTask_value;
+
+    // Create expression feature
+    const setTask_expression = new BasicEReference();
+    setTask_expression.setContainment(true);
+    setTask_expression.setName('expression');
+    setTask_expression.setLowerBound(0);
+    setTask_expression.setUpperBound(1);
+    setTaskClass.getEStructuralFeatures().push(setTask_expression);
+    OperatorsPackage.Literals.SET_TASK__EXPRESSION = setTask_expression;
+
+    // Create onMissing feature
+    const setTask_onMissing = new BasicEAttribute();
+    setTask_onMissing.setName('onMissing');
+    setTask_onMissing.setLowerBound(0);
+    setTask_onMissing.setUpperBound(1);
+    setTask_onMissing.setDefaultValueLiteral("DROP");
+    setTaskClass.getEStructuralFeatures().push(setTask_onMissing);
+    OperatorsPackage.Literals.SET_TASK__ON_MISSING = setTask_onMissing;
+
+    // Create PathStep class
+    const pathStepClass = new BasicEClass();
+    pathStepClass.setName('PathStep');
+    pathStepClass.setAbstract(false);
+    pathStepClass.setInterface(false);
+    this.getEClassifiers().push(pathStepClass);
+    pathStepClass.setEPackage(this);
+    OperatorsPackage.Literals.PATH_STEP = pathStepClass;
+
+    // Create name feature
+    const pathStep_name = new BasicEAttribute();
+    pathStep_name.setName('name');
+    pathStep_name.setLowerBound(1);
+    pathStep_name.setUpperBound(1);
+    pathStepClass.getEStructuralFeatures().push(pathStep_name);
+    OperatorsPackage.Literals.PATH_STEP__NAME = pathStep_name;
+
+    // Create feature feature
+    const pathStep_feature = new BasicEReference();
+    pathStep_feature.setContainment(false);
+    pathStep_feature.setName('feature');
+    pathStep_feature.setLowerBound(0);
+    pathStep_feature.setUpperBound(1);
+    pathStepClass.getEStructuralFeatures().push(pathStep_feature);
+    OperatorsPackage.Literals.PATH_STEP__FEATURE = pathStep_feature;
+
+    // Create MissingValue enum
+    const missingValueEnumType = new BasicEEnum();
+    missingValueEnumType.setName('MissingValue');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DROP");
+      literal.setValue(0);
+      literal.setLiteral("DROP");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(MissingValue.DROP);
+      missingValueEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EXCEPTION");
+      literal.setValue(1);
+      literal.setLiteral("EXCEPTION");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(MissingValue.EXCEPTION);
+      missingValueEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "What a get or set node does when a value on its path is missing: DROP (the token ends with an event filtered) or EXCEPTION (a failure of kind path goes to the exception output of the box the token came out of last).");
+      missingValueEnumType.getEAnnotations().push(annotation);
+    }
+    OperatorsPackage.Literals.MISSING_VALUE = missingValueEnumType;
+    this.getEClassifiers().push(missingValueEnumType);
+
     // Create LogLevel enum
     const logLevelEnumType = new BasicEEnum();
     logLevelEnumType.setName('LogLevel');
@@ -215,6 +357,8 @@ export class OperatorsPackage extends BasicEPackage {
     (OperatorsPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
     (OperatorsPackage.Literals.FILTER_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
     (OperatorsPackage.Literals.AGGREGATE_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
+    (OperatorsPackage.Literals.GET_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
+    (OperatorsPackage.Literals.SET_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -227,6 +371,14 @@ export class OperatorsPackage extends BasicEPackage {
     (OperatorsPackage.Literals.AGGREGATE_TASK__KEY as BasicEReference).setEType(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FormalExpression')!);
     (OperatorsPackage.Literals.AGGREGATE_TASK__SIZE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (OperatorsPackage.Literals.AGGREGATE_TASK__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (OperatorsPackage.Literals.GET_TASK__PATH as BasicEReference).setEType(OperatorsPackage.Literals.PATH_STEP);
+    (OperatorsPackage.Literals.GET_TASK__ON_MISSING as BasicEAttribute).setEType(OperatorsPackage.Literals.MISSING_VALUE);
+    (OperatorsPackage.Literals.SET_TASK__PATH as BasicEReference).setEType(OperatorsPackage.Literals.PATH_STEP);
+    (OperatorsPackage.Literals.SET_TASK__VALUE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (OperatorsPackage.Literals.SET_TASK__EXPRESSION as BasicEReference).setEType(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FormalExpression')!);
+    (OperatorsPackage.Literals.SET_TASK__ON_MISSING as BasicEAttribute).setEType(OperatorsPackage.Literals.MISSING_VALUE);
+    (OperatorsPackage.Literals.PATH_STEP__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (OperatorsPackage.Literals.PATH_STEP__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

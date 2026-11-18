@@ -31,6 +31,8 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
   && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))
   // a cast: its class is chosen in CodecPanel
   && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')
+  // a get or set node: its path is chosen in PathPanel (bundle operators)
+  && !((cls.value.getName() === 'GetTask' || cls.value.getName() === 'SetTask') && r.getName() === 'path')
   // a condition: language and text only (ExpressionField)
   && !(isExpression.value && r.getName() === 'evaluatesToType')));
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));

@@ -101,6 +101,7 @@ Gecko für ein Abo vorgibt („parallel processing ... buffers behind it“, §7
 | Entprellen (debounce) | Timer-Catch | `restart = true`: ein neuer Token desselben Schlüssels startet den Timer neu, der alte endet |
 | Drosseln (throttle) | `CatchEvent.throttle` (gibt es im Modell) | in der Engine ausführen, je Schlüssel |
 | Fenster / Sammeln | – | `flow:AggregateTask` (Muster ESB: `key`, `size`, `timeout`, `mode`) |
+| Attribut lesen / setzen | – | `ops:GetTask` „Holen“, `ops:SetTask` „Setzen“ (18.11.): das Token löst aus, ein typisierter Pfad (`metamodel.md`, „Holen und Setzen“); ersetzt Attribut-Ausgänge an der Box |
 | Innerhalb von (Frist) | Timer-`BoundaryEvent` an der Box; `EventBasedGateway` | Frist für einen Aufruf; „B innerhalb 10 s nach A, sonst …“ |
 | „nach A und B“ | `ParallelGateway` (Join) | je Schlüssel ein Token je Eingang (`mode = ALL`) oder neuester je Eingang (`LATEST`, wie heute die Parameter); `timeout` → Exception Art `timeout` |
 

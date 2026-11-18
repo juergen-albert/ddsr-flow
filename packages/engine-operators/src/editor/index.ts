@@ -1,13 +1,15 @@
 // The editor part of the bundle operators (export "./editor"; docs/engine-spi.md §6): its EPackage,
 // its palette entries (Sammeln with its defaults; Filter and Log from their data), the texts of a
 // filter and a log node on the canvas and their shapes (funnel, log sheet; the core draws the task
-// around them). The panel of "Sammeln" is the core's operator panel (it also shows the gateways). TSM module: activate publishes it.
+// around them), the panel "path" of get and set ("Holen", "Setzen": the typed path, path.ts). The
+// panel of "Sammeln" is the core's operator panel (it also shows the gateways). TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import { OperatorsFactory, OperatorsPackage } from '@ddsr-flow/model/operators';
 import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, type EditorBundle, type FlowDocument, type WireContribution } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
 import { OPERATORS_NS } from '../operators.js';
+import { getOutputType, isGet, isPathNode, pathSubtitle } from './path.js';
 
 /** A log node: small. */
 export const LOG_W = 92;
@@ -22,9 +24,13 @@ export function newAggregate(doc: FlowDocument): FlowNode {
   return a;
 }
 
-/** Log and filter give what they take; a filter has one output (for "sonst": a gateway). */
+/**
+ * Log, filter and set give what they take (set: a copy of the value); get gives the type at the
+ * end of its path. A filter has one output (for "sonst": a gateway).
+ */
 const wires: WireContribution = {
-  passThrough: ['LogTask', 'FilterTask'],
+  outputType: (n) => (isGet(n) ? getOutputType(n) : undefined),
+  passThrough: ['LogTask', 'FilterTask', 'SetTask'],
   rules: [{
     stage: 'outputs', order: 20,
     check: ({ from, flows }) => (kind(from as unknown as EObject) === 'FilterTask' && flows().some((f) => f.sourceRef === from)
@@ -37,6 +43,7 @@ export const editorBundle: EditorBundle = {
   epackages: [OperatorsPackage.eINSTANCE],
   create: { aggregate: (doc) => newAggregate(doc) },
   wires,
+  panels: { path: { load: () => import('./PathPanel.vue'), order: 40 } },
   shapes: {
     [`${OPERATORS_NS}#FilterTask`]: { inner: () => import('./FilterInner.vue') },
     [`${OPERATORS_NS}#LogTask`]: { size: () => ({ w: LOG_W, h: NODE_H }), inner: () => import('./LogInner.vue') },
@@ -44,6 +51,7 @@ export const editorBundle: EditorBundle = {
   subtitle(node) {
     const k = kind(node as unknown as EObject);
     if (k === 'FilterTask') return filterCondition(node) || 'keine Bedingung';
+    if (isPathNode(node)) return pathSubtitle(node);
     if (k === 'LogTask') return `Log ${String((node as unknown as { level?: string }).level ?? 'INFO').toLowerCase()}`;
     return undefined;
   },

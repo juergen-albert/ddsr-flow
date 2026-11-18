@@ -14,6 +14,12 @@ import type { FilterTask } from './FilterTask.js';
 import { FilterTaskImpl } from './FilterTaskImpl.js';
 import type { AggregateTask } from './AggregateTask.js';
 import { AggregateTaskImpl } from './AggregateTaskImpl.js';
+import type { GetTask } from './GetTask.js';
+import { GetTaskImpl } from './GetTaskImpl.js';
+import type { SetTask } from './SetTask.js';
+import { SetTaskImpl } from './SetTaskImpl.js';
+import type { PathStep } from './PathStep.js';
+import { PathStepImpl } from './PathStepImpl.js';
 
 /**
  * Factory for creating Operators model objects
@@ -57,6 +63,27 @@ export class OperatorsFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new GetTask instance
+   */
+  createGetTask(): GetTask {
+    return new GetTaskImpl();
+  }
+
+  /**
+   * Create a new SetTask instance
+   */
+  createSetTask(): SetTask {
+    return new SetTaskImpl();
+  }
+
+  /**
+   * Create a new PathStep instance
+   */
+  createPathStep(): PathStep {
+    return new PathStepImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -67,6 +94,12 @@ export class OperatorsFactory extends BasicEFactory {
         return this.createFilterTask();
       case 'AggregateTask':
         return this.createAggregateTask();
+      case 'GetTask':
+        return this.createGetTask();
+      case 'SetTask':
+        return this.createSetTask();
+      case 'PathStep':
+        return this.createPathStep();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

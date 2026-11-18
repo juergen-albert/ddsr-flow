@@ -27,13 +27,14 @@ const classOf = (key: string) => {
 };
 
 /** The palette before the split (key, group, class of the new element), in its order. */
+// get and set (bundle operators, 2026-11-18) are new; the other entries are those of before the split
 const BEFORE: Array<[string, string, string]> = [
   ['start', 'Ereignisse', 'StartEvent'], ['start-timer', 'Ereignisse', 'StartEvent'], ['trigger', 'Ereignisse', 'StartEvent'],
   ['wait', 'Ereignisse', 'IntermediateCatchEvent'], ['debounce', 'Ereignisse', 'IntermediateCatchEvent'], ['throttle', 'Ereignisse', 'IntermediateCatchEvent'],
   ['end', 'Ereignisse', 'EndEvent'], ['signal-throw', 'Ereignisse', 'IntermediateThrowEvent'], ['signal-start', 'Ereignisse', 'StartEvent'],
   ['signal-wait', 'Ereignisse', 'IntermediateCatchEvent'], ['gateway', 'Ablauf', 'ExclusiveGateway'], ['event-gateway', 'Ablauf', 'EventBasedGateway'],
   ['aggregate', 'Ablauf', 'AggregateTask'], ['parallel', 'Ablauf', 'ParallelGateway'], ['filter', 'Ablauf', 'FilterTask'], ['script', 'Ablauf', 'ScriptTask'],
-  ['log', 'Ablauf', 'LogTask'], ['serialize', 'Ablauf', 'SerializeTask'], ['cast', 'Ablauf', 'CastTask'], ['instance-source', 'Instanzen', 'DdsrInstanceSource'],
+  ['get', 'Ablauf', 'GetTask'], ['set', 'Ablauf', 'SetTask'], ['log', 'Ablauf', 'LogTask'], ['serialize', 'Ablauf', 'SerializeTask'], ['cast', 'Ablauf', 'CastTask'], ['instance-source', 'Instanzen', 'DdsrInstanceSource'],
   ['rule', 'Ablauf', 'Rule'], ['provide', 'Anbieter', 'StartEvent'], ['reply', 'Anbieter', 'EndEvent'], ['broadcast', 'Anbieter', 'IntermediateThrowEvent'],
 ];
 
@@ -95,6 +96,8 @@ describe('editor parts of the bundles', () => {
     expect(keys).not.toContain('filter');
     expect(keys).not.toContain('log');
     expect(keys).not.toContain('aggregate');
+    expect(keys).not.toContain('get');
+    expect(keys).not.toContain('set');
     expect(keys).not.toContain('red:debug');
     expect(keys).toContain('serialize');
     expect(redItems(types)).toHaveLength(1); // the runtime still lists it: the palette leaves it out
@@ -114,6 +117,8 @@ describe('editor parts of the bundles', () => {
     expect(ids(item('signal-start'))).toEqual(['signal']);
     expect(ids(item('aggregate'))).toEqual(['operator']);
     expect(ids(item('parallel'))).toEqual(['operator']);
+    expect(ids(item('get'))).toEqual(['path']);
+    expect(ids(item('set'))).toEqual(['path']);
     expect(ids(item('trigger'))).toEqual(['trigger']);
     expect(ids(item('provide'))).toEqual([]);
     expect(ids(createRedTask(doc, 'debug', undefined))).toEqual(['red-task']);

@@ -1,12 +1,14 @@
-// Engine bundle operators (docs/engine-spi.md): the handlers of ops:LogTask, ops:FilterTask and
-// ops:AggregateTask (operators.ecore). Log and filter pass the token on unchanged (their output
-// has the type of their input); aggregate collects values to a list per key.
+// Engine bundle operators (docs/engine-spi.md): the handlers of ops:LogTask, ops:FilterTask,
+// ops:AggregateTask, ops:GetTask and ops:SetTask (operators.ecore). Log and filter pass the token on
+// unchanged (their output has the type of their input); aggregate collects values to a list per
+// key; get reads the value at a path, set gives a copy with a new value at a path.
 import type { EObject } from '@emfts/core';
-import type { AggregateTask, FilterTask, FlowNode, FormalExpression, LogTask } from '@ddsr-flow/model/core';
+import type { AggregateTask, FilterTask, FlowNode, FormalExpression, GetTask, LogTask, PathStep, SetTask } from '@ddsr-flow/model/core';
 import {
-  SERVICE, cut, durationMs, perElement, text, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate, type LogLevelName,
-  type Token,
+  FlowFailure, SERVICE, cut, durationMs, perElement, text, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate,
+  type LogLevelName, type Token, type ValidationContext,
 } from '@ddsr-flow/engine';
+import { getAt, literalType, pathNames, pathText, readLiteral, setAt } from './path.js';
 
 export const OPERATORS_NS = 'http://eclipse.org/fennec/flow/operators/1.0';
 const key = (name: string) => `${OPERATORS_NS}#${name}`;
@@ -143,10 +145,78 @@ export const aggregateHandler: ElementHandler = {
   },
 };
 
+/** The steps of the path of a get or set node. */
+const stepsOf = (n: EObject): PathStep[] => (n as unknown as { path?: { toArray?(): PathStep[] } }).path?.toArray?.() ?? [];
+
+/** Checks the path and onMissing of a get or set node. */
+function validatePath(n: EObject, ctx: ValidationContext, what: string): void {
+  const steps = stepsOf(n);
+  steps.forEach((s, i) => { if (!pathNames([s])[0]) ctx.error(n, `${what}: Schritt ${i + 1} des Pfads hat keinen Namen`); });
+  const m = (n as unknown as { onMissing?: string | null }).onMissing;
+  if (m && !['DROP', 'EXCEPTION'].includes(String(m))) ctx.error(n, `${what}: „${m}“ ist unbekannt (DROP, EXCEPTION)`);
+}
+
+/**
+ * A value is missing on the path: DROP ends the token with an event filtered (never silent);
+ * EXCEPTION is a failure of kind path (the exception output of the box the token came out of last).
+ */
+function missing(ctx: DeploymentContext, e: EObject, token: Token, path: string, at: string): void {
+  const node = e as unknown as FlowNode & { onMissing?: string | null };
+  const message = `Pfad ${path}: kein Wert bei ${at || '(Wert)'}`;
+  if (String(node.onMissing ?? 'DROP') === 'EXCEPTION') {
+    return ctx.fail(token, new FlowFailure('path', message, { element: node.id ?? undefined }));
+  }
+  ctx.emit({
+    type: 'filtered', box: boxOf(ctx, token), instance: token.msg.instanceId, element: node.id ?? undefined, name: node.name ?? undefined,
+    value: cut(token.msg.payload).value, message, token: token.id,
+  });
+  ctx.end(token, 'filtered', message);
+}
+
+/** Get ("Holen"): the token goes on with the value at the path of its value. */
+export const getHandler: ElementHandler = {
+  classKey: key('GetTask'),
+  validate: (n, ctx) => validatePath(n, ctx, 'Holen'),
+  compile: (elements, ctx) => perElement(elements, ctx, async (e) => pathNames(stepsOf(e)), (e, _flow, token, names) => {
+    const r = getAt(token.msg.payload, names);
+    if ('missing' in r) return missing(ctx, e, token, pathText(stepsOf(e)), r.missing);
+    ctx.fire(ctx.outgoing(e), token, { value: r.value });
+  }),
+  // the type of the attribute needs the package of the class (the editor knows it: EditorBundle.wires)
+  outputType: () => undefined,
+};
+
+/** Set ("Setzen"): the token goes on with a copy of its value, the property at the path set. */
+export const setHandler: ElementHandler = {
+  classKey: key('SetTask'),
+  validate(n, ctx) {
+    validatePath(n, ctx, 'Setzen');
+    const s = n as unknown as SetTask;
+    const steps = stepsOf(n);
+    if (!steps.length) ctx.error(n, 'Setzen braucht einen Pfad (welche Eigenschaft den neuen Wert bekommt)');
+    if (s.expression?.body?.trim()) return ctx.expression(n, s.expression, 'Wert', 'VALUE');
+    const literal = readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature));
+    if ('error' in literal) ctx.error(n, `Setzen: Wert ${literal.error}`);
+  },
+  compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
+    const s = e as unknown as SetTask;
+    const steps = stepsOf(e);
+    const fn = s.expression?.body?.trim() ? await ctx.compile(s.expression, 'VALUE') : undefined;
+    const literal = fn ? undefined : readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature));
+    return { names: pathNames(steps), fn, literal: literal && 'value' in literal ? literal.value : undefined };
+  }, async (e, _flow, token, p) => {
+    const next = p.fn ? await ctx.evaluate(p.fn, token, e) : structuredClone(p.literal);
+    const r = setAt(token.msg.payload, p.names, next);
+    if ('missing' in r) return missing(ctx, e, token, pathText(stepsOf(e)), r.missing);
+    ctx.fire(ctx.outgoing(e), token, { value: r.value });
+  }),
+  outputType: passThrough,
+};
+
 export const operatorsBundle: EngineBundle = {
   id: '@ddsr-flow/engine-operators',
   version: '0.0.0',
   register(sink) {
-    for (const h of [logHandler, filterHandler, aggregateHandler]) sink.register(SERVICE.handler, h);
+    for (const h of [logHandler, filterHandler, aggregateHandler, getHandler, setHandler]) sink.register(SERVICE.handler, h);
   },
 };

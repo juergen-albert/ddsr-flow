@@ -49,6 +49,7 @@
     <eLiterals name="SELECTOR" value="5" literal="selector"/>
     <eLiterals name="CAST" value="6" literal="cast"/>
     <eLiterals name="SERIALIZE" value="7" literal="serialize"/>
+    <eLiterals name="PATH" value="8" literal="path"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="TokenEndReason">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

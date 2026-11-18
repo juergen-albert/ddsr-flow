@@ -13,11 +13,18 @@ export { OperatorsFactory } from './OperatorsFactory.js';
 export type { LogTask } from './LogTask.js';
 export type { FilterTask } from './FilterTask.js';
 export type { AggregateTask } from './AggregateTask.js';
+export type { GetTask } from './GetTask.js';
+export type { SetTask } from './SetTask.js';
+export type { PathStep } from './PathStep.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { LogTaskImpl } from './LogTaskImpl.js';
 export { FilterTaskImpl } from './FilterTaskImpl.js';
 export { AggregateTaskImpl } from './AggregateTaskImpl.js';
+export { GetTaskImpl } from './GetTaskImpl.js';
+export { SetTaskImpl } from './SetTaskImpl.js';
+export { PathStepImpl } from './PathStepImpl.js';
 
 // Enums
+export { MissingValue, getMissingValue, getMissingValueByLiteral } from './MissingValue.js';
 export { LogLevel, getLogLevel, getLogLevelByLiteral } from './LogLevel.js';

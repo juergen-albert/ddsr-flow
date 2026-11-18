@@ -10,7 +10,7 @@
 // gateways and events pass their input through). Which type the ports of the other nodes have
 // (box, source, DDSR instance, cast, serializer, Node-RED, log, filter) the editor parts of their
 // bundles say (EditorBundle.wires: outputType, inputType, passThrough; docs/engine-spi.md §6).
-import type { EObject } from '@emfts/core';
+import { EPackageRegistry, type EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
@@ -29,6 +29,23 @@ export interface WireType {
     | 'castable' | 'serializable';
   name: string;
   many: boolean;
+  /**
+   * The classifier of a value type when the editor has its model (an EClass of the catalog or a
+   * model source, an EEnum, an EDataType): a get or set node offers its features as the steps of a path.
+   */
+  classifier?: EObject;
+}
+
+/**
+ * The classifier of a type reference when it is resolved: the object, or for a proxy nsURI#//Name
+ * (a class reference of a manual start or a cast) the classifier of a registered package; else undefined.
+ */
+export function classifierOf(t: unknown): EObject | undefined {
+  const c = t as { eIsProxy?(): boolean; eClass?(): unknown; eProxyURI?(): unknown } | null | undefined;
+  if (!c?.eClass) return undefined;
+  if (!c.eIsProxy?.()) return c as unknown as EObject;
+  const m = /^(.*)#\/\/([^/]+)$/.exec(String(c.eProxyURI?.() ?? ''));
+  return (m ? EPackageRegistry.INSTANCE.getEPackage(m[1])?.getEClassifier(m[2]) as unknown as EObject | null : undefined) ?? undefined;
 }
 
 export const ANY: WireType = { kind: 'any', name: 'beliebig', many: false };
@@ -60,7 +77,8 @@ export function typeOfParameter(p: EObject | undefined): WireType {
   const t = get(p, 'eType') as { getName?(): string | null; eIsProxy?(): boolean; eProxyURI?(): unknown } | undefined;
   const name = t?.getName?.() || (t?.eIsProxy?.() ? String(t.eProxyURI?.() ?? '').split('/').pop() : undefined) || (get(p, 'type') as string | undefined) || 'beliebig';
   const upper = Number(get(p, 'upperBound') ?? 1);
-  return { kind: 'value', name: family(name), many: upper === -1 || upper > 1 };
+  const classifier = classifierOf(t);
+  return { kind: 'value', name: family(name), many: upper === -1 || upper > 1, ...(classifier ? { classifier } : {}) };
 }
 
 /** What an output row of an instance gives: the result, an attribute of it, a declared exception, a value of a BROADCAST. */
@@ -68,7 +86,8 @@ export function rowOut(row: InstanceRow): WireType {
   if (row.exception) return { kind: 'exception', name: row.exception, many: false };
   if (row.feature) {
     const t = (row.feature as unknown as { getEType?(): { getName(): string } | null }).getEType?.();
-    return t ? { kind: 'value', name: family(t.getName()), many: (row.feature as unknown as { isMany(): boolean }).isMany() } : ANY;
+    const classifier = classifierOf(t);
+    return t ? { kind: 'value', name: family(t.getName()), many: (row.feature as unknown as { isMany(): boolean }).isMany(), ...(classifier ? { classifier } : {}) } : ANY;
   }
   const ret = get(row.op, 'returnValue') as EObject | undefined;
   if (!ret) return row.delivery === '?' ? ANY : SIGNAL;
@@ -132,7 +151,11 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   }
   // a manual start: its declared type (a primitive or the name of a class)
   const manual = manualDef(n);
-  if (manual) { const t = declaredType(manual); return t ? { kind: 'value', name: family(t), many: false } : ANY; }
+  if (manual) {
+    const t = declaredType(manual);
+    const classifier = classifierOf(manual.classifier);
+    return t ? { kind: 'value', name: family(t), many: false, ...(classifier ? { classifier } : {}) } : ANY;
+  }
   if (!passesThrough(n) || seen.has(n)) return ANY;
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;

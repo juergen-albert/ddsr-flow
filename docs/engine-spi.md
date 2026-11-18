@@ -277,7 +277,7 @@ nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemen
 |---|---|---|---|
 | `@ddsr-flow/engine` (Kern) | `flow` (BPMN) | Handler der BPMN-Grundlagen | – |
 | `@ddsr-flow/engine-instances` | `instances` (`inst`) | Handler `inst:InstanceBox`, `inst:InstanceSource`; Regel `*` (Ports nur an Boxen); Sprache Glob | Connector der konkreten Quelle (Bündel ddsr) |
-| `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask` | Sprache der Ausdrücke |
+| `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `ops:GetTask`, `ops:SetTask` | Sprache der Ausdrücke |
 | `@ddsr-flow/engine-codecs` | `codecs` (`codecs`) | Handler `codecs:SerializeTask`, `codecs:CastTask`; Codecs JSON, XMI | – |
 | `@ddsr-flow/engine-lang-ocl` | – | Sprache OCL | `@ddsr-flow/ocl` |
 | `@ddsr-flow/engine-lang-js` | – | Sprache JavaScript | – |
@@ -372,7 +372,7 @@ zeichnet die Fläche seine Formen sofort. Test: `editor/test/shapes.test.ts`.
 |---|---|
 | `outputType(node, element?, feature?)` | Typ dessen, was ein Knoten an einem Ausgang (Port) gibt; `undefined`: kein Knoten des Bündels |
 | `inputType(node, element?)` | Typ, den ein Eingang nimmt |
-| `passThrough` | Klassennamen, die den Typ ihres Eingangs weitergeben (Log, Filter) |
+| `passThrough` | Klassennamen, die den Typ ihres Eingangs weitergeben (Log, Filter, Setzen) |
 | `redirect(ctx)` | zuerst: ein Draht aus einem besonderen Ausgang ist ein Draht aus einem anderen Knoten (Exception-Ausgang der Box → ihr Fehler-Randereignis), oder Grund (deutsch) |
 | `selfWire(node, ports)` | Draht von einem Port zu einem Port desselben Knotens erlaubt (Box, Instanz) |
 | `rules: ConnectRule[]` | `{ stage, order, check(ctx) }`; `stage: 'ports'` vor den BPMN-Regeln, `'outputs'` nach der Typprüfung; der erste Grund (deutsch) gilt |
@@ -388,7 +388,7 @@ Zeilen der Operationen (`instance.ts`, auch für Box und Instanz) als SDK-Helfer
 |---|---|---|
 | instances | Quelle: Instanzen ihrer Klasse; Box: Eingang „Instanzen“, Ports aus den Zeilen; Exception-Ausgang: Fehler | `redirect` Exception-Ausgang; `selfWire`; `ports` (order 20): Quelle ohne Eingang, Box am Ausgang beginnen, nur gewählte Ports (⚙) |
 | ddsr | Instanz: Ports aus den Zeilen | `selfWire`; `ports` (order 10): an einer Instanz an einem Ausgang beginnen, an einem Eingang ablegen |
-| operators | Log, Filter: Weitergabe | `outputs` (order 20): ein Filter hat einen Ausgang |
+| operators | Log, Filter, Setzen: Weitergabe; Holen: Typ des letzten Features des Pfads (`[*]` wenn eins auf dem Pfad mehrwertig ist), der Pfad beginnt beim Typ des Eingangs (`WireType.classifier`: die Klasse, wenn der Editor ihr Modell hat) | `outputs` (order 20): ein Filter hat einen Ausgang |
 | codecs | Serialisierer: nimmt alles, gibt string; Cast: nimmt Text/untypisiert, gibt seinen Zieltyp | – |
 | red | untypisiert hinein und heraus | `outputs` (order 10): Node-RED-Knoten ohne Ausgang |
 

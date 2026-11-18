@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engine bundle operators: the handlers of ops:LogTask, ops:FilterTask and ops:AggregateTask (operators.ecore); TSM module entry dist/tsm.js, manifest tsm.json",
+  "description": "Engine bundle operators: the handlers of ops:LogTask, ops:FilterTask, ops:AggregateTask, ops:GetTask and ops:SetTask (operators.ecore); TSM module entry dist/tsm.js, manifest tsm.json",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

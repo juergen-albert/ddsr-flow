@@ -17,7 +17,8 @@ export const FailureKind = {
   SCRIPT: 'SCRIPT',
   SELECTOR: 'SELECTOR',
   CAST: 'CAST',
-  SERIALIZE: 'SERIALIZE'
+  SERIALIZE: 'SERIALIZE',
+  PATH: 'PATH'
 } as const;
 
 export type FailureKind = typeof FailureKind[keyof typeof FailureKind];
@@ -41,5 +42,6 @@ export function getFailureKindByLiteral(literal: string): FailureKind | undefine
   if (literal === 'selector') return FailureKind.SELECTOR;
   if (literal === 'cast') return FailureKind.CAST;
   if (literal === 'serialize') return FailureKind.SERIALIZE;
+  if (literal === 'path') return FailureKind.PATH;
   return undefined;
 }
