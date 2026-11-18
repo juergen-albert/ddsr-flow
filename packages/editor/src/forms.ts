@@ -23,6 +23,8 @@ const HIDDEN_IN: Record<string, Set<string>> = {
   RedConfig: new Set(['type', 'module', 'moduleVersion']),
   // CodecPanel: format and target type
   SerializeTask: new Set(['format']), CastTask: new Set(['format', 'type']),
+  // OperatorPanel: join mode, size and timeout of an aggregate
+  ParallelGateway: new Set(['joinMode']), AggregateTask: new Set(['size', 'timeout']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');

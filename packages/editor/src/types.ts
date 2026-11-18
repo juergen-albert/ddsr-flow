@@ -15,7 +15,9 @@ import { manualDef } from './trigger.js';
 import { castTargetOf, keyName } from '@ddsr-flow/engine/codecs';
 
 /** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
-const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
+const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef)
+  // a timer on a box is a deadline: the token of the call leaves through it, not a failure
+  && !((n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? []).some((d) => kind(d) === 'TimerEventDefinition');
 
 export interface WireType {
   /**
@@ -95,7 +97,7 @@ export function text(t: WireType): string {
   return `${t.kind === 'value' ? shortName(t.name) : t.name}${t.many ? '[*]' : ''}`;
 }
 
-const PASS_THROUGH = new Set(['ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
+const PASS_THROUGH = new Set(['ExclusiveGateway', 'EventBasedGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
 
 /** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {

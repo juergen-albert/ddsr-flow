@@ -1,0 +1,38 @@
+<script setup lang="ts">
+// Inspector part of a deadline of a box ("Frist", a timer boundary event on the box): the
+// duration, and whether the call stops when the deadline is over.
+import { computed } from 'vue';
+import type { BoundaryEvent, FlowNode } from '@ddsr-flow/model';
+import { deadlineDuration, durationText, setDeadlineDuration } from '../operators';
+import { shortClass } from '../instance';
+
+const props = defineProps<{ node: FlowNode; rev: number }>();
+
+const duration = computed(() => { void props.rev; return deadlineDuration(props.node); });
+const event = computed(() => props.node as unknown as BoundaryEvent);
+const cancel = computed(() => { void props.rev; return event.value.cancelActivity !== false; });
+const box = computed(() => (props.node as unknown as { attachedToRef?: FlowNode }).attachedToRef);
+</script>
+
+<template>
+  <div class="contract-card deadline-panel">
+    <div class="contract-card-head"><span>Frist an <b>{{ box ? shortClass(box) ?? box.id : '?' }}</b></span></div>
+    <label class="field">
+      <small>Dauer <span class="muted">(ISO-8601, z. B. PT5S = 5 s)</span></small>
+      <input :value="duration" placeholder="PT5S" @change="setDeadlineDuration(node, ($event.target as HTMLInputElement).value)" />
+    </label>
+    <label class="check">
+      <input type="checkbox" :checked="cancel" @change="event.cancelActivity = ($event.target as HTMLInputElement).checked" />
+      Aufruf abbrechen, wenn die Frist um ist
+    </label>
+    <p class="desc">Gilt für jeden Aufruf in die Box. Ist ein Aufruf nach {{ durationText(duration) || 'der Dauer' }} nicht fertig, geht das
+      Token über diesen Ausgang weiter{{ cancel ? ' und der Aufruf endet (kein Fehler timeout)' : '; der Aufruf läuft weiter' }}.</p>
+  </div>
+</template>
+
+<style scoped>
+.field { display: block; margin: 6px 0; }
+.field input { display: block; width: 100%; margin-top: 3px; }
+.check { display: block; margin: 6px 0; font-size: 12px; }
+.muted { color: var(--muted); }
+</style>

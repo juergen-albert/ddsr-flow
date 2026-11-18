@@ -19,6 +19,7 @@ import { connect, placeAt, SOURCE_W } from './ops.js';
 import { newManualStart } from './trigger.js';
 import { newCast, newSerialize } from './codec.js';
 import { newSignalStart, newSignalThrow, newSignalWait } from './signal.js';
+import { newAggregate, newEventGateway } from './operators.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -137,6 +138,16 @@ export function basicItems(): PaletteItem[] {
     { key: 'signal-start', group: 'Ereignisse', label: 'Signal empfangen', hint: 'Start je Signal', create: (doc) => newSignalStart(doc) },
     { key: 'signal-wait', group: 'Ereignisse', label: 'Auf Signal warten', hint: 'je Instanz', create: (doc) => newSignalWait(doc) },
     { key: 'gateway', group: 'Ablauf', label: 'Weiche', hint: 'exklusiv', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
+    {
+      // the first of the catch events after it (a wait, a signal) wins; the others are cancelled
+      key: 'event-gateway', group: 'Ablauf', label: 'Ereignis-Weiche', hint: 'das erste Ereignis gewinnt (Warten, Signal)',
+      create: (doc) => newEventGateway(doc),
+    },
+    {
+      // a window per instance (or key) to a list: size and/or timeout
+      key: 'aggregate', group: 'Ablauf', label: 'Sammeln', hint: 'Werte zu einer Liste: Anzahl oder Zeit, je Instanz',
+      create: (doc) => newAggregate(doc),
+    },
     {
       // one way in: copies; several ways in: waits for one token on each, per instance
       key: 'parallel', group: 'Ablauf', label: 'Parallel / Zusammenführen', hint: 'verteilt, oder wartet auf alle Eingänge',

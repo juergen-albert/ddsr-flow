@@ -6,9 +6,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
 import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '../boxes';
 import { shortClass } from '../instance';
+import type { FlowDocument } from '../document';
+import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '../operators';
 
-const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number }>();
-const emit = defineEmits<{ ports: [] }>();
+const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number; doc?: FlowDocument }>();
+const emit = defineEmits<{ ports: []; select: [node: FlowNode] }>();
+/** The deadlines of the box (timer boundary events): each call into the box gets them. */
+const deadlines = computed(() => { void props.rev; return deadlinesOf(props.node); });
+function newDeadline() {
+  if (!props.doc) return;
+  emit('select', addDeadline(props.doc, props.node));
+}
 const inputs = computed(() => { void props.rev; return [...chosen(props.node, 'inputs')]; });
 const outputs = computed(() => { void props.rev; return [...chosen(props.node, 'outputs')]; });
 const input = ref<HTMLInputElement | null>(null);
@@ -49,6 +57,12 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
       <div><small>Eingänge</small> Instanzen<span v-for="i in inputs" :key="i">, {{ i }}</span></div>
       <div><small>Ausgänge</small> <span v-if="!outputs.length" class="muted">keine</span>{{ outputs.join(', ') }}</div>
       <button title="Klassendiagramm der Klasse: Eingänge und Ausgänge anhaken" @click="emit('ports')">⚙ Anschlüsse wählen</button>
+    </div>
+    <div class="ports">
+      <div><small>Fristen</small> <span v-if="!deadlines.length" class="muted">keine</span>
+        <a v-for="(d, i) in deadlines" :key="d.id ?? i" href="#" @click.prevent="emit('select', d)">{{ i ? ', ' : '' }}⏱ {{ durationText(deadlineDuration(d)) }}</a></div>
+      <button v-if="doc" title="Eine Frist für jeden Aufruf in die Box: ist er nicht rechtzeitig fertig, geht das Token über den Ausgang der Frist (unterer Rand) weiter"
+              @click="newDeadline">⏱ Frist hinzufügen</button>
     </div>
     <p v-if="active" class="desc">
       <b>{{ active.length }}</b> aktiv<span v-if="active.length">: {{ active.join(', ') }}</span>

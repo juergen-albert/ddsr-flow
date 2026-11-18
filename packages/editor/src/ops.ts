@@ -7,6 +7,7 @@ import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portO
 import { refName } from '@ddsr-flow/catalog';
 import { boxMetrics, boxPortOffset, chosen, exceptionOf, isBoxException } from './boxes.js';
 import { fits, inputType, outputType } from './types.js';
+import { deadlineOffset, isBoxDeadline } from './operators.js';
 
 export const NODE_W = 124;
 export const NODE_H = 46;
@@ -27,6 +28,11 @@ export function boxOf(n: FlowNode): Box {
     // the exception output of a box: a point on its bottom border
     const b = boxOf((n as unknown as { attachedToRef: FlowNode }).attachedToRef);
     return { x: b.x + 28, y: b.y + b.h, w: 0, h: 0 };
+  }
+  if (isBoxDeadline(n)) {
+    // a deadline of a box (timer boundary event): a point on its bottom border, right of the exception output
+    const b = boxOf((n as unknown as { attachedToRef: FlowNode }).attachedToRef);
+    return { x: b.x + deadlineOffset(n), y: b.y + b.h, w: 0, h: 0 };
   }
   if (isBox(n)) { const m = boxMetrics(n); return { x: x0, y: y0, w: m.w, h: m.h }; }
   if (isA(n as unknown as EObject, 'LogTask')) return { x: x0, y: y0, w: LOG_W, h: NODE_H };

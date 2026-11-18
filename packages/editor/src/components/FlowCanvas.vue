@@ -17,6 +17,7 @@ import { clock, live, short as shortValue, valueOf } from '../live';
 import { isManualStart, triggerText } from '../trigger';
 import { conditionLabel, cutText, filterCondition, isDefault, placeLabels, wirePoint } from '../wire-labels';
 import { codecText } from '../codec';
+import { deadlineDuration, deadlineOffset, deadlinesOf, durationText, isBoxDeadline, operatorText } from '../operators';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
 import LiveOverlay from './LiveOverlay.vue';
 import { waypointsOf, setWaypoints } from '@ddsr-flow/model';
@@ -155,6 +156,8 @@ function subtitle(n: FlowNode): string {
   if (k === 'ScriptTask') return 'Skript';
   if (k === 'RedTask') return `Node-RED ${redDefs?.value.get(o.type)?.label ?? o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
+  const op = operatorText(n);
+  if (op) return op;
   if (k === 'ParallelGateway') return `parallel${o.timeout ? ` ⏱ ${o.timeout}` : ''}`;
   if (k === 'FilterTask') return conditionOf(n) || 'keine Bedingung';
   if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
@@ -441,7 +444,14 @@ function onRedHandleDown(node: FlowNode, port: string | undefined, e: MouseEvent
 /** An inject node: its button works while the engine runs the model. */
 const isInject = (n: FlowNode) => isRed(n) && redType(n) === 'inject';
 const sources = computed(() => shapes.value.filter((x) => isSource(x.node)));
-const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(x.node) && !isSource(x.node) && !isBox(x.node) && !isBoxException(x.node)));
+const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(x.node) && !isSource(x.node) && !isBox(x.node) && !isBoxException(x.node) && !isBoxDeadline(x.node)));
+/** The deadlines of a box (timer boundary events), drawn on its bottom border; a wire starts there. */
+const deadlinesAt = (box: FlowNode) => { void props.rev; return deadlinesOf(box, shapes.value.map((s) => s.node)); };
+function onDeadlineDown(deadline: FlowNode, e: MouseEvent) {
+  emit('select', deadline as unknown as EObject);
+  linking.value = { node: deadline, ports: {} };
+  mouse.value = point(e);
+}
 
 // --- live view (LiveOverlay): the geometry it needs ---
 const livePaths = computed(() => Object.fromEntries(edges.value.filter((e) => e.flow.id).map((e) => [e.flow.id!, e.d])));
@@ -566,6 +576,12 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
           <text x="38" :y="s.box.h - 7" class="bport-label">Exception</text>
           <circle class="port out t-exception" :class="{ wired: !!exceptionNode(s.node) }" cx="28" :cy="s.box.h" r="6" @mousedown.stop="onExceptionDown(s.node, $event)">
             <title>Exception-Ausgang: fehlgeschlagene Aufrufe, Zeitlimits, Skriptfehler, deklarierte Exceptions{{ exceptionNode(s.node) ? '' : ' – ziehen zum Verbinden' }}</title>
+          </circle>
+        </g>
+        <g v-for="d in deadlinesAt(s.node)" :key="'d' + d.id" class="bport deadline" :class="{ selected: selected === (d as unknown) }">
+          <text :x="deadlineOffset(d) + 10" :y="s.box.h - 7" class="bport-label">⏱ {{ durationText(deadlineDuration(d)) }}</text>
+          <circle class="port out" :class="{ wired: edges.some((e) => e.flow.sourceRef === d) }" :cx="deadlineOffset(d)" :cy="s.box.h" r="6" @mousedown.stop="onDeadlineDown(d, $event)">
+            <title>Frist {{ durationText(deadlineDuration(d)) }}: ein Aufruf, der nicht rechtzeitig fertig ist, geht hier weiter – ziehen zum Verbinden, klicken zum Bearbeiten</title>
           </circle>
         </g>
       </g>
@@ -759,6 +775,9 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
 .bport.instances .bport-label { font-weight: 700; }
 .bport.exception .bport-label { fill: var(--error); }
 .bport.exception.selected .port { stroke: var(--accent); stroke-width: 3; }
+.bport.deadline .bport-label { fill: var(--muted); }
+.bport.deadline .port { stroke: var(--muted); }
+.bport.deadline.selected .port { stroke: var(--accent); stroke-width: 3; }
 .node.source .body { fill: var(--ddsr); stroke: var(--t-instances); stroke-width: 1.8; }
 .node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
 .node.source .handle { stroke: var(--t-instances); opacity: 1; }

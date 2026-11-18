@@ -31,6 +31,9 @@ import TriggerPanel from './components/TriggerPanel.vue';
 import { classChoices, isManualStart } from './trigger';
 import CodecPanel from './components/CodecPanel.vue';
 import SignalPanel from './components/SignalPanel.vue';
+import OperatorPanel from './components/OperatorPanel.vue';
+import DeadlinePanel from './components/DeadlinePanel.vue';
+import { isBoxDeadline } from './operators';
 import { isSignalEvent } from './signal';
 import { insertCodec, isCodec, neededCodec } from './codec';
 import { inputType } from './types';
@@ -579,8 +582,10 @@ watch(() => {
             <div><small>nach</small> <b>{{ wireEnds.to }}</b></div>
           </div>
           <InstancePanel v-if="isInstance(selected)" :node="selected as unknown as FlowNode" :rev="rev" :api="api" />
-          <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus"
-                    :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" />
+          <BoxPanel v-if="isBox(selected)" :node="selected as unknown as FlowNode" :rev="rev" :focus="selectorFocus" :doc="doc"
+                    :active="activity?.[(selected as any).id]" @ports="openPorts(selected as unknown as FlowNode)" @select="(n) => (selected = n as unknown as EObject)" />
+          <DeadlinePanel v-if="isBoxDeadline(selected as unknown as FlowNode)" :node="selected as unknown as FlowNode" :rev="rev" />
+          <OperatorPanel v-if="['EventBasedGateway', 'ParallelGateway', 'AggregateTask'].includes(kind(selected))" :node="selected as unknown as FlowNode" :rev="rev" />
           <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
                         :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
           <CodecPanel v-if="isCodec(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes" />
