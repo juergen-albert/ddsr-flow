@@ -14,7 +14,7 @@
 // the box). A deadline (timer boundary event) limits each call. Failures (rejected calls,
 // timeouts, declared exceptions) go to the exception output of the box (its error boundary events).
 import type { EObject } from '@emfts/core';
-import type { BoundaryEvent, FlowElementsContainer, FlowNode, InstanceBox, InstanceSource, SequenceFlow } from '@ddsr-flow/model';
+import type { BoundaryEvent, FlowElementsContainer, FlowNode, InstanceBox, InstanceSource, SequenceFlow } from '@ddsr-flow/model/core';
 import { refName } from '@ddsr-flow/catalog';
 import {
   Cancelled, FlowFailure, Flight, Mailbox, asFailure, cut, durationMs, isA, isCancelled, kind, once, timerOf,

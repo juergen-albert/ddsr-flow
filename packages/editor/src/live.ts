@@ -3,7 +3,7 @@
 // state next to the model, not in it: it is what the devices say now, not what the flow is.
 import { reactive } from 'vue';
 import type { EObject } from '@emfts/core';
-import { brokerFor, type FlowNode } from '@ddsr-flow/model';
+import { brokerFor, type FlowNode } from '@ddsr-flow/model/core';
 import { refName } from '@ddsr-flow/catalog';
 
 export interface LiveValue { value: unknown; at: number; source: 'read' | 'push' }

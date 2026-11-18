@@ -7,7 +7,7 @@
 // editor-bundles.ts; docs/engine-spi.md §6). Wires, drag, selection and connect-by-drag stay here.
 import { computed, defineAsyncComponent, inject, onMounted, ref, shallowRef, watch, type Component } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model/core';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { attachedTo, boxOf, containerAt, handlesOf, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
@@ -20,7 +20,7 @@ import { bundleDefinitionText, bundleSubtitle, editorBundles, shapeOf, type Shap
 import { operatorText } from '../operators';
 import { FAMILY_LABEL, familyOf, outputType, text as typeText, wireType, type TypeFamily } from '../types';
 import LiveOverlay from './LiveOverlay.vue';
-import { waypointsOf, setWaypoints } from '@ddsr-flow/model';
+import { waypointsOf, setWaypoints } from '@ddsr-flow/model/core';
 import { isBackwards, lowLine, middleOf, sourcePoint, wireEnds, wirePath, withWaypoint, type Point, type WireEnds } from '../wire-path';
 import type { LiveSelection, LiveView } from '../live-view';
 import { flowFocus } from '../live-overlay';

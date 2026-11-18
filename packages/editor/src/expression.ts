@@ -1,7 +1,7 @@
 // The language of a condition (flow:FormalExpression of a filter, a wire after a gateway, …) as
 // the inspector shows it: OCL or JavaScript instead of the URI. OCL is the default language and is
 // not written; a language the inspector does not offer stays as it is until the user picks one.
-import type { FormalExpression } from '@ddsr-flow/model';
+import type { FormalExpression } from '@ddsr-flow/model/core';
 import { GLOB, JAVASCRIPT, LITERAL, OCL } from '@ddsr-flow/engine/expressions';
 
 export type ConditionLanguage = 'ocl' | 'js';

@@ -11,14 +11,27 @@ import { ContractsResource } from '@ddsr-flow/catalog';
 import {
   FlowBindFactory, FlowBindPackage, type Binding, type ElementBinding, type FlowBinding,
 } from './org/eclipse/fennec/flow/bind/index.js';
-import { DdsrBindFactory, DdsrBindPackage, type Broker, type ProviderEndpoint } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
+import type { Broker, ProviderEndpoint } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
 import { addResource, flowResourceSet } from './resources.js';
 import { modelUri } from './uris.js';
 import type { LegacyBroker, LegacyTransport } from './legacy-binding.js';
 
 // (the packages are touched in resources.ts, after the flow package: they depend on it)
 export const FLOWBIND_NS = FlowBindPackage.eNS_URI;
-export const DDSRBIND_NS = DdsrBindPackage.eNS_URI;
+/** The nsURI of ddsrbind (the classes come with the entry "@ddsr-flow/model/ddsr"). */
+export const DDSRBIND_NS = 'http://eclipse.org/fennec/flow/ddsr/bind/1.0';
+
+/** What the binding model needs from ddsrbind to create brokers and endpoints (set by the entry "@ddsr-flow/model/ddsr"). */
+export interface DdsrBindCreator { createBroker(): Broker; createProviderEndpoint(): ProviderEndpoint }
+let ddsrBind: DdsrBindCreator | undefined;
+
+/** Sets the factory of ddsrbind (the entry "@ddsr-flow/model/ddsr" does it when it loads). */
+export function useDdsrBindFactory(f: DdsrBindCreator): void { ddsrBind = f; }
+
+function ddsrBindFactory(): DdsrBindCreator {
+  if (!ddsrBind) throw new Error('DDSR-Bindungen (Broker, Endpunkt) brauchen das Paket ddsrbind (@ddsr-flow/model/ddsr)');
+  return ddsrBind;
+}
 /** File extension of the binding model. */
 export const BINDING_EXT = '.flowbind';
 export const bindingUri = (name: string) => URI.createURI(`temp://flow/${name}${BINDING_EXT}`);
@@ -115,7 +128,7 @@ export function setProviderTransport(o: EObject, t: LegacyTransport, fb: FlowBin
 
 /** A new endpoint of a provider (its broker, MQTT URL, topic prefix). */
 export function createProviderEndpoint(settings: { id?: string; name?: string; broker?: Broker; mqttUrl?: string; channel?: string }): ProviderEndpoint {
-  const e = DdsrBindFactory.eINSTANCE.createProviderEndpoint();
+  const e = ddsrBindFactory().createProviderEndpoint();
   if (settings.id) e.id = settings.id;
   if (settings.name) e.name = settings.name;
   if (settings.broker) e.broker = settings.broker as never;
@@ -212,7 +225,7 @@ export function attachBinding(defs: EObject, options: { name?: string; contracts
 
 /** A new DDSR broker binding with the given settings (enum values by literal name). */
 export function createBroker(settings: { id?: string; name?: string; url: string; callBase?: string; transport?: string; events?: string; mqttUrl?: string }): Broker {
-  const b = DdsrBindFactory.eINSTANCE.createBroker();
+  const b = ddsrBindFactory().createBroker();
   setFromStrings(b as unknown as EObject, settings as Record<string, string | undefined>);
   return b;
 }

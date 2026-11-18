@@ -2,7 +2,7 @@
 // Inspector part of a signal event ("Signal senden", "Signal empfangen", "Auf Signal warten"):
 // the name of the signal. Signals match by name across the deployed models of the engine.
 import { computed, ref, watch } from 'vue';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { setSignalName, signalName, signalRole } from '@ddsr-flow/editor/sdk';
 

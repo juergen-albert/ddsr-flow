@@ -2,7 +2,7 @@
 // Inspector part of a manual start ("Auslösen"): the declared type (primitive or a class of the
 // model sources), the value (Wert, OCL, JavaScript), the optional repeat, and the button.
 import { computed } from 'vue';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { declaredType } from '@ddsr-flow/engine/validate';
 import {
   LANGUAGE_LABEL, PRIMITIVE_TYPES, languageOf, manualDef, setTypeChoice, setValue, typeChoice, valueProblem,

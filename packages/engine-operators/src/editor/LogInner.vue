@@ -2,7 +2,7 @@
 // The inside of a log node on the canvas (the core draws the small task around it): a sheet with
 // lines, the name and the level.
 import { computed } from 'vue';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import type { Box, ShapeCanvas } from '@ddsr-flow/editor/sdk';
 
 const props = defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();

@@ -2,7 +2,7 @@
 // A condition (filter, wire after a gateway, …): the language as a choice (OCL / JavaScript, not
 // the URI) and the text in a monospace field. Writes only what the user changes.
 import { computed } from 'vue';
-import type { FormalExpression } from '@ddsr-flow/model';
+import type { FormalExpression } from '@ddsr-flow/model/core';
 import {
   CONDITION_LANGUAGES, CONDITION_PLACEHOLDER, conditionLanguage, otherLanguageLabel, setConditionLanguage, type ConditionLanguage,
 } from '../expression';

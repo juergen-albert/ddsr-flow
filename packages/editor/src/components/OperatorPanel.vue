@@ -4,7 +4,7 @@
 // timeout; its key is an expression in the form below).
 import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
-import { JoinMode, type AggregateTask, type FlowElementsContainer, type FlowNode, type ParallelGateway } from '@ddsr-flow/model';
+import { JoinMode, type AggregateTask, type FlowElementsContainer, type FlowNode, type ParallelGateway } from '@ddsr-flow/model/core';
 import { containerOf, flowsOf, kind } from '../document';
 
 const props = defineProps<{ node: FlowNode; rev: number }>();

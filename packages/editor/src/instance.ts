@@ -4,7 +4,7 @@
 // Rows come from the resolved contract; without a catalog, from the wires the model already has.
 import { reactive } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { all, className, get, refName, resolveRef, text } from '@ddsr-flow/catalog';
 import { operationLabel } from './catalog-refs.js';
 import { containerOf, flowsOf, isA, kind } from './document.js';

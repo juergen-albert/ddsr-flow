@@ -1,7 +1,7 @@
 // Edits of the model from the canvas: place, connect, remove. Everything goes through the
 // model; the view follows its notifications.
 import type { EObject } from '@emfts/core';
-import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, setWaypoints, waypointsOf, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, setWaypoints, waypointsOf, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model/core';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { portKey } from './instance.js';
 import { exceptionOf } from './boxes.js';

@@ -17,8 +17,8 @@
 import type { EObject } from '@emfts/core';
 import type {
   Definitions, ErrorEventDefinition, FlowElementsContainer, FlowNode, FormalExpression, InstanceSource, IntermediateCatchEvent, ParallelGateway, SequenceFlow,
-} from '@ddsr-flow/model';
-import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
+} from '@ddsr-flow/model/core';
+import { bindingOf, type BindingResolver } from '@ddsr-flow/model/core';
 import type { ElementHandler, ElementRuntime, ExpressionRole, InstanceSourceConnector, SignalTransport } from '@ddsr-flow/engine-spi';
 import { Cancelled, isCancelled, sleep } from './calls.js';
 import { realClock, type Clock } from './clock.js';

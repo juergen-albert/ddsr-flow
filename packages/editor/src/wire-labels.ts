@@ -1,6 +1,6 @@
 // Labels on wires and nodes: after a gateway every wire shows its condition, the default wire
 // "sonst"; a filter shows its condition in the node (Markus 2026-11-17).
-import type { SequenceFlow } from '@ddsr-flow/model';
+import type { SequenceFlow } from '@ddsr-flow/model/core';
 
 /** Labels on wires are cut at this length (with …). */
 export const EDGE_LABEL = 24;

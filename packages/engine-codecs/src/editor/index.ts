@@ -1,7 +1,7 @@
 // The editor part of the bundle codecs (export "./editor"; docs/engine-spi.md §6): its EPackage,
 // its palette entries (serializer, cast), the panel of both and their text on the canvas. TSM
 // module: activate publishes it.
-import { CodecsPackage } from '@ddsr-flow/model';
+import { CodecsPackage } from '@ddsr-flow/model/codecs';
 import {
   ANY, CASTABLE, EDITOR_BUNDLE_SERVICE, SERIALIZABLE, castTypeName, codecText, family, isCast, isCodec, isSerialize, newCast, newSerialize, type EditorBundle,
   type WireContribution,

@@ -4,9 +4,10 @@
 // JSON text where the text alone would read as another type, else the text itself.
 import type { InjectionKey, Ref } from 'vue';
 import type { EObject } from '@emfts/core';
-import { RedFactory, type RedConfig, type RedProperty, type RedTask } from '@ddsr-flow/model';
+import type { RedConfig, RedProperty, RedTask } from '@ddsr-flow/model/core';
 import { RED_OWN, RED_UNSUPPORTED } from '@ddsr-flow/engine-red';
 import type { FlowDocument } from './document.js';
+import { newObject } from './editor-bundles.js';
 
 /** One property of a node type (server: red-defs.ts RedField). */
 export interface RedField {
@@ -43,7 +44,13 @@ export interface RedNodeDef {
 /** The definitions by type, provided by the app to the inspector and the canvas. */
 export const RED_DEFS: InjectionKey<Ref<Map<string, RedNodeDef>>> = Symbol('red-defs');
 
-const r = RedFactory.eINSTANCE;
+// the classes come with the editor part of the bundle Node-RED (newObject: by class key)
+const RED = 'http://eclipse.org/fennec/flow/red/1.0';
+const r = {
+  createRedProperty: () => newObject<RedProperty>(`${RED}#RedProperty`),
+  createRedTask: () => newObject<RedTask>(`${RED}#RedTask`),
+  createRedConfig: () => newObject<RedConfig>(`${RED}#RedConfig`),
+};
 
 type RedOwner = RedTask | RedConfig;
 

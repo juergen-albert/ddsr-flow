@@ -5,7 +5,10 @@
 // the exception output. The shape of a box on the canvas (port layout, size, selector badge, live
 // chips) is in the editor part of the bundle instances (engine-instances/src/editor).
 import type { EObject } from '@emfts/core';
-import { FlowFactory, InstancesFactory, type FlowNode, type FormalExpression, type InstanceBox, type InstancePort, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, type FlowNode, type FormalExpression, type InstanceBox, type InstancePort, type SequenceFlow } from '@ddsr-flow/model/core';
+import { newObject } from './editor-bundles.js';
+
+const INSTANCE_PORT = 'http://eclipse.org/fennec/flow/instances/1.0#InstancePort';
 import { get, idMatcher, refName } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, isBox, shortClass } from './instance.js';
@@ -73,7 +76,7 @@ export function choosePort(box: FlowNode, side: PortSide, operation: string, on:
     const row = instanceRows(box).find((r) => r.name === operation && !r.parameter && !r.feature && !r.exception);
     if (!row) return `${shortClass(box) ?? 'die Klasse'} hat keine Operation ${operation}`;
     if (side === 'inputs' && !row.input) return `${operation} wird gepusht (${row.delivery}) und kann nicht aufgerufen werden`;
-    const port: InstancePort = InstancesFactory.eINSTANCE.createInstancePort();
+    const port = newObject<InstancePort>(INSTANCE_PORT);
     port.operation = row.op;
     list.add(port);
     return true;

@@ -1,15 +1,10 @@
-// Hand-written entry point; everything below org/ is generated (pnpm generate).
-export * from './org/eclipse/fennec/flow/index.js';
-export * from './org/eclipse/fennec/flow/instances/index.js';
-export * from './org/eclipse/fennec/flow/operators/index.js';
-export * from './org/eclipse/fennec/flow/codecs/index.js';
-export * from './org/eclipse/fennec/flow/ddsr/index.js';
-export * from './org/eclipse/fennec/flow/red/index.js';
-export * from './org/eclipse/fennec/flow/di/index.js';
-export * from './org/eclipse/fennec/flow/bind/index.js';
-export * from './org/eclipse/fennec/flow/ddsr/bind/index.js';
-export * from './resources.js';
-export * from './diagram.js';
-export * from './binding.js';
-export * from './catalog-refs.js';
-export { FLOW_NS, SPLIT_PACKAGES, MOVED_CLASSIFIERS, hasLegacyNamespaces, migrateNamespaces, type SplitPackage } from './legacy-namespaces.js';
+// Hand-written entry point "@ddsr-flow/model": everything — the core (flow, flowdi, flowbind) and
+// the packages of all bundles (instances, operators, codecs, ddsr + ddsrbind, red). The server, the
+// engine tests and m2t use it; the editor core uses "@ddsr-flow/model/core" and the editor part of
+// a bundle the entry of its packages. Everything below org/ is generated (pnpm generate).
+export * from './core.js';
+export * from './bundles/instances.js';
+export * from './bundles/operators.js';
+export * from './bundles/codecs.js';
+export * from './bundles/ddsr.js';
+export * from './bundles/red.js';

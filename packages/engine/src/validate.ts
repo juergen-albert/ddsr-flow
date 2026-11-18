@@ -10,8 +10,8 @@
 // may go in from the handler of its target (inputProblem). An element without a handler and an
 // expression in a language that is not registered are errors (German: a bundle is missing).
 import type { EObject } from '@emfts/core';
-import type { Definitions, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model';
-import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
+import type { Definitions, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model/core';
+import { bindingOf, type BindingResolver } from '@ddsr-flow/model/core';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import type { ExpressionRole, OperationTypes, TypeOracle } from '@ddsr-flow/engine-spi';
 import { isA, kind } from './expressions.js';

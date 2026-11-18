@@ -4,7 +4,7 @@
 // palette entries come from the Node-RED runtime of the server (the editor offers them only while
 // this bundle is there). TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
-import { RedPackage } from '@ddsr-flow/model';
+import { RedPackage } from '@ddsr-flow/model/red';
 import { EDITOR_BUNDLE_SERVICE, UNTYPED, kind, type EditorBundle, type WireContribution } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
 import { RED_NS } from '../red.js';

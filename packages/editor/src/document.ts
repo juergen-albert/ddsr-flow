@@ -6,7 +6,7 @@ import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
 import {
   FlowFactory, attachBinding, attachDiagram, bindingModelOf, brokersOf, diagramOf, hasLegacyNamespaces, loadFlow, migrateNamespaces, saveFlow, saveXmi,
   type Broker, type Definitions, type FlowBinding, type FlowDiagram, type FlowTexts, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
-} from '@ddsr-flow/model';
+} from '@ddsr-flow/model/core';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
 import { validateForEngine } from './engine-registry';

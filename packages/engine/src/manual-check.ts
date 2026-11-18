@@ -1,6 +1,6 @@
 // The manual start (flow:ManualEventDefinition) at validation time: its declared type and value.
 import type { EObject } from '@emfts/core';
-import type { ManualEventDefinition } from '@ddsr-flow/model';
+import type { ManualEventDefinition } from '@ddsr-flow/model/core';
 import type { ValidationContext } from '@ddsr-flow/engine-spi';
 import { refName } from '@ddsr-flow/catalog';
 import { cycleOf, isPrimitive, kind, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';

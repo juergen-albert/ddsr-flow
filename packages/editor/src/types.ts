@@ -11,7 +11,7 @@
 // (box, source, DDSR instance, cast, serializer, Node-RED, log, filter) the editor parts of their
 // bundles say (EditorBundle.wires: outputType, inputType, passThrough; docs/engine-spi.md §6).
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, portKey, type InstanceRow } from './instance.js';

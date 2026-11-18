@@ -8,13 +8,13 @@
 // not there gives none of it; its elements in a model are unknown (unknown.ts).
 import { shallowRef, type Component } from 'vue';
 import type { EClass, EObject, EPackage } from '@emfts/core';
-import { FlowBindPackage, FlowDiPackage, FlowPackage, type FlowNode } from '@ddsr-flow/model';
+import { FlowBindPackage, FlowDiPackage, FlowPackage, type FlowNode } from '@ddsr-flow/model/core';
 import { SERVICES_NS, servicesPackage } from '@ddsr-flow/catalog';
 import type { EditorContribution, EngineRegistry, InspectorContribution } from '@ddsr-flow/engine';
 import { registryWith } from '@ddsr-flow/engine/registry';
 import type { FlowDocument } from './document';
 import type { Ports } from './ops';
-import type { SequenceFlow } from '@ddsr-flow/model';
+import type { SequenceFlow } from '@ddsr-flow/model/core';
 import type { WireType } from './types';
 import type { LiveSelection } from './live-view';
 
@@ -270,6 +270,17 @@ export function classOf(classKey: string): EClass | undefined {
   const [ns, name] = classKey.split('#');
   const c = editorPackages().get(ns)?.getEClassifier(name);
   return c && 'getESuperTypes' in c ? (c as EClass) : undefined;
+}
+
+/**
+ * A new object of a class nsURI#Name, made by the factory of its package. The generated classes
+ * of a bundle come with its editor part (docs/engine-spi.md §6): the core makes objects of their
+ * classes only this way, never with a generated factory of a bundle.
+ */
+export function newObject<T = EObject>(classKey: string): T {
+  const c = classOf(classKey);
+  if (!c) throw new Error(`Klasse ${classKey} ist im Editor nicht bekannt (fehlt ein Bundle?)`);
+  return c.getEPackage()!.getEFactoryInstance()!.create(c) as unknown as T;
 }
 
 /** The expression languages of the loaded bundles (URI and label). */

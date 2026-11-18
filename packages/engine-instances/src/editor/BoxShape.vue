@@ -5,7 +5,7 @@
 // and ⚙ in the head. The core gives the gestures (canvas: select, drag, connect-by-drag).
 import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
 import {
   classNameOf, containerOf, deadlineDuration, deadlinesOf, durationText, exceptionOf, familyOf, fits, flowsOf, instancesOf, nodesOf,
   outputType, rowIn, shortClass, wiredPorts, type Box, type InstanceRow, type ShapeCanvas,

@@ -2,13 +2,16 @@
 // (decision 5: strict types, no implicit casts). A wire that needs one of them is refused with
 // "Cast nötig" / "Serialisierer nötig"; the editor offers to insert the node between the ends.
 import type { EObject } from '@emfts/core';
-import { CodecFormat, CodecsFactory, type CastTask, type FlowNode, type SerializeTask } from '@ddsr-flow/model';
+import type { CastTask, FlowNode, SerializeTask } from '@ddsr-flow/model/core';
 import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine-codecs';
 import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
 import { containerOf, kind, type FlowDocument } from './document.js';
 import { connect, placeAt, remove, type Ports } from './ops.js';
 import { insertPlace, wireEnds } from './wire-path.js';
 import { classRef, type ClassChoice } from './trigger.js';
+import { newObject } from './editor-bundles.js';
+
+const CODECS_NS = 'http://eclipse.org/fennec/flow/codecs/1.0';
 
 export { PRIMITIVE_TYPES };
 
@@ -20,7 +23,8 @@ export const isCodec = (n: unknown): boolean => isSerialize(n) || isCast(n);
 export const codecFormat = (n: SerializeTask | CastTask): 'JSON' | 'XMI' | 'AUTO' => formatOf(n as unknown as EObject);
 
 export function setFormat(n: SerializeTask | CastTask, format: 'JSON' | 'XMI' | 'AUTO'): void {
-  n.format = CodecFormat[format];
+  // the generated enums are their literal names
+  n.format = format;
 }
 
 /** The name of the target type of a cast: a primitive, or the simple name of its class. */
@@ -56,7 +60,7 @@ export function codecText(n: FlowNode): string {
 }
 
 export function newSerialize(newId: (prefix: string) => string, format: 'JSON' | 'XMI' = 'JSON'): FlowNode {
-  const s = CodecsFactory.eINSTANCE.createSerializeTask();
+  const s = newObject<SerializeTask>(`${CODECS_NS}#SerializeTask`);
   s.id = newId('serialize');
   s.name = 'Serialisieren';
   setFormat(s, format);
@@ -64,7 +68,7 @@ export function newSerialize(newId: (prefix: string) => string, format: 'JSON' |
 }
 
 export function newCast(newId: (prefix: string) => string, type = 'boolean'): FlowNode {
-  const c = CodecsFactory.eINSTANCE.createCastTask();
+  const c = newObject<CastTask>(`${CODECS_NS}#CastTask`);
   c.id = newId('cast');
   c.name = 'Cast';
   setCastChoice(c, type);

@@ -3,7 +3,7 @@
 // window per key to a list) and the deadline of a box ("Frist": a timer boundary event on the box;
 // a call that is not done in time leaves through it).
 import type { EObject } from '@emfts/core';
-import { FlowFactory, JoinMode, OperatorsFactory, type BoundaryEvent, type FlowNode, type TimerEventDefinition } from '@ddsr-flow/model';
+import { FlowFactory, JoinMode, type BoundaryEvent, type FlowNode, type TimerEventDefinition } from '@ddsr-flow/model/core';
 import { containerOf, kind, nodesOf, type FlowDocument } from './document.js';
 import { isBox } from './instance.js';
 
@@ -17,16 +17,6 @@ export function newEventGateway(doc: FlowDocument): FlowNode {
   g.id = doc.newId('race');
   g.name = 'zuerst';
   return g;
-}
-
-/** A new aggregate ("Sammeln"): per instance, 10 values or 5 s, what comes first. */
-export function newAggregate(doc: FlowDocument): FlowNode {
-  const a = OperatorsFactory.eINSTANCE.createAggregateTask();
-  a.id = doc.newId('collect');
-  a.name = 'sammeln';
-  a.size = 10;
-  a.timeout = 'PT5S';
-  return a;
 }
 
 /** A timer boundary event on an instance box: a deadline for each call into the box. */

@@ -24,7 +24,7 @@ export {
 export { clock, live, short as shortValue, valueOf } from './live';
 export { chipLabel, fresh, instanceColor, preview } from './live-overlay';
 export type { LiveSelection, LiveView } from './live-view';
-export { addDeadline, deadlineDuration, deadlinesOf, durationText, isBoxDeadline, newAggregate, setDeadlineDuration } from './operators';
+export { addDeadline, deadlineDuration, deadlinesOf, durationText, isBoxDeadline, setDeadlineDuration } from './operators';
 export { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, codecText, isCast, isCodec, isSerialize, newCast, newSerialize, setCastChoice, setFormat } from './codec';
 export { isSignalEvent, newSignalStart, newSignalThrow, newSignalWait, setSignalName, signalName, signalRole } from './signal';
 export { RED_DEFS, createRedConfig, decode, formRows, isRedSource, setConfig, setProperty, type FormRow } from './red';

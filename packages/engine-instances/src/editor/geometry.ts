@@ -4,7 +4,7 @@
 // "Instanzen"); the instance chips of the live view. Pure (no Vue): the tests use it without the
 // components. Moved here from the editor core (boxes.ts, ops.ts, operators.ts, live-overlay.ts).
 import type { EObject } from '@emfts/core';
-import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
+import type { FlowNode, InstanceBox } from '@ddsr-flow/model/core';
 import type { LiveInstance } from '@ddsr-flow/engine/live';
 import { all, get } from '@ddsr-flow/catalog';
 import {

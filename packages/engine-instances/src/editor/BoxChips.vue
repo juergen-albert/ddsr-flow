@@ -4,7 +4,7 @@
 // live layer of the canvas (above the shapes), from the live state of the deployed model.
 import { computed } from 'vue';
 import type { LiveInstance } from '@ddsr-flow/engine/live';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { chipLabel, fresh, instanceColor, preview, type Box, type LiveSelection, type LiveView, type ShapeCanvas } from '@ddsr-flow/editor/sdk';
 import { CHIP_GAP, CHIP_W, CHIPS_X, chipCapacity, chipsOf } from './geometry';
 

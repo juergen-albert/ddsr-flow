@@ -1,7 +1,7 @@
 // The shape of a Node-RED node on the canvas (docs/engine-spi.md §6, "Formen"): the generic task
 // in the colour of its type, one output handle per output (none, one, several), the ▶ of an inject
 // node. Pure (no Vue). Moved here from the editor core (ops.ts redOutputs, redPortPoint).
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import type { OutHandle, Point, ShapeDef, Size } from '@ddsr-flow/editor/sdk';
 
 const typeOf = (n: FlowNode) => (n as unknown as { type?: string }).type ?? '';

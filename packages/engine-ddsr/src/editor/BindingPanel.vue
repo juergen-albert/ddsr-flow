@@ -6,7 +6,7 @@
 // ddsrbind:ProviderEndpoint; until 2026-11-19 attributes of ddsr:DdsrProvider).
 import { computed, inject } from 'vue';
 import type { EObject } from '@emfts/core';
-import { brokerFor, providerEndpointOf, setProviderTransport, type Broker } from '@ddsr-flow/model';
+import { brokerFor, providerEndpointOf, setProviderTransport, type Broker } from '@ddsr-flow/model/core';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { bindBroker, newBroker } from '@ddsr-flow/editor/sdk';
 import { OBJECT_EDITOR } from '@ddsr-flow/editor/sdk';

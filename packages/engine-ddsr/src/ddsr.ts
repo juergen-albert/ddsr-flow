@@ -2,7 +2,7 @@
 // broker are the instances; their operations are the call targets. The transport is the
 // FlowClient's (REST or MQTT per implementation, registry events over SSE or MQTT).
 import type { EObject } from '@emfts/core';
-import type { BindingResolver, DdsrInstanceSource, InstanceSource } from '@ddsr-flow/model';
+import type { BindingResolver, DdsrInstanceSource, InstanceSource } from '@ddsr-flow/model/core';
 import { all, get, refName } from '@ddsr-flow/catalog';
 import { SERVICE, type EngineBundle, type InstanceSourceConnector } from '@ddsr-flow/engine-spi';
 import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '@ddsr-flow/engine-spi';

@@ -4,7 +4,7 @@
 // attributes of a result (click on ▸), declared exceptions, and the live values of the instance.
 import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import {
   clock, expandKey, expanded, familyOf, fits, instanceTitle, live, outputType, rowIn, shortValue, typeText, valueOf, wiredPorts,
   type Box, type ShapeCanvas,

@@ -8,7 +8,8 @@
 // instances (tsm.json dependencies): without it, it does not load and its elements are unknown.
 // TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
-import { DdsrBindPackage, DdsrFactory, DdsrPackage, FlowFactory, type DdsrProvider } from '@ddsr-flow/model';
+import { FlowFactory } from '@ddsr-flow/model/core';
+import { DdsrBindPackage, DdsrFactory, DdsrPackage, type DdsrProvider } from '@ddsr-flow/model/ddsr';
 import { refName } from '@ddsr-flow/catalog';
 import {
   ANY, EDITOR_BUNDLE_SERVICE, bindBroker, brokerOf, defId, isInstance, isSource, kind, rowInputType, rowOutputType, withId, type EditorBundle, type FlowDocument,

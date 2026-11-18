@@ -4,9 +4,9 @@ import type {
   ErrorEventDefinition, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression,
   ImplementationSelector, RedConfig, RedProperty, RedTask, ScriptTask, SequenceFlow,
   TimerEventDefinition, Process, Rule, Activity,
-} from '@ddsr-flow/model';
+} from '@ddsr-flow/model/core';
 import { EcoreUtil, type EObject } from '@emfts/core';
-import { brokerFor, brokersOf, positionOf, providerTransport, saveXmi } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, positionOf, providerTransport, saveXmi } from '@ddsr-flow/model/core';
 
 /** The broker of an element: from the binding model (.flowbind), not from the flow model. */
 const brokerOf = (o: unknown) => brokerFor(o as EObject);

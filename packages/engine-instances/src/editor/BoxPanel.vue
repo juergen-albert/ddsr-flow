@@ -3,7 +3,7 @@
 // instances of the class), the chosen ports (⚙: class diagram) and, while the engine runs the
 // model, the active instances.
 import { computed, nextTick, ref, watch } from 'vue';
-import type { FlowNode, InstanceBox } from '@ddsr-flow/model';
+import type { FlowNode, InstanceBox } from '@ddsr-flow/model/core';
 import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '@ddsr-flow/editor/sdk';
 import { shortClass } from '@ddsr-flow/editor/sdk';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';

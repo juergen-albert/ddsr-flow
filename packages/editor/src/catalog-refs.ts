@@ -4,7 +4,7 @@
 // catalog's contracts and the operations of the element's contract.
 import type { EObject, EReference } from '@emfts/core';
 import { all, className, get, refName, resolveRef } from '@ddsr-flow/catalog';
-import { catalogTypeOf } from '@ddsr-flow/model';
+import { catalogTypeOf } from '@ddsr-flow/model/core';
 import type { FlowDocument } from './document.js';
 
 export { catalogTypeOf };

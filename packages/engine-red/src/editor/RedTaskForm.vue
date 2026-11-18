@@ -4,8 +4,8 @@
 // roots. Properties the definition does not know stay editable as name/value. For a RedTask also
 // how the engine calls it (delivery, timeout).
 import { computed, inject } from 'vue';
-import type { RedConfig, RedTask } from '@ddsr-flow/model';
-import { RedDelivery } from '@ddsr-flow/model';
+import type { RedConfig, RedTask } from '@ddsr-flow/model/core';
+import { RedDelivery } from '@ddsr-flow/model/red';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { createRedConfig, decode, formRows, isRedSource, RED_DEFS, setConfig, setProperty, type FormRow } from '@ddsr-flow/editor/sdk';
 

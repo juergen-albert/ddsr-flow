@@ -12,7 +12,7 @@
 // implements it with the embedded Node-RED (packages/server/src/red-adapter.ts), tests with a fake.
 // The handler of red:RedTask (SPI ElementHandler) and the bundle are at the end of this file.
 import type { EObject } from '@emfts/core';
-import type { Definitions, FlowNode, RedTask, SequenceFlow } from '@ddsr-flow/model';
+import type { Definitions, FlowNode, RedTask, SequenceFlow } from '@ddsr-flow/model/core';
 import { SERVICE, type DeploymentContext, type ElementHandler, type EngineBundle, type Token } from '@ddsr-flow/engine-spi';
 import { FlowFailure, type Delivery } from '@ddsr-flow/engine-spi';
 import { Cancelled, once } from '@ddsr-flow/engine/calls';

@@ -2,7 +2,7 @@
 // Inspector part of a deadline of a box ("Frist", a timer boundary event on the box): the
 // duration, and whether the call stops when the deadline is over.
 import { computed } from 'vue';
-import type { BoundaryEvent, FlowNode } from '@ddsr-flow/model';
+import type { BoundaryEvent, FlowNode } from '@ddsr-flow/model/core';
 import { deadlineDuration, durationText, setDeadlineDuration } from '@ddsr-flow/editor/sdk';
 import { shortClass } from '@ddsr-flow/editor/sdk';
 

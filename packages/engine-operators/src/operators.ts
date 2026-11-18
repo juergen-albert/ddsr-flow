@@ -2,7 +2,7 @@
 // ops:AggregateTask (operators.ecore). Log and filter pass the token on unchanged (their output
 // has the type of their input); aggregate collects values to a list per key.
 import type { EObject } from '@emfts/core';
-import type { AggregateTask, FilterTask, FlowNode, FormalExpression, LogTask } from '@ddsr-flow/model';
+import type { AggregateTask, FilterTask, FlowNode, FormalExpression, LogTask } from '@ddsr-flow/model/core';
 import {
   SERVICE, cut, durationMs, perElement, text, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate, type LogLevelName,
   type Token,

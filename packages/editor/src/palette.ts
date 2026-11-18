@@ -5,10 +5,10 @@
 // becomes an instance box, and the live list of an instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, InstancesFactory, brokerFor, createBroker, setBrokerOf, type Broker, type DdsrInstanceSource, type FlowElementsContainer, type FlowNode,
+  FlowFactory, brokerFor, createBroker, setBrokerOf, type Broker, type DdsrInstanceSource, type FlowElementsContainer, type FlowNode,
   type InstanceBox, type SequenceFlow,
-  RegistryEvents, TimerMode, Transport,
-} from '@ddsr-flow/model';
+  TimerMode,
+} from '@ddsr-flow/model/core';
 import { JAVASCRIPT } from '@ddsr-flow/m2t';
 import { contractRef } from '@ddsr-flow/catalog';
 import type { PaletteContribution } from '@ddsr-flow/engine';
@@ -19,10 +19,10 @@ import { classNameOf } from './instance.js';
 import { boxOf, connect, placeAt } from './ops.js';
 import { newManualStart } from './trigger.js';
 import { newEventGateway } from './operators.js';
-import { classOf, isKnownNamespace, type EditorBundle } from './editor-bundles.js';
+import { classOf, isKnownNamespace, newObject, type EditorBundle } from './editor-bundles.js';
 
 const f = FlowFactory.eINSTANCE;
-const d = DdsrFactory.eINSTANCE;
+
 
 const INSTANCES_NS = 'http://eclipse.org/fennec/flow/instances/1.0';
 const DDSR_NS = 'http://eclipse.org/fennec/flow/ddsr/1.0';
@@ -57,7 +57,7 @@ export function newBroker(doc: FlowDocument): Broker {
   // instance sources see plugs come and go and push values arrive without editing the broker first
   const b = createBroker({
     id: doc.newId('broker'), name: doc.brokers().length ? doc.newId('broker') : 'broker', url: 'http://localhost:18887/ddsr/rest',
-    events: RegistryEvents.MQTT, transport: Transport.MESSAGING, mqttUrl: 'mqtt://localhost:18830',
+    events: 'MQTT', transport: 'MESSAGING', mqttUrl: 'mqtt://localhost:18830',
   });
   doc.binding.bindings.add(b as never);
   return b;
@@ -234,7 +234,8 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
   { box: InstanceBox; source: DdsrInstanceSource; wire?: SequenceFlow } {
   const ref = () => doc.contracts.contract(contract) ?? contractRef(contract);
   const short = contract.split('.').pop() ?? contract;
-  const box = withId(doc, InstancesFactory.eINSTANCE.createInstanceBox(), 'box', short);
+  // the classes come with the editor parts of the bundles instances and DDSR (canDropClass)
+  const box = withId(doc, newObject<InstanceBox>(`${INSTANCES_NS}#InstanceBox`), 'box', short);
   box.classifier = ref();
   process.flowElements.add(box);
   placeAt(box, x, y);
@@ -242,7 +243,7 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
   let source = nodesOf(process).find((n) => kind(n as unknown as EObject) === 'DdsrInstanceSource'
     && brokerFor(n as unknown as EObject, doc.binding) === broker && classNameOf(n) === contract) as unknown as DdsrInstanceSource | undefined;
   if (!source) {
-    source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
+    source = withId(doc, newObject<DdsrInstanceSource>(`${DDSR_NS}#DdsrInstanceSource`), 'source', short);
     bindBroker(doc, source, broker);
     source.classifier = ref();
     process.flowElements.add(source);

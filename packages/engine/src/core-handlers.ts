@@ -9,7 +9,7 @@
 // own, keyed by the class of the definition (EventDefinitionHandler: starts, throws, catches); the
 // events of the core call its runtime. A definition without one is a validation error.
 import type { EObject } from '@emfts/core';
-import type { BoundaryEvent, ExclusiveGateway, FlowNode, IntermediateCatchEvent, ParallelGateway, ScriptTask, SequenceFlow, TimerEventDefinition } from '@ddsr-flow/model';
+import type { BoundaryEvent, ExclusiveGateway, FlowNode, IntermediateCatchEvent, ParallelGateway, ScriptTask, SequenceFlow, TimerEventDefinition } from '@ddsr-flow/model/core';
 import type { DeploymentContext, ElementHandler, ElementRuntime, Evaluate, Token, ValidationContext } from '@ddsr-flow/engine-spi';
 import { cycleOf, durationMs, kind } from './expressions.js';
 import { manualOf, validateManual } from './manual-check.js';

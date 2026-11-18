@@ -4,7 +4,7 @@
 // the declared exception is shown under the operation.
 import { computed, reactive } from 'vue';
 import type { EObject } from '@emfts/core';
-import { brokerFor, type FlowNode } from '@ddsr-flow/model';
+import { brokerFor, type FlowNode } from '@ddsr-flow/model/core';
 import { all, get, refName } from '@ddsr-flow/catalog';
 import type { Api } from '@ddsr-flow/editor/sdk';
 import { contractOfInstance, instanceRows } from '@ddsr-flow/editor/sdk';

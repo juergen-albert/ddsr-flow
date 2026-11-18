@@ -1,38 +1,43 @@
 // Hand-written: XMI load/save for flow models (pattern of @ddsr/client xmi-support).
 import type { EObject } from '@emfts/core';
 import { EResourceSetImpl, EPackageRegistry, URI, XMIResource } from '@emfts/core';
+import type { EPackage } from '@emfts/core';
 import { FlowFactory, FlowPackage } from './org/eclipse/fennec/flow/index.js';
-import { InstancesFactory, InstancesPackage } from './org/eclipse/fennec/flow/instances/index.js';
-import { OperatorsFactory, OperatorsPackage } from './org/eclipse/fennec/flow/operators/index.js';
-import { CodecsFactory, CodecsPackage } from './org/eclipse/fennec/flow/codecs/index.js';
-import { DdsrFactory, DdsrPackage } from './org/eclipse/fennec/flow/ddsr/index.js';
-import { RedFactory, RedPackage } from './org/eclipse/fennec/flow/red/index.js';
 import { FlowDiFactory, FlowDiPackage } from './org/eclipse/fennec/flow/di/index.js';
 import { FlowBindFactory, FlowBindPackage } from './org/eclipse/fennec/flow/bind/index.js';
-import { DdsrBindFactory, DdsrBindPackage } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
 import { ContractsResource, SERVICES_NS, servicesPackage } from '@ddsr-flow/catalog';
 import { splitLayout } from './legacy-layout.js';
 import { splitBinding } from './legacy-binding.js';
 import { applyLegacyBinding, attachBinding } from './binding.js';
 import { migrateNamespaces } from './legacy-namespaces.js';
 
-// the order matters: a package resolves the supertypes of its classes in the packages before it
-// (instances -> flow; ddsr -> instances, flow; operators, codecs -> flow)
-const packages = [
-  FlowPackage.eINSTANCE, InstancesPackage.eINSTANCE, OperatorsPackage.eINSTANCE, CodecsPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE, FlowBindPackage.eINSTANCE, DdsrBindPackage.eINSTANCE,
-];
-for (const p of packages) EPackageRegistry.INSTANCE.set(p.getNsURI()!, p);
-// The generated packages wire their features when the factory is first touched
-// (see @ddsr/client xmi-support): touch them before any parse.
-void FlowFactory.eINSTANCE;
-void InstancesFactory.eINSTANCE;
-void OperatorsFactory.eINSTANCE;
-void CodecsFactory.eINSTANCE;
-void DdsrFactory.eINSTANCE;
-void RedFactory.eINSTANCE;
-void FlowDiFactory.eINSTANCE;
-void FlowBindFactory.eINSTANCE;
-void DdsrBindFactory.eINSTANCE;
+// The packages of the core (entry "@ddsr-flow/model/core"): flow (BPMN), its display model and its
+// binding model. The packages of the bundles (instances, operators, codecs, ddsr + ddsrbind, red)
+// come with their entries ("@ddsr-flow/model/<bundle>"), which add them here (registerModelPackages);
+// the entry "@ddsr-flow/model" has all of them. The order matters: a package resolves the
+// supertypes of its classes in the packages before it (instances -> flow; ddsr -> instances, flow;
+// operators, codecs -> flow); an entry imports the entries it needs first.
+const packages: EPackage[] = [];
+
+/**
+ * Adds the packages of a bundle to the flow models: the global registry and every resource set
+ * made from now on (flowResourceSet) know their classes. factories: the generated factories, touched
+ * here — the generated packages wire their features when the factory is first touched (see
+ * @ddsr/client xmi-support), and that must happen before any parse.
+ */
+export function registerModelPackages(list: EPackage[], factories: unknown[] = []): void {
+  void factories;
+  for (const p of list) {
+    if (packages.includes(p)) continue;
+    packages.push(p);
+    EPackageRegistry.INSTANCE.set(p.getNsURI()!, p);
+  }
+}
+
+/** The packages the flow models know now (core and the registered bundle packages), in their order. */
+export const modelPackages = (): readonly EPackage[] => packages;
+
+registerModelPackages([FlowPackage.eINSTANCE, FlowDiPackage.eINSTANCE, FlowBindPackage.eINSTANCE], [FlowFactory.eINSTANCE, FlowDiFactory.eINSTANCE, FlowBindFactory.eINSTANCE]);
 
 // Contracts and operations are referenced across documents (services:ServiceInterface and
 // ServiceOperation, see @ddsr-flow/catalog refs.ts): the services package must be known to read

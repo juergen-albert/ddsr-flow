@@ -2,7 +2,7 @@
 // codecs, signals): more than the DeploymentContext of the SPI, which a foreign bundle gets.
 // Each bundle of this repository may use it; its parts are TS-only (a Java engine has its own).
 import type { EClass, EObject } from '@emfts/core';
-import type { BindingResolver, Definitions, FlowNode, IntermediateCatchEvent, InstanceSource, ParallelGateway, SequenceFlow } from '@ddsr-flow/model';
+import type { BindingResolver, Definitions, FlowNode, IntermediateCatchEvent, InstanceSource, ParallelGateway, SequenceFlow } from '@ddsr-flow/model/core';
 import type {
   Codec, Connector, DeploymentContext, ElementHandler, ElementRuntime, EngineEvent, FlowFailure, InstanceSourceConnector, Msg, SignalTransport, Token,
   TokenEndReason, ValidationContext,

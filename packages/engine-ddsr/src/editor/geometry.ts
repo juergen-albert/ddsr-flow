@@ -2,7 +2,7 @@
 // DDSR instance has one row per operation of its contract (instance.ts instanceRows), an input
 // port on the left of every row that can be called and an output port on the right. Pure (no Vue).
 // Moved here from the editor core (instance.ts, ops.ts).
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { instanceRows, type InstanceRow, type PortEnd, type Point, type ShapeDef } from '@ddsr-flow/editor/sdk';
 
 export const INSTANCE_W = 300;

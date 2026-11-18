@@ -4,7 +4,7 @@
 // start. The token carries the value with the declared type; the type is checked at the deploy
 // (validate: a literal must parse, the wires go only to fitting inputs) and again for each value
 // of an OCL or JavaScript expression (no implicit casts).
-import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model';
+import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model/core';
 import { cycleOf, languageOf, parseLiteral, typeProblem, type Evaluate } from './expressions.js';
 import { declaredType } from './manual-check.js';
 import type { EngineRegistry } from './registry.js';

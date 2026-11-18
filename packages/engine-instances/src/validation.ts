@@ -4,7 +4,7 @@
 // types of the catalog (ValidationContext.types) the strict types of the wires at the ports.
 // No transport: it runs in the editor (browser) too.
 import type { EObject } from '@emfts/core';
-import type { FlowNode, InstanceBox, InstanceSource, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowNode, InstanceBox, InstanceSource, SequenceFlow } from '@ddsr-flow/model/core';
 import { refName } from '@ddsr-flow/catalog';
 import { ANY, UNTYPED, classKeyOf, durationMs, isA, type CoreValidationContext, type OperationTypes, type ValidationContext } from '@ddsr-flow/engine';
 

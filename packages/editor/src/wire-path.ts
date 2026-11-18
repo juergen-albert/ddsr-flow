@@ -1,7 +1,7 @@
 // The geometry of a wire on the canvas: where it leaves and enters (ports), its path (automatic,
 // or through the bend points of its flowdi Edge), where a bend point goes in, and where a node
 // inserted into a refused wire goes (cast, serializer). Pure: testable without a browser.
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { portKey } from './instance.js';
 import { boxOf, endPoint, NODE_H, NODE_W, type Box, type Ports } from './ops.js';
 

@@ -1,7 +1,7 @@
 // The part of the DDSR bundle that checks a model (no transport): the editor uses it in the
 // browser. brokerOf is the one place that reads the broker of an instance source (.flowbind).
 import type { EObject } from '@emfts/core';
-import { bindingOf, type BindingResolver, type Broker, type DdsrInstanceSource, type InstanceSource } from '@ddsr-flow/model';
+import { bindingOf, type BindingResolver, type Broker, type DdsrInstanceSource, type InstanceSource } from '@ddsr-flow/model/core';
 import { SERVICE, type EngineBundle, type InstanceSourceConnector, type ValidationContext } from '@ddsr-flow/engine-spi';
 import { durationMs } from '@ddsr-flow/engine/expressions';
 

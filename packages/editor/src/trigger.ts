@@ -2,11 +2,11 @@
 // (a primitive or a class of a model source), its value (literal, OCL, JavaScript) and its
 // optional repeat. The engine sends a token when the button on the node is clicked.
 import { URI, getEcorePackage, type EObject } from '@emfts/core';
-import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model';
+import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model/core';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { declaredType, manualOf } from '@ddsr-flow/engine/validate';
 import { JAVASCRIPT, LITERAL, OCL, PRIMITIVE_TYPES, parseLiteral } from '@ddsr-flow/engine/expressions';
-import { FlowFactory } from '@ddsr-flow/model';
+import { FlowFactory } from '@ddsr-flow/model/core';
 
 export { PRIMITIVE_TYPES };
 

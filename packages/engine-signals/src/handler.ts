@@ -10,7 +10,7 @@
 //   payload of the signal; a token of an instance takes only a signal without instance or of the
 //   same instance.
 import type { EObject } from '@emfts/core';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import {
   FLOW_NS, SERVICE, cut, kind, type Closable, type CoreHost, type EngineBundle, type EventDefinitionHandler, type EventDefinitionRuntime, type SignalMessage,
   type Token, type ValidationContext,

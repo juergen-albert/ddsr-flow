@@ -4,7 +4,8 @@
 // the inspector.
 import { UimodelFactory, UimodelPackage, type FormView, type WidgetComponent } from '@emfts/uimodel-composer';
 import type { EClass, EObject, EReference, EStructuralFeature } from '@emfts/core';
-import { CodecsPackage, DdsrPackage, FlowPackage, InstancesPackage, OperatorsPackage, RedPackage } from '@ddsr-flow/model';
+import { FlowPackage } from '@ddsr-flow/model/core';
+import { editorBundles } from './editor-bundles.js';
 
 void UimodelPackage.eINSTANCE; // the composer's metamodel must exist before its factory is used
 const f = UimodelFactory.eINSTANCE;
@@ -129,9 +130,8 @@ export function setEnum(o: EObject, feat: EStructuralFeature, name: string): voi
   else o.eSet(feat, name);
 }
 
-const PACKAGES = () => [
-  FlowPackage.eINSTANCE, InstancesPackage.eINSTANCE, OperatorsPackage.eINSTANCE, CodecsPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE,
-];
+/** The packages of flow models: flow and the packages of the loaded bundles (in their order). */
+const PACKAGES = () => [FlowPackage.eINSTANCE, ...editorBundles.value.flatMap((b) => b.epackages ?? [])];
 
 /** Concrete classes of the flow metamodels that can stand where type is expected. */
 export function concreteSubtypes(type: EClass): EClass[] {

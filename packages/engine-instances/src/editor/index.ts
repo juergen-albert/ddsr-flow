@@ -4,7 +4,7 @@
 // live chips) and the instance source (one output "Instanzen"). Boxes come from the view "Modelle"
 // (a class becomes a box), so no palette entry. TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
-import { InstancesPackage } from '@ddsr-flow/model';
+import { InstancesPackage } from '@ddsr-flow/model/instances';
 import { refName } from '@ddsr-flow/catalog';
 import {
   ANY, EDITOR_BUNDLE_SERVICE, EXCEPTION, chosen, classNameOf, containerOf, exceptionOutput, instancesOf, isBox, isBoxDeadline, isBoxException, isSource, kind,

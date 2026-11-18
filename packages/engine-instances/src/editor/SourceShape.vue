@@ -2,7 +2,7 @@
 // The shape of an instance source on the canvas: its kind (the subtitle the bundle of its class
 // gives, e.g. "Instanzquelle DDSR") and one output, "Instanzen von <Klasse>", to a box.
 import { computed } from 'vue';
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { shortClass, type Box, type ShapeCanvas } from '@ddsr-flow/editor/sdk';
 
 const props = defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();

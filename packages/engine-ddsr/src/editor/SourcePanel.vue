@@ -5,7 +5,7 @@
 // that, the editor's preview of the selector (glob, JavaScript, simple OCL).
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { EObject } from '@emfts/core';
-import { brokerFor, type FlowElementsContainer, type FlowNode } from '@ddsr-flow/model';
+import { brokerFor, type FlowElementsContainer, type FlowNode } from '@ddsr-flow/model/core';
 import type { Api, CatalogView } from '@ddsr-flow/editor/sdk';
 import { containerOf, flowsOf } from '@ddsr-flow/editor/sdk';
 import { classNameOf, isBox, shortClass } from '@ddsr-flow/editor/sdk';

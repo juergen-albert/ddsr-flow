@@ -3,7 +3,7 @@
 // with a flow:SignalEventDefinition that names a flow:Signal. Signals match by name across models;
 // the inspector edits the name, the model keeps one Signal root element per name.
 import type { EObject } from '@emfts/core';
-import { FlowFactory, type FlowNode, type Signal, type SignalEventDefinition } from '@ddsr-flow/model';
+import { FlowFactory, type FlowNode, type Signal, type SignalEventDefinition } from '@ddsr-flow/model/core';
 import { kind, type FlowDocument } from './document.js';
 
 const f = FlowFactory.eINSTANCE;

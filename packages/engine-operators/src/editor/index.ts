@@ -3,13 +3,24 @@
 // filter and a log node on the canvas and their shapes (funnel, log sheet; the core draws the task
 // around them). The panel of "Sammeln" is the core's operator panel (it also shows the gateways). TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
-import { OperatorsPackage } from '@ddsr-flow/model';
-import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, newAggregate, type EditorBundle, type WireContribution } from '@ddsr-flow/editor/sdk';
+import type { FlowNode } from '@ddsr-flow/model/core';
+import { OperatorsFactory, OperatorsPackage } from '@ddsr-flow/model/operators';
+import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, type EditorBundle, type FlowDocument, type WireContribution } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
 import { OPERATORS_NS } from '../operators.js';
 
 /** A log node: small. */
 export const LOG_W = 92;
+
+/** A new aggregate ("Sammeln"): per instance, 10 values or 5 s, what comes first. */
+export function newAggregate(doc: FlowDocument): FlowNode {
+  const a = OperatorsFactory.eINSTANCE.createAggregateTask();
+  a.id = doc.newId('collect');
+  a.name = 'sammeln';
+  a.size = 10;
+  a.timeout = 'PT5S';
+  return a;
+}
 
 /** Log and filter give what they take; a filter has one output (for "sonst": a gateway). */
 const wires: WireContribution = {

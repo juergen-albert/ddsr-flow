@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The inside of a filter on the canvas (the core draws the task around it): a funnel, the name and
 // the condition (cut with …).
-import type { FlowNode } from '@ddsr-flow/model';
+import type { FlowNode } from '@ddsr-flow/model/core';
 import { cutText, filterCondition, type Box, type ShapeCanvas } from '@ddsr-flow/editor/sdk';
 
 defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();

@@ -3,7 +3,7 @@
 // inspector, problems (live from the model, plus the server's catalog check after saving).
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch, type Component } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model/core';
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';

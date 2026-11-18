@@ -2,7 +2,7 @@
 // Inspector part of a serializer ("Serialisieren": format) and of a cast ("Cast": target type,
 // a primitive or a class of the DDSR catalog and the model sources, and the format of a class).
 import { computed } from 'vue';
-import type { CastTask, FlowNode, SerializeTask } from '@ddsr-flow/model';
+import type { CastTask, FlowNode, SerializeTask } from '@ddsr-flow/model/core';
 import { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, isCast, setCastChoice, setFormat } from '@ddsr-flow/editor/sdk';
 import type { ClassChoice } from '@ddsr-flow/editor/sdk';
 

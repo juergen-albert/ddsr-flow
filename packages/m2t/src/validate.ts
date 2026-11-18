@@ -5,9 +5,9 @@ import type {
   DdsrStateEventDefinition,
   Definitions, Event, ExclusiveGateway, FlowElementsContainer, FlowNode, FormalExpression, SequenceFlow,
   TimerEventDefinition, ImplementationSelector,
-} from '@ddsr-flow/model';
+} from '@ddsr-flow/model/core';
 import { refName } from '@ddsr-flow/catalog';
-import { brokerFor, brokersOf, providerTransport } from '@ddsr-flow/model';
+import { brokerFor, brokersOf, providerTransport } from '@ddsr-flow/model/core';
 
 /** The broker of an element: from the binding model (.flowbind), not from the flow model. */
 const brokerOf = (o: unknown) => brokerFor(o as EObject);

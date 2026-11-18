@@ -15,7 +15,7 @@
 // - ValidationContext.types and typeOf, ElementRuntime.started: TS only (the TS engine checks the
 //   strict types with the catalog; started is the moment the instance sources begin).
 import type { EObject } from '@emfts/core';
-import type { Definitions, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model';
+import type { Definitions, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model/core';
 import type { Clock, Closable, Connector, EngineEvent, FlowFailure, TokenEndReason } from './types.js';
 
 /** The ids under which bundles register their services (TSM service registry, OSGi service names). */
