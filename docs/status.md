@@ -263,3 +263,13 @@ BPMN verwerfen. Befund DDSR (origin/snapshot): ein Ereignis einer Instanz ist ei
 `returnValue.delivery = BROADCAST` (ohne Argumente, abonniert statt gerufen, Overflow FAIL|DISCARD_OLDEST|BLOCK;
 Java `@Broadcast Flow.Publisher<T>`) oder STREAM; Broker-`ServiceEvent`s sind nur Lebenszyklus. Die Matter-Verträge
 auf dem Pi haben keine BROADCAST/STREAM-Operation (nur `getState`), daher Polling.
+**18.11. (flaky-worker): die zwei wackelnden Tests stabil.** `server.test.ts` „deploys a second model…“: Ursache
+nicht das Flur-Modell (es ruft nur `OnOff/on`, nie `toggle`), sondern der Full-Deploy von `hallway` startet den
+laufenden Flow `toggle` neu; dessen Lauf schaltet die Fake-Steckdose 0,5 s und 2,5 s später. Kam der nächste
+Deploy unter Last > 0,5 s später, zählte der Test drei Toggles. Jetzt wartet der Test auf das Ende dieses Laufs
+(`FLOW DONE`), dann zählt er nur den neuen Lauf (`after=false` jetzt fest). `engine-ddsr/test/live.test.ts`:
+das Zurückziehen von a muss innerhalb des 1-s-Timers ankommen; unter Last (voller Lauf, geteilter Broker) kann es
+länger dauern, dann feuert der dritte Timer (nachgestellt: 1,5 s Verzögerung vor `a.stop()` → genau dieser
+Fehler). Jetzt eine `HoldableClock` (Wanduhr, SPI-Clock): für diesen Schritt hält sie die Timer bis zum Ende der
+Aktivierung; alle anderen Timer laufen echt. Dazu ein Lauf-Tag mit Trennzeichen (`e<pid>-<zeit>-`), damit kein
+Tag Präfix eines anderen ist. 5 volle Läufe grün.

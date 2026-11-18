@@ -155,18 +155,24 @@ describe('flow server', () => {
 
   it('deploys a second model next to the first, and again without restart', async () => {
     await putFlow('hallway', golden, 'night-light');
+    // A deploy of Node-RED models is a full deploy: it starts the running "toggle" flow again,
+    // and that run toggles the fake plug twice more (0.5 s and 2.5 s after the deploy). Wait for
+    // its end, so that its toggles cannot fall into the count of the next deploy (under load the
+    // next deploy came more than 0.5 s later: three toggles were counted).
+    const restarted = waitLog(/^FLOW DONE/);
     const res = await api('/api/flows/hallway/deploy', { method: 'POST' });
     const body = await res.json();
     expect(res.status, JSON.stringify(body)).toBe(200);
     expect(body.nodes).toBe(17 + 8);
-    // contract matter.OccupancySensing exists, no implementation matches matter:*/2 -> no, two do
+    expect(await restarted).toBe('FLOW DONE OK after=false');
+    // contract matter.OccupancySensing exists, no implementation matches matter:*/2 -> no, two do;
+    // the hallway model calls only matter.OnOff/on (never toggle), and only after an occupancy state it cannot read here
     const done = waitLog(/^FLOW DONE/);
     switched.length = 0;
     expect((await api('/api/flows/toggle/deploy', { method: 'POST' })).status).toBe(200);
-    // OK = back to the state before the two toggles; the hallway model may have switched the same fake plug before, so after can be true or false
-    expect(await done).toMatch(/^FLOW DONE OK after=(true|false)$/);
+    expect(await done).toBe('FLOW DONE OK after=false');
     expect(switched).toEqual(['toggle', 'toggle']);
-  }, 20_000); // the flow itself waits 4.5 s
+  }, 30_000); // each run of the flow waits 4.5 s; two runs
 
   it('refuses an unknown operation with the reason and keeps the running flows', async () => {
     const bad = golden('toggle-twice.xmi').replace('#matter.OnOff/toggle"', '#matter.OnOff/blink"');

@@ -6,18 +6,49 @@
 // main server is never touched).
 import { afterAll, describe, expect, it } from 'vitest';
 import { startVirtualPlug, type VirtualPlug } from '@ddsr-flow/messaging/testing';
-import { Engine, registryWith, type EngineEvent } from '@ddsr-flow/engine';
+import { Engine, realClock, registryWith, type Clock, type EngineEvent, type TimerHandle } from '@ddsr-flow/engine';
 import { ddsrBundle } from '../src/index.js';
 import { fixture, model, until, wait } from '../../engine/test/fake.js';
 import { ENGINE_BUNDLES } from '../../engine/test/bundles.js';
 
 const BROKER = process.env.DDSR_LOCAL_BROKER ?? 'http://localhost:18887/ddsr/rest';
 const MQTT = process.env.DDSR_LOCAL_MQTT ?? 'mqtt://localhost:18830';
+/**
+ * The wall clock, but a timer set while the clock is held starts only at release(). For the one
+ * step that must happen within a 1 s timer (withdraw a plug while its timer runs): under load
+ * (full suite, shared broker) the withdrawal can take longer than 1 s, then the timer fired first.
+ * A timer cleared while held never starts. All other timers run in real time.
+ */
+interface HeldTimer { fn: () => void; ms: number; real?: TimerHandle }
+class HoldableClock implements Clock {
+  private held: Set<HeldTimer> | undefined;
+  now() { return realClock.now(); }
+  setTimer(fn: () => void, ms: number): TimerHandle {
+    const h: HeldTimer = { fn, ms };
+    if (this.held) this.held.add(h);
+    else h.real = realClock.setTimer(fn, ms);
+    return h;
+  }
+  clearTimer(handle: TimerHandle) {
+    const h = handle as HeldTimer;
+    this.held?.delete(h);
+    if (h.real !== undefined) realClock.clearTimer(h.real);
+  }
+  hold() { this.held ??= new Set(); }
+  release() {
+    const held = this.held ?? new Set();
+    this.held = undefined;
+    for (const h of held) h.real = realClock.setTimer(h.fn, h.ms);
+    return held.size;
+  }
+}
+
 const up = await fetch(`${BROKER}/catalog/`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
 
 describe.skipIf(!up)('engine against the local stack', () => {
   const plugs: VirtualPlug[] = [];
-  const engine = new Engine({ registry: registryWith(...ENGINE_BUNDLES, ddsrBundle), onEvent: (e) => events.push(e) });
+  const clock = new HoldableClock();
+  const engine = new Engine({ registry: registryWith(...ENGINE_BUNDLES, ddsrBundle), clock, onEvent: (e) => events.push(e) });
   const events: EngineEvent[] = [];
   afterAll(async () => {
     await engine.close();
@@ -31,7 +62,8 @@ describe.skipIf(!up)('engine against the local stack', () => {
   };
 
   it('switches only the plug that went on off after 1 s, finds a new one, ends a withdrawn one without error; a value from outside switches all selected on', async () => {
-    const tag = `e${process.pid}`;
+    // ends with '-': no prefix of the tag of another run (e12 would also take e123a)
+    const tag = `e${process.pid}-${Date.now().toString(36)}-`;
     const times: Record<string, number> = {};
     const a = await plug('vplug', `${tag}a`);
     const b = await plug('vplug', `${tag}b`);
@@ -77,7 +109,10 @@ describe.skipIf(!up)('engine against the local stack', () => {
     await until('d off', () => !d.on, 5000);
     times.onToOffD = Date.now() - t;
 
-    // a on again, withdrawn while its timer runs: the activation ends, nothing fails
+    // a on again, withdrawn while its timer runs: the activation ends, nothing fails.
+    // The clock is held from a.set(true) until the activation ended: the timer of a cannot fire
+    // before the withdrawal arrives, however long it takes (withdrawToEnd is the real time).
+    clock.hold();
     a.set(true);
     await until('a timer', () => of('timer-started', a.implementationId).length === 3, 5000);
     t = Date.now();
@@ -85,6 +120,7 @@ describe.skipIf(!up)('engine against the local stack', () => {
     plugs.splice(plugs.indexOf(a), 1);
     await until('a ended', () => of('activation-ended', a.implementationId).length === 1, 5000);
     times.withdrawToEnd = Date.now() - t;
+    clock.release();
     await wait(1500);
     expect(of('timer-fired', a.implementationId)).toHaveLength(2); // not the third one
     expect(a.on).toBe(true); // nobody switched it off
