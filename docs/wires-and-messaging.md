@@ -123,7 +123,7 @@ die Bindung (§4), nicht das Modell.
 Drei Ressourcen je Flow (Vorgabe 1 von Markus):
 
 ```
-auto-off.flow      Ausführung   flow/ddsr/red-Elemente, ohne x/y                 → wird deployt
+auto-off.xmi       Ausführung   flow/ddsr/red-Elemente, ohne x/y                 → wird deployt
 auto-off.flowdi    Anzeige      FlowDiagram · Shape(element, bounds) · Edge(element, waypoints, label)
 auto-off.flowbind  Bindung      Broker, Verbindungen der Instanzquellen, Transport je Signal/Message,
                                 Ziel-Engine, Geheimnisse nur als Verweis
@@ -154,7 +154,7 @@ by the engine yet“).
 | `Clock` | `setTimeout` in `calls.ts` | nötig für virtuelle Zeit |
 | Ereignismodell (`EngineEvent`) | `types.ts` | als `trace.ecore`: Grundlage der Konformität |
 
-**Konformitätssuite:** je Fall `model.flow`, ein Skript der Instanzquelle (Instanzen,
+**Konformitätssuite:** je Fall `model.xmi`, ein Skript der Instanzquelle (Instanzen,
 Antworten, Zeiten) und `expected.trace` (Ereignisfolge in virtueller Zeit). Vergleich je Schlüssel
 geordnet, wo `ordering = PER_KEY`, sonst als Menge. TS- und Java-Engine laufen dieselben Fälle.
 TSM: SPEC §1.4 nennt Laden auf dem Server als Nicht-Ziel, §9.4 sagt aber, der Loader läuft in Node
@@ -250,7 +250,7 @@ Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join �
   `GET/PUT /api/flows/:name/diagram` neu, `GET/PUT /api/flows/:name` unverändert.
   `docs/examples/*.xmi` bleiben im alten Format (Eingabe der Migrationstests). Einzelheiten:
   `metamodel.md`, Abschnitt „Anzeigemodell `.flowdi`“. Die Dateiendung des Ausführungsmodells bleibt
-  vorerst `.xmi` (in §4 als `.flow` genannt).
+  `.xmi` (Entscheidung Markus 2026-11-18).
 - **Schritt 7 erledigt (2026-11-18), Teil Broker:** `.flowbind` abgetrennt. `flowbind.ecore`
   (`FlowBinding`, `Binding` als Erweiterungspunkt, `ElementBinding`, `SignalBinding` mit `LOCAL`) und
   `ddsrbind.ecore` (`Broker`, Bündel DDSR). `ddsr:Broker` und das Attribut `broker` der DDSR-Elemente
