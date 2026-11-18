@@ -62,6 +62,13 @@ BROADCAST eigene Lieferart; **Anzeigemodell `.flowdi`** getrennt (`x/y` raus aus
 `packages/server/data/flows-backup-2026-11-18`. Tests: **323 grün**.
 Regel bestätigt: nach einem Merge **auf `main`** bauen (nicht nur im Worktree), sonst läuft altes `dist`.
 
+**18.11. (abends):** Schritt 7 **Bindungsmodell `.flowbind`** (`flowbind.ecore`, `ddsrbind.ecore` mit dem
+Broker; Bindung zeigt per href aufs Element; Migration beim Serverstart; Sicherung
+`data/flows-backup-2026-11-18-vor-flowbind`). Schritt 8 **SPI als Ecore** (`packages/engine-spi`,
+`engine.ecore`, `docs/engine-spi.md`), Registries statt `switch`, Bundles `engine-ddsr` und `engine-red`,
+geladen mit **TSM** (npm `@eclipse-daanse/tsm` 0.1.0-next.1; `FLOW_BUNDLES=plain` als Ausweg),
+**Signale zwischen Flows (LOCAL)**. Tests: **354 grün**.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
