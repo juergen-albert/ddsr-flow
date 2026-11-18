@@ -262,6 +262,18 @@ läuft in Node, Module per `file:`-URL; §1.4 nennt Laden auf dem Server noch al
 Geteilte Bibliotheken (`__tsm__`) braucht der Server nicht: die Bündel liegen im Workspace und
 importieren ihre Abhängigkeiten selbst.
 
+**Bündel zur Laufzeit** (TSM): der Server hört auf die Dienst-Ereignisse der TSM-Registry. Nach jedem
+Ereignis einer ID `flow.engine.*` übernimmt die Registry der Engine die Dienste dieser ID, wie sie in
+der TSM-Registry gerade sind (TSM meldet je ID: eine neue Registrierung kann eine ältere verdecken,
+dann kommt `updated` statt `registered`; darum Abgleich statt Ereignis-Inhalt). Gibt ein anderes
+Bündel denselben Schlüssel, tritt es an die Stelle des gegangenen. Danach prüft der Server die
+deployten Engine-Modelle: ein laufendes, dem jetzt ein Handler, Connector oder eine Sprache fehlt,
+wird angehalten, bleibt deployt und zeigt den Prüffehler (`GET /api/flows`: `running: false`,
+`error`); kommt das Bündel wieder, startet es von selbst. Ein Modell, das ein fehlendes Bündel
+braucht, ist beim Deploy ein Prüffehler und startet nicht. `LoadedBundles.stop(id)` und
+`start(id | manifest, container?)` halten Bündel an bzw. starten sie (Test mit einem Schein-Bündel:
+`packages/server/test/bundles.test.ts`). Ohne TSM (`plain`) gibt es das nicht.
+
 TSM ist heute als `link:` auf `~/dev2/EMFTs/tsm` (gebautes `dist`) eingebunden; für andere Rechner
 braucht es ein veröffentlichtes Paket oder ein Tarball in `vendor/`.
 
@@ -275,7 +287,5 @@ und seinen Handlern. Konformität: dieselben Fälle (Modell + Skript der Quelle 
 - Viele-wertige Parameter und Ergebnisse von EOperations (`compile(elements[])`, `outgoing()`)
   erzeugt `emfts-codegen` als Einzelwert (Ticket C5 in `tickets-emfts-codegen.md`); maßgeblich ist das
   Ecore (`upperBound="-1"`).
-- Die Registry übernimmt TSM-Dienste beim Start; Bündel, die zur Laufzeit kommen oder gehen,
-  bräuchten einen Listener der TSM-Registry (`unregister` ist vorbereitet).
 - `SignalTransport` zwischen Engines (DDSR-Messaging) und die Auswahl je Signal über
   `flowbind:SignalBinding` fehlen noch; heute gilt immer LOCAL.

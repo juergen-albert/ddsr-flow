@@ -4,9 +4,13 @@
 // service registry under the SPI ids (flow.engine.*). The server copies them into the engine
 // registry. The RedAdapter of the server is a TSM service too (flow.red.adapter).
 //
+// Bundles may start or stop later (TSM): the server listens to the service events of the TSM
+// registry, registers and unregisters the services in the engine registry and tells its listener
+// (the server stops the models whose handlers went, and starts them again when they come back).
+//
 // Without TSM (mode "plain", or TSM not installed) the same bundles register directly into the
 // engine registry, with the same service ids.
-import { SERVICE, type EngineBundle } from '@ddsr-flow/engine-spi';
+import { SERVICE, serviceKey, type EngineBundle } from '@ddsr-flow/engine-spi';
 import type { EngineRegistry } from '@ddsr-flow/engine';
 import { ddsrBundle } from '@ddsr-flow/engine-ddsr';
 import { RED_ADAPTER, redBundle, type RedAdapter } from '@ddsr-flow/engine-red';
@@ -17,6 +21,12 @@ export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
   { pkg: '@ddsr-flow/engine-red', bundle: redBundle },
 ];
 
+/** The manifest of a TSM module (tsm.json): id, version, entry (URL of its module). */
+export interface BundleManifest { id: string; version: string; entry: string; name?: string; provides?: Array<{ id: string }> }
+
+/** A service of the engine came or went (a bundle started or stopped). */
+export interface BundleChange { type: 'registered' | 'unregistered'; serviceId: string; key: string }
+
 export interface LoadedBundles {
   /** How the bundles came: tsm (ModuleLoader) or plain (direct registration). */
   mode: 'tsm' | 'plain';
@@ -26,8 +36,18 @@ export interface LoadedBundles {
   reason?: string;
   /** A service by id (the TSM service registry; plain: the given ones). */
   service(id: string): unknown;
+  /** Stops a bundle (TSM module): its services leave the engine registry. False: not active. */
+  stop(id: string): Promise<boolean>;
+  /** Starts a bundle (again): a known one by id, or a new manifest; container: its module, already imported (tests). */
+  start(bundle: string | BundleManifest, container?: unknown): Promise<void>;
+  /** Called after each service of the engine that came or went. */
+  onChange(listener: (change: BundleChange) => void): void;
   close(): Promise<void>;
 }
+
+const ENGINE_SERVICES = new Set<string>(Object.values(SERVICE));
+/** Services the registry keeps by key (one per key); the others (rules, transports) are lists. */
+const KEYED = new Set<string>([SERVICE.handler, SERVICE.connector, SERVICE.language, SERVICE.codec]);
 
 const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] ${m}`), error: (m: string) => console.error(`[tsm] ${m}`) };
 
@@ -46,9 +66,11 @@ export async function loadBundles(registry: EngineRegistry, options: { mode?: 't
 
 function plain(registry: EngineRegistry, red: RedAdapter): LoadedBundles {
   for (const b of SERVER_BUNDLES) b.bundle.register(registry);
+  const without = () => Promise.reject(new Error('bundles start and stop only with TSM'));
   return {
     mode: 'plain', bundles: SERVER_BUNDLES.map((b) => b.bundle.id),
     service: (id) => (id === RED_ADAPTER ? red : undefined),
+    stop: without, start: without, onChange: () => {},
     close: async () => {},
   };
 }
@@ -58,23 +80,75 @@ async function loadWithTsm(registry: EngineRegistry, red: RedAdapter): Promise<L
   const loader = new ModuleLoader({ logger: quiet, continueOnError: false });
   const services = loader.getServiceRegistry();
   services.register(RED_ADAPTER, red, { providedBy: 'ddsr-flow-server' });
-  const manifests: Array<{ id: string; entry: string }> = [];
+  const manifests: BundleManifest[] = [];
   for (const { pkg } of SERVER_BUNDLES) {
-    const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as { id: string; entry: string };
+    const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
     manifests.push({ ...manifest, entry: import.meta.resolve(`${pkg}/tsm`) });
   }
+  // the services of the engine follow the TSM registry: registered at the start of a module,
+  // unregistered at its stop (also later, while the server runs)
+  const listeners = new Set<(change: BundleChange) => void>();
+  // TSM reports per service id (a new registration may shadow an older one: updated, not
+  // registered): after each event of an engine service id the engine registry takes the services
+  // of that id as they are now in the TSM registry.
+  const fromTsm = new Map<string, Set<unknown>>();
+  const sync = (id: string) => {
+    const now = new Set(services.getServices(id as never) as unknown[]);
+    const before = fromTsm.get(id) ?? new Set();
+    fromTsm.set(id, now);
+    const changes: BundleChange[] = [];
+    for (const service of before) {
+      if (now.has(service)) continue;
+      registry.unregister(id, service);
+      const key = serviceKey(service);
+      changes.push({ type: 'unregistered', serviceId: id, key });
+      // another bundle may give a service of the same key: it takes its place
+      const other = KEYED.has(id) ? [...now].filter((x) => serviceKey(x) === key).at(-1) : undefined;
+      if (other) registry.register(id, other);
+    }
+    for (const service of now) {
+      if (before.has(service)) continue;
+      registry.register(id, service);
+      changes.push({ type: 'registered', serviceId: id, key: serviceKey(service) });
+    }
+    for (const change of changes) {
+      for (const l of listeners) {
+        try { l(change); } catch (err) { console.error(`bundle listener: ${(err as Error).message}`); }
+      }
+    }
+  };
+  const listener = {
+    onServiceEvent(e: { serviceId: string }) {
+      if (ENGINE_SERVICES.has(e.serviceId)) sync(e.serviceId);
+    },
+  };
+  const observable = services as unknown as { addListener?(l: typeof listener): void; removeListener?(l: typeof listener): void };
+  if (!observable.addListener) throw new Error('the TSM service registry reports no service events');
+  observable.addListener(listener);
   loader.register(manifests as never);
   await loader.loadAll();
   const missing = manifests.filter((m) => !loader.getModule(m.id));
   if (missing.length) throw new Error(`modules not active: ${missing.map((m) => m.id).join(', ')}`);
-  for (const id of Object.values(SERVICE)) {
-    for (const s of services.getServices(id as never)) registry.register(id, s);
-  }
+  const known = new Map(manifests.map((m) => [m.id, m]));
   return {
     mode: 'tsm', bundles: manifests.map((m) => m.id),
     service: (id) => services.get(id as never),
+    stop: (id) => loader.unloadModule(id),
+    async start(bundle, container) {
+      const manifest = typeof bundle === 'string' ? known.get(bundle) : bundle;
+      if (!manifest) throw new Error(`unknown bundle ${String(bundle)}`);
+      if (!known.has(manifest.id)) {
+        known.set(manifest.id, manifest);
+        loader.register([manifest] as never);
+      }
+      if (loader.getModule(manifest.id)) return;
+      await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
+    },
+    onChange: (l) => { listeners.add(l); },
     close: async () => {
-      for (const m of [...manifests].reverse()) await loader.unloadModule(m.id).catch(() => undefined);
+      listeners.clear();
+      for (const id of [...known.keys()].reverse()) await loader.unloadModule(id).catch(() => undefined);
+      observable.removeListener?.(listener);
     },
   };
 }

@@ -217,6 +217,55 @@ export class FlowServer {
     }
   }
 
+  private bundleTimer?: ReturnType<typeof setTimeout>;
+  private bundleWork: Promise<void> = Promise.resolve();
+
+  /** A bundle started or stopped (TSM service events): follow it once the events of the moment are in. */
+  private bundlesChanged(): void {
+    if (this.bundleTimer) return;
+    this.bundleTimer = setTimeout(() => {
+      this.bundleTimer = undefined;
+      this.bundleWork = this.bundleWork.then(() => this.followBundles()).catch((err) => console.error(`bundles: ${(err as Error).message}`));
+    }, 0);
+  }
+
+  /** Resolves when the server has followed the bundle changes so far (tests). */
+  async bundlesFollowed(): Promise<void> {
+    while (this.bundleTimer) await new Promise((r) => setTimeout(r, 1));
+    await this.bundleWork;
+  }
+
+  /**
+   * After a bundle started or stopped: a running engine model that needs a service that is gone
+   * (no handler, connector or language) stops and shows the validation error; it stays deployed.
+   * A deployed model that does not run and is valid again starts.
+   */
+  private async followBundles(): Promise<void> {
+    const running = new Set(this.engine.names());
+    for (const name of [...this.deployed].sort()) {
+      if (!this.isEngineModelSafe(name)) continue;
+      let errors: Problem[];
+      try {
+        errors = validateForEngine(this.model(name) as never, { registry: this.engineRegistry }).filter((p) => p.severity === 'error');
+      } catch {
+        continue;
+      }
+      const message = errors.map((p) => `${p.element}: ${p.message}`).join('; ');
+      if (running.has(name) && errors.length) {
+        await this.engine.undeploy(name);
+        this.cancelRetry(name);
+        this.engineErrors.set(name, message);
+        console.warn(`engine model ${name} stopped (a bundle went): ${message}`);
+      } else if (!running.has(name) && errors.length) {
+        this.engineErrors.set(name, message);
+      } else if (!running.has(name)) {
+        clearTimeout(this.retries.get(name));
+        console.log(`engine model ${name}: its bundles are there again, starting`);
+        await this.startEngineModel(name);
+      }
+    }
+  }
+
   private cancelRetry(name: string): void {
     clearTimeout(this.retries.get(name));
     this.retries.delete(name);
@@ -255,6 +304,7 @@ export class FlowServer {
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
     this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
+    this.bundles.onChange(() => this.bundlesChanged());
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
     // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
     this.migrateDeployedList();
@@ -276,6 +326,9 @@ export class FlowServer {
   async stop(): Promise<void> {
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();
+    clearTimeout(this.bundleTimer);
+    this.bundleTimer = undefined;
+    await this.bundleWork;
     await this.engine.close();
     await this.bundles?.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
