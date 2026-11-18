@@ -6,12 +6,16 @@
 //   GET    /api/flows                    stored models and whether they are deployed (engine models: running, error);
 //                                        the deployed state is kept next to the model (flows/<name>.deployed.json)
 //   PUT    /api/flows/:name              body: XMI (application/xml) -> { problems }; the flow model (flows/<name>.xmi,
-//                                        the document that is deployed). An old XMI with x/y on the nodes is taken too:
-//                                        the positions go into the display model
+//                                        the document that is deployed). An old XMI with x/y on the nodes or with
+//                                        ddsr:Broker is taken too: positions go into the display model, brokers into the
+//                                        binding model
 //   GET    /api/flows/:name              XMI of the flow model (no layout)
 //   PUT    /api/flows/:name/diagram      body: the display model (flowdi:FlowDiagram, flows/<name>.flowdi) -> { ok }
 //   GET    /api/flows/:name/diagram      the display model; 404 when the model has none
-//   DELETE /api/flows/:name              removes the model and its display model (undeploys it first)
+//   PUT    /api/flows/:name/binding      body: the binding model (flowbind:FlowBinding, flows/<name>.flowbind: brokers and
+//                                        which element uses which) -> { problems }
+//   GET    /api/flows/:name/binding      the binding model; 404 when the model has none
+//   DELETE /api/flows/:name              removes the model, its display model and its binding model (undeploys it first)
 //   GET    /api/flows/:name/problems     validation + catalog check
 //   GET    /api/flows/:name/preview      the generated flows.json (Node-RED models only)
 //   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
@@ -42,7 +46,7 @@ import { createRequire } from 'node:module';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
 import { Broker, catalogModel, get, implementationKey, all, liveOperations, servicesPackage } from '@ddsr-flow/catalog';
-import { DIAGRAM_EXT, hasLegacyLayout, loadFlow, loadXmi, saveFlow, splitLayout } from '@ddsr-flow/model';
+import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, applyLive, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
@@ -115,31 +119,41 @@ export class FlowServer {
   /** The display model of a flow (layout only; never deployed). */
   private diagramFile(name: string) { return join(this.flowsDir, `${name}${DIAGRAM_EXT}`); }
 
-  /**
-   * Stores a flow model. An XMI in the format before .flowdi (x/y on the nodes) is split: the flow
-   * model without x/y, the positions into the display model (merged with the stored one).
-   */
-  private writeModel(name: string, xmi: string): void {
-    const { xmi: clean, positions } = splitLayout(xmi);
-    if (positions.size) {
-      const di = existsSync(this.diagramFile(name)) ? readFileSync(this.diagramFile(name), 'utf8') : undefined;
-      let files;
-      try {
-        files = loadFlow(xmi, di, { name });
-      } catch {
-        files = loadFlow(xmi, undefined, { name }); // a display model that does not fit: start a new one
-      }
-      writeFileSync(this.diagramFile(name), saveFlow(files, name).flowdi);
-    }
-    writeFileSync(this.file(name), clean);
+  /** The binding model of a flow (brokers; deployed with the flow model, never shown). */
+  private bindingFile(name: string) { return join(this.flowsDir, `${name}${BINDING_EXT}`); }
+
+  private read(file: string): string | undefined {
+    return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
   }
 
-  /** Moves the positions of a stored flow model in the old format into its display model (once). */
+  /**
+   * Stores a flow model. An XMI in an old format is split: x/y on the nodes (before .flowdi) go into
+   * the display model, ddsr:Broker and the broker of the DDSR elements (before .flowbind) into the
+   * binding model, each merged with the stored one.
+   */
+  private writeModel(name: string, xmi: string): void {
+    let texts;
+    try {
+      texts = migrateFlow(xmi, name, { flowdi: this.read(this.diagramFile(name)), flowbind: this.read(this.bindingFile(name)) });
+    } catch {
+      texts = migrateFlow(xmi, name); // stored documents that do not fit: start new ones
+    }
+    if (texts) {
+      writeFileSync(this.diagramFile(name), texts.flowdi);
+      writeFileSync(this.bindingFile(name), texts.flowbind);
+    }
+    writeFileSync(this.file(name), texts?.xmi ?? xmi);
+  }
+
+  /** Moves positions and brokers of a stored flow model in an old format into their own documents (once). */
   private migrate(name: string): boolean {
     const xmi = readFileSync(this.file(name), 'utf8');
-    if (!hasLegacyLayout(xmi)) return false;
+    const layout = hasLegacyLayout(xmi);
+    const binding = hasLegacyBinding(xmi);
+    if (!layout && !binding) return false;
     this.writeModel(name, xmi);
-    console.log(`flow ${name}: positions moved into ${name}${DIAGRAM_EXT}`);
+    if (layout) console.log(`flow ${name}: positions moved into ${name}${DIAGRAM_EXT}`);
+    if (binding) console.log(`flow ${name}: brokers moved into ${name}${BINDING_EXT}`);
     return true;
   }
 
@@ -184,7 +198,7 @@ export class FlowServer {
     this.retries.delete(name);
     if (!this.deployed.has(name)) return;
     try {
-      await this.engine.deploy(this.model(name) as never, name);
+      await this.deployToEngine(name);
       this.engineErrors.delete(name);
     } catch (err) {
       const message = (err as Error).message;
@@ -232,7 +246,7 @@ export class FlowServer {
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
     // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
     this.migrateDeployedList();
-    // models in the format before the display model: x/y move into <name>.flowdi
+    // models in an old format: x/y move into <name>.flowdi, brokers into <name>.flowbind
     for (const f of readdirSync(this.flowsDir)) if (f.endsWith('.xmi') && NAME.test(f.slice(0, -4))) this.migrateSafe(f.slice(0, -4));
     for (const f of readdirSync(this.flowsDir)) {
       const n = f.endsWith(DEPLOYED) ? f.slice(0, -DEPLOYED.length) : undefined;
@@ -263,24 +277,38 @@ export class FlowServer {
     });
   }
 
-  /** The model of a stored flow: the flow model only (what is deployed), no layout. */
-  model(name: string): EObject {
+  /**
+   * A stored flow: the flow model (what is deployed, no layout) with its binding model in one
+   * resource set (brokerFor finds the broker of an element); with the display model when asked
+   * (the Node-RED flows: the nodes keep their places in Node-RED).
+   */
+  flow(name: string, layout = false): FlowFiles {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
-    const [defs] = loadXmi(readFileSync(this.file(name), 'utf8'), `file://${this.file(name)}`);
-    if (!defs || defs.eClass().getName() !== 'Definitions') throw new Error(`${name}.xmi holds no flow:Definitions`);
-    return defs;
+    const xmi = readFileSync(this.file(name), 'utf8');
+    const flowbind = this.read(this.bindingFile(name));
+    const flowdi = layout ? this.read(this.diagramFile(name)) : undefined;
+    try {
+      return loadFlow(xmi, flowdi, { name, flowbind });
+    } catch (err) {
+      if (!flowdi && !flowbind) throw err;
+      return loadFlow(xmi, undefined, { name, flowbind }); // a display model that does not fit
+    }
+  }
+
+  /** The model of a stored flow: the flow model (its binding model in the same resource set), no layout. */
+  model(name: string): EObject {
+    return this.flow(name).defs;
   }
 
   /** The model with its display model (for the Node-RED flows: the nodes keep their places in Node-RED). */
   private modelWithLayout(name: string): EObject {
-    const di = this.diagramFile(name);
-    if (!existsSync(di)) return this.model(name);
-    servicesPackage();
-    try {
-      return loadFlow(readFileSync(this.file(name), 'utf8'), readFileSync(di, 'utf8'), { name }).defs;
-    } catch {
-      return this.model(name);
-    }
+    return this.flow(name, true).defs;
+  }
+
+  /** Deploys a stored engine model: the flow model plus its binding model (resolver of the brokers). */
+  private async deployToEngine(name: string): Promise<Problem[]> {
+    const files = this.flow(name);
+    return this.engine.deploy(files.defs as never, name, bindingResolver(files.binding));
   }
 
   /** True when the stored model has instance sources or boxes: the engine runs it. */
@@ -313,7 +341,7 @@ export class FlowServer {
     const urls = new Map<string, { url: string; callBase?: string }>();
     for (const o of defs.eAllContents()) {
       if (o.eClass().getName() !== 'DdsrInstanceSource') continue;
-      const b = get(o, 'broker') as EObject | undefined;
+      const b = brokerFor(o) as unknown as EObject | undefined;
       const url = get(b, 'url') as string | undefined;
       if (url) urls.set(`${url}|${get(b, 'callBase') ?? ''}`, { url, callBase: get(b, 'callBase') || undefined });
     }
@@ -358,7 +386,7 @@ export class FlowServer {
     if (this.isEngineModel(name)) {
       // The engine replaces a deployed model of the same name; Node-RED is not touched.
       try {
-        await this.engine.deploy(this.model(name) as never, name);
+        await this.deployToEngine(name);
       } catch (err) {
         if (err instanceof EngineValidationError) return { problems: err.problems };
         throw err;
@@ -454,11 +482,31 @@ export class FlowServer {
       writeFileSync(this.diagramFile(name), req.body);
       res.json({ ok: true });
     }));
+    app.get('/api/flows/:name/binding', named((name, _req, res) => {
+      if (!exists(name, res)) return;
+      this.migrateSafe(name);
+      if (!existsSync(this.bindingFile(name))) return res.status(404).json({ error: `${name} has no binding model` });
+      res.type('application/xml').send(readFileSync(this.bindingFile(name), 'utf8'));
+    }));
+    app.put('/api/flows/:name/binding', named(async (name, req, res) => {
+      if (!exists(name, res)) return;
+      if (typeof req.body !== 'string' || !req.body.trim()) return res.status(400).json({ error: 'body must be XMI (application/xml)' });
+      this.migrateSafe(name); // an old flow model: its brokers first, so the new binding model wins
+      try {
+        servicesPackage();
+        loadFlow(readFileSync(this.file(name), 'utf8'), undefined, { name, flowbind: req.body });
+      } catch (err) {
+        return res.status(400).json({ error: `not a binding model: ${(err as Error).message}` });
+      }
+      writeFileSync(this.bindingFile(name), req.body);
+      res.json({ problems: await this.problems(name) });
+    }));
     app.delete('/api/flows/:name', named(async (name, _req, res) => {
       if (!exists(name, res)) return;
       await this.undeploy(name);
       rmSync(this.file(name));
       rmSync(this.diagramFile(name), { force: true });
+      rmSync(this.bindingFile(name), { force: true });
       res.json({ ok: true });
     }));
     app.get('/api/flows/:name/problems', named(async (name, _req, res) => {

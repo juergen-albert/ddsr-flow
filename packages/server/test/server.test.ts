@@ -44,6 +44,12 @@ const server = new FlowServer({
 let base = '';
 const api = (path: string, init?: RequestInit) => realFetch(`${base}${path}`, init);
 const put = (name: string, xmi: string) => api(`/api/flows/${name}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
+const putBinding = (name: string, flowbind: string) => api(`/api/flows/${name}/binding`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: flowbind });
+/** A flow model and its binding model (brokers); the problems after both. */
+const putFlow = async (name: string, golden: (n: string) => string, file: string) => {
+  await put(name, golden(`${file}.xmi`));
+  return putBinding(name, golden(`${file}.flowbind`));
+};
 const putDiagram = (name: string, flowdi: string) => api(`/api/flows/${name}/diagram`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: flowdi });
 /** An old model (before .flowdi), stored in the data directory before the server starts: migrated at the start. */
 const OLD = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
@@ -67,14 +73,30 @@ describe('flow server', () => {
     const flowdi = await di.text();
     expect(flowdi).toContain('<flowdi:FlowDiagram');
     expect(flowdi).toMatch(/<shapes x="\d+" y="\d+">\s*<element xsi:type="[^"]+" href="old-format\.xmi#/);
+    // the broker moved into the binding model
+    expect(xmi).not.toMatch(/broker/i);
+    const bind = await api('/api/flows/old-format/binding');
+    expect(bind.status).toBe(200);
+    const flowbind = await bind.text();
+    expect(flowbind).toContain('<bindings xsi:type="ddsrbind:Broker" id="broker-pi"');
+    expect(flowbind).toMatch(/<elements binding="broker-pi">\s*<element xsi:type="ddsr:DdsrInstanceSource" href="old-format\.xmi#source-1"\/>/);
     expect((await api('/api/flows/old-format', { method: 'DELETE' })).status).toBe(200);
     expect(existsSync(join(flows, 'old-format.flowdi'))).toBe(false);
+    expect(existsSync(join(flows, 'old-format.flowbind'))).toBe(false);
   });
 
   it('stores a model and checks it against the catalog', async () => {
     const res = await put('toggle', golden('toggle-twice.xmi'));
     expect(res.status).toBe(200);
-    expect((await res.json()).problems).toEqual([]);
+    // the flow model alone names no broker: the binding model brings it
+    expect((await res.json()).problems).toContainEqual(expect.objectContaining({ severity: 'error', message: 'broker is missing' }));
+    expect((await api('/api/flows/toggle/binding')).status).toBe(404);
+    const bound = await putBinding('toggle', golden('toggle-twice.flowbind'));
+    expect(bound.status).toBe(200);
+    expect((await bound.json()).problems).toEqual([]);
+    expect(await (await api('/api/flows/toggle/binding')).text()).toBe(golden('toggle-twice.flowbind'));
+    expect((await putBinding('toggle', '<not-a-binding/>')).status).toBe(400);
+    expect((await putBinding('nothing', golden('toggle-twice.flowbind'))).status).toBe(404);
     expect(await (await api('/api/flows')).json()).toEqual([{ name: 'toggle', deployed: false }]);
     // no display model yet; then the one of the golden files (its hrefs name another file: it still fits)
     expect((await api('/api/flows/toggle/diagram')).status).toBe(404);
@@ -88,6 +110,7 @@ describe('flow server', () => {
     expect(res.status).toBe(200);
     expect(await (await api('/api/flows/old-client')).text()).not.toMatch(/\s[xy]="/);
     expect(await (await api('/api/flows/old-client/diagram')).text()).toContain('href="old-client.xmi#');
+    expect(await (await api('/api/flows/old-client/binding')).text()).toContain('href="old-client.xmi#source-1"');
     expect((await api('/api/flows/old-client', { method: 'DELETE' })).status).toBe(200);
   });
 
@@ -105,7 +128,7 @@ describe('flow server', () => {
   }, 20_000); // the flow itself waits 4.5 s
 
   it('deploys a second model next to the first, and again without restart', async () => {
-    await put('hallway', golden('night-light.xmi'));
+    await putFlow('hallway', golden, 'night-light');
     const res = await api('/api/flows/hallway/deploy', { method: 'POST' });
     const body = await res.json();
     expect(res.status, JSON.stringify(body)).toBe(200);
@@ -120,7 +143,8 @@ describe('flow server', () => {
 
   it('refuses an unknown operation with the reason and keeps the running flows', async () => {
     const bad = golden('toggle-twice.xmi').replace('#matter.OnOff/toggle"', '#matter.OnOff/blink"');
-    expect((await (await put('bad', bad)).json()).problems).toEqual([
+    await put('bad', bad);
+    expect((await (await putBinding('bad', golden('toggle-twice.flowbind'))).json()).problems).toEqual([
       expect.objectContaining({ severity: 'error', element: 'toggle1', message: 'contract matter.OnOff has no operation blink' }),
     ]);
     const res = await api('/api/flows/bad/deploy', { method: 'POST' });
@@ -154,7 +178,9 @@ describe('flow server', () => {
     expect(body).toMatchObject({ engine: true, nodes: 0 });
     // the fixture has x/y (old format): stored and deployed is the flow model without them
     expect(saveXmi(server.model('plugs'))).not.toMatch(/\s[xy]="/);
-    expect(readFileSync(join(dataDir, 'flows', 'plugs.xmi'), 'utf8')).not.toMatch(/\s[xy]="/);
+    expect(readFileSync(join(dataDir, 'flows', 'plugs.xmi'), 'utf8')).not.toMatch(/\s[xy]="|broker/i);
+    // deployed with its binding model: the broker of the old XMI, now in plugs.flowbind
+    expect(readFileSync(join(dataDir, 'flows', 'plugs.flowbind'), 'utf8')).toContain('url="http://engine-test.invalid/ddsr/rest"');
     const engine = await (await api('/api/engine')).json();
     expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0 }] }]);
     expect(engine.events.map((e: { type: string }) => e.type)).toContain('deployed');

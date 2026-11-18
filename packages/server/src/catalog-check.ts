@@ -3,6 +3,7 @@
 // not part of @ddsr-flow/m2t validate(). Contracts and operations are references by name
 // (ddsr://contracts#name[@version][/operation]); their names are checked against the catalog.
 import type { EObject } from '@emfts/core';
+import { brokerFor } from '@ddsr-flow/model';
 import { Broker, contractNamed, implementationsOf, operationsOf, refName } from '@ddsr-flow/catalog';
 import type { Problem } from '@ddsr-flow/m2t';
 
@@ -22,12 +23,12 @@ export async function checkAgainstCatalog(defs: EObject, brokers: (url: string, 
     if (k === 'DdsrProvider' && !get(o, 'ownContract') && refName(get(o, 'contract'))) {
       // A provider of a catalog contract: the contract must exist (an own one is entered on deploy).
       const c = refName(get(o, 'contract'))!;
-      uses.push({ owner: o, element: get(o, 'id') ?? k, broker: get(o, 'broker') as Named, contract: c.contract, version: c.version });
+      uses.push({ owner: o, element: get(o, 'id') ?? k, broker: brokerFor(o) as unknown as Named, contract: c.contract, version: c.version });
     }
     if (k === 'DdsrServiceTask' || k === 'DdsrStateEventDefinition') {
       const owner = k === 'DdsrServiceTask' ? o : (o.eContainer() as EObject);
       uses.push({
-        owner, element: get(owner, 'id') ?? k, broker: get(o, 'broker') as Named,
+        owner, element: get(owner, 'id') ?? k, broker: brokerFor(o) as unknown as Named,
         contract: refName(get(o, 'contract'))?.contract ?? '', version: refName(get(o, 'contract'))?.version,
         operation: refName(get(o, 'operation'))?.operation,
         implementationId: get(get(o, 'selector'), 'implementationId'),
