@@ -360,3 +360,12 @@ Optionen). Sicherungen: Pi `~/backup-2026-11-18-vor-json-literals/opt-matter-mod
 Geprüft: `1/2` OccupancySensing `"PIR"`, `featureMap: 2`, `online: true`; `melder-pi` hat sich selbst neu verbunden.
 **Entscheidung Markus 18.11.:** Produktsprache Englisch (Oberfläche, Meldungen); Usability-Runde (Icons, Kopieren/Einfügen,
 Layout nach Daanse Board) nach der Umstellung.
+
+**18.11. Englisch, Typen, Licht-Flow.** english-worker übernommen (alle sichtbaren Texte und Meldungen englisch,
+Golden-Test: gleiche Entscheidungen 1225 erlaubt/2441 verboten, 933 Meldungen 1:1), types-worker (eigene
+Datentypen wie Uint16/Map32 über instanceClassName in die Familien; Get/Set nach Node-RED als change/switch/function;
+404-Merkliste 10 min im Editor; Datei-Cache nach mtime im Server; „Forward ref UNRESOLVED“ als eine Zeile je Ladung).
+Tests **515 grün** (2 Läufe). Neuer Flow `melder-licht` (Datenordner; Beispiel `docs/examples/melder-licht-pi.*`):
+Melder `1/2` → Holen `occupied` → Weiche: true → Signal `presence` → `2/1 on`; false → Ereignis-Weiche: 30 s → `2/1 off`
+oder `presence` → Ausschalten abgebrochen. Deployt; geprüft ohne Bewegung: nach 30 s `off` an `2/1` (war schon aus).
+Läuft: ux-worker (Icons, Kopieren/Einfügen, Layout nach Daanse Board).

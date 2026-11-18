@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Motion light on the Pi: occupancy sensor matter:1/2 switches the test plug matter:2/1.
+  occupied = true: signal "presence", then plug on. occupied = false: event gateway, either
+  30 s pass (plug off) or presence comes again first (the off is cancelled).
+-->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" id="melder-licht" name="Motion light: sensor 1/2 switches plug 2/1">
+  <rootElements xsi:type="flow:Signal" id="sig-presence" name="presence"/>
+  <rootElements xsi:type="flow:Process" id="melder-licht-process" name="Motion light">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-sensor" name="matter.OccupancySensing">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OccupancySensing@1.0.0"/>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box-sensor" name="Sensor 1/2">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OccupancySensing@1.0.0"/>
+      <selector body="name = &apos;matter:1/2&apos;"/>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OccupancySensing@1.0.0/stateChanges"/>
+      </outputs>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-plug" name="matter.OnOff">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff@1.0.0"/>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box-plug" name="Plug 2/1">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OnOff@1.0.0"/>
+      <selector body="name = &apos;matter:2/1&apos;"/>
+      <inputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/on"/>
+      </inputs>
+      <inputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/off"/>
+      </inputs>
+    </flowElements>
+    <flowElements xsi:type="ops:GetTask" id="get-occupied" name="occupied?">
+      <path name="occupancy"/>
+      <path name="occupied"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="gw-occupied" name="occupied" default="f-free"/>
+    <flowElements xsi:type="flow:IntermediateThrowEvent" id="throw-presence" name="presence">
+      <eventDefinitions xsi:type="flow:SignalEventDefinition" id="throw-presence-def" signalRef="sig-presence"/>
+    </flowElements>
+    <flowElements xsi:type="flow:EventBasedGateway" id="race" name="free: 30 s or presence"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-30" name="30 s">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-30-timer" timeDuration="PT30S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="catch-presence" name="presence again">
+      <eventDefinitions xsi:type="flow:SignalEventDefinition" id="catch-presence-def" signalRef="sig-presence"/>
+    </flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="end-cancelled" name="off cancelled"/>
+    <flowElements xsi:type="ops:LogTask" id="log-error" name="plug error"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-plug-error" name="exception" attachedToRef="box-plug" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-plug-error-def"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-src-sensor" sourceRef="source-sensor" targetRef="box-sensor"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-src-plug" sourceRef="source-plug" targetRef="box-plug"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-changes" sourceRef="box-sensor" targetRef="get-occupied">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OccupancySensing@1.0.0/stateChanges"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-get" sourceRef="get-occupied" targetRef="gw-occupied"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-occupied" sourceRef="gw-occupied" targetRef="throw-presence">
+      <conditionExpression body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-on" sourceRef="throw-presence" targetRef="box-plug">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/on"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-free" sourceRef="gw-occupied" targetRef="race"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-race-timer" sourceRef="race" targetRef="wait-30"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-race-presence" sourceRef="race" targetRef="catch-presence"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-off" sourceRef="wait-30" targetRef="box-plug">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff@1.0.0/off"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-cancelled" sourceRef="catch-presence" targetRef="end-cancelled"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f-error" sourceRef="box-plug-error" targetRef="log-error"/>
+  </rootElements>
+</flow:Definitions>

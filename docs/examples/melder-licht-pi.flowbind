@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowbind:FlowBinding xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowbind="http://eclipse.org/fennec/flow/bind/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsrbind="http://eclipse.org/fennec/flow/ddsr/bind/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="melder-licht-binding" name="Motion light">
+  <element xsi:type="flow:Definitions" href="melder-licht-pi.xmi#melder-licht"/>
+  <bindings xsi:type="ddsrbind:Broker" id="broker-pi" name="pi" url="http://192.168.60.106:8887/ddsr/rest" events="SSE"/>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="melder-licht-pi.xmi#source-sensor"/>
+  </elements>
+  <elements binding="broker-pi">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="melder-licht-pi.xmi#source-plug"/>
+  </elements>
+</flowbind:FlowBinding>
