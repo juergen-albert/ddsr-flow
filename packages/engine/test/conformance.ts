@@ -17,7 +17,7 @@ export interface Scenario {
   /** The model (XMI). */
   xmi: string;
   /** Prepares the source before the deploy: instances, deliveries, answers. */
-  setup?(source: FakeConnector): void;
+  setup?(source: FakeConnector, clock: VirtualClock): void;
   steps?: ScriptStep[];
   /** Virtual time at which the run stops (ms after the deploy). */
   until: number;
@@ -44,7 +44,7 @@ export async function runScenario(s: Scenario): Promise<{ trace: string[]; sourc
   const clock = new VirtualClock(0);
   const source = new FakeConnector();
   source.now = () => clock.now();
-  s.setup?.(source);
+  s.setup?.(source, clock);
   const events: EngineEvent[] = [];
   const engine = new Engine({ ...s.options, clock, connector: () => source, onEvent: (e) => events.push(e) });
   try {

@@ -27,7 +27,7 @@
     <flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?" x="700" y="80">
       <condition body="self.onOff = true"/>
     </flowElements>
-    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-1" name="5 s" x="860" y="80">
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-1" name="5 s" x="860" y="80" timerMode="KEEP_FIRST">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="timer-1" timeDuration="PT5S"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-2" sourceRef="box-1" targetRef="filter-1">

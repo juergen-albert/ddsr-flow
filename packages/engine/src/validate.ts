@@ -88,7 +88,7 @@ const ANY = 'any';
 const fits = (out: string, input: string) => input === ANY || (out !== RED_UNTYPED && (out === ANY || out === input));
 
 /** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask', 'SerializeTask', 'CastTask']);
+const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask', 'SerializeTask', 'CastTask']);
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -164,10 +164,27 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
           if (outgoing(n).length) error(n, 'an end event has no outgoing flow');
           break;
         case 'IntermediateCatchEvent': {
+          // a wait (one timer), a throttle (throttle, no definition), or both
+          const c = n as unknown as { throttle?: string | null; timerMode?: string | null };
+          const throttle = c.throttle?.trim();
+          if (throttle && durationMs(throttle) === undefined) error(n, `throttle "${throttle}" is not an ISO-8601 duration`);
+          if (!defsOf.length && throttle) {
+            if (String(c.timerMode ?? 'DELAY') !== 'DELAY') error(n, 'a timer mode needs a timer');
+            break;
+          }
           const t = defsOf[0] as TimerEventDefinition | undefined;
-          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'an intermediate catch event needs exactly one timer');
+          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'an intermediate catch event needs exactly one timer (or only a throttle)');
           else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) error(n, 'the engine supports timers with timeDuration only');
           else if (durationMs(t!.timeDuration) === undefined) error(n, `"${t!.timeDuration}" is not an ISO-8601 duration`);
+          break;
+        }
+        case 'ParallelGateway': {
+          const g = n as unknown as { timeout?: string | null };
+          if (!incoming(n).length) error(n, 'a parallel gateway needs an incoming flow');
+          if (g.timeout?.trim()) {
+            if (durationMs(g.timeout) === undefined) error(n, `timeout "${g.timeout}" is not an ISO-8601 duration`);
+            else if (incoming(n).length < 2) warn(n, 'the timeout counts only at a join (several incoming flows)');
+          }
           break;
         }
         case 'ScriptTask': {
@@ -202,7 +219,14 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         case 'BoundaryEvent': {
           const b = n as unknown as BoundaryEvent;
           if (!b.attachedToRef || kind(b.attachedToRef) !== 'InstanceBox') error(n, 'the engine supports boundary events on instance boxes only (the exception output)');
-          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'ErrorEventDefinition') error(n, 'the exception output of a box is a boundary event with one error definition');
+          if (defsOf.length === 1 && kind(defsOf[0]) === 'TimerEventDefinition') {
+            // a deadline for each call into the box
+            const t = defsOf[0] as TimerEventDefinition;
+            if (!t.timeDuration || t.timeDate || t.timeCycle) error(n, 'a timer on a box is a deadline: timeDuration only');
+            else if (durationMs(t.timeDuration) === undefined) error(n, `"${t.timeDuration}" is not an ISO-8601 duration`);
+          } else if (defsOf.length !== 1 || kind(defsOf[0]) !== 'ErrorEventDefinition') {
+            error(n, 'a boundary event of a box has one error definition (the exception output) or one timer (a deadline for a call)');
+          }
           if (incoming(n).length) error(n, 'a boundary event has no incoming flow');
           break;
         }
@@ -370,7 +394,9 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         else if (feature) t = ANY; // attribute types need the result's package (not loaded yet)
         else t = o?.returns ?? ANY;
       } else if (kind(src) === 'BoundaryEvent') {
-        t = 'exception';
+        // the exception output; a timer (deadline) lets the token of the call out: its type is not known here
+        const timer = (src as unknown as { eventDefinitions: { toArray(): EObject[] } }).eventDefinitions.toArray().some((d) => kind(d) === 'TimerEventDefinition');
+        t = timer ? ANY : 'exception';
       } else if (isA(src, 'InstanceSource')) {
         t = 'instances';
       } else if (manualOf(src)) {
@@ -382,7 +408,10 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         t = 'string';
       } else if (kind(src) === 'CastTask') {
         t = targetName(castTargetOf(src as unknown as EObject)) ?? ANY;
-      } else if (kind(src) === 'ExclusiveGateway' || kind(src) === 'IntermediateCatchEvent' || kind(src) === 'LogTask' || kind(src) === 'FilterTask') {
+      } else if (kind(src) === 'ParallelGateway' && flows.filter((x) => x.targetRef === src).length > 1) {
+        // a join: the list of the values of its inputs
+        t = ANY;
+      } else if (['ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'LogTask', 'FilterTask'].includes(kind(src))) {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
         visiting.add(src);

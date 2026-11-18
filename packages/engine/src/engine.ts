@@ -16,7 +16,8 @@
 import type { EObject } from '@emfts/core';
 import type {
   BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode,
-  FormalExpression, InstanceBox, InstanceSource, LogTask, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
+  FormalExpression, InstanceBox, InstanceSource, IntermediateCatchEvent, LogTask, ParallelGateway, RedTask, ScriptTask, SequenceFlow,
+  TimerEventDefinition,
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
@@ -228,6 +229,12 @@ class Deployment {
   private readonly values = new Map<EObject, Evaluate>();
   private readonly timers = new Map<EObject, number>();
   private readonly outgoing = new Map<FlowNode, SequenceFlow[]>();
+  private readonly incoming = new Map<FlowNode, SequenceFlow[]>();
+  /** Waits with a timer mode other than DELAY, and throttles: per node and key. */
+  private readonly waiting = new Map<EObject, Map<string, Waiting>>();
+  private readonly throttled = new Map<EObject, Map<string, number>>();
+  /** Joins: per gateway and key. */
+  private readonly barriers = new Map<EObject, Map<string, Barrier>>();
   /** The manual starts by element id, and the number of tokens they sent. */
   private readonly manual = new Map<string, ManualStart>();
   private triggered = 0;
@@ -298,6 +305,8 @@ class Deployment {
           const f = e as SequenceFlow;
           if (!this.outgoing.has(f.sourceRef)) this.outgoing.set(f.sourceRef, []);
           this.outgoing.get(f.sourceRef)!.push(f);
+          if (!this.incoming.has(f.targetRef)) this.incoming.set(f.targetRef, []);
+          this.incoming.get(f.targetRef)!.push(f);
           if (f.conditionExpression) this.values.set(f, await this.compile(f.conditionExpression));
         } else if (kind(e) === 'ScriptTask') {
           const s = e as ScriptTask;
@@ -489,13 +498,10 @@ class Deployment {
         this.emit({ type: 'filtered', box: at?.box.node.id, instance: msg.instanceId, element: node.id, name: node.name ?? undefined, value: cut(msg.payload).value, token: token.id });
         return this.ended(token, 'filtered');
       }
-      case 'IntermediateCatchEvent': {
-        const ms = this.timers.get(node) ?? 0;
-        this.emit({ type: 'timer-started', box: at?.box.node.id, instance: msg.instanceId, element: node.id, value: ms, token: token.id });
-        await sleep(ms, token.signal, this.clock);
-        this.emit({ type: 'timer-fired', box: at?.box.node.id, instance: msg.instanceId, element: node.id, token: token.id });
-        return this.fireOrEnd(this.outgoingOf(node), token);
-      }
+      case 'IntermediateCatchEvent':
+        return this.wait(node as unknown as IntermediateCatchEvent, token);
+      case 'ParallelGateway':
+        return this.parallel(node as unknown as ParallelGateway, flow, token);
       case 'ScriptTask': {
         const payload = await this.evaluate(this.values.get(node)!, msg, node.id);
         if (token.signal.aborted) throw new Cancelled();
@@ -527,6 +533,130 @@ class Deployment {
         return this.ended(token, 'end');
       default:
         throw new FlowFailure('script', `${kind(node)} is not executed by the engine`, { element: node.id });
+    }
+  }
+
+  /** A token is not taken (never silent): an event dropped and the end of the token. */
+  dropped(token: Token, reason: 'dropped' | 'replaced', element: string | undefined, operation?: string): void {
+    this.emit({
+      type: 'dropped', reason, element, operation, box: token.origins.at(-1)?.box.node.id ?? undefined, instance: token.msg.instanceId,
+      value: cut(token.msg.payload).value, token: token.id,
+    });
+    this.ended(token, reason);
+  }
+
+  /**
+   * A wait (IntermediateCatchEvent), per key (the instance the token runs for):
+   * - throttle: a token within the period after the last one that passed is dropped;
+   * - timerMode DELAY: each token waits on its own; RESTART (debounce): a new token restarts the
+   *   wait and the waiting one ends (replaced); KEEP_FIRST: the waiting token stays, a new one is dropped.
+   * Without a timer the node only throttles.
+   */
+  private async wait(node: IntermediateCatchEvent, token: Token): Promise<void> {
+    const key = keyOf(token);
+    const at = token.origins.at(-1)?.box.node.id ?? undefined;
+    const id = node.id ?? undefined;
+    const period = durationMs(node.throttle);
+    if (period !== undefined) {
+      const last = mapOf(this.throttled, node).get(key);
+      const now = this.clock.now();
+      if (last !== undefined && now - last < period) return this.dropped(token, 'dropped', id);
+      mapOf(this.throttled, node).set(key, now);
+    }
+    if (!timerOf(node)) return this.fireOrEnd(this.outgoingOf(node), token);
+    const ms = this.timers.get(node) ?? 0;
+    const mode = String(node.timerMode ?? 'DELAY');
+    let signal = token.signal;
+    let entry: Waiting | undefined;
+    if (mode === 'RESTART' || mode === 'KEEP_FIRST') {
+      const waits = mapOf(this.waiting, node);
+      const before = waits.get(key);
+      if (before && !before.token.signal.aborted) {
+        if (mode === 'KEEP_FIRST') return this.dropped(token, 'dropped', id);
+        before.replaced = true;
+        before.controller.abort();
+      }
+      entry = { token, controller: new AbortController(), replaced: false };
+      waits.set(key, entry);
+      signal = AbortSignal.any([token.signal, entry.controller.signal]);
+    }
+    this.emit({ type: 'timer-started', box: at, instance: token.msg.instanceId, element: id, value: ms, token: token.id });
+    try {
+      await sleep(ms, signal, this.clock);
+    } catch (err) {
+      if (entry?.replaced && !token.signal.aborted) return this.dropped(token, 'replaced', id);
+      throw err;
+    } finally {
+      if (entry && this.waiting.get(node)?.get(key) === entry) this.waiting.get(node)!.delete(key);
+    }
+    this.emit({ type: 'timer-fired', box: at, instance: token.msg.instanceId, element: id, token: token.id });
+    return this.fireOrEnd(this.outgoingOf(node), token);
+  }
+
+  /**
+   * A ParallelGateway. One incoming flow: a fork (a copy on each outgoing flow). Several: a join,
+   * a barrier per key: when there is one token on each incoming flow, one token goes on with the
+   * list of their values (in the order of the incoming flows); the others end (joined). With a
+   * timeout the barrier fails when it is not complete in time (kind timeout).
+   */
+  private parallel(node: ParallelGateway, flow: SequenceFlow, token: Token): void {
+    const ins = this.incoming.get(node as unknown as FlowNode) ?? [];
+    if (ins.length <= 1) return this.fireOrEnd(this.outgoingOf(node as unknown as FlowNode), token);
+    const key = keyOf(token);
+    const barriers = mapOf(this.barriers, node);
+    let b = barriers.get(key);
+    if (!b) {
+      b = { queues: new Map(ins.map((f) => [f, [] as Token[]])) };
+      barriers.set(key, b);
+    }
+    const barrier = b;
+    barrier.queues.get(flow)!.push(token);
+    const onAbort = () => {
+      const q = barrier.queues.get(flow)!;
+      const i = q.indexOf(token);
+      if (i >= 0) q.splice(i, 1);
+      this.ended(token, 'aborted');
+      settle();
+    };
+    token.signal.addEventListener('abort', onAbort, { once: true });
+    tokenAborts.set(token, onAbort);
+    const settle = () => {
+      const all = [...barrier.queues.values()];
+      if (all.every((q) => q.length)) {
+        const parts = all.map((q) => q.shift()!);
+        for (const t of parts) t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+        const last = parts.reduce((a, t) => (t === token ? t : a), parts[parts.length - 1]);
+        const values = parts.map((t) => t.msg.payload);
+        this.emit({
+          type: 'joined', element: node.id ?? undefined, box: last.origins.at(-1)?.box.node.id ?? undefined, instance: last.msg.instanceId,
+          value: cut(values).value, token: last.id,
+        });
+        for (const t of parts) if (t !== last) this.ended(t, 'joined');
+        if (barrier.timer !== undefined) this.clock.clearTimer(barrier.timer);
+        barrier.timer = undefined;
+        this.fireOrEnd(this.outgoingOf(node as unknown as FlowNode), { ...last, msg: { ...last.msg, payload: values } });
+      }
+      const left = [...barrier.queues.values()].some((q) => q.length);
+      if (!left) {
+        if (barrier.timer !== undefined) this.clock.clearTimer(barrier.timer);
+        if (barriers.get(key) === barrier) barriers.delete(key);
+      } else if (barrier.timer === undefined) {
+        const ms = durationMs(node.timeout);
+        if (ms !== undefined) barrier.timer = this.clock.setTimer(() => this.joinTimeout(node, key, barrier, ms), ms);
+      }
+    };
+    settle();
+  }
+
+  private joinTimeout(node: ParallelGateway, key: string, barrier: Barrier, ms: number): void {
+    barrier.timer = undefined;
+    const tokens = [...barrier.queues.values()].flatMap((q) => q.splice(0));
+    if (this.barriers.get(node)?.get(key) === barrier) this.barriers.get(node)!.delete(key);
+    for (const t of tokens) t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+    const [first, ...others] = tokens;
+    for (const t of others) this.ended(t, 'error', 'join timeout');
+    if (first) {
+      this.fail(new FlowFailure('timeout', `join ${node.id ?? ''}: not one token on each input within ${ms} ms`, { element: node.id ?? undefined }), first);
     }
   }
 
@@ -614,6 +744,27 @@ function text(v: unknown): string {
   return t.length > MESSAGE_MAX ? `${t.slice(0, MESSAGE_MAX)}…` : t;
 }
 
+/** A token that waits with a timer mode other than DELAY. */
+interface Waiting { token: Token; controller: AbortController; replaced: boolean }
+
+/** The tokens at a join for one key, per incoming flow in arrival order. */
+interface Barrier { queues: Map<SequenceFlow, Token[]>; timer?: unknown }
+
+/** The abort listeners of tokens waiting at a join. */
+const tokenAborts = new WeakMap<Token, () => void>();
+
+/** The key of a token for waits, throttles, joins and mailboxes: the instance it runs for ('' from outside). */
+function keyOf(token: Token): string {
+  return token.msg.instanceId ?? '';
+}
+
+function mapOf<V>(maps: Map<EObject, Map<string, V>>, node: unknown): Map<string, V> {
+  const k = node as EObject;
+  let m = maps.get(k);
+  if (!m) maps.set(k, (m = new Map()));
+  return m;
+}
+
 /** The reason of a failed stream: declared:<code> or failed (the DDSR client ends its message with it). */
 function streamEndOf(err: Error): StreamEndReason {
   const m = /(declared:[^\s]+)\s*$/.exec(err?.message ?? '');
@@ -631,6 +782,8 @@ class BoxRuntime {
   private readonly pending = new Map<string, Promise<void>>();
   private readonly seen = new Set<string>();
   readonly exceptionOutputs: BoundaryEvent[];
+  /** Timer boundary events: a deadline for each call into the box (ms). */
+  readonly deadlines: Array<{ event: BoundaryEvent; ms: number }>;
   /** Pushed outputs that no wire calls: their streams are opened per activation. */
   readonly observed: string[];
 
@@ -640,11 +793,25 @@ class BoxRuntime {
   ) {
     const self = node as unknown as FlowNode;
     const all = container.flowElements.toArray();
-    this.exceptionOutputs = all.filter((e) => kind(e) === 'BoundaryEvent' && (e as BoundaryEvent).attachedToRef === (node as unknown)) as BoundaryEvent[];
+    const attached = all.filter((e) => kind(e) === 'BoundaryEvent' && (e as BoundaryEvent).attachedToRef === (node as unknown)) as BoundaryEvent[];
+    this.exceptionOutputs = attached.filter((b) => !timerOf(b as unknown as EObject));
+    this.deadlines = attached.flatMap((b) => {
+      const t = timerOf(b as unknown as EObject);
+      return t ? [{ event: b, ms: durationMs(t.timeDuration) ?? 0 }] : [];
+    });
     const flows = all.filter((e) => kind(e) === 'SequenceFlow') as SequenceFlow[];
     const called = new Set(flows.filter((f) => f.targetRef === self && f.targetElement).map((f) => opName(f.targetElement)));
     this.observed = [...new Set(flows.filter((f) => f.sourceRef === self && f.sourceElement).map((f) => opName(f.sourceElement)))]
       .filter((op) => !called.has(op));
+  }
+
+  /** The concurrency of an input (the port's own, else the box's; default SERIAL). */
+  concurrencyOf(op: string): string {
+    const port = this.node.inputs.toArray().find((p) => opName(p.operation) === op);
+    const own = String(port?.concurrency ?? 'INHERIT');
+    if (own !== 'INHERIT') return own;
+    const box = String(this.node.concurrency ?? 'SERIAL');
+    return box === 'INHERIT' ? 'SERIAL' : box;
   }
 
   status(): BoxStatus {
@@ -743,6 +910,8 @@ class Activation {
   private readonly controller = new AbortController();
   /** Latest argument values per operation, for inputs that are single parameters. */
   private readonly args = new Map<string, Record<string, unknown>>();
+  /** One mailbox per input (operation): a call runs, the others wait (concurrency of the input). */
+  private readonly mailboxes = new Map<string, { busy: boolean; queue: Array<[SequenceFlow, Token]> }>();
 
   constructor(readonly box: BoxRuntime, public instance: Instance, readonly connector: Connector) {
     box.deployment.signal.addEventListener('abort', this.onParentAbort, { once: true });
@@ -835,13 +1004,79 @@ class Activation {
     }
   }
 
-  /** A token arrives at an input of the box for this instance: call the operation. Failures go to the exception output. */
+  /**
+   * A token arrives at an input of the box for this instance. The mailbox of the input decides
+   * (concurrency): PARALLEL calls at once; SERIAL waits in order; LATEST keeps only the newest
+   * waiting token (the older one ends: replaced); DROP_WHILE_BUSY drops it while a call runs.
+   */
   async call(flow: SequenceFlow, arriving: Token): Promise<void> {
     // from here on the token runs for this instance (its origin at this box)
     const token = fromActivation(this, arriving.msg, arriving);
+    const op = opName(flow.targetElement);
+    const mode = this.box.concurrencyOf(op);
+    if (mode === 'PARALLEL') return this.run(flow, token);
+    let box = this.mailboxes.get(op);
+    if (!box) this.mailboxes.set(op, (box = { busy: false, queue: [] }));
+    if (box.busy) {
+      if (mode === 'DROP_WHILE_BUSY') return this.d.dropped(token, 'dropped', flow.id ?? undefined, op);
+      if (mode === 'LATEST') for (const [f, t] of box.queue.splice(0)) this.d.dropped(t, 'replaced', f.id ?? undefined, op);
+      box.queue.push([flow, token]);
+      return;
+    }
+    box.busy = true;
+    try {
+      let next: [SequenceFlow, Token] | undefined = [flow, token];
+      while (next) {
+        await this.run(next[0], next[1]);
+        next = box.queue.shift();
+        while (next && next[1].signal.aborted) {
+          this.d.ended(next[1], 'aborted');
+          next = box.queue.shift();
+        }
+      }
+    } finally {
+      box.busy = false;
+    }
+  }
+
+  /**
+   * One call, with the deadlines of the box (timer boundary events): when the call is not done in
+   * time, the token goes out of the timer output; with cancelActivity (default) the call stops.
+   */
+  private async run(flow: SequenceFlow, token: Token): Promise<void> {
+    const deadlines = this.box.deadlines;
+    if (!deadlines.length) return this.attempt(flow, token);
+    const stop = new AbortController();
+    let cancelled = false;
+    const call: Token = { ...token, signal: AbortSignal.any([token.signal, stop.signal]) };
+    const clock = this.d.clock;
+    const timers = deadlines.map(({ event, ms }) => clock.setTimer(() => {
+      if (cancelled || token.signal.aborted) return;
+      const cancel = event.cancelActivity !== false;
+      this.d.emit({ type: 'timer-fired', box: this.box.node.id, instance: this.instance.id, element: event.id ?? undefined, operation: opName(flow.targetElement), token: token.id });
+      if (cancel) {
+        cancelled = true;
+        stop.abort();
+      }
+      const out = this.d.outgoingOf(event as unknown as FlowNode);
+      // the token goes on out of the timer output (a copy when the call goes on)
+      const t: Token = cancel ? token : { ...token, id: this.d.nextToken() };
+      if (out.length) this.d.fire(out, t);
+      else if (cancel) this.d.ended(t, 'end');
+    }, ms));
+    try {
+      await this.attempt(flow, call, () => cancelled);
+    } finally {
+      for (const t of timers) clock.clearTimer(t);
+    }
+  }
+
+  /** Calls the operation. Failures go to the exception output. */
+  private async attempt(flow: SequenceFlow, token: Token, overtaken: () => boolean = () => false): Promise<void> {
     try {
       await this.invoke(flow, token);
     } catch (err) {
+      if (overtaken()) return;
       if (isCancelled(err) || token.signal.aborted) return this.d.ended(token, 'aborted');
       this.d.fail(err instanceof FlowFailure ? err : asFailure(err, { element: flow.id, operation: opName(flow.targetElement) }), token, this.own);
     }

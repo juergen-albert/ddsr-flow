@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="join-case" name="fork and join per instance">
+  <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest"/>
+  <rootElements xsi:type="flow:Process" id="process" name="join">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="plugs" name="plugs" broker="broker-local">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
+    </flowElements>
+    <flowElements xsi:type="flow:InstanceBox" id="box" name="VirtualPlug" callTimeout="PT5S">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
+      </outputs>
+    </flowElements>
+    <flowElements xsi:type="flow:ParallelGateway" id="fork" name="+"/>
+    <flowElements xsi:type="flow:FilterTask" id="pass" name="pass">
+      <condition body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ParallelGateway" id="join" name="+" timeout="PT2S"/>
+    <flowElements xsi:type="flow:LogTask" id="log" name="joined"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="plugs" targetRef="box"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="box" targetRef="fork">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="fork" targetRef="pass"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="fork" targetRef="wait"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="pass" targetRef="join"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f5" sourceRef="wait" targetRef="join"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f6" sourceRef="join" targetRef="log"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-error" name="exception" attachedToRef="box">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-error-def"/>
+    </flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="failed" name="failed"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="e1" sourceRef="box-error" targetRef="failed"/>
+  </rootElements>
+</flow:Definitions>
