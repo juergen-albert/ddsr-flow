@@ -332,10 +332,17 @@ Bundle?)“, der Inspektor Klasse und Namensraum statt Formular, die Prüfung ei
 Beim Speichern ersetzt der Editor den Platzhalter wieder durch das rohe XML und setzt die nötigen
 `xmlns` auf das Wurzelelement: das Element kommt Byte für Byte zurück (Test
 `editor/test/contributions.test.ts`, live geprüft). Ein gelöschter Platzhalter bleibt gelöscht. Ein
-Bindungsmodell mit Klassen eines fehlenden Bündels speichert der Editor unverändert. Grenzen: ein
-bekanntes Element, das in ein unbekanntes hinein zeigt (Draht an einen Port einer unbekannten Box),
-verliert diesen Verweis; ein unbekanntes Element in einem anderen Feature öffnet das Modell nicht
-(Meldung statt stillem Verlust).
+Bindungsmodell mit Klassen eines fehlenden Bündels speichert der Editor unverändert; Verweise der
+Anzeige- und Bindungsmodelle auf Platzhalter behalten ihren `xsi:type`.
+
+**Nichts geht beim Speichern verloren:** gleich nach dem Öffnen speichert der Editor das Modell einmal
+im Speicher und vergleicht es mit dem gespeicherten Text. Ein Verweis-Attribut eines bekannten
+Elements, das nicht aufgelöst wurde (z. B. ein Draht an einen Port innerhalb einer unbekannten Box),
+wird behalten und bei jedem Speichern zurückgeschrieben (solange das Element da ist und keinen neuen
+Wert hat). Jeder andere Verlust (ein Kind mit `href`, ein ganzes Element, ein `href` in `.flowdi`
+oder `.flowbind`) sperrt das Speichern: „Speichern gesperrt: Verweise auf unbekannte Elemente (fehlt
+ein Bundle?)“ in der Problemliste und am Knopf; die Datei auf dem Server bleibt unverändert. Ein
+unbekanntes Element in einem Feature ohne Platzhalter öffnet das Modell nicht (Meldung).
 
 Die DDSR-Prüfung (`@ddsr-flow/engine-ddsr/validation`) hat keinen Transport und läuft im Browser;
 der Editor prüft mit dem Kern und den Prüfteilen aller Bündel des Servers (`packages/editor/src/engine-registry.ts`).
