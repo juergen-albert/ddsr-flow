@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
-import { FlowFactory, brokerFor, positionOf, splitBinding, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, brokerFor, migrateNamespaces, positionOf, splitBinding, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
 import { validateForEngine } from '../src/engine-registry';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
@@ -30,11 +30,12 @@ const errors = (doc: FlowDocument) => doc.problems().filter((p) => p.severity ==
 
 describe('instance boxes (draft 2)', () => {
   it('read the engine fixture and write it back byte-equal; no problems; only the chosen ports', () => {
-    // the engine fixture is in the old format (x/y in the flow model): it opens, the positions move
-    // into the display model, and the flow model is written without them
+    // the engine fixture is in the old format (x/y in the flow model, flow:InstanceBox before the
+    // split of flow.ecore): it opens, the positions move into the display model, the box into its
+    // package, and the flow model is written without them
     const doc = FlowDocument.parse(fixture);
     expect(doc.migrated).toBe(true);
-    const { xmi: withoutLayout, positions } = splitLayout(fixture);
+    const { xmi: withoutLayout, positions } = splitLayout(migrateNamespaces(fixture));
     // the serializer writes ' as &apos; (the fixture was written by hand); otherwise byte-equal
     // (without the broker: it moved into the binding model)
     expect(doc.toXmi().replaceAll('&apos;', "'")).toBe(splitBinding(withoutLayout).xmi);

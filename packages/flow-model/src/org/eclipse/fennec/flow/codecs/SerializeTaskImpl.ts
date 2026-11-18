@@ -6,11 +6,11 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
+import type { Task } from '../index.js';
 import { CodecFormat } from './CodecFormat.js';
-import { TaskImpl } from './TaskImpl.js';
+import { TaskImpl } from '../index.js';
 import type { SerializeTask } from './SerializeTask.js';
-import { FlowPackage } from './FlowPackage.js';
+import { CodecsPackage } from './CodecsPackage.js';
 
 /**
  * Implementation of SerializeTask
@@ -27,7 +27,7 @@ export class SerializeTaskImpl extends TaskImpl implements SerializeTask {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.SERIALIZE_TASK;
+    return CodecsPackage.Literals.SERIALIZE_TASK;
   }
 
   // Getters and Setters

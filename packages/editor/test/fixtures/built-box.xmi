@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="vplug-off" name="virtual plugs off after 1 s">
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="vplug-off" name="virtual plugs off after 1 s">
   <rootElements xsi:type="flow:Process" id="vplug-off-process" name="virtual plugs off after 1 s">
-    <flowElements xsi:type="flow:InstanceBox" id="box-1" name="VirtualPlug">
+    <flowElements xsi:type="inst:InstanceBox" id="box-1" name="VirtualPlug">
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
       <selector body="name.startsWith(&apos;vplug-x&apos;)"/>
       <inputs>

@@ -7,13 +7,13 @@
 
 import { createContainmentEList } from '@emfts/core';
 import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
-import type { Activity } from './Activity.js';
-import type { FormalExpression } from './FormalExpression.js';
+import type { Activity } from '../index.js';
+import type { FormalExpression } from '../index.js';
 import type { InstancePort } from './InstancePort.js';
 import { Concurrency } from './Concurrency.js';
-import { ActivityImpl } from './ActivityImpl.js';
+import { ActivityImpl } from '../index.js';
 import type { InstanceBox } from './InstanceBox.js';
-import { FlowPackage } from './FlowPackage.js';
+import { InstancesPackage } from './InstancesPackage.js';
 
 /**
  * Implementation of InstanceBox
@@ -40,7 +40,7 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.INSTANCE_BOX;
+    return InstancesPackage.Literals.INSTANCE_BOX;
   }
 
   // Getters and Setters

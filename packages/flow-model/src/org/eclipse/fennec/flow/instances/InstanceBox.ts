@@ -6,8 +6,8 @@
  */
 
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { Activity } from './Activity.js';
-import type { FormalExpression } from './FormalExpression.js';
+import type { Activity } from '../index.js';
+import type { FormalExpression } from '../index.js';
 import type { Concurrency } from './Concurrency.js';
 import type { InstancePort } from './InstancePort.js';
 

@@ -6,13 +6,16 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { FlowNode } from './FlowNode.js';
+import type { Task } from '../index.js';
+import type { FormalExpression } from '../index.js';
 
 /**
- * InstanceSource
+ * AggregateTask
  * @generated
  */
-export interface InstanceSource extends FlowNode {
-  classifier: EObject;
+export interface AggregateTask extends Task {
+  key?: FormalExpression;
+  size?: number;
+  timeout?: string;
 
 }

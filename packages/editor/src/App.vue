@@ -181,7 +181,7 @@ async function openStored(name: string) {
     const [xmi, flowdi, flowbind] = await Promise.all([api.load(name), api.loadDiagram(name), api.loadBinding(name)]);
     const opened = FlowDocument.parse(xmi, flowdi, name, flowbind);
     open(opened, name);
-    status.value = opened.migrated ? `${name} geöffnet (Positionen und Broker aus dem alten Format übernommen – beim Speichern getrennt abgelegt)` : `${name} geöffnet`;
+    status.value = opened.migrated ? `${name} geöffnet (aus dem alten Format übernommen: Positionen, Broker, Pakete – beim Speichern im neuen Format abgelegt)` : `${name} geöffnet`;
   } catch (err) { status.value = (err as Error).message; }
 }
 function createNew() {

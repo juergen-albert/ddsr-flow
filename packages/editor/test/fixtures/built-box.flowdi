@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="vplug-off-diagram" name="virtual plugs off after 1 s">
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="vplug-off-diagram" name="virtual plugs off after 1 s">
   <element xsi:type="flow:Definitions" href="built-box.xmi#vplug-off"/>
   <shapes x="300" y="60">
-    <element xsi:type="flow:InstanceBox" href="built-box.xmi#box-1"/>
+    <element xsi:type="inst:InstanceBox" href="built-box.xmi#box-1"/>
   </shapes>
   <shapes x="-30" y="80">
     <element xsi:type="ddsr:DdsrInstanceSource" href="built-box.xmi#source-1"/>

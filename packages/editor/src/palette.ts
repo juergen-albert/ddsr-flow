@@ -5,7 +5,7 @@
 // instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, brokerFor, createBroker, setBinding, setBrokerOf, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
+  DdsrFactory, FlowFactory, InstancesFactory, OperatorsFactory, brokerFor, createBroker, setBinding, setBrokerOf, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
   LogLevel, RegistryEvents, TimerMode, Transport,
 } from '@ddsr-flow/model';
@@ -23,6 +23,7 @@ import { newAggregate, newEventGateway } from './operators.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
+const ops = OperatorsFactory.eINSTANCE;
 
 export interface PaletteItem {
   key: string;
@@ -156,7 +157,7 @@ export function basicItems(): PaletteItem[] {
     {
       // one way in, one way out: the token passes when the condition is true, else it ends (event "filtered")
       key: 'filter', group: 'Ablauf', label: 'Filter', hint: 'lässt durch, wenn die Bedingung gilt', create: (doc) => {
-        const t = withId(doc, f.createFilterTask(), 'filter', 'Filter');
+        const t = withId(doc, ops.createFilterTask(), 'filter', 'Filter');
         const c = f.createFormalExpression();
         c.body = 'self = true'; // OCL (the default language, not written)
         t.condition = c;
@@ -173,7 +174,7 @@ export function basicItems(): PaletteItem[] {
     },
     {
       key: 'log', group: 'Ablauf', label: 'Log', hint: 'zeigt, was vorbeikommt', create: (doc) => {
-        const l = withId(doc, f.createLogTask(), 'log', 'Log');
+        const l = withId(doc, ops.createLogTask(), 'log', 'Log');
         l.level = LogLevel.INFO;
         return l;
       },
@@ -258,7 +259,7 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
   { box: InstanceBox; source: DdsrInstanceSource; wire?: SequenceFlow } {
   const ref = () => doc.contracts.contract(contract) ?? contractRef(contract);
   const short = contract.split('.').pop() ?? contract;
-  const box = withId(doc, f.createInstanceBox(), 'box', short);
+  const box = withId(doc, InstancesFactory.eINSTANCE.createInstanceBox(), 'box', short);
   box.classifier = ref();
   process.flowElements.add(box);
   placeAt(box, x, y);

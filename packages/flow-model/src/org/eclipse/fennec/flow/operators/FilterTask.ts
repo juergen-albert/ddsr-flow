@@ -6,16 +6,14 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
-import type { CodecFormat } from './CodecFormat.js';
+import type { Task } from '../index.js';
+import type { FormalExpression } from '../index.js';
 
 /**
- * CastTask
+ * FilterTask
  * @generated
  */
-export interface CastTask extends Task {
-  type?: string;
-  classifier?: EObject;
-  format?: CodecFormat;
+export interface FilterTask extends Task {
+  condition?: FormalExpression;
 
 }

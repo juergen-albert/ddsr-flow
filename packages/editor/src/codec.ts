@@ -2,7 +2,7 @@
 // (decision 5: strict types, no implicit casts). A wire that needs one of them is refused with
 // "Cast nötig" / "Serialisierer nötig"; the editor offers to insert the node between the ends.
 import type { EObject } from '@emfts/core';
-import { CodecFormat, FlowFactory, type CastTask, type FlowNode, type SerializeTask } from '@ddsr-flow/model';
+import { CodecFormat, CodecsFactory, type CastTask, type FlowNode, type SerializeTask } from '@ddsr-flow/model';
 import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine/codecs';
 import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
 import { containerOf, kind, type FlowDocument } from './document.js';
@@ -56,7 +56,7 @@ export function codecText(n: FlowNode): string {
 }
 
 export function newSerialize(newId: (prefix: string) => string, format: 'JSON' | 'XMI' = 'JSON'): FlowNode {
-  const s = FlowFactory.eINSTANCE.createSerializeTask();
+  const s = CodecsFactory.eINSTANCE.createSerializeTask();
   s.id = newId('serialize');
   s.name = 'Serialisieren';
   setFormat(s, format);
@@ -64,7 +64,7 @@ export function newSerialize(newId: (prefix: string) => string, format: 'JSON' |
 }
 
 export function newCast(newId: (prefix: string) => string, type = 'boolean'): FlowNode {
-  const c = FlowFactory.eINSTANCE.createCastTask();
+  const c = CodecsFactory.eINSTANCE.createCastTask();
   c.id = newId('cast');
   c.name = 'Cast';
   setCastChoice(c, type);

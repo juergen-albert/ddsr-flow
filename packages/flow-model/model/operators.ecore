@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="operators" nsURI="http://eclipse.org/fennec/flow/operators/1.0" nsPrefix="ops">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Operators of a flow (extension to BPMN; own package since 2026-11-18): log, filter, aggregate. Engine bundle @ddsr-flow/engine-operators. Depends on flow."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="LogTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17): a log node. It records what passes through it (an engine event of type log: level, origin box and instance of the token, the value, the message) and passes the token on unchanged. It can be a dead end. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" eType="#//LogLevel" defaultValueLiteral="INFO"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="message" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The text of the log line: OCL (self = the value) or JavaScript (msg, payload, instance). Absent or empty: the value itself."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="FilterTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (2026-11-17): a filter. One input, one output, a condition over the value (OCL: self = the value; JavaScript: msg, payload, instance). Condition true: the token passes on unchanged (the type of the output = the type of the input). Else the token ends and the engine emits an event of type filtered (never silent). Two ways out: use an exclusive gateway. Executed by the engine (@ddsr-flow/engine)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="condition" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The condition: OCL (default language, self = the value) or JavaScript. It must give true to pass the token on."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="AggregateTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (wires-and-messaging.md section 3, 2026-11-18): collects values to a list (a window). One window per key; the first value opens it. The window is complete when it has size values, or when timeout is over (from its first value); then one token goes on with the list of the values in arrival order (the other tokens end: joined). A window that is empty at the timeout gives nothing. Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="key" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The key of a window (OCL or JavaScript, a value). Empty: the instance the token runs for."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="size" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt" defaultValueLiteral="0">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The number of values that completes a window. 0: no size (timeout only)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="ISO-8601 duration from the first value of a window; then the window is complete. Empty: no timeout (size only)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="LogLevel">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Level of a log node."/>
+    </eAnnotations>
+    <eLiterals name="DEBUG"/>
+    <eLiterals name="INFO" value="1"/>
+    <eLiterals name="WARN" value="2"/>
+    <eLiterals name="ERROR" value="3"/>
+  </eClassifiers>
+</ecore:EPackage>

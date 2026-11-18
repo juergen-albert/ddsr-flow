@@ -6,7 +6,7 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { InstanceSource } from '../index.js';
+import type { InstanceSource } from '../instances/index.js';
 
 /**
  * DdsrInstanceSource

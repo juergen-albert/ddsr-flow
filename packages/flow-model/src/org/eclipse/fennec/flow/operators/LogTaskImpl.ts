@@ -6,12 +6,12 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
-import type { FormalExpression } from './FormalExpression.js';
+import type { Task } from '../index.js';
+import type { FormalExpression } from '../index.js';
 import { LogLevel } from './LogLevel.js';
-import { TaskImpl } from './TaskImpl.js';
+import { TaskImpl } from '../index.js';
 import type { LogTask } from './LogTask.js';
-import { FlowPackage } from './FlowPackage.js';
+import { OperatorsPackage } from './OperatorsPackage.js';
 
 /**
  * Implementation of LogTask
@@ -30,7 +30,7 @@ export class LogTaskImpl extends TaskImpl implements LogTask {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.LOG_TASK;
+    return OperatorsPackage.Literals.LOG_TASK;
   }
 
   // Getters and Setters

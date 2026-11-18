@@ -1,13 +1,13 @@
 // Hand-written: which references of the flow model point into contracts and operations.
 //
-// In ddsr.ecore (and flow.ecore for instance sources, boxes and their ports) these references are typed EObject (the services package is loaded at run
+// In ddsr.ecore (and instances.ecore for instance sources, boxes and their ports) these references are typed EObject (the services package is loaded at run
 // time) and carry an annotation naming the intended class:
 //   <eAnnotations source="http://eclipse.org/fennec/flow/catalog"><details key="type" value="ServiceOperation"/></eAnnotations>
 // The generated package does not carry annotations (@emfts/codegen drops them), so the same
 // information is listed here; test/catalog-refs.test.ts checks it against ddsr.ecore.
 import type { EStructuralFeature } from '@emfts/core';
 import { DdsrFactory, DdsrPackage } from './org/eclipse/fennec/flow/ddsr/index.js';
-import { FlowFactory, FlowPackage } from './org/eclipse/fennec/flow/index.js';
+import { InstancesFactory, InstancesPackage } from './org/eclipse/fennec/flow/instances/index.js';
 
 export const CATALOG_ANNOTATION = 'http://eclipse.org/fennec/flow/catalog';
 export type CatalogType = 'ServiceInterface' | 'ServiceOperation';
@@ -17,10 +17,10 @@ let table: Map<EStructuralFeature, CatalogType> | undefined;
 /** Every catalog reference of the metamodel, as class.feature -> intended class. */
 export function catalogReferences(): Map<EStructuralFeature, CatalogType> {
   if (table) return table;
-  void FlowFactory.eINSTANCE; // wires the package's features
+  void InstancesFactory.eINSTANCE; // wires the package's features
   void DdsrFactory.eINSTANCE;
   const L = DdsrPackage.Literals;
-  const F = FlowPackage.Literals;
+  const F = InstancesPackage.Literals;
   table = new Map<EStructuralFeature, CatalogType>([
     [L.DDSR_SERVICE_TASK__CONTRACT, 'ServiceInterface'],
     [L.DDSR_SERVICE_TASK__OPERATION, 'ServiceOperation'],

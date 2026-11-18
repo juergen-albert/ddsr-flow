@@ -6,11 +6,11 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
-import type { FormalExpression } from './FormalExpression.js';
-import { TaskImpl } from './TaskImpl.js';
+import type { Task } from '../index.js';
+import type { FormalExpression } from '../index.js';
+import { TaskImpl } from '../index.js';
 import type { FilterTask } from './FilterTask.js';
-import { FlowPackage } from './FlowPackage.js';
+import { OperatorsPackage } from './OperatorsPackage.js';
 
 /**
  * Implementation of FilterTask
@@ -27,7 +27,7 @@ export class FilterTaskImpl extends TaskImpl implements FilterTask {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.FILTER_TASK;
+    return OperatorsPackage.Literals.FILTER_TASK;
   }
 
   // Getters and Setters

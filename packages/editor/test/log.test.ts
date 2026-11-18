@@ -42,7 +42,7 @@ describe('log node', () => {
     expect(errors).toEqual([]);
     // saved and read again
     const xmi = doc.toXmi();
-    expect(xmi).toContain('xsi:type="flow:LogTask"');
+    expect(xmi).toContain('xsi:type="ops:LogTask"');
     expect(kind(FlowDocument.parse(xmi).byId(log.id!)!)).toBe('LogTask');
   });
 });

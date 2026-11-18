@@ -10,6 +10,7 @@ import { FlowDiFactory, FlowDiPackage, type Edge, type FlowDiagram, type Shape }
 import { addResource, flowResourceSet } from './resources.js';
 import { splitLayout, type Position } from './legacy-layout.js';
 import { splitBinding } from './legacy-binding.js';
+import { hasLegacyNamespaces, migrateNamespaces } from './legacy-namespaces.js';
 import { modelUri } from './uris.js';
 import { applyLegacyBinding, bindingModelOf, bindingUri, newBindingModel, pruneBinding } from './binding.js';
 import type { FlowBinding } from './org/eclipse/fennec/flow/bind/index.js';
@@ -152,7 +153,10 @@ export interface FlowFiles {
   /** The binding model (.flowbind): brokers and which element uses which. */
   binding: FlowBinding;
   contracts: ContractsResource;
-  /** True when positions or brokers came from an old .xmi (save all three to finish the migration). */
+  /**
+   * True when positions or brokers came from an old .xmi, or a document named a class with the
+   * package before the split of flow.ecore (save all three to finish the migration).
+   */
   migrated: boolean;
 }
 
@@ -204,10 +208,15 @@ const rebase = (text: string, name: string) => text.replace(/href="[^"#:/]*\.xmi
 /**
  * Loads a flow: the flow model and, when given, its display model and its binding model. An old
  * flow model loads without warnings: x/y move into the diagram, ddsr:Broker root elements and the
- * broker of the DDSR elements into the binding model (migrated = true).
+ * broker of the DDSR elements into the binding model, classes of instances, operators and codecs
+ * into their own packages (migrateNamespaces; migrated = true).
  */
 export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions = {}): FlowFiles {
   const contracts = options.contracts ?? new ContractsResource();
+  const namespaces = [xmi, flowdi, options.flowbind].some(hasLegacyNamespaces);
+  xmi = migrateNamespaces(xmi);
+  if (flowdi) flowdi = migrateNamespaces(flowdi);
+  const flowbindText = options.flowbind ? migrateNamespaces(options.flowbind) : options.flowbind;
   const layout = splitLayout(xmi);
   const { xmi: clean, brokers, refs, providers } = splitBinding(layout.xmi);
   const positions = layout.positions;
@@ -241,8 +250,8 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
   const bindingResource = new XMIResource(bindingUri(name));
   addResource(rs, bindingResource);
   let binding: FlowBinding | undefined;
-  if (options.flowbind?.trim()) {
-    bindingResource.loadFromString(rebase(options.flowbind, name));
+  if (flowbindText?.trim()) {
+    bindingResource.loadFromString(rebase(flowbindText, name));
     const root = bindingResource.getContents().size() ? (bindingResource.getContents().get(0) as EObject) : undefined;
     if (root?.eClass().getName() !== 'FlowBinding') throw new Error('not a binding model (root must be flowbind:FlowBinding)');
     binding = root as unknown as FlowBinding;
@@ -253,7 +262,7 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
     bindingResource.getContents().push(binding as unknown as EObject);
   }
   if (brokers.length || refs.size || providers.size) applyLegacyBinding(binding, defs, brokers, refs, providers);
-  return { defs, diagram, binding, contracts, migrated: positions.size > 0 || brokers.length > 0 || refs.size > 0 || providers.size > 0 };
+  return { defs, diagram, binding, contracts, migrated: namespaces || positions.size > 0 || brokers.length > 0 || refs.size > 0 || providers.size > 0 };
 }
 
 /** The documents of a flow as text. */
@@ -288,12 +297,14 @@ export function saveFlow(files: { defs: EObject; diagram: FlowDiagram; binding?:
 
 /**
  * Splits an old flow model (x/y on the nodes, ddsr:Broker as root element) into the three
- * documents; undefined when it is in the current format.
+ * documents, and moves the classes of an old document (also of the stored .flowdi and .flowbind)
+ * into their packages after the split of flow.ecore; undefined when all is in the current format.
  */
 export function migrateFlow(xmi: string, name?: string, stored: { flowdi?: string; flowbind?: string } = {}): FlowTexts | undefined {
-  const layout = splitLayout(xmi);
+  const namespaces = [xmi, stored.flowdi, stored.flowbind].some(hasLegacyNamespaces);
+  const layout = splitLayout(migrateNamespaces(xmi));
   const split = splitBinding(layout.xmi);
-  if (!layout.positions.size && !split.brokers.length && !split.refs.size && !split.providers.size) return undefined;
+  if (!namespaces && !layout.positions.size && !split.brokers.length && !split.refs.size && !split.providers.size) return undefined;
   const files = loadFlow(xmi, stored.flowdi, { name, flowbind: stored.flowbind });
   // the flow model keeps its text (only x/y and the brokers go); diagram and binding are saved
   const texts = saveFlow(files, name);

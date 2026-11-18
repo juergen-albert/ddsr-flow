@@ -6,7 +6,7 @@
 // are chosen in the class diagram (⚙ in the head of the box); a new box has only "Instanzen" and
 // "Exception".
 import type { EObject } from '@emfts/core';
-import { FlowFactory, type FlowNode, type FormalExpression, type InstanceBox, type InstancePort, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, InstancesFactory, type FlowNode, type FormalExpression, type InstanceBox, type InstancePort, type SequenceFlow } from '@ddsr-flow/model';
 import { all, get, idMatcher, refName } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, kind } from './document.js';
 import { instanceRows, isBox, shortClass, type InstanceRow } from './instance.js';
@@ -180,7 +180,7 @@ export function choosePort(box: FlowNode, side: PortSide, operation: string, on:
     const row = instanceRows(box).find((r) => r.name === operation && !r.parameter && !r.feature && !r.exception);
     if (!row) return `${shortClass(box) ?? 'die Klasse'} hat keine Operation ${operation}`;
     if (side === 'inputs' && !row.input) return `${operation} wird gepusht (${row.delivery}) und kann nicht aufgerufen werden`;
-    const port: InstancePort = FlowFactory.eINSTANCE.createInstancePort();
+    const port: InstancePort = InstancesFactory.eINSTANCE.createInstancePort();
     port.operation = row.op;
     list.add(port);
     return true;

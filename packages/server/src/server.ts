@@ -46,7 +46,7 @@ import { createRequire } from 'node:module';
 import express, { type Request, type Response } from 'express';
 import type { EObject } from '@emfts/core';
 import { Broker, catalogModel, get, implementationKey, all, liveOperations, servicesPackage } from '@ddsr-flow/catalog';
-import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
+import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, hasLegacyNamespaces, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
@@ -154,15 +154,21 @@ export class FlowServer {
     writeFileSync(this.file(name), texts?.xmi ?? xmi);
   }
 
-  /** Moves positions and brokers of a stored flow model in an old format into their own documents (once). */
+  /**
+   * Moves positions and brokers of a stored flow model in an old format into their own documents,
+   * and the classes of instances, operators and codecs of its documents into their packages after
+   * the split of flow.ecore (once).
+   */
   private migrate(name: string): boolean {
     const xmi = readFileSync(this.file(name), 'utf8');
     const layout = hasLegacyLayout(xmi);
     const binding = hasLegacyBinding(xmi);
-    if (!layout && !binding) return false;
+    const namespaces = [xmi, this.read(this.diagramFile(name)), this.read(this.bindingFile(name))].some((t) => hasLegacyNamespaces(t));
+    if (!layout && !binding && !namespaces) return false;
     this.writeModel(name, xmi);
     if (layout) console.log(`flow ${name}: positions moved into ${name}${DIAGRAM_EXT}`);
     if (binding) console.log(`flow ${name}: brokers moved into ${name}${BINDING_EXT}`);
+    if (namespaces) console.log(`flow ${name}: classes moved into the packages instances, operators, codecs`);
     return true;
   }
 

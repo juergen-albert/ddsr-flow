@@ -6,14 +6,16 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
+import type { Task } from '../index.js';
 import type { CodecFormat } from './CodecFormat.js';
 
 /**
- * SerializeTask
+ * CastTask
  * @generated
  */
-export interface SerializeTask extends Task {
+export interface CastTask extends Task {
+  type?: string;
+  classifier?: EObject;
   format?: CodecFormat;
 
 }

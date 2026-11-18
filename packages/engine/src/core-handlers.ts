@@ -16,6 +16,9 @@ import { cut } from './values.js';
 
 export const FLOW_NS = 'http://eclipse.org/fennec/flow/1.0';
 const key = (name: string) => `${FLOW_NS}#${name}`;
+const INSTANCES_NS = 'http://eclipse.org/fennec/flow/instances/1.0';
+const OPERATORS_NS = 'http://eclipse.org/fennec/flow/operators/1.0';
+const CODECS_NS = 'http://eclipse.org/fennec/flow/codecs/1.0';
 
 /** What the core handlers need of a deployment besides the DeploymentContext (engine.ts). */
 export interface CoreHost extends DeploymentContext {
@@ -86,7 +89,7 @@ function bound(handler: ElementHandler, arrive: (ctx: CoreHost, e: EObject, flow
 }
 
 // validated in validate.ts (instanceBox): it needs the types of the catalog
-const instanceBox: ElementHandler = bound({ classKey: key('InstanceBox') }, (d, e, flow, token) => d.boxInput(e as unknown as InstanceBox, flow, token));
+const instanceBox: ElementHandler = bound({ classKey: `${INSTANCES_NS}#InstanceBox` }, (d, e, flow, token) => d.boxInput(e as unknown as InstanceBox, flow, token));
 
 const startEvent: ElementHandler = {
   classKey: key('StartEvent'),
@@ -201,7 +204,7 @@ const eventBasedGateway: ElementHandler = bound({
 interface Window { tokens: Token[]; timer?: unknown; aborts: Map<Token, () => void> }
 
 const aggregateTask: ElementHandler = {
-  classKey: key('AggregateTask'),
+  classKey: `${OPERATORS_NS}#AggregateTask`,
   validate(n, ctx) {
     const a = n as unknown as { key?: FormalExpression | null; size?: number | null; timeout?: string | null };
     const size = Number(a.size ?? 0);
@@ -294,7 +297,7 @@ const exclusiveGateway: ElementHandler = {
 };
 
 const filterTask: ElementHandler = {
-  classKey: key('FilterTask'),
+  classKey: `${OPERATORS_NS}#FilterTask`,
   validate(n, ctx) {
     // one way in, one way out: two ways out is the gateway
     ctx.expression(n, (n as unknown as FilterTask).condition, 'Bedingung', 'CONDITION');
@@ -332,7 +335,7 @@ function checkLanguage(owner: EObject, uri: string | null | undefined, body: str
 }
 
 const logTask: ElementHandler = {
-  classKey: key('LogTask'),
+  classKey: `${OPERATORS_NS}#LogTask`,
   validate(n, ctx) {
     const l = n as unknown as LogTask;
     if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) ctx.error(n, `Log-Stufe „${l.level}“ ist unbekannt (DEBUG, INFO, WARN, ERROR)`);
@@ -349,7 +352,7 @@ const logTask: ElementHandler = {
 
 function codecHandler(name: 'SerializeTask' | 'CastTask'): ElementHandler {
   return {
-    classKey: key(name),
+    classKey: `${CODECS_NS}#${name}`,
     validate(n, ctx) {
       const raw = (n as unknown as { format?: unknown }).format;
       if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) ctx.error(n, `Format „${raw}“ ist unbekannt (JSON, XMI, AUTO)`);

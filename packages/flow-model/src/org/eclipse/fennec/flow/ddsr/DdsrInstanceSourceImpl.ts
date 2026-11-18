@@ -6,8 +6,8 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { InstanceSource } from '../index.js';
-import { InstanceSourceImpl } from '../index.js';
+import type { InstanceSource } from '../instances/index.js';
+import { InstanceSourceImpl } from '../instances/index.js';
 import type { DdsrInstanceSource } from './DdsrInstanceSource.js';
 import { DdsrPackage } from './DdsrPackage.js';
 

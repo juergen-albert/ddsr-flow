@@ -385,77 +385,6 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="scriptFormat" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" defaultValueLiteral="http://www.omg.org/spec/OCL"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="script" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="LogTask" eSuperTypes="#//Task">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (2026-11-17): a log node. It records what passes through it (an engine event of type log: level, origin box and instance of the token, the value, the message) and passes the token on unchanged. It can be a dead end. Executed by the engine (@ddsr-flow/engine)."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" eType="#//LogLevel" defaultValueLiteral="INFO"/>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="message" eType="#//FormalExpression" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The text of the log line: OCL (self = the value) or JavaScript (msg, payload, instance). Absent or empty: the value itself."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="FilterTask" eSuperTypes="#//Task">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (2026-11-17): a filter. One input, one output, a condition over the value (OCL: self = the value; JavaScript: msg, payload, instance). Condition true: the token passes on unchanged (the type of the output = the type of the input). Else the token ends and the engine emits an event of type filtered (never silent). Two ways out: use an exclusive gateway. Executed by the engine (@ddsr-flow/engine)."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="condition" eType="#//FormalExpression" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The condition: OCL (default language, self = the value) or JavaScript. It must give true to pass the token on."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="AggregateTask" eSuperTypes="#//Task">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (wires-and-messaging.md section 3, 2026-11-18): collects values to a list (a window). One window per key; the first value opens it. The window is complete when it has size values, or when timeout is over (from its first value); then one token goes on with the list of the values in arrival order (the other tokens end: joined). A window that is empty at the timeout gives nothing. Executed by the engine."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="key" eType="#//FormalExpression" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The key of a window (OCL or JavaScript, a value). Empty: the instance the token runs for."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="size" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt" defaultValueLiteral="0">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The number of values that completes a window. 0: no size (timeout only)."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="ISO-8601 duration from the first value of a window; then the window is complete. Empty: no timeout (size only)."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="SerializeTask" eSuperTypes="#//Task">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (2026-11-17, decision 5 of models-and-instances.md section 7): a visible serializer. It turns the value of the token into text with one of our codecs and passes the text on (its output has the type string): an object with a known EClass as EMF JSON (emfjson, with eClass) or XMI; a plain JSON object (a DDSR result) as JSON as it is; a primitive value as its JSON text. The only way an object goes into the untyped world (Node-RED). Executed by the engine (@ddsr-flow/engine)."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="format" eType="#//CodecFormat" defaultValueLiteral="JSON">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="JSON or XMI (AUTO is JSON). XMI needs an object whose EClass is known."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="CastTask" eSuperTypes="#//Task">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (2026-11-17, decision 5 of models-and-instances.md section 7): a visible cast or deserializer. It takes an untyped value (from Node-RED) or a text and gives a value of its target type, or fails: primitives are parsed and checked (&quot;42&quot; is 42 for int, &quot;true&quot; and true are true for boolean, anything else fails), a class is read from JSON or XMI and checked against its EClass when its package is known (else it must be an object). A failed cast is an exception of kind cast: it goes to the exception output of the box the token came out of last; without a box the token ends with an engine event cast-failed. Its output has the target type. Executed by the engine (@ddsr-flow/engine)."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="type" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The target type when it is primitive: boolean, string, int, long or double. Not set when classifier is set."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The target type when it is a class: a class of a model source or of the DDSR catalog (href=&quot;nsURI#//Name&quot;). Not set when type is set. Typed EObject because the class is loaded at run time."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="format" eType="#//CodecFormat" defaultValueLiteral="AUTO">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="How a class is read from a text: JSON, XMI or AUTO (XMI when the text starts with &lt;, else JSON). A value that is already an object is taken as it is. Not used for primitive targets."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SendTask" eSuperTypes="#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: SendTask. Emits a CloudEvent."/>
@@ -496,113 +425,12 @@
     <eLiterals name="CREATE"/>
     <eLiterals name="DELETE" value="1"/>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="LogLevel">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Level of a log node."/>
-    </eAnnotations>
-    <eLiterals name="DEBUG"/>
-    <eLiterals name="INFO" value="1"/>
-    <eLiterals name="WARN" value="2"/>
-    <eLiterals name="ERROR" value="3"/>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="CodecFormat">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="The text format of a serializer or cast: JSON (EMF JSON for objects with a known EClass), XMI, or AUTO (cast: by the text)."/>
-    </eAnnotations>
-    <eLiterals name="JSON"/>
-    <eLiterals name="XMI" value="1"/>
-    <eLiterals name="AUTO" value="2"/>
-  </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="RuleMode">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="Rule language: reactive (triggers, timing, side effects) or decision (called synchronously, no side effects)."/>
     </eAnnotations>
     <eLiterals name="REACTIVE"/>
     <eLiterals name="DECISION" value="1"/>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="InstanceSource" abstract="true" eSuperTypes="#//FlowNode">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (models and instances, 2026-11-17): a node with one output that delivers instance events of one class: added (the initial set first, then every new instance), changed and removed, each with the identity and the object. Instances come and go at any time. A sequence flow from it to an InstanceBox is the box's instances input. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The class of the instances it delivers: any class of a model source. Today a DDSR contract (services:ServiceInterface, href=&quot;ddsr://contracts#name[@version]&quot;); an EClass (href=&quot;nsURI#//Name&quot;) comes later. Typed EObject because the class is loaded at run time."/>
-      </eAnnotations>
-      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
-        <details key="type" value="ServiceInterface"/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="InstanceBox" eSuperTypes="#//Activity">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (models and instances, draft 2, 2026-11-17): a component for one class and the instances its selector selects. It contains no logic: gateways, waits and scripts are outside and wired to its ports. Inputs (left border): the input &quot;Instanzen&quot; (a sequence flow from an InstanceSource without targetElement) and the chosen calls (inputs; a flow with targetElement = operation or one of its parameters calls it). Outputs (right border): the chosen outputs (a flow with sourceElement = operation: its results, or its values when it is pushed, BROADCAST/STREAM). Exception output (bottom border): an error boundary event attached to the box. Routing (by the engine, not modelled): a value from outside goes to all instances the selector selects now; a flow that an instance of the box started (its results and values) runs for that instance, and when it comes back into the same box it calls only that instance; when the instance goes or stops matching, its running flows stop without an error. Executed by the engine (@ddsr-flow/engine), not by Node-RED."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The class of the instances: any class of a model source. Today a DDSR contract (services:ServiceInterface, href=&quot;ddsr://contracts#name[@version]&quot;, as ddsr:DdsrInstance.contract); an EClass (href=&quot;nsURI#//Name&quot;) comes later. The class of the source that feeds the box must be this class. Typed EObject because the class is loaded at run time."/>
-      </eAnnotations>
-      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
-        <details key="type" value="ServiceInterface"/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="selector" eType="#//FormalExpression" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Which instances of the class belong to the box (alone; there are no rules at the inputs): OCL or JavaScript over the instance (self; true selects it), or a glob pattern on its identity (language http://eclipse.org/fennec/flow/glob, e.g. vplug:*). Empty: every instance of the class. Evaluated when an instance is added and when it changes."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="callTimeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="ISO-8601 duration: the time a call with one result (delivery ONCE) may take before it fails with a timeout (default 10 s)."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="concurrency" eType="#//Concurrency" defaultValueLiteral="SERIAL">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Decision Markus 2026-11-18: how the tokens at an input are called per instance (one mailbox per input and instance). SERIAL (default): one call at a time, the others wait in order. PARALLEL: every token at once. LATEST: one call at a time, at most one waits, a newer one replaces it. DROP_WHILE_BUSY: a token that comes while a call runs is dropped. A call is done at its result, failure or timeout (ONCE), when the stream is open (STREAM, BROADCAST) or when it is sent (NONE). An input can set its own."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="inputs" upperBound="-1" eType="#//InstancePort" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The chosen inputs (left border, below &quot;Instanzen&quot;): calls of operations of the class. A new box has none. Only a chosen operation may be the targetElement of a flow into the box."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="outputs" upperBound="-1" eType="#//InstancePort" containment="true">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The chosen outputs (right border): the results of an operation (delivery VALUE/PROMISE), or its pushed values (BROADCAST/STREAM, opened per instance when the box does not call it); later attributes (feature). A new box has none. Only a chosen output may be the sourceElement (and sourceFeature) of a flow out of the box."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="InstancePort">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN: a chosen port of an InstanceBox. The operation of the class it stands for; whether it is a result or pushed values follows from the delivery of the operation."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="operation" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The operation of the class (services:ServiceOperation, href=&quot;ddsr://contracts#Contract[@version]/operation&quot;)."/>
-      </eAnnotations>
-      <eAnnotations source="http://eclipse.org/fennec/flow/catalog">
-        <details key="type" value="ServiceOperation"/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="feature" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Outputs only, later: an attribute of the result (an EAttribute of the result class) instead of the whole result. Empty: the result or the values of the operation."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="concurrency" eType="#//Concurrency" defaultValueLiteral="INHERIT">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Inputs only: the concurrency of this input (see InstanceBox.concurrency). INHERIT (default): as the box."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="Concurrency">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="How the tokens at an input of a box are called per instance (wires-and-messaging.md section 3). INHERIT: at an input, as the box; at the box, SERIAL."/>
-    </eAnnotations>
-    <eLiterals name="INHERIT"/>
-    <eLiterals name="SERIAL" value="1"/>
-    <eLiterals name="PARALLEL" value="2"/>
-    <eLiterals name="LATEST" value="3"/>
-    <eLiterals name="DROP_WHILE_BUSY" value="4"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="TimerMode">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

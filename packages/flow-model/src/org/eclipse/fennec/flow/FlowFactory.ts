@@ -62,16 +62,6 @@ import type { JavaServiceTask } from './JavaServiceTask.js';
 import { JavaServiceTaskImpl } from './JavaServiceTaskImpl.js';
 import type { ScriptTask } from './ScriptTask.js';
 import { ScriptTaskImpl } from './ScriptTaskImpl.js';
-import type { LogTask } from './LogTask.js';
-import { LogTaskImpl } from './LogTaskImpl.js';
-import type { FilterTask } from './FilterTask.js';
-import { FilterTaskImpl } from './FilterTaskImpl.js';
-import type { AggregateTask } from './AggregateTask.js';
-import { AggregateTaskImpl } from './AggregateTaskImpl.js';
-import type { SerializeTask } from './SerializeTask.js';
-import { SerializeTaskImpl } from './SerializeTaskImpl.js';
-import type { CastTask } from './CastTask.js';
-import { CastTaskImpl } from './CastTaskImpl.js';
 import type { SendTask } from './SendTask.js';
 import { SendTaskImpl } from './SendTaskImpl.js';
 import type { BusinessRuleTask } from './BusinessRuleTask.js';
@@ -80,10 +70,6 @@ import type { SubProcess } from './SubProcess.js';
 import { SubProcessImpl } from './SubProcessImpl.js';
 import type { Rule } from './Rule.js';
 import { RuleImpl } from './RuleImpl.js';
-import type { InstanceBox } from './InstanceBox.js';
-import { InstanceBoxImpl } from './InstanceBoxImpl.js';
-import type { InstancePort } from './InstancePort.js';
-import { InstancePortImpl } from './InstancePortImpl.js';
 
 /**
  * Factory for creating Flow model objects
@@ -295,41 +281,6 @@ export class FlowFactory extends BasicEFactory {
   }
 
   /**
-   * Create a new LogTask instance
-   */
-  createLogTask(): LogTask {
-    return new LogTaskImpl();
-  }
-
-  /**
-   * Create a new FilterTask instance
-   */
-  createFilterTask(): FilterTask {
-    return new FilterTaskImpl();
-  }
-
-  /**
-   * Create a new AggregateTask instance
-   */
-  createAggregateTask(): AggregateTask {
-    return new AggregateTaskImpl();
-  }
-
-  /**
-   * Create a new SerializeTask instance
-   */
-  createSerializeTask(): SerializeTask {
-    return new SerializeTaskImpl();
-  }
-
-  /**
-   * Create a new CastTask instance
-   */
-  createCastTask(): CastTask {
-    return new CastTaskImpl();
-  }
-
-  /**
    * Create a new SendTask instance
    */
   createSendTask(): SendTask {
@@ -355,20 +306,6 @@ export class FlowFactory extends BasicEFactory {
    */
   createRule(): Rule {
     return new RuleImpl();
-  }
-
-  /**
-   * Create a new InstanceBox instance
-   */
-  createInstanceBox(): InstanceBox {
-    return new InstanceBoxImpl();
-  }
-
-  /**
-   * Create a new InstancePort instance
-   */
-  createInstancePort(): InstancePort {
-    return new InstancePortImpl();
   }
 
   /**
@@ -430,16 +367,6 @@ export class FlowFactory extends BasicEFactory {
         return this.createJavaServiceTask();
       case 'ScriptTask':
         return this.createScriptTask();
-      case 'LogTask':
-        return this.createLogTask();
-      case 'FilterTask':
-        return this.createFilterTask();
-      case 'AggregateTask':
-        return this.createAggregateTask();
-      case 'SerializeTask':
-        return this.createSerializeTask();
-      case 'CastTask':
-        return this.createCastTask();
       case 'SendTask':
         return this.createSendTask();
       case 'BusinessRuleTask':
@@ -448,10 +375,6 @@ export class FlowFactory extends BasicEFactory {
         return this.createSubProcess();
       case 'Rule':
         return this.createRule();
-      case 'InstanceBox':
-        return this.createInstanceBox();
-      case 'InstancePort':
-        return this.createInstancePort();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

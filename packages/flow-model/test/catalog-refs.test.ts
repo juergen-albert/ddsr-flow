@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG_ANNOTATION, catalogReferences } from '../src/index.js';
 
 describe('catalog references', () => {
-  it('are the annotated references of ddsr.ecore and flow.ecore', () => {
-    const ecore = ['ddsr', 'flow'].map((p) => readFileSync(new URL(`../model/${p}.ecore`, import.meta.url), 'utf8')).join('\n');
+  it('are the annotated references of ddsr.ecore, instances.ecore and flow.ecore', () => {
+    const ecore = ['ddsr', 'instances', 'flow'].map((p) => readFileSync(new URL(`../model/${p}.ecore`, import.meta.url), 'utf8')).join('\n');
     const fromEcore: string[] = [];
     for (const cls of ecore.split('<eClassifiers ').slice(1)) {
       const className = /name="([^"]+)"/.exec(cls)![1];

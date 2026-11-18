@@ -2,6 +2,9 @@
 import type { EObject } from '@emfts/core';
 import { EResourceSetImpl, EPackageRegistry, URI, XMIResource } from '@emfts/core';
 import { FlowFactory, FlowPackage } from './org/eclipse/fennec/flow/index.js';
+import { InstancesFactory, InstancesPackage } from './org/eclipse/fennec/flow/instances/index.js';
+import { OperatorsFactory, OperatorsPackage } from './org/eclipse/fennec/flow/operators/index.js';
+import { CodecsFactory, CodecsPackage } from './org/eclipse/fennec/flow/codecs/index.js';
 import { DdsrFactory, DdsrPackage } from './org/eclipse/fennec/flow/ddsr/index.js';
 import { RedFactory, RedPackage } from './org/eclipse/fennec/flow/red/index.js';
 import { FlowDiFactory, FlowDiPackage } from './org/eclipse/fennec/flow/di/index.js';
@@ -11,12 +14,20 @@ import { ContractsResource, SERVICES_NS, servicesPackage } from '@ddsr-flow/cata
 import { splitLayout } from './legacy-layout.js';
 import { splitBinding } from './legacy-binding.js';
 import { applyLegacyBinding, attachBinding } from './binding.js';
+import { migrateNamespaces } from './legacy-namespaces.js';
 
-const packages = [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE, FlowBindPackage.eINSTANCE, DdsrBindPackage.eINSTANCE];
+// the order matters: a package resolves the supertypes of its classes in the packages before it
+// (instances -> flow; ddsr -> instances, flow; operators, codecs -> flow)
+const packages = [
+  FlowPackage.eINSTANCE, InstancesPackage.eINSTANCE, OperatorsPackage.eINSTANCE, CodecsPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE, FlowBindPackage.eINSTANCE, DdsrBindPackage.eINSTANCE,
+];
 for (const p of packages) EPackageRegistry.INSTANCE.set(p.getNsURI()!, p);
 // The generated packages wire their features when the factory is first touched
 // (see @ddsr/client xmi-support): touch them before any parse.
 void FlowFactory.eINSTANCE;
+void InstancesFactory.eINSTANCE;
+void OperatorsFactory.eINSTANCE;
+void CodecsFactory.eINSTANCE;
 void DdsrFactory.eINSTANCE;
 void RedFactory.eINSTANCE;
 void FlowDiFactory.eINSTANCE;
@@ -70,12 +81,14 @@ export interface LoadOptions {
  * flow nodes, before the display model .flowdi) loads too: the positions are dropped (loadFlow keeps them).
  * An old flow model with brokers (ddsr:Broker as root element, before the binding model .flowbind)
  * loads too: the brokers go into a binding model in the same resource set (brokerFor finds them).
+ * A document from before the split of flow.ecore (flow:FilterTask, …) loads too (migrateNamespaces).
  */
 export function loadXmi(xmi: string, options: LoadOptions | string = {}): EObject[] {
   const { baseUri = 'temp://flow.xmi', contracts = new ContractsResource() } = typeof options === 'string' ? { baseUri: options } : options;
   const resource = new XMIResource(URI.createURI(baseUri));
   addResource(flowResourceSet(contracts), resource);
-  const text = xmi.includes(' x="') || xmi.includes(' y="') ? splitLayout(xmi).xmi : xmi;
+  const current = migrateNamespaces(xmi);
+  const text = current.includes(' x="') || current.includes(' y="') ? splitLayout(current).xmi : current;
   const { xmi: clean, brokers, refs, providers } = splitBinding(text);
   resource.loadFromString(clean);
   const contents = resource.getContents();

@@ -178,7 +178,7 @@
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="DdsrInstanceSource" eSuperTypes="flow.ecore#//InstanceSource">
+  <eClassifiers xsi:type="ecore:EClass" name="DdsrInstanceSource" eSuperTypes="instances.ecore#//InstanceSource">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="Instance source of DDSR: the implementations of one contract (the classifier, a services:ServiceInterface) at a broker. The initial set comes from the catalog, then the registry events of the broker (Broker.events; with NONE the catalog is read again every pollInterval) add, change and remove instances. An instance is one implementation; its identity is the implementation id. Executed by the engine (@ddsr-flow/engine)."/>
     </eAnnotations>

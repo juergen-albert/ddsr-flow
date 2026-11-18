@@ -51,18 +51,10 @@ export type { Task } from './Task.js';
 export type { ServiceTask } from './ServiceTask.js';
 export type { JavaServiceTask } from './JavaServiceTask.js';
 export type { ScriptTask } from './ScriptTask.js';
-export type { LogTask } from './LogTask.js';
-export type { FilterTask } from './FilterTask.js';
-export type { AggregateTask } from './AggregateTask.js';
-export type { SerializeTask } from './SerializeTask.js';
-export type { CastTask } from './CastTask.js';
 export type { SendTask } from './SendTask.js';
 export type { BusinessRuleTask } from './BusinessRuleTask.js';
 export type { SubProcess } from './SubProcess.js';
 export type { Rule } from './Rule.js';
-export type { InstanceSource } from './InstanceSource.js';
-export type { InstanceBox } from './InstanceBox.js';
-export type { InstancePort } from './InstancePort.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { BaseElementImpl } from './BaseElementImpl.js';
@@ -106,24 +98,13 @@ export { TaskImpl } from './TaskImpl.js';
 export { ServiceTaskImpl } from './ServiceTaskImpl.js';
 export { JavaServiceTaskImpl } from './JavaServiceTaskImpl.js';
 export { ScriptTaskImpl } from './ScriptTaskImpl.js';
-export { LogTaskImpl } from './LogTaskImpl.js';
-export { FilterTaskImpl } from './FilterTaskImpl.js';
-export { AggregateTaskImpl } from './AggregateTaskImpl.js';
-export { SerializeTaskImpl } from './SerializeTaskImpl.js';
-export { CastTaskImpl } from './CastTaskImpl.js';
 export { SendTaskImpl } from './SendTaskImpl.js';
 export { BusinessRuleTaskImpl } from './BusinessRuleTaskImpl.js';
 export { SubProcessImpl } from './SubProcessImpl.js';
 export { RuleImpl } from './RuleImpl.js';
-export { InstanceSourceImpl } from './InstanceSourceImpl.js';
-export { InstanceBoxImpl } from './InstanceBoxImpl.js';
-export { InstancePortImpl } from './InstancePortImpl.js';
 
 // Enums
 export { LifecycleKind, getLifecycleKind, getLifecycleKindByLiteral } from './LifecycleKind.js';
-export { LogLevel, getLogLevel, getLogLevelByLiteral } from './LogLevel.js';
-export { CodecFormat, getCodecFormat, getCodecFormatByLiteral } from './CodecFormat.js';
 export { RuleMode, getRuleMode, getRuleModeByLiteral } from './RuleMode.js';
-export { Concurrency, getConcurrency, getConcurrencyByLiteral } from './Concurrency.js';
 export { TimerMode, getTimerMode, getTimerModeByLiteral } from './TimerMode.js';
 export { JoinMode, getJoinMode, getJoinModeByLiteral } from './JoinMode.js';

@@ -6,10 +6,10 @@
  */
 
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
-import type { FlowNode } from './FlowNode.js';
-import { FlowNodeImpl } from './FlowNodeImpl.js';
+import type { FlowNode } from '../index.js';
+import { FlowNodeImpl } from '../index.js';
 import type { InstanceSource } from './InstanceSource.js';
-import { FlowPackage } from './FlowPackage.js';
+import { InstancesPackage } from './InstancesPackage.js';
 
 /**
  * Implementation of InstanceSource
@@ -26,7 +26,7 @@ export abstract class InstanceSourceImpl extends FlowNodeImpl implements Instanc
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.INSTANCE_SOURCE;
+    return InstancesPackage.Literals.INSTANCE_SOURCE;
   }
 
   // Getters and Setters

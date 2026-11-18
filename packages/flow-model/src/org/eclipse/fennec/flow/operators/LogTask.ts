@@ -6,9 +6,9 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
+import type { Task } from '../index.js';
 import type { LogLevel } from './LogLevel.js';
-import type { FormalExpression } from './FormalExpression.js';
+import type { FormalExpression } from '../index.js';
 
 /**
  * LogTask

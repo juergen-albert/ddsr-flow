@@ -6,14 +6,14 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { Task } from './Task.js';
-import type { FormalExpression } from './FormalExpression.js';
+import type { Task } from '../index.js';
+import type { CodecFormat } from './CodecFormat.js';
 
 /**
- * FilterTask
+ * SerializeTask
  * @generated
  */
-export interface FilterTask extends Task {
-  condition?: FormalExpression;
+export interface SerializeTask extends Task {
+  format?: CodecFormat;
 
 }

@@ -9,10 +9,7 @@ import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageR
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { FlowFactory } from './FlowFactory.js';
 import { LifecycleKind } from './LifecycleKind.js';
-import { LogLevel } from './LogLevel.js';
-import { CodecFormat } from './CodecFormat.js';
 import { RuleMode } from './RuleMode.js';
-import { Concurrency } from './Concurrency.js';
 import { TimerMode } from './TimerMode.js';
 import { JoinMode } from './JoinMode.js';
 
@@ -152,21 +149,6 @@ export class FlowPackage extends BasicEPackage {
     SCRIPT_TASK: null as unknown as EClass,
     SCRIPT_TASK__SCRIPT_FORMAT: null as unknown as EAttribute | EReference,
     SCRIPT_TASK__SCRIPT: null as unknown as EAttribute | EReference,
-    LOG_TASK: null as unknown as EClass,
-    LOG_TASK__LEVEL: null as unknown as EAttribute | EReference,
-    LOG_TASK__MESSAGE: null as unknown as EAttribute | EReference,
-    FILTER_TASK: null as unknown as EClass,
-    FILTER_TASK__CONDITION: null as unknown as EAttribute | EReference,
-    AGGREGATE_TASK: null as unknown as EClass,
-    AGGREGATE_TASK__KEY: null as unknown as EAttribute | EReference,
-    AGGREGATE_TASK__SIZE: null as unknown as EAttribute | EReference,
-    AGGREGATE_TASK__TIMEOUT: null as unknown as EAttribute | EReference,
-    SERIALIZE_TASK: null as unknown as EClass,
-    SERIALIZE_TASK__FORMAT: null as unknown as EAttribute | EReference,
-    CAST_TASK: null as unknown as EClass,
-    CAST_TASK__TYPE: null as unknown as EAttribute | EReference,
-    CAST_TASK__CLASSIFIER: null as unknown as EAttribute | EReference,
-    CAST_TASK__FORMAT: null as unknown as EAttribute | EReference,
     SEND_TASK: null as unknown as EClass,
     SEND_TASK__MESSAGE_REF: null as unknown as EAttribute | EReference,
     BUSINESS_RULE_TASK: null as unknown as EClass,
@@ -179,24 +161,8 @@ export class FlowPackage extends BasicEPackage {
     RULE__PRIORITY: null as unknown as EAttribute | EReference,
     RULE__ENABLED: null as unknown as EAttribute | EReference,
     RULE__AUTHOR: null as unknown as EAttribute | EReference,
-    INSTANCE_SOURCE: null as unknown as EClass,
-    INSTANCE_SOURCE__CLASSIFIER: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX: null as unknown as EClass,
-    INSTANCE_BOX__CLASSIFIER: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX__SELECTOR: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX__CALL_TIMEOUT: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX__CONCURRENCY: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX__INPUTS: null as unknown as EAttribute | EReference,
-    INSTANCE_BOX__OUTPUTS: null as unknown as EAttribute | EReference,
-    INSTANCE_PORT: null as unknown as EClass,
-    INSTANCE_PORT__OPERATION: null as unknown as EAttribute | EReference,
-    INSTANCE_PORT__FEATURE: null as unknown as EAttribute | EReference,
-    INSTANCE_PORT__CONCURRENCY: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
-    LOG_LEVEL: null as unknown as EEnum,
-    CODEC_FORMAT: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
-    CONCURRENCY: null as unknown as EEnum,
     TIMER_MODE: null as unknown as EEnum,
     JOIN_MODE: null as unknown as EEnum,
   };
@@ -1198,139 +1164,6 @@ export class FlowPackage extends BasicEPackage {
     scriptTaskClass.getEStructuralFeatures().push(scriptTask_script);
     FlowPackage.Literals.SCRIPT_TASK__SCRIPT = scriptTask_script;
 
-    // Create LogTask class
-    const logTaskClass = new BasicEClass();
-    logTaskClass.setName('LogTask');
-    logTaskClass.setAbstract(false);
-    logTaskClass.setInterface(false);
-    this.getEClassifiers().push(logTaskClass);
-    logTaskClass.setEPackage(this);
-    FlowPackage.Literals.LOG_TASK = logTaskClass;
-
-    // Create level feature
-    const logTask_level = new BasicEAttribute();
-    logTask_level.setName('level');
-    logTask_level.setLowerBound(0);
-    logTask_level.setUpperBound(1);
-    logTask_level.setDefaultValueLiteral("INFO");
-    logTaskClass.getEStructuralFeatures().push(logTask_level);
-    FlowPackage.Literals.LOG_TASK__LEVEL = logTask_level;
-
-    // Create message feature
-    const logTask_message = new BasicEReference();
-    logTask_message.setContainment(true);
-    logTask_message.setName('message');
-    logTask_message.setLowerBound(0);
-    logTask_message.setUpperBound(1);
-    logTaskClass.getEStructuralFeatures().push(logTask_message);
-    FlowPackage.Literals.LOG_TASK__MESSAGE = logTask_message;
-
-    // Create FilterTask class
-    const filterTaskClass = new BasicEClass();
-    filterTaskClass.setName('FilterTask');
-    filterTaskClass.setAbstract(false);
-    filterTaskClass.setInterface(false);
-    this.getEClassifiers().push(filterTaskClass);
-    filterTaskClass.setEPackage(this);
-    FlowPackage.Literals.FILTER_TASK = filterTaskClass;
-
-    // Create condition feature
-    const filterTask_condition = new BasicEReference();
-    filterTask_condition.setContainment(true);
-    filterTask_condition.setName('condition');
-    filterTask_condition.setLowerBound(0);
-    filterTask_condition.setUpperBound(1);
-    filterTaskClass.getEStructuralFeatures().push(filterTask_condition);
-    FlowPackage.Literals.FILTER_TASK__CONDITION = filterTask_condition;
-
-    // Create AggregateTask class
-    const aggregateTaskClass = new BasicEClass();
-    aggregateTaskClass.setName('AggregateTask');
-    aggregateTaskClass.setAbstract(false);
-    aggregateTaskClass.setInterface(false);
-    this.getEClassifiers().push(aggregateTaskClass);
-    aggregateTaskClass.setEPackage(this);
-    FlowPackage.Literals.AGGREGATE_TASK = aggregateTaskClass;
-
-    // Create key feature
-    const aggregateTask_key = new BasicEReference();
-    aggregateTask_key.setContainment(true);
-    aggregateTask_key.setName('key');
-    aggregateTask_key.setLowerBound(0);
-    aggregateTask_key.setUpperBound(1);
-    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_key);
-    FlowPackage.Literals.AGGREGATE_TASK__KEY = aggregateTask_key;
-
-    // Create size feature
-    const aggregateTask_size = new BasicEAttribute();
-    aggregateTask_size.setName('size');
-    aggregateTask_size.setLowerBound(0);
-    aggregateTask_size.setUpperBound(1);
-    aggregateTask_size.setDefaultValueLiteral("0");
-    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_size);
-    FlowPackage.Literals.AGGREGATE_TASK__SIZE = aggregateTask_size;
-
-    // Create timeout feature
-    const aggregateTask_timeout = new BasicEAttribute();
-    aggregateTask_timeout.setName('timeout');
-    aggregateTask_timeout.setLowerBound(0);
-    aggregateTask_timeout.setUpperBound(1);
-    aggregateTaskClass.getEStructuralFeatures().push(aggregateTask_timeout);
-    FlowPackage.Literals.AGGREGATE_TASK__TIMEOUT = aggregateTask_timeout;
-
-    // Create SerializeTask class
-    const serializeTaskClass = new BasicEClass();
-    serializeTaskClass.setName('SerializeTask');
-    serializeTaskClass.setAbstract(false);
-    serializeTaskClass.setInterface(false);
-    this.getEClassifiers().push(serializeTaskClass);
-    serializeTaskClass.setEPackage(this);
-    FlowPackage.Literals.SERIALIZE_TASK = serializeTaskClass;
-
-    // Create format feature
-    const serializeTask_format = new BasicEAttribute();
-    serializeTask_format.setName('format');
-    serializeTask_format.setLowerBound(0);
-    serializeTask_format.setUpperBound(1);
-    serializeTask_format.setDefaultValueLiteral("JSON");
-    serializeTaskClass.getEStructuralFeatures().push(serializeTask_format);
-    FlowPackage.Literals.SERIALIZE_TASK__FORMAT = serializeTask_format;
-
-    // Create CastTask class
-    const castTaskClass = new BasicEClass();
-    castTaskClass.setName('CastTask');
-    castTaskClass.setAbstract(false);
-    castTaskClass.setInterface(false);
-    this.getEClassifiers().push(castTaskClass);
-    castTaskClass.setEPackage(this);
-    FlowPackage.Literals.CAST_TASK = castTaskClass;
-
-    // Create type feature
-    const castTask_type = new BasicEAttribute();
-    castTask_type.setName('type');
-    castTask_type.setLowerBound(0);
-    castTask_type.setUpperBound(1);
-    castTaskClass.getEStructuralFeatures().push(castTask_type);
-    FlowPackage.Literals.CAST_TASK__TYPE = castTask_type;
-
-    // Create classifier feature
-    const castTask_classifier = new BasicEReference();
-    castTask_classifier.setContainment(false);
-    castTask_classifier.setName('classifier');
-    castTask_classifier.setLowerBound(0);
-    castTask_classifier.setUpperBound(1);
-    castTaskClass.getEStructuralFeatures().push(castTask_classifier);
-    FlowPackage.Literals.CAST_TASK__CLASSIFIER = castTask_classifier;
-
-    // Create format feature
-    const castTask_format = new BasicEAttribute();
-    castTask_format.setName('format');
-    castTask_format.setLowerBound(0);
-    castTask_format.setUpperBound(1);
-    castTask_format.setDefaultValueLiteral("AUTO");
-    castTaskClass.getEStructuralFeatures().push(castTask_format);
-    FlowPackage.Literals.CAST_TASK__FORMAT = castTask_format;
-
     // Create SendTask class
     const sendTaskClass = new BasicEClass();
     sendTaskClass.setName('SendTask');
@@ -1435,122 +1268,6 @@ export class FlowPackage extends BasicEPackage {
     ruleClass.getEStructuralFeatures().push(rule_author);
     FlowPackage.Literals.RULE__AUTHOR = rule_author;
 
-    // Create InstanceSource class
-    const instanceSourceClass = new BasicEClass();
-    instanceSourceClass.setName('InstanceSource');
-    instanceSourceClass.setAbstract(true);
-    instanceSourceClass.setInterface(false);
-    this.getEClassifiers().push(instanceSourceClass);
-    instanceSourceClass.setEPackage(this);
-    FlowPackage.Literals.INSTANCE_SOURCE = instanceSourceClass;
-
-    // Create classifier feature
-    const instanceSource_classifier = new BasicEReference();
-    instanceSource_classifier.setContainment(false);
-    instanceSource_classifier.setName('classifier');
-    instanceSource_classifier.setLowerBound(1);
-    instanceSource_classifier.setUpperBound(1);
-    instanceSourceClass.getEStructuralFeatures().push(instanceSource_classifier);
-    FlowPackage.Literals.INSTANCE_SOURCE__CLASSIFIER = instanceSource_classifier;
-
-    // Create InstanceBox class
-    const instanceBoxClass = new BasicEClass();
-    instanceBoxClass.setName('InstanceBox');
-    instanceBoxClass.setAbstract(false);
-    instanceBoxClass.setInterface(false);
-    this.getEClassifiers().push(instanceBoxClass);
-    instanceBoxClass.setEPackage(this);
-    FlowPackage.Literals.INSTANCE_BOX = instanceBoxClass;
-
-    // Create classifier feature
-    const instanceBox_classifier = new BasicEReference();
-    instanceBox_classifier.setContainment(false);
-    instanceBox_classifier.setName('classifier');
-    instanceBox_classifier.setLowerBound(1);
-    instanceBox_classifier.setUpperBound(1);
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_classifier);
-    FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER = instanceBox_classifier;
-
-    // Create selector feature
-    const instanceBox_selector = new BasicEReference();
-    instanceBox_selector.setContainment(true);
-    instanceBox_selector.setName('selector');
-    instanceBox_selector.setLowerBound(0);
-    instanceBox_selector.setUpperBound(1);
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_selector);
-    FlowPackage.Literals.INSTANCE_BOX__SELECTOR = instanceBox_selector;
-
-    // Create callTimeout feature
-    const instanceBox_callTimeout = new BasicEAttribute();
-    instanceBox_callTimeout.setName('callTimeout');
-    instanceBox_callTimeout.setLowerBound(0);
-    instanceBox_callTimeout.setUpperBound(1);
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_callTimeout);
-    FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT = instanceBox_callTimeout;
-
-    // Create concurrency feature
-    const instanceBox_concurrency = new BasicEAttribute();
-    instanceBox_concurrency.setName('concurrency');
-    instanceBox_concurrency.setLowerBound(0);
-    instanceBox_concurrency.setUpperBound(1);
-    instanceBox_concurrency.setDefaultValueLiteral("SERIAL");
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_concurrency);
-    FlowPackage.Literals.INSTANCE_BOX__CONCURRENCY = instanceBox_concurrency;
-
-    // Create inputs feature
-    const instanceBox_inputs = new BasicEReference();
-    instanceBox_inputs.setContainment(true);
-    instanceBox_inputs.setName('inputs');
-    instanceBox_inputs.setLowerBound(0);
-    instanceBox_inputs.setUpperBound(-1);
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_inputs);
-    FlowPackage.Literals.INSTANCE_BOX__INPUTS = instanceBox_inputs;
-
-    // Create outputs feature
-    const instanceBox_outputs = new BasicEReference();
-    instanceBox_outputs.setContainment(true);
-    instanceBox_outputs.setName('outputs');
-    instanceBox_outputs.setLowerBound(0);
-    instanceBox_outputs.setUpperBound(-1);
-    instanceBoxClass.getEStructuralFeatures().push(instanceBox_outputs);
-    FlowPackage.Literals.INSTANCE_BOX__OUTPUTS = instanceBox_outputs;
-
-    // Create InstancePort class
-    const instancePortClass = new BasicEClass();
-    instancePortClass.setName('InstancePort');
-    instancePortClass.setAbstract(false);
-    instancePortClass.setInterface(false);
-    this.getEClassifiers().push(instancePortClass);
-    instancePortClass.setEPackage(this);
-    FlowPackage.Literals.INSTANCE_PORT = instancePortClass;
-
-    // Create operation feature
-    const instancePort_operation = new BasicEReference();
-    instancePort_operation.setContainment(false);
-    instancePort_operation.setName('operation');
-    instancePort_operation.setLowerBound(1);
-    instancePort_operation.setUpperBound(1);
-    instancePortClass.getEStructuralFeatures().push(instancePort_operation);
-    FlowPackage.Literals.INSTANCE_PORT__OPERATION = instancePort_operation;
-
-    // Create feature feature
-    const instancePort_feature = new BasicEReference();
-    instancePort_feature.setContainment(false);
-    instancePort_feature.setName('feature');
-    instancePort_feature.setLowerBound(0);
-    instancePort_feature.setUpperBound(1);
-    instancePortClass.getEStructuralFeatures().push(instancePort_feature);
-    FlowPackage.Literals.INSTANCE_PORT__FEATURE = instancePort_feature;
-
-    // Create concurrency feature
-    const instancePort_concurrency = new BasicEAttribute();
-    instancePort_concurrency.setName('concurrency');
-    instancePort_concurrency.setLowerBound(0);
-    instancePort_concurrency.setUpperBound(1);
-    instancePort_concurrency.setDefaultValueLiteral("INHERIT");
-    instancePortClass.getEStructuralFeatures().push(instancePort_concurrency);
-    FlowPackage.Literals.INSTANCE_PORT__CONCURRENCY = instancePort_concurrency;
-
     // Create LifecycleKind enum
     const lifecycleKindEnumType = new BasicEEnum();
     lifecycleKindEnumType.setName('LifecycleKind');
@@ -1576,100 +1293,6 @@ export class FlowPackage extends BasicEPackage {
     }
     FlowPackage.Literals.LIFECYCLE_KIND = lifecycleKindEnumType;
     this.getEClassifiers().push(lifecycleKindEnumType);
-
-    // Create LogLevel enum
-    const logLevelEnumType = new BasicEEnum();
-    logLevelEnumType.setName('LogLevel');
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("DEBUG");
-      literal.setValue(0);
-      literal.setLiteral("DEBUG");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(LogLevel.DEBUG);
-      logLevelEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("INFO");
-      literal.setValue(1);
-      literal.setLiteral("INFO");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(LogLevel.INFO);
-      logLevelEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("WARN");
-      literal.setValue(2);
-      literal.setLiteral("WARN");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(LogLevel.WARN);
-      logLevelEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("ERROR");
-      literal.setValue(3);
-      literal.setLiteral("ERROR");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(LogLevel.ERROR);
-      logLevelEnumType.addLiteral(literal);
-    }
-    {
-      const annotation = new BasicEAnnotation();
-      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
-      annotation.getDetails().putByKey("documentation", "Level of a log node.");
-      logLevelEnumType.getEAnnotations().push(annotation);
-    }
-    FlowPackage.Literals.LOG_LEVEL = logLevelEnumType;
-    this.getEClassifiers().push(logLevelEnumType);
-
-    // Create CodecFormat enum
-    const codecFormatEnumType = new BasicEEnum();
-    codecFormatEnumType.setName('CodecFormat');
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("JSON");
-      literal.setValue(0);
-      literal.setLiteral("JSON");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(CodecFormat.JSON);
-      codecFormatEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("XMI");
-      literal.setValue(1);
-      literal.setLiteral("XMI");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(CodecFormat.XMI);
-      codecFormatEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("AUTO");
-      literal.setValue(2);
-      literal.setLiteral("AUTO");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(CodecFormat.AUTO);
-      codecFormatEnumType.addLiteral(literal);
-    }
-    {
-      const annotation = new BasicEAnnotation();
-      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
-      annotation.getDetails().putByKey("documentation", "The text format of a serializer or cast: JSON (EMF JSON for objects with a known EClass), XMI, or AUTO (cast: by the text).");
-      codecFormatEnumType.getEAnnotations().push(annotation);
-    }
-    FlowPackage.Literals.CODEC_FORMAT = codecFormatEnumType;
-    this.getEClassifiers().push(codecFormatEnumType);
 
     // Create RuleMode enum
     const ruleModeEnumType = new BasicEEnum();
@@ -1702,68 +1325,6 @@ export class FlowPackage extends BasicEPackage {
     }
     FlowPackage.Literals.RULE_MODE = ruleModeEnumType;
     this.getEClassifiers().push(ruleModeEnumType);
-
-    // Create Concurrency enum
-    const concurrencyEnumType = new BasicEEnum();
-    concurrencyEnumType.setName('Concurrency');
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("INHERIT");
-      literal.setValue(0);
-      literal.setLiteral("INHERIT");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Concurrency.INHERIT);
-      concurrencyEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("SERIAL");
-      literal.setValue(1);
-      literal.setLiteral("SERIAL");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Concurrency.SERIAL);
-      concurrencyEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("PARALLEL");
-      literal.setValue(2);
-      literal.setLiteral("PARALLEL");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Concurrency.PARALLEL);
-      concurrencyEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("LATEST");
-      literal.setValue(3);
-      literal.setLiteral("LATEST");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Concurrency.LATEST);
-      concurrencyEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("DROP_WHILE_BUSY");
-      literal.setValue(4);
-      literal.setLiteral("DROP_WHILE_BUSY");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Concurrency.DROP_WHILE_BUSY);
-      concurrencyEnumType.addLiteral(literal);
-    }
-    {
-      const annotation = new BasicEAnnotation();
-      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
-      annotation.getDetails().putByKey("documentation", "How the tokens at an input of a box are called per instance (wires-and-messaging.md section 3). INHERIT: at an input, as the box; at the box, SERIAL.");
-      concurrencyEnumType.getEAnnotations().push(annotation);
-    }
-    FlowPackage.Literals.CONCURRENCY = concurrencyEnumType;
-    this.getEClassifiers().push(concurrencyEnumType);
 
     // Create TimerMode enum
     const timerModeEnumType = new BasicEEnum();
@@ -1882,18 +1443,11 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SERVICE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.JAVA_SERVICE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SERVICE_TASK);
     (FlowPackage.Literals.SCRIPT_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
-    (FlowPackage.Literals.LOG_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
-    (FlowPackage.Literals.FILTER_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
-    (FlowPackage.Literals.AGGREGATE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
-    (FlowPackage.Literals.SERIALIZE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
-    (FlowPackage.Literals.CAST_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SEND_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.BUSINESS_RULE_TASK as BasicEClass).getESuperTypes().push(FlowPackage.Literals.TASK);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
     (FlowPackage.Literals.SUB_PROCESS as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_ELEMENTS_CONTAINER);
     (FlowPackage.Literals.RULE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.SUB_PROCESS);
-    (FlowPackage.Literals.INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(FlowPackage.Literals.FLOW_NODE);
-    (FlowPackage.Literals.INSTANCE_BOX as BasicEClass).getESuperTypes().push(FlowPackage.Literals.ACTIVITY);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -1971,16 +1525,6 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.JAVA_SERVICE_TASK__HANDLER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SCRIPT_TASK__SCRIPT_FORMAT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SCRIPT_TASK__SCRIPT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.LOG_TASK__LEVEL as BasicEAttribute).setEType(FlowPackage.Literals.LOG_LEVEL);
-    (FlowPackage.Literals.LOG_TASK__MESSAGE as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
-    (FlowPackage.Literals.FILTER_TASK__CONDITION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
-    (FlowPackage.Literals.AGGREGATE_TASK__KEY as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
-    (FlowPackage.Literals.AGGREGATE_TASK__SIZE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
-    (FlowPackage.Literals.AGGREGATE_TASK__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.SERIALIZE_TASK__FORMAT as BasicEAttribute).setEType(FlowPackage.Literals.CODEC_FORMAT);
-    (FlowPackage.Literals.CAST_TASK__TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.CAST_TASK__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (FlowPackage.Literals.CAST_TASK__FORMAT as BasicEAttribute).setEType(FlowPackage.Literals.CODEC_FORMAT);
     (FlowPackage.Literals.SEND_TASK__MESSAGE_REF as BasicEReference).setEType(FlowPackage.Literals.MESSAGE);
     (FlowPackage.Literals.BUSINESS_RULE_TASK__RULE_REF as BasicEReference).setEType(FlowPackage.Literals.RULE);
     (FlowPackage.Literals.SUB_PROCESS__TRIGGERED_BY_EVENT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
@@ -1989,16 +1533,6 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FlowPackage.Literals.RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FlowPackage.Literals.RULE__AUTHOR as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.INSTANCE_SOURCE__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (FlowPackage.Literals.INSTANCE_BOX__SELECTOR as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
-    (FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.INSTANCE_BOX__CONCURRENCY as BasicEAttribute).setEType(FlowPackage.Literals.CONCURRENCY);
-    (FlowPackage.Literals.INSTANCE_BOX__INPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
-    (FlowPackage.Literals.INSTANCE_BOX__OUTPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
-    (FlowPackage.Literals.INSTANCE_PORT__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (FlowPackage.Literals.INSTANCE_PORT__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (FlowPackage.Literals.INSTANCE_PORT__CONCURRENCY as BasicEAttribute).setEType(FlowPackage.Literals.CONCURRENCY);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

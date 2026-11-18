@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Flow, DDSR and Node-RED metamodels (BPMN-oriented), generated with emfts-codegen",
+  "description": "Flow metamodels (BPMN core flow, instances, operators, codecs) and the DDSR and Node-RED extensions, generated with emfts-codegen",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -15,14 +15,17 @@
     "./model/*": "./model/*"
   },
   "scripts": {
-    "generate": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src && emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/flowdi.ecore -c model/flowdi.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && pnpm generate:flowbind && pnpm generate:ddsrbind",
+    "generate": "pnpm generate:flow && pnpm generate:instances && pnpm generate:operators && pnpm generate:codecs && pnpm generate:ddsr && pnpm generate:red && pnpm generate:flowdi && pnpm generate:flowbind && pnpm generate:ddsrbind",
     "generate:flow": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src",
-    "generate:ddsr": "emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:instances": "emfts-codegen generate -m model/instances.ecore -c model/instances.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:operators": "emfts-codegen generate -m model/operators.ecore -c model/operators.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:codecs": "emfts-codegen generate -m model/codecs.ecore -c model/codecs.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:ddsr": "emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore -d model/instances.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js http://eclipse.org/fennec/flow/instances/1.0=../instances/index.js -o src",
     "generate:red": "emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
-    "build": "tsc",
     "generate:flowdi": "emfts-codegen generate -m model/flowdi.ecore -c model/flowdi.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:flowbind": "emfts-codegen generate -m model/flowbind.ecore -c model/flowbind.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
-    "generate:ddsrbind": "emfts-codegen generate -m model/ddsrbind.ecore -c model/ddsrbind.genconfig.xmi -d model/flow.ecore -d model/flowbind.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../../index.js http://eclipse.org/fennec/flow/bind/1.0=../../bind/index.js -o src"
+    "generate:ddsrbind": "emfts-codegen generate -m model/ddsrbind.ecore -c model/ddsrbind.genconfig.xmi -d model/flow.ecore -d model/flowbind.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../../index.js http://eclipse.org/fennec/flow/bind/1.0=../../bind/index.js -o src",
+    "build": "tsc"
   },
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",

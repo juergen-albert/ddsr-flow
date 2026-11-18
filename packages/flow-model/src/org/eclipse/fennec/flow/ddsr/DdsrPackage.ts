@@ -427,7 +427,7 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
-    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('InstanceSource')! as EClass);
+    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/instances/1.0').getEClassifier('InstanceSource')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).

@@ -9,7 +9,7 @@ import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import { Concurrency } from './Concurrency.js';
 import type { InstancePort } from './InstancePort.js';
-import { FlowPackage } from './FlowPackage.js';
+import { InstancesPackage } from './InstancesPackage.js';
 
 /**
  * Implementation of InstancePort
@@ -30,7 +30,7 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return FlowPackage.Literals.INSTANCE_PORT;
+    return InstancesPackage.Literals.INSTANCE_PORT;
   }
 
   // Getters and Setters

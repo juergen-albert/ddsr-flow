@@ -6,6 +6,7 @@ import {
   type ElementHandler, type EngineBundle, type EngineEvent, type ExpressionLanguage,
 } from '../src/index.js';
 import { model, until } from './fake.js';
+import { MOVED_CLASSIFIERS, SPLIT_PACKAGES } from '@ddsr-flow/model';
 
 const xmi = (body: string, extraNs = '') => `<?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:red="http://eclipse.org/fennec/flow/red/1.0" ${extraNs} id="d" name="registry">
@@ -33,7 +34,8 @@ describe('core registry', () => {
   it('has a handler for each flow element the engine runs, the languages OCL, JavaScript, glob and the codecs JSON, XMI', () => {
     const r = coreRegistry();
     for (const n of ['InstanceBox', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'AggregateTask', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent']) {
-      expect(r.handlers.has(`${FLOW_NS}#${n}`), n).toBe(true);
+      const ns = MOVED_CLASSIFIERS[n] ? SPLIT_PACKAGES[MOVED_CLASSIFIERS[n]].nsURI : FLOW_NS;
+      expect(r.handlers.has(`${ns}#${n}`), n).toBe(true);
     }
     expect([...r.languages.keys()]).toEqual(['http://www.omg.org/spec/OCL', 'http://ecma-international.org/ecma-262', 'http://eclipse.org/fennec/flow/glob']);
     expect([...r.codecs.keys()]).toEqual(['JSON', 'XMI']);
