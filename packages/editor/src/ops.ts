@@ -3,39 +3,40 @@
 import type { EObject } from '@emfts/core';
 import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, setWaypoints, waypointsOf, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
-import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portOffset } from './instance.js';
+import { isBox, isInstance, isSource, portKey } from './instance.js';
 import { refName } from '@ddsr-flow/catalog';
-import { boxMetrics, boxPortOffset, chosen, exceptionOf, isBoxException } from './boxes.js';
+import { chosen, exceptionOf } from './boxes.js';
 import { fits, inputType, outputType } from './types.js';
-import { deadlineOffset, isBoxDeadline } from './operators.js';
+import { shapeOf, type OutHandle, type PortEnd } from './editor-bundles.js';
 
 export const NODE_W = 124;
 export const NODE_H = 46;
-export const SOURCE_W = 210;
-/** A log node: small. */
-export const LOG_W = 92;
 const PAD = 24;
 
 export interface Box { x: number; y: number; w: number; h: number }
 
-/** The frame of a sub-process (rule): around its elements, at least around its own position. */
+/**
+ * A node that the shape of another node draws (e.g. the exception output or a deadline of a box,
+ * both boundary events): its point relative to that node, and the node.
+ */
+export function attachedTo(n: FlowNode): { host: FlowNode; x: number; y: number } | undefined {
+  const host = (n as unknown as { attachedToRef?: FlowNode | null }).attachedToRef;
+  const def = host ? shapeOf(host) : undefined;
+  if (!host || !def?.attached) return undefined;
+  const b = boxOf(host);
+  const p = def.attached(n, host, { w: b.w, h: b.h });
+  return p ? { host, ...p } : undefined;
+}
+
+/** The frame of a node: from its shape (bundles), a rule around its elements, else the size of a task. */
 export function boxOf(n: FlowNode): Box {
+  // a node drawn by the shape of its host: a point on the host
+  const at = attachedTo(n);
+  if (at) { const b = boxOf(at.host); return { x: b.x + at.x, y: b.y + at.y, w: 0, h: 0 }; }
   // the position is in the display model (.flowdi); a node without a shape sits at (0, 0)
   const { x: x0, y: y0 } = positionOf(n as unknown as EObject) ?? { x: 0, y: 0 };
-  if (isInstance(n)) return { x: x0, y: y0, w: INSTANCE_W, h: instanceHeight(n) };
-  if (isSource(n)) return { x: x0, y: y0, w: SOURCE_W, h: NODE_H };
-  if (isBoxException(n)) {
-    // the exception output of a box: a point on its bottom border
-    const b = boxOf((n as unknown as { attachedToRef: FlowNode }).attachedToRef);
-    return { x: b.x + 28, y: b.y + b.h, w: 0, h: 0 };
-  }
-  if (isBoxDeadline(n)) {
-    // a deadline of a box (timer boundary event): a point on its bottom border, right of the exception output
-    const b = boxOf((n as unknown as { attachedToRef: FlowNode }).attachedToRef);
-    return { x: b.x + deadlineOffset(n), y: b.y + b.h, w: 0, h: 0 };
-  }
-  if (isBox(n)) { const m = boxMetrics(n); return { x: x0, y: y0, w: m.w, h: m.h }; }
-  if (isA(n as unknown as EObject, 'LogTask')) return { x: x0, y: y0, w: LOG_W, h: NODE_H };
+  const size = shapeOf(n)?.size?.(n);
+  if (size) return { x: x0, y: y0, w: size.w, h: size.h };
   if (!isA(n as unknown as EObject, 'SubProcess')) return { x: x0, y: y0, w: NODE_W, h: NODE_H };
   const inner = nodesOf(n as unknown as FlowElementsContainer).map(boxOf);
   if (!inner.length) return { x: x0, y: y0, w: NODE_W * 2, h: NODE_H * 2 };
@@ -46,11 +47,24 @@ export function boxOf(n: FlowNode): Box {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
+/** Where a wire end attaches at a node (absolute), as its shape says; undefined: the middle of the side. */
+export function endPoint(n: FlowNode, end: PortEnd): { x: number; y: number } | undefined {
+  const def = shapeOf(n);
+  if (!def?.port) return undefined;
+  const b = boxOf(n);
+  const p = def.port(n, end, { w: b.w, h: b.h });
+  return p ? { x: b.x + p.x, y: b.y + p.y } : undefined;
+}
+
 /** Where a wire attaches at a port of an instance or a box (absolute), or undefined (the node's middle). */
 export function portPoint(n: FlowNode, key: string, side: 'in' | 'out'): { x: number; y: number } | undefined {
+  return endPoint(n, { side, key });
+}
+
+/** The output handles of a node (relative): from its shape, else one in the middle of the right side. */
+export function handlesOf(n: FlowNode): OutHandle[] {
   const b = boxOf(n);
-  const o = isBox(n) ? boxPortOffset(n, key, side, b.w) : portOffset(n, key, side);
-  return o ? { x: b.x + o.dx, y: b.y + o.dy } : undefined;
+  return shapeOf(n)?.outputs?.(n, { w: b.w, h: b.h }) ?? [{ y: b.h / 2, title: 'ziehen zum Verbinden' }];
 }
 
 /** The innermost rule whose frame contains the point, else the process. */
@@ -93,17 +107,6 @@ export interface Ports {
   sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject; /** From the exception output of a box. */ exception?: boolean;
   /** From an output of a Node-RED node with several outputs: its index ('0' = the first). */
   sourcePort?: string;
-}
-
-/** The number of outputs of a Node-RED node (RedTask.outputs), else undefined. */
-export const redOutputs = (n: FlowNode): number | undefined =>
-  isA(n as unknown as EObject, 'RedTask') ? Math.max(0, (n as unknown as { outputs?: number }).outputs ?? 1) : undefined;
-
-/** Where output i of a Node-RED node with several outputs sits (absolute). */
-export function redPortPoint(n: FlowNode, port: number): { x: number; y: number } {
-  const b = boxOf(n);
-  const count = Math.max(1, redOutputs(n) ?? 1);
-  return { x: b.x + b.w, y: b.y + (b.h * (port + 1)) / (count + 1) };
 }
 
 /** The exception output of a box: its error boundary event, created when there is none. */
@@ -154,7 +157,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const t = fits(outputType(from, ports.sourceElement, ports.sourceFeature), inputType(to, ports.targetElement));
   if (t !== true) return `Typ: ${t}`;
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
-  if (redOutputs(from) === 0) return 'dieser Node-RED-Knoten hat keinen Ausgang';
+  if (handlesOf(from).length === 0) return 'dieser Node-RED-Knoten hat keinen Ausgang';
   if (isA(from as unknown as EObject, 'FilterTask') && flowsOf(c).some((f) => f.sourceRef === from)) return 'ein Filter hat einen Ausgang (für „sonst“ eine Weiche nehmen)';
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'diese Verbindung gibt es schon';

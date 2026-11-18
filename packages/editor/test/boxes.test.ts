@@ -9,7 +9,8 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
 import { dropClass } from '../src/palette.js';
 import { allItems as basicItems } from './bundles-setup';
-import { boxPorts, choosePort, chosen, exceptionOf, instanceData, INSTANCES_Y, previewSelector, selectorText, setSelector, GLOB, JAVASCRIPT, OCL } from '../src/boxes.js';
+import { choosePort, chosen, exceptionOf, instanceData, previewSelector, setSelector, GLOB, JAVASCRIPT, OCL } from '../src/boxes.js';
+import { boxPorts, INSTANCES_Y, selectorText } from '../../engine-instances/src/editor/geometry.js';
 import { instanceRows, wiredPorts } from '../src/instance.js';
 import { familyOf, text, wireType } from '../src/types.js';
 

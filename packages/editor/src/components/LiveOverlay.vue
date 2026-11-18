@@ -1,17 +1,17 @@
 <script setup lang="ts">
 // The live view over the canvas (docs/live-view.md), in model coordinates: tokens as dots that run
 // along the wires (colour = instance), a counter where many wait, a ring with the time left in a
-// timer, counters of ended tokens at the elements, instance chips at the boxes. Separate from the
+// timer, counters of ended tokens at the elements; the default slot (with now) takes the live parts
+// of the shapes of the bundles (instance chips of a box). Separate from the
 // model: it only reads the live state (live-view.ts) and the geometry the canvas gives it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { LiveInstance, LiveToken } from '@ddsr-flow/engine/live';
+import type { LiveToken } from '@ddsr-flow/engine/live';
 import type { LiveSelection, LiveView } from '../live-view';
 import {
-  CHIP_GAP, CHIP_W, CHIPS_X, DOT_LIMIT, MOVE_MS, chipCapacity, chipLabel, chipsOf, countBadges, fresh, groupColor, groupOffsets,
-  instanceColor, movingPoint, polyline, preview, restGroups, restPoint, ringDash, timerLeft, type Point, type Polyline,
+  DOT_LIMIT, MOVE_MS, countBadges, groupColor, groupOffsets, instanceColor, movingPoint, polyline, preview, restGroups, restPoint, ringDash, timerLeft, type Point, type Polyline,
 } from '../live-overlay';
 
-interface NodeBox { id: string; x: number; y: number; w: number; h: number; box: boolean }
+interface NodeBox { id: string; x: number; y: number; w: number; h: number }
 
 const props = defineProps<{
   live: LiveView;
@@ -76,16 +76,6 @@ function tokenTitle(t: LiveToken): string {
 // counters of ended tokens, below the right edge of their element
 const badges = computed(() => props.nodes.map((n) => ({ n, list: countBadges(state.value.counts[n.id]) })).filter((x) => x.list.length));
 
-// instance chips at the boxes
-const chips = computed(() => props.nodes.filter((n) => n.box).map((n) => ({ n, ...chipsOf(state.value.boxes[n.id], chipCapacity(n.w)) })));
-const chipSelected = (box: string, i: LiveInstance) => props.selection?.kind === 'instance' && props.selection.box === box && props.selection.id === i.id;
-const STATUS: Record<LiveInstance['status'], string> = { registered: 'registriert', gone: 'weg', error: 'Fehler' };
-function chipTitle(i: LiveInstance): string {
-  const name = typeof i.data?.name === 'string' ? i.data.name : '';
-  const keys = Object.keys(i.state);
-  return `${i.id}${name && name !== i.id ? ` (${name})` : ''} · ${STATUS[i.status]}${i.active ? ' · aktiv' : ''}`
-    + `${keys.length ? `\n${keys.slice(0, 6).map((k) => `${k} = ${preview(i.state[k], 30)}`).join('\n')}` : ''}\nKlicken: Instanz-Ansicht`;
-}
 </script>
 
 <template>
@@ -95,22 +85,8 @@ function chipTitle(i: LiveInstance): string {
       <text v-for="(c, i) in b.list" :key="c.kind" :class="c.kind" :x="-(b.list.length - 1 - i) * 30">{{ c.text }}<title>{{ c.title }}</title></text>
     </g>
 
-    <!-- instance chips under the head of each box -->
-    <g v-for="c in chips" :key="'c' + c.n.id" :transform="`translate(${c.n.x + CHIPS_X},${c.n.y + 42})`">
-      <g v-for="(i, k) in c.shown" :key="i.id" class="chip" :class="{ selected: chipSelected(c.n.id, i), dim: dim(i.id) }"
-         :transform="`translate(${k * (CHIP_W + CHIP_GAP)},0)`" @mousedown.stop @click.stop="emit('select', { kind: 'instance', box: c.n.id, id: i.id })">
-        <rect :width="CHIP_W" height="15" rx="7.5" :style="{ stroke: instanceColor(i.id) }" />
-        <rect :key="'f' + i.changed" class="chip-flash" :class="{ on: fresh(i.changed, now) }" :width="CHIP_W" height="15" rx="7.5" :style="{ fill: instanceColor(i.id) }" />
-        <circle cx="7" cy="7.5" r="3" :class="'st-' + i.status" />
-        <text x="13" y="11">{{ chipLabel(i, 4) }}</text>
-        <title>{{ chipTitle(i) }}</title>
-      </g>
-      <g v-if="c.more" class="chip more" :transform="`translate(${c.shown.length * (CHIP_W + CHIP_GAP)},0)`">
-        <rect width="30" height="15" rx="7.5" />
-        <text x="15" y="11" text-anchor="middle">+{{ c.more }}</text>
-        <title>{{ c.more }} weitere Instanzen</title>
-      </g>
-    </g>
+    <!-- the live parts of the shapes (instance chips under the head of each box) -->
+    <slot :now="now" />
 
     <!-- tokens that rest: dots side by side, or one dot with a counter -->
     <g v-for="g in groups" :key="'g' + g.key" class="group" :class="{ dim: dimGroup(g.tokens) }" :transform="`translate(${g.at!.x},${g.at!.y})`">
@@ -139,7 +115,7 @@ function chipTitle(i: LiveInstance): string {
 
 <style scoped>
 .live-overlay { font-family: system-ui, sans-serif; }
-.dot, .group, .chip { cursor: pointer; transition: opacity 0.2s; }
+.dot, .group { cursor: pointer; transition: opacity 0.2s; }
 .dim { opacity: 0.22; }
 .token { stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35)); }
 .dot.selected .token { stroke: var(--text); stroke-width: 2.4; }
@@ -155,14 +131,4 @@ function chipTitle(i: LiveInstance): string {
 .counts .joined { fill: var(--start); }
 .counts .error { fill: var(--error); }
 .counts .aborted { fill: var(--warning); }
-.chip rect { fill: var(--panel); stroke-width: 1.6; }
-.chip.selected rect:first-child { stroke-width: 3; }
-.chip text { font: 600 9px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
-.chip.more rect { stroke: var(--line); }
-.chip-flash { opacity: 0; pointer-events: none; }
-.chip-flash.on { animation: chip-flash 1.4s ease-out; }
-@keyframes chip-flash { from { opacity: 0.55; } to { opacity: 0; } }
-.st-registered { fill: var(--start); }
-.st-gone { fill: var(--muted); }
-.st-error { fill: var(--error); }
 </style>

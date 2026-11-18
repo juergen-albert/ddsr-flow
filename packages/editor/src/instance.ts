@@ -9,11 +9,6 @@ import { all, className, get, refName, resolveRef, text } from '@ddsr-flow/catal
 import { operationLabel } from './catalog-refs.js';
 import { containerOf, flowsOf, isA, kind } from './document.js';
 
-export const INSTANCE_W = 300;
-const HEAD = 40;
-const ROW = 20;
-const PAD = 6;
-
 export interface InstanceRow {
   /** The operation (catalog object, or a reference by name when unresolved). */
   op: EObject;
@@ -32,7 +27,6 @@ export interface InstanceRow {
   input: boolean;
   /** Key of the port: op:<name> or op:<name>/<attribute>. */
   key: string;
-  y: number;
 }
 
  /** View state, not model: operations whose result attributes are shown (key: node id|operation). */
@@ -98,7 +92,7 @@ function resultAttributes(op: EObject): EObject[] {
 
 export function instanceRows(n: FlowNode): InstanceRow[] {
   const c = contractOfInstance(n);
-  const rows: Omit<InstanceRow, 'y'>[] = [];
+  const rows: InstanceRow[] = [];
   if (c && className(c) === 'ServiceInterface' && !(c as unknown as { eIsProxy(): boolean }).eIsProxy()) {
     for (const op of all(c, 'operations')) {
       const delivery = text(get(get(op, 'returnValue'), 'delivery')) || 'VALUE';
@@ -156,11 +150,7 @@ export function instanceRows(n: FlowNode): InstanceRow[] {
       }
     }
   }
-  return rows.map((r, i) => ({ ...r, y: HEAD + i * ROW + ROW / 2 }));
-}
-
-export function instanceHeight(n: FlowNode): number {
-  return HEAD + Math.max(1, instanceRows(n).length) * ROW + PAD;
+  return rows;
 }
 
 /** The title line: implementation : contract (short). */
@@ -169,12 +159,6 @@ export function instanceTitle(n: FlowNode): string {
   const id = get(get(o, 'selector'), 'implementationId') as string | undefined;
   const c = refName(get(o, 'contract') as EObject | undefined)?.contract?.split('.').pop();
   return `${id || '?'} : ${c || '?'}`;
-}
-
-/** Where a wire attaches to an instance (relative to the node), by its port key. */
-export function portOffset(n: FlowNode, key: string, side: 'in' | 'out'): { dx: number; dy: number } | undefined {
-  const row = instanceRows(n).find((r) => r.key === key);
-  return row ? { dx: side === 'in' ? 0 : INSTANCE_W, dy: row.y } : undefined;
 }
 
 /** The wires at an instance, by port: which operations are called and which values flow on. */

@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { emptyLive, type LiveInstance, type LiveToken } from '@ddsr-flow/engine/live';
 import {
-  DOT_LIMIT, MOVE_MS, REST_BEFORE_END, chipCapacity, chipLabel, chipsOf, countBadges, groupColor, groupOffsets, instanceColor, movingPoint,
+  DOT_LIMIT, MOVE_MS, REST_BEFORE_END, chipLabel, countBadges, groupColor, groupOffsets, instanceColor, movingPoint,
   pointAt, polyline, progress, restGroups, restPoint, ringDash, stateRows, timerLeft, flowFocus,
 } from '../src/live-overlay';
 import { LiveView } from '../src/live-view';
+// the instance chips of a box are drawn by the bundle instances (its editor part)
+import { chipCapacity, chipsOf } from '../../engine-instances/src/editor/geometry';
 
 const token = (id: string, element: string, extra: Partial<LiveToken> = {}): LiveToken => ({ id, element, since: 0, path: [], ...extra });
 const inst = (id: string, extra: Partial<LiveInstance> = {}): LiveInstance =>

@@ -238,3 +238,13 @@ und `-vor-contrib`). 8 TSM-Bundles (instances, operators, codecs, lang-ocl, lang
 (Palette, Panels, EPackages, Prüfung). Fehlt ein Bundle: Elemente „unbekannt“, Speichern verlustfrei oder gesperrt.
 Tests **417 grün** (3 volle Läufe); `engine-ddsr/test/live.test.ts` (lokaler Stack) wackelt selten unter Last.
 Noch im Kern: Sonderformen der Fläche (Box, Quelle, Filter, Log, Live-Chips), generierte Modellklassen im Editor-Build.
+
+**18.11. (spät): Bündelung Schritt 3 – Formen der Fläche in den Bündeln.** Editor-Teile geben `shapes`
+(`ShapeDef` je Klasse: Komponente `body`/`inner`/`live`, Größe, Ports, Griffe, Randereignisse; `engine-spi.md`
+§6 „Formen auf der Fläche“). Box, Quelle, Live-Chips → instances; DDSR-Instanz, Farbe der Service-Task → ddsr;
+Filter, Log → operators; Farbe, Ausgänge, ▶ inject → red. `FlowCanvas.vue` 796 → 579 Zeilen, nur noch
+Grundformen, Drähte, Gesten. Screenshots vorher/nachher (5 Modelle, Fläche pixelgleich; ohne instances und
+operators: wie vorher, nur die DDSR-Quelle ist jetzt die Grundform, weil ihre Form bei instances liegt).
+Tests **424 grün** (+7 `shapes.test.ts`). Offen: Regeln von `connect` (Box, Instanz, Filter) und die
+Typen der Ports (`types.ts`) noch im Kern; Live-Chips nur per Typprüfung, nicht live geprüft.
+

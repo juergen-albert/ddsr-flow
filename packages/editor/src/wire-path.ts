@@ -2,26 +2,28 @@
 // or through the bend points of its flowdi Edge), where a bend point goes in, and where a node
 // inserted into a refused wire goes (cast, serializer). Pure: testable without a browser.
 import type { FlowNode } from '@ddsr-flow/model';
-import { portKey, isBox } from './instance.js';
-import { INSTANCES_Y } from './boxes.js';
-import { boxOf, NODE_H, NODE_W, portPoint, redOutputs, redPortPoint, type Box, type Ports } from './ops.js';
+import { portKey } from './instance.js';
+import { boxOf, endPoint, NODE_H, NODE_W, type Box, type Ports } from './ops.js';
 
 export interface Point { x: number; y: number }
 
 /** The two ends of a wire (absolute) and the frames of its two nodes. */
 export interface WireEnds { sx: number; sy: number; tx: number; ty: number; s: Box; t: Box }
 
-/** Where a wire from source to target attaches (the ports of instances, boxes and Node-RED nodes; else the middle of the side). */
+/** Where a wire leaves its source (absolute): the port its shape gives (bundles), else the middle of the right side. */
+export function sourcePoint(source: FlowNode, ports: Ports & { sourcePort?: string } = {}): Point {
+  const s = boxOf(source);
+  const key = ports.sourceElement ? portKey(ports.sourceElement, ports.sourceFeature) : undefined;
+  return endPoint(source, { side: 'out', key, sourcePort: ports.sourcePort ?? undefined, exception: ports.exception }) ?? { x: s.x + s.w, y: s.y + s.h / 2 };
+}
+
+/** Where a wire from source to target attaches (the ports the shapes of the bundles give; else the middle of the side). */
 export function wireEnds(source: FlowNode, target: FlowNode, ports: Ports & { sourcePort?: string } = {}): WireEnds {
   const s = boxOf(source);
   const t = boxOf(target);
-  const so = ports.exception ? { x: s.x + 28, y: s.y + s.h }
-    : ports.sourceElement ? portPoint(source, portKey(ports.sourceElement, ports.sourceFeature), 'out')
-      : (redOutputs(source) ?? 1) > 1 ? redPortPoint(source, Number(ports.sourcePort || 0)) : undefined;
-  // into a box without an operation: its input "Instanzen" (top of the left border)
-  const to = ports.targetElement ? portPoint(target, portKey(ports.targetElement), 'in')
-    : isBox(target) ? { x: t.x, y: t.y + INSTANCES_Y } : undefined;
-  return { sx: so?.x ?? s.x + s.w, sy: so?.y ?? s.y + s.h / 2, tx: to?.x ?? t.x, ty: to?.y ?? t.y + t.h / 2, s, t };
+  const so = sourcePoint(source, ports);
+  const to = endPoint(target, { side: 'in', key: ports.targetElement ? portKey(ports.targetElement) : undefined });
+  return { sx: so.x, sy: so.y, tx: to?.x ?? t.x, ty: to?.y ?? t.y + t.h / 2, s, t };
 }
 
 /** A wire runs backwards (or to the same node): its target port is left of its source port. */

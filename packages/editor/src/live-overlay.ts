@@ -1,5 +1,5 @@
 // Pure functions of the live view on the canvas (docs/live-view.md): token dots along the wire
-// paths, groups and counters, timer rings, instance chips at the boxes. No DOM: the wire paths are
+// paths, groups and counters, timer rings, (instance chips: bundle instances). No DOM: the wire paths are
 // sampled from their SVG path text (M, L, C), so this is testable without a browser.
 import type { ElementCounts, LiveInstance, LiveState, LiveToken } from '@ddsr-flow/engine/live';
 
@@ -150,20 +150,6 @@ export function chipLabel(i: Pick<LiveInstance, 'id' | 'data'>, max = 8): string
   if (last && last.length <= max) return last;
   return `…${name.slice(-(max - 1))}`;
 }
-
-/** The chips of a box: active instances and those with an error, the first max, and how many more. */
-export function chipsOf(instances: Record<string, LiveInstance> | undefined, max: number): { shown: LiveInstance[]; more: number } {
-  const all = Object.values(instances ?? {}).filter((i) => i.active || i.status === 'error')
-    .sort((a, b) => a.since - b.since || a.id.localeCompare(b.id));
-  const n = Math.max(0, all.length > max ? max - 1 : max);
-  return { shown: all.slice(0, n), more: all.length - Math.min(all.length, n) };
-}
-
-/** Chip width and gap (px), and the room left of them in a box (the label "Instanzen"). */
-export const CHIP_W = 36;
-export const CHIP_GAP = 4;
-export const CHIPS_X = 80;
-export const chipCapacity = (boxWidth: number) => Math.max(1, Math.floor((boxWidth - CHIPS_X - 8 + CHIP_GAP) / (CHIP_W + CHIP_GAP)));
 
 /** Recent (for a flash). */
 export const fresh = (at: number | undefined, now: number, ms = FLASH_MS) => !!at && now - at < ms;

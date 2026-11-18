@@ -42,12 +42,6 @@ export function deadlinesOf(box: FlowNode, nodes?: FlowNode[]): FlowNode[] {
   return all.filter((n) => isBoxDeadline(n) && (n as unknown as { attachedToRef?: unknown }).attachedToRef === box);
 }
 
-/** Where the deadline sits on the bottom border of its box: offset from the left of the box. */
-export function deadlineOffset(deadline: FlowNode): number {
-  const box = (deadline as unknown as { attachedToRef: FlowNode }).attachedToRef;
-  return 124 + Math.max(0, deadlinesOf(box).indexOf(deadline)) * 96;
-}
-
 function timerOf(n: FlowNode): TimerEventDefinition | undefined {
   return defsOf(n).find((d) => kind(d) === 'TimerEventDefinition') as unknown as TimerEventDefinition | undefined;
 }

@@ -1,16 +1,24 @@
 // The editor part of the bundle operators (export "./editor"; docs/engine-spi.md §6): its EPackage,
-// its palette entries (Sammeln with its defaults; Filter and Log from their data) and the texts
-// of a filter and a log node on the canvas. The panel of "Sammeln" is the core's operator panel
-// (it also shows the gateways). TSM module: activate publishes it.
+// its palette entries (Sammeln with its defaults; Filter and Log from their data), the texts of a
+// filter and a log node on the canvas and their shapes (funnel, log sheet; the core draws the task
+// around them). The panel of "Sammeln" is the core's operator panel (it also shows the gateways). TSM module: activate publishes it.
 import type { EObject } from '@emfts/core';
 import { OperatorsPackage } from '@ddsr-flow/model';
-import { EDITOR_BUNDLE_SERVICE, filterCondition, kind, newAggregate, type EditorBundle } from '@ddsr-flow/editor/sdk';
+import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, newAggregate, type EditorBundle } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
+import { OPERATORS_NS } from '../operators.js';
+
+/** A log node: small. */
+export const LOG_W = 92;
 
 export const editorBundle: EditorBundle = {
   contribution,
   epackages: [OperatorsPackage.eINSTANCE],
   create: { aggregate: (doc) => newAggregate(doc) },
+  shapes: {
+    [`${OPERATORS_NS}#FilterTask`]: { inner: () => import('./FilterInner.vue') },
+    [`${OPERATORS_NS}#LogTask`]: { size: () => ({ w: LOG_W, h: NODE_H }), inner: () => import('./LogInner.vue') },
+  },
   subtitle(node) {
     const k = kind(node as unknown as EObject);
     if (k === 'FilterTask') return filterCondition(node) || 'keine Bedingung';

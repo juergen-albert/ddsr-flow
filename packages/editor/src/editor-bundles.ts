@@ -2,7 +2,7 @@
 // Editor"). Each bundle brings an EditorBundle (export "./editor" of its package): its contribution
 // (EPackages, palette entries as data, inspector panel ids, languages, validation part), the
 // EPackage objects of its classes, the code of palette entries that need more than data, its
-// inspector panels (Vue components, loaded on first use) and texts for the canvas. The editor
+// inspector panels (Vue components, loaded on first use), texts and shapes for the canvas. The editor
 // builds from these: the package registry (what is a known class), the palette, the inspector, the
 // registry it validates with (handlers, languages and type rules of the bundles). A bundle that is
 // not there gives none of it; its elements in a model are unknown (unknown.ts).
@@ -13,6 +13,9 @@ import { SERVICES_NS, servicesPackage } from '@ddsr-flow/catalog';
 import type { EditorContribution, EngineRegistry, InspectorContribution } from '@ddsr-flow/engine';
 import { registryWith } from '@ddsr-flow/engine/registry';
 import type { FlowDocument } from './document';
+import type { Ports } from './ops';
+import type { WireType } from './types';
+import type { LiveSelection } from './live-view';
 
 /** The TSM service id of an editor part (TSM module "<bundle>/editor"). */
 export const EDITOR_BUNDLE_SERVICE = 'flow.editor.bundle';
@@ -30,6 +33,90 @@ export interface PanelDef {
 export interface CanvasContext {
   /** The label of a Node-RED node type (from the runtime of the server). */
   redLabel?(type: string): string | undefined;
+  /** The colour of a Node-RED node type (from the runtime of the server). */
+  redColor?(type: string): string | undefined;
+}
+
+/** A point, relative to the top left corner of a node (shapes) or absolute (canvas). */
+export interface Point { x: number; y: number }
+export interface Size { w: number; h: number }
+
+/** One end of a wire at a node: where it leaves (out) or arrives (in), and at which port. */
+export interface PortEnd {
+  side: 'in' | 'out';
+  /** The port key (op:<operation>…, instance.ts portKey) when the wire names an operation. */
+  key?: string;
+  /** An output of a node with several outputs (Node-RED: '0' = the first). */
+  sourcePort?: string;
+  /** From the exception output of the node. */
+  exception?: boolean;
+}
+
+/** An output handle of the generic shape (right border, relative y). */
+export interface OutHandle { y: number; port?: string; title: string }
+
+/**
+ * What the canvas gives the components of a shape (prop canvas): the state of the canvas and the
+ * gestures the core keeps (select, drag, connect-by-drag). Reading a property is reactive.
+ */
+export interface ShapeCanvas {
+  readonly doc: FlowDocument;
+  /** Changes with every change of the model (re-read derived values). */
+  readonly rev: number;
+  readonly selected: EObject | undefined;
+  /** Live state of the boxes while the engine runs the model: by box id, the ids of the active instances. */
+  readonly activity: Record<string, string[]> | undefined;
+  /** While a wire is drawn: the type it carries (inputs show whether they take it). */
+  readonly linkType: WireType | undefined;
+  /** The problems of a node as tooltip text (empty: none). */
+  tooltip(n: FlowNode): string;
+  /** The text under the name of a node (the bundles' subtitle, else the core's). */
+  subtitle(n: FlowNode): string;
+  /** Mouse down on the body of a node: select it and start to move it. */
+  nodeDown(n: FlowNode, e: MouseEvent): void;
+  /** Mouse up on a node: ends a wire that is drawn (at the node, without a port). */
+  nodeUp(n: FlowNode): void;
+  select(o: EObject | undefined): void;
+  /** Starts a wire at a node (at an output port, the exception output, …). */
+  startWire(n: FlowNode, ports: Ports, e: MouseEvent): void;
+  /** Ends a wire that is drawn at a node, with the ports of its input (targetElement). */
+  endWire(n: FlowNode, ports?: Ports): void;
+  /** The canvas events the core passes on: open (double click), ports (⚙ of a box), selector (badge of a box). */
+  emit(event: 'open' | 'ports' | 'selector', n: FlowNode): void;
+  /** A click on an instance chip or a token of the live view. */
+  live(selection: LiveSelection): void;
+}
+
+/** A lazily loaded Vue component of a shape. */
+export type ShapeComponent = () => Promise<{ default: Component } | Component>;
+
+/**
+ * The shape of the nodes of a class on the canvas (docs/engine-spi.md §6, "Formen"). Without a
+ * shape a node is drawn as the generic BPMN shape of the core (event, gateway, task). The core
+ * keeps wires, drag, selection and connect-by-drag; it asks the shape for size, ports and handles.
+ * All functions are pure (no Vue): the geometry works in tests without the bundles' components.
+ */
+export interface ShapeDef {
+  /** Draws the whole node instead of the generic shape. Props: node, box, cls, rev, subtitle, canvas (ShapeCanvas). */
+  body?: ShapeComponent;
+  /** Draws the inside of the generic shape instead of name and subtitle. Same props. */
+  inner?: ShapeComponent;
+  /** Drawn in the live layer while the engine runs the model. Props: node, box, live, focus, selection, now, canvas. */
+  live?: ShapeComponent;
+  /** Shapes with a body are drawn in this order (smaller: below). */
+  layer?: number;
+  /** The size of the node (default: the size of a task). */
+  size?(node: FlowNode): Size;
+  /** Where a wire attaches, relative to the node (undefined: the middle of the left or right side). */
+  port?(node: FlowNode, end: PortEnd, size: Size): Point | undefined;
+  /** The output handles of the generic shape (default: one in the middle; an empty list: no output). */
+  outputs?(node: FlowNode, size: Size): OutHandle[];
+  /** A node attached to a node of this shape that the shape draws itself (e.g. a boundary event): its point relative to the host. */
+  attached?(node: FlowNode, host: FlowNode, size: Size): Point | undefined;
+  /** The fill of the generic shape. */
+  fill?(node: FlowNode, ctx: CanvasContext): string | undefined;
+  /** The generic shape has a ▶ that makes the runtime send a message (Node-RED inject). */
+  inject?(node: FlowNode): boolean;
 }
 
 /** The editor part of a bundle. */
@@ -45,6 +132,8 @@ export interface EditorBundle {
   subtitle?(node: FlowNode, ctx: CanvasContext): string | undefined;
   /** The text of an event definition on the canvas (undefined: not mine). */
   definitionText?(def: EObject, owner: FlowNode): string | undefined;
+  /** The shapes of its classes on the canvas, by class key (nsURI#Name; subclasses use it too). */
+  shapes?: Record<string, ShapeDef>;
 }
 
 /** The core editor (BPMN): its own panels, by the same rules as the bundles. */
@@ -71,6 +160,7 @@ const CORE_PACKAGES = (): EPackage[] => [FlowPackage.eINSTANCE, FlowDiPackage.eI
 const loaded = shallowRef<readonly EditorBundle[]>([]);
 let registry: EngineRegistry | undefined;
 let packages: Map<string, EPackage> | undefined;
+let shapeCache = new WeakMap<EClass, ShapeDef | null>();
 
 /** The editor parts of the bundles, as loaded (the order of the server). Reactive. */
 export const editorBundles = loaded;
@@ -80,6 +170,7 @@ export function useEditorBundles(list: readonly EditorBundle[]): void {
   loaded.value = [...list];
   registry = undefined;
   packages = undefined;
+  shapeCache = new WeakMap();
 }
 
 /** The core editor and the bundles. */
@@ -170,4 +261,34 @@ export function bundleDefinitionText(def: EObject, owner: FlowNode): string | un
     if (s !== undefined) return s;
   }
   return undefined;
+}
+
+/** The shape of a class key from the loaded bundles (exactly this key), or undefined. */
+export function shapeFor(classKey: string): ShapeDef | undefined {
+  for (const b of loaded.value) {
+    const d = b.shapes?.[classKey];
+    if (d) return d;
+  }
+  return undefined;
+}
+
+/**
+ * The shape of a node: of its class, else of the nearest superclass that has one (from the loaded
+ * bundles). undefined: the generic shape of the core. An element of a missing bundle is a
+ * placeholder of a core class (unknown.ts) and has none.
+ */
+export function shapeOf(o: EObject | FlowNode | undefined): ShapeDef | undefined {
+  if (!o) return undefined;
+  void loaded.value; // reactive: a bundle that comes or goes changes the shapes
+  const c = (o as EObject).eClass?.();
+  if (!c) return undefined;
+  const cached = shapeCache.get(c);
+  if (cached !== undefined) return cached ?? undefined;
+  let found: ShapeDef | undefined;
+  for (const x of [c, ...[...c.getEAllSuperTypes()].reverse()]) {
+    found = shapeFor(`${x.getEPackage()?.getNsURI()}#${x.getName()}`);
+    if (found) break;
+  }
+  shapeCache.set(c, found ?? null);
+  return found;
 }

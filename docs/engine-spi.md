@@ -309,6 +309,45 @@ Live-Ansicht, „Modelle“. Ein Panel bekommt alle Inspektor-Props (`node`, `do
 `activity`, `classes`, …) und nimmt, was es deklariert (`inheritAttrs: false`). Das SDK
 (`editor/src/sdk.ts`) gibt den Editor-Teilen die Helfer, die ihre Panels brauchen.
 
+**Formen auf der Fläche** (Schritt 3, 2026-11-18): ein Editor-Teil gibt die Formen seiner Klassen
+(`shapes: Record<classKey, ShapeDef>`, Typ in `editor/src/editor-bundles.ts`). Der Kern sucht die Form
+eines Knotens über seine Klasse, sonst über die nächste Oberklasse (`shapeOf`; `ddsr:DdsrInstanceSource`
+nimmt die Form von `inst:InstanceSource`). Ohne Form zeichnet der Kern die BPMN-Grundform (Ereignis,
+Weiche, Aufgabe, Rahmen der Regel). Ein `ShapeDef` hat:
+
+| Teil | Inhalt |
+|---|---|
+| `body` | Vue-Komponente, die den ganzen Knoten zeichnet (erst beim ersten Zeigen geladen) |
+| `inner` | Vue-Komponente für das Innere der Grundform (statt Name und Untertitel) |
+| `live` | Vue-Komponente in der Live-Ebene (über allen Formen) |
+| `layer` | Reihenfolge der `body`-Formen (kleiner: unten) |
+| `size(node)` | Größe (sonst die einer Aufgabe) |
+| `port(node, end, size)` | wo ein Draht ansetzt (`end`: `side` in/out, `key` = Port-Schlüssel `op:…`, `sourcePort`, `exception`); sonst Mitte der Seite |
+| `outputs(node, size)` | Ausgangs-Griffe der Grundform (leer: kein Ausgang) |
+| `attached(node, host, size)` | ein Knoten am Knoten dieser Form, den die Form selbst zeichnet (Randereignisse): sein Punkt am Wirt |
+| `fill(node, ctx)`, `inject(node)` | Füllfarbe der Grundform; ▶ einer Quelle, die die Laufzeit auslöst |
+
+Die Geometrie ist rein (ohne Vue) und läuft in den Tests ohne Komponenten. Die Komponenten bekommen
+`node`, `box` (x, y, w, h), `cls` (Klassen: `node`, Art, `selected`, `warning`, `error`), `rev`,
+`subtitle` und `canvas` (`ShapeCanvas`: Zustand und die Gesten des Kerns – `nodeDown`, `nodeUp`,
+`startWire`, `endWire`, `select`, `emit('open' | 'ports' | 'selector')`, `live`, `linkType`,
+`tooltip`). Die Grund-Klassen der Fläche (`.node .body`, `.name`, `.sub`, `.handle`, `.port`,
+`t-<Familie>`, `.flash`) gelten für alle Formen (Stil des Kerns ohne `scoped`, jede Regel unter
+`.flow-canvas`).
+
+| Bündel | Formen |
+|---|---|
+| instances | `inst:InstanceBox` (Ports links/rechts, Exception-Ausgang und Fristen am unteren Rand, Selektor-Badge, ⚙, „n aktiv“; Live: Instanz-Chips), `inst:InstanceSource` (ein Ausgang „Instanzen“; die Art nennt der Untertitel des Bündels der Klasse, z. B. „Instanzquelle DDSR“) |
+| ddsr | `ddsr:DdsrInstance` (Zeilen des Vertrags mit Ports und Live-Werten), `ddsr:DdsrServiceTask` (Farbe) |
+| operators | `ops:FilterTask` (Trichter, Bedingung), `ops:LogTask` (Blatt, Stufe; schmal) |
+| red | `red:RedTask` (Farbe des Typs, ein Griff je Ausgang, ▶ bei inject) |
+
+Im Kern bleiben: Drähte (Weg, Knickpunkte, Typ-Pillen, Bedingungen), Ziehen, Auswahl, Verbinden durch
+Ziehen, Zoom, Legende, die Grundformen, ▶ des manuellen Starts, Live-Ebene der Tokens. Fehlt ein
+Bündel, gibt es seine Formen nicht: seine Elemente sind Platzhalter (Grundform, „unbekannt“), wie oben;
+ein Randereignis an einer unbekannten Box ist ein eigener Knoten. Kommt ein Bündel zur Laufzeit (TSM),
+zeichnet die Fläche seine Formen sofort. Test: `editor/test/shapes.test.ts`.
+
 **Laden im Browser:** der Server nennt seine Bündel (`GET /api/bundles` → `{ mode, bundles: [{ id,
 version, name, editor }] }`; `editor` = `<paket>/editor`). Der Editor (`editor/src/bundle-loader.ts`)
 lädt je Bündel den Editor-Teil als TSM-Modul `<paket>/editor` (`ModuleLoader` im Browser; der gebaute

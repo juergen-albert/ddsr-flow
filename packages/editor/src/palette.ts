@@ -16,7 +16,7 @@ import type { NodeType } from './api.js';
 import { createRedTask, inEngine, isRedSource, type RedNodeDef } from './red.js';
 import { kind, nodesOf, type FlowDocument } from './document.js';
 import { classNameOf } from './instance.js';
-import { connect, placeAt, SOURCE_W } from './ops.js';
+import { boxOf, connect, placeAt } from './ops.js';
 import { newManualStart } from './trigger.js';
 import { newEventGateway } from './operators.js';
 import { classOf, isKnownNamespace, type EditorBundle } from './editor-bundles.js';
@@ -246,7 +246,8 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
     bindBroker(doc, source, broker);
     source.classifier = ref();
     process.flowElements.add(source);
-    placeAt(source, Math.round(x) - SOURCE_W - 120, Math.round(y) + 20);
+    // left of the box, by the width of its shape (bundle instances)
+    placeAt(source, Math.round(x) - boxOf(source as unknown as FlowNode).w - 120, Math.round(y) + 20);
   }
   const wire = connect(doc, source, box);
   return { box, source, wire: typeof wire === 'string' ? undefined : wire };
