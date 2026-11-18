@@ -257,7 +257,15 @@ oder eine TSM- bzw. OSGi-Dienst-Registry.
 Aufteilung vom 2026-11-18 (Entscheidung Markus, Schritt 1 von 2): jedes Bündel bringt sein EPackage
 (`metamodel.md`, „Pakete“) und registriert seine Dienste über die Registry. Abhängigkeiten der Pakete
 ohne Zyklus: `instances → flow`, `operators → flow`, `codecs → flow`, `ddsr → instances, flow`,
-`red → flow`. Jedes Bündel hängt vom Kern ab (`@ddsr-flow/engine`), keines von einem anderen.
+`red → flow`. Jedes Bündel hängt vom Kern ab (`@ddsr-flow/engine`). **Das Bündel ddsr hängt vom
+Bündel instances ab** (Entscheidung Markus, 2026-11-18): `package.json` (Abhängigkeit),
+`tsm.json` (`"dependencies": ["@ddsr-flow/engine-instances"]`), Reihenfolge im Server und im
+Editor. Fehlt instances (`FLOW_BUNDLES_WITHOUT=instances`), lädt der Server ddsr nicht (TSM und
+plain; `withDependencies` in `server/src/bundles.ts`) und sagt warum: im Log und in
+`GET /api/bundles` (`skipped: [{ id, requires, reason }]`, Grund deutsch: „Bundle
+@ddsr-flow/engine-ddsr nicht geladen: es braucht @ddsr-flow/engine-instances (fehlt)“). Ein Bündel
+nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemente von ddsr sind dann
+„unbekannt“ wie bei jedem fehlenden Bündel.
 
 | Bündel | EPackage | Dienste | braucht |
 |---|---|---|---|
@@ -299,6 +307,9 @@ Editors baut ihn mit, je Bündel ein eigener Chunk). Er exportiert `editorBundle
 | `create` | Code für Paletteneinträge, denen die Daten nicht reichen (Broker binden, Signal anlegen, …); sonst erzeugt der Editor das Element aus den Daten (`createFromEntry`) |
 | `panels` | Inspektor-Panels je ID: `load()` (Vue-Komponente, erst beim ersten Zeigen geladen), `when(o)`, `order` |
 | `subtitle`, `definitionText` | Text unter dem Namen eines Knotens bzw. einer Ereignisdefinition auf der Fläche |
+| `requires` | Bündel, die es braucht (ddsr: instances); ohne sie nutzt der Editor den Teil nicht |
+| `shapes` | Formen der Klassen auf der Fläche (unten, „Formen“) |
+| `wires` | Typen der Anschlüsse und Regeln von `connect()` (unten, „Drähte“) |
 
 Die Panels liegen bei ihren Bündeln: `BoxPanel`, `DeadlinePanel` → instances; `SourcePanel`,
 `InstancePanel`, `BindingPanel` → ddsr; `CodecPanel` → codecs; `SignalPanel` → signals; `RedTaskForm`
@@ -338,7 +349,7 @@ Die Geometrie ist rein (ohne Vue) und läuft in den Tests ohne Komponenten. Die 
 | Bündel | Formen |
 |---|---|
 | instances | `inst:InstanceBox` (Ports links/rechts, Exception-Ausgang und Fristen am unteren Rand, Selektor-Badge, ⚙, „n aktiv“; Live: Instanz-Chips), `inst:InstanceSource` (ein Ausgang „Instanzen“; die Art nennt der Untertitel des Bündels der Klasse, z. B. „Instanzquelle DDSR“) |
-| ddsr | `ddsr:DdsrInstance` (Zeilen des Vertrags mit Ports und Live-Werten), `ddsr:DdsrServiceTask` (Farbe) |
+| ddsr | `ddsr:DdsrInstance` (Zeilen des Vertrags mit Ports und Live-Werten), `ddsr:DdsrServiceTask` (Farbe), `ddsr:DdsrInstanceSource` (die Form der Quelle von instances, direkt übernommen) |
 | operators | `ops:FilterTask` (Trichter, Bedingung), `ops:LogTask` (Blatt, Stufe; schmal) |
 | red | `red:RedTask` (Farbe des Typs, ein Griff je Ausgang, ▶ bei inject) |
 
@@ -348,16 +359,60 @@ Bündel, gibt es seine Formen nicht: seine Elemente sind Platzhalter (Grundform,
 ein Randereignis an einer unbekannten Box ist ein eigener Knoten. Kommt ein Bündel zur Laufzeit (TSM),
 zeichnet die Fläche seine Formen sofort. Test: `editor/test/shapes.test.ts`.
 
+**Drähte: Anschlusstypen und Verbindungsregeln** (Schritt 4, 2026-11-18): ein Editor-Teil gibt
+`wires: WireContribution` (Typ in `editor/src/editor-bundles.ts`, über das SDK):
+
+| Teil | Inhalt |
+|---|---|
+| `outputType(node, element?, feature?)` | Typ dessen, was ein Knoten an einem Ausgang (Port) gibt; `undefined`: kein Knoten des Bündels |
+| `inputType(node, element?)` | Typ, den ein Eingang nimmt |
+| `passThrough` | Klassennamen, die den Typ ihres Eingangs weitergeben (Log, Filter) |
+| `redirect(ctx)` | zuerst: ein Draht aus einem besonderen Ausgang ist ein Draht aus einem anderen Knoten (Exception-Ausgang der Box → ihr Fehler-Randereignis), oder Grund (deutsch) |
+| `selfWire(node, ports)` | Draht von einem Port zu einem Port desselben Knotens erlaubt (Box, Instanz) |
+| `rules: ConnectRule[]` | `{ stage, order, check(ctx) }`; `stage: 'ports'` vor den BPMN-Regeln, `'outputs'` nach der Typprüfung; der erste Grund (deutsch) gilt |
+
+`connect()` (`editor/src/ops.ts`): `redirect` der Bündel → kein Draht zu sich selbst (außer
+`selfWire`) → Regeln `ports` → gleicher Container, kein Eingang am Start, kein Ausgang am Ende →
+Typprüfung (`fits`, mit den Typen der Bündel) → Regeln `outputs` → Knoten ohne Ausgang → Draht gibt
+es schon. Im Kern bleiben: die BPMN-Regeln, die Arten von Typen (`WireType`, `fits`, Familien und
+Farben), der Typ des Starts von Hand und die Weitergabe an Weichen und Zwischenereignissen, die
+Zeilen der Operationen (`instance.ts`, auch für Box und Instanz) als SDK-Helfer.
+
+| Bündel | Typen | Regeln |
+|---|---|---|
+| instances | Quelle: Instanzen ihrer Klasse; Box: Eingang „Instanzen“, Ports aus den Zeilen; Exception-Ausgang: Fehler | `redirect` Exception-Ausgang; `selfWire`; `ports` (order 20): Quelle ohne Eingang, Box am Ausgang beginnen, nur gewählte Ports (⚙) |
+| ddsr | Instanz: Ports aus den Zeilen | `selfWire`; `ports` (order 10): an einer Instanz an einem Ausgang beginnen, an einem Eingang ablegen |
+| operators | Log, Filter: Weitergabe | `outputs` (order 20): ein Filter hat einen Ausgang |
+| codecs | Serialisierer: nimmt alles, gibt string; Cast: nimmt Text/untypisiert, gibt seinen Zieltyp | – |
+| red | untypisiert hinein und heraus | `outputs` (order 10): Node-RED-Knoten ohne Ausgang |
+
+Die Meldungen sind dieselben wie vorher (Golden-Test `editor/test/connect-rules.test.ts`: jedes
+Paar von Knoten mit jedem Port, Ergebnis und Meldung, geschrieben vor dem Umzug). Fehlt ein Bündel,
+gibt es seine Regeln und Typen nicht: seine Elemente sind Platzhalter des Kerns.
+
+**Generierte Klassen in den Bündeln** (Schritt 4): der Editor-Kern hat nur `flow`, `flowdi`,
+`flowbind` und das Paket `services` des Katalogs (`@ddsr-flow/model/core`); der Editor-Teil eines
+Bündels importiert den Einstieg seines Pakets (`@ddsr-flow/model/<bündel>`, `metamodel.md`) und gibt
+dessen EPackage als `epackages`. Der Kern erzeugt Objekte einer Bündel-Klasse über den
+Klassenschlüssel (`newObject`), nie mit einer generierten Factory. Im Build liegt jedes Paket im
+Chunk seines Bündels: erste Ladung des Editors 2 640 075 → 2 551 452 Byte (gzip 726 220 →
+714 709); die Chunks der Editor-Teile tragen jetzt ihr Paket (instances 37,6 kB, operators 15,9 kB,
+codecs 17,4 kB, ddsr mit ddsrbind 50,6 kB, red 20,8 kB). Test `editor/test/model-classes.test.ts`
+(auch: keine Quelle des Kerns importiert Code aus einem Bündel-Paket).
+
 **Laden im Browser:** der Server nennt seine Bündel (`GET /api/bundles` → `{ mode, bundles: [{ id,
 version, name, editor }] }`; `editor` = `<paket>/editor`). Der Editor (`editor/src/bundle-loader.ts`)
 lädt je Bündel den Editor-Teil als TSM-Modul `<paket>/editor` (`ModuleLoader` im Browser; der gebaute
 Chunk geht als `container` an `loadModule`, ein unbekannter Eintrag als URL an TSM) und folgt den
 Diensten `flow.editor.bundle` der TSM-Registry: stoppt ein Modul, verschwinden seine Einträge und
 Panels. Ohne TSM (`?bundles=plain`, Server mit `FLOW_BUNDLES=plain`, oder TSM schlägt fehl) nimmt er
-dieselben Teile direkt. Daraus baut der Editor: Palette (Kern + Bündel, nach `order`; Node-RED-Typen
+dieselben Teile direkt. Ein Bündel mit `requires` lädt nur, wenn die Bündel, die es braucht, in der
+Liste sind (`loadable`; mit TSM als `dependencies` des Moduls `<paket>/editor`, also danach); sonst
+steht es mit Grund („braucht … (fehlt)“) unter den nicht geladenen. Geht ein Bündel zur Laufzeit,
+nimmt es die Bündel mit, die es brauchen (`usable`). Daraus baut der Editor: Palette (Kern + Bündel, nach `order`; Node-RED-Typen
 nur mit Bündel red), Inspektor (`panelsFor`), Package-Registry (`editorPackages`), Prüf-Registry
 (Handler, Sprachen und Typregeln der Prüfteile), Sprachauswahl der Ausdrücke, Texte auf der Fläche.
-Die Toolbar zeigt „n Bundles“ (Titel: Modus und Liste). Ein Server ohne einzelne Bündel:
+Die Toolbar zeigt „n Bundles“ (Titel: Modus und Liste, dazu die Bündel, die der Server nicht geladen hat). Ein Server ohne einzelne Bündel:
 `FLOW_BUNDLES_WITHOUT=operators,lang-js` (Paketname oder letzter Teil).
 
 **Elemente eines fehlenden Bündels** (`editor/src/unknown.ts`): `@emfts/core` hat kein AnyType und

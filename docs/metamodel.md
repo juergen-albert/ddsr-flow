@@ -31,8 +31,23 @@ flow ◀── instances ◀── ddsr        flow ◀── operators        f
 ```
 
 In den Beispielen dieses Dokuments heißen die verschobenen Klassen daher `inst:InstanceBox`,
-`ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `codecs:SerializeTask`, `codecs:CastTask` (die
-XML-Beispiele unten zeigen zum Teil noch das alte Präfix `flow:`; sie laden weiter, siehe Migration).
+`inst:InstancePort`, `inst:InstanceSource`, `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`,
+`ops:LogLevel`, `codecs:SerializeTask`, `codecs:CastTask`, `codecs:CodecFormat` (auch in den
+XML-Beispielen; ein altes Dokument mit `flow:` lädt weiter, siehe Migration).
+
+**Generierte Klassen je Bündel** (Entscheidung Markus, 2026-11-18, Schritt 4): das Paket
+`@ddsr-flow/model` hat Einstiege je Bündel. `@ddsr-flow/model/core` hat nur `flow`, `flowdi` und
+`flowbind` (Code) und die Typen aller Klassen (nur Typen). `@ddsr-flow/model/instances`,
+`/operators`, `/codecs`, `/ddsr` (mit `ddsrbind`; lädt `/instances` zuerst) und `/red` bringen den
+Code ihrer Pakete; beim Import tragen sie ihr EPackage in die Package-Registry der Flow-Modelle ein
+(`registerModelPackages`; `flowResourceSet` kennt danach ihre Klassen), dazu ihre Katalogverweise
+(`registerCatalogReferences`) und, für ddsr, die Factory von `ddsrbind` für Broker und Endpunkte
+(`useDdsrBindFactory`). Der Haupteinstieg `@ddsr-flow/model` hat alles (Server, Tests). Engine,
+`m2t` und der Editor-Kern importieren nur `/core`; der Editor-Teil eines Bündels importiert den
+Einstieg seines Pakets, darum liegt im Build des Editors jedes Paket im Chunk seines Bündels. Der
+Editor-Kern erzeugt Objekte einer Bündel-Klasse nur über den Klassenschlüssel (`newObject`). Ohne
+den Einstieg eines Bündels sind seine Elemente unbekannt (Loader: verworfen; Editor: Platzhalter).
+Test: `flow-model/test/entries.test.ts`, `editor/test/model-classes.test.ts`.
 
 **Migration:** `migrateNamespaces(text)` (`flow-model/src/legacy-namespaces.ts`) schreibt alte
 Dokumente als Text um, vor dem Parsen: `xsi:type="flow:FilterTask"` → `xsi:type="ops:FilterTask"`

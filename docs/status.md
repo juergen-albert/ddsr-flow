@@ -302,3 +302,17 @@ Container mit gleichen Optionen neu (`--network host --restart unless-stopped -v
 HTTP_PORT/DDSR_BROKER/DDSR_ADVERTISE). Alte Vertragsversionen (alter sd1) per DELETE `/catalog/<name>?fingerprint=`
 entfernt → 47/39 wie vorher. Melder 1/2 und 6/2 liefern `occupancy.occupied`. Offen: ddsr-flow liest BROADCAST nur über
 MQTT, nicht REST/SSE; Nutzlastmodell `clusters.ecore` (CSA-Lizenz, nicht ins Repo) → sse-worker.
+**18.11. (bundle4-worker): Bündelung Schritt 4 – Entscheidungen Markus 1–3 und Kleinkram.** (1) `ddsr` hängt
+von `instances` ab (`package.json`, `tsm.json` `dependencies`, Server, Editor); ohne instances lädt ddsr nicht,
+Log und `GET /api/bundles` (`skipped`) sagen warum; die DDSR-Quelle nimmt die Quellen-Form von instances direkt,
+ohne instances ist sie „unbekannt“. (2) Log-Stufen-Farben am Log-Blatt sichtbar (debug grau, info blau, warn
+gelb, error rot; auch das Blatt-Symbol). (3) Generierte Klassen je Bündel: `@ddsr-flow/model/core` (flow,
+flowdi, flowbind) und Einstiege `/instances`, `/operators`, `/codecs`, `/ddsr`, `/red`; Editor-Kern nur `/core`,
+Objekte von Bündel-Klassen über `newObject`; erste Ladung des Editors 2 640 075 → 2 551 452 Byte (gzip
+726 220 → 714 709). (4) Verbindungsregeln und Anschlusstypen als Beitrag `EditorBundle.wires` (Typen,
+Weitergabe, Umleitung des Exception-Ausgangs, Regeln je Stufe); Golden-Test: dieselben Ergebnisse und Meldungen.
+(5) Prüf- und Laufzeitmeldungen deutsch (m2t, Node-RED, DDSR-Quelle, Auslösen; „red-4: der Node-RED-Knoten ist
+nicht verdrahtet“); `metamodel.md` mit `inst:`/`ops:`/`codecs:`. Screenshots vorher/nachher: Fläche gleich bis auf
+die Log-Farben. Tests **440 grün** (2 volle Läufe). Offen: Cast-/Ausdrucks-Meldungen der Laufzeit und Zeitspuren
+der Konformität (`no result within`) noch englisch; `instance.ts` (Zeilen), `boxes.ts`, `codec.ts`, `red.ts` als
+SDK-Helfer im Kern (ohne generierte Klassen).
