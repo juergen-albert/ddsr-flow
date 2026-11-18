@@ -369,3 +369,11 @@ Tests **515 grün** (2 Läufe). Neuer Flow `melder-licht` (Datenordner; Beispiel
 Melder `1/2` → Holen `occupied` → Weiche: true → Signal `presence` → `2/1 on`; false → Ereignis-Weiche: 30 s → `2/1 off`
 oder `presence` → Ausschalten abgebrochen. Deployt; geprüft ohne Bewegung: nach 30 s `off` an `2/1` (war schon aus).
 Läuft: ux-worker (Icons, Kopieren/Einfügen, Layout nach Daanse Board).
+
+**18.11. Usability (ux-worker) übernommen.** Icons Material Symbols (`@material-symbols/svg-400` 0.48.2, wie im
+Daanse Board, aber als SVG im Bundle, kein CDN); Kopieren/Ausschneiden/Einfügen/Duplizieren über die System-
+Zwischenablage (auch zwischen Tabs), Mehrfachauswahl (Shift+Klick, Shift+Rahmen), Kontextmenü, Undo/Redo
+(neu, `FlowDocument`; Inspector-Änderungen noch keine Undo-Schritte); Layout mit Token nach Daanse (Rollen-Farben,
+Typo-Skala), Panels einklappbar und in der Breite verstellbar, dunkles Thema. „⚡ exception“, ein Text für fehlenden
+Pfad (Engine und Node-RED). Tests **530 grün** (2 Läufe). Offen: Box-/Quell-Formen ohne neues Kopf-Icon; Einfügen
+per Menü braucht `navigator.clipboard` (localhost/HTTPS).
