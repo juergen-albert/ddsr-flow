@@ -33,12 +33,12 @@ type Adaptable = EObject & { eAdapters(): unknown[]; eAdapterAdd?(a: unknown): v
 
 /** One adapter on every object of the model (as @emfts/uimodel-composer useModelTick does). */
 class Tick extends EContentAdapter {
-  constructor(private readonly bump: () => void, private readonly roots: () => EObject[]) { super(); }
+  constructor(private readonly bump: (n: Notification) => void, private readonly roots: () => EObject[]) { super(); }
   override notifyChanged(n: Notification): void {
     try { super.notifyChanged(n); } catch { /* containment bookkeeping is redone below */ }
     if (n.isTouch?.()) return;
     for (const r of this.roots()) this.attach(r);
-    this.bump();
+    this.bump(n);
   }
   attach(root: EObject): void {
     for (const o of [root, ...root.eAllContents()] as Adaptable[]) {
@@ -71,7 +71,14 @@ export class FlowDocument {
   readonly binding: FlowBinding;
   /** True when positions or brokers came from an old flow model (save writes all three documents). */
   readonly migrated: boolean;
-  private readonly tick = new Tick(() => { this.rev.value++; }, () => this.roots());
+  private readonly tick = new Tick((n) => { this.recording?.push(n); this.rev.value++; }, () => this.roots());
+  /** The changes of the step that runs now (change, begin … commit), else undefined. */
+  private recording: Notification[] | undefined;
+  private recordingLabel = '';
+  private readonly undoStack: Step[] = [];
+  private readonly redoStack: Step[] = [];
+  /** Bumped when the undo history changes (canUndo, canRedo). */
+  readonly history: Ref<number> = ref(0);
   /** The elements of unknown classes (no bundle for them): their placeholders and their raw XML (unknown.ts). */
   readonly unknown = new Map<EObject, UnknownElement>();
   private readonly kept: KeptUnknown | undefined;
@@ -196,6 +203,63 @@ export class FlowDocument {
     };
   }
 
+  // --- undo: the editor's edits (place, connect, move, paste, duplicate, delete) as steps --------
+  // A step is the list of the model's notifications while it ran (all three documents); undo applies
+  // them backwards, redo forwards. Edits in the inspector are not steps: undo does not take them back.
+
+  /** Runs edits as one step of the undo history (nested: part of the outer step). */
+  change<T>(label: string, edit: () => T): T {
+    if (this.recording) return edit();
+    this.begin(label);
+    try { return edit(); } finally { this.commit(); }
+  }
+
+  /** Starts a step that ends with commit (a drag: from mouse down to mouse up). */
+  begin(label: string): void {
+    if (this.recording) return;
+    this.recording = [];
+    this.recordingLabel = label;
+  }
+
+  /** Ends the step: when something changed, it goes onto the undo history (and redo is cleared). */
+  commit(): void {
+    const changes = this.recording;
+    this.recording = undefined;
+    if (!changes?.length) return;
+    this.undoStack.push({ label: this.recordingLabel, changes });
+    if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
+    this.redoStack.length = 0;
+    this.history.value++;
+  }
+
+  get canUndo(): boolean { void this.history.value; return this.undoStack.length > 0; }
+  get canRedo(): boolean { void this.history.value; return this.redoStack.length > 0; }
+  /** The name of the step that undo takes back, if any. */
+  get undoLabel(): string | undefined { void this.history.value; return this.undoStack[this.undoStack.length - 1]?.label; }
+  get redoLabel(): string | undefined { void this.history.value; return this.redoStack[this.redoStack.length - 1]?.label; }
+
+  /** Takes back the last step; returns its name (undefined: nothing to undo). */
+  undo(): string | undefined {
+    this.commit();
+    const step = this.undoStack.pop();
+    if (!step) return undefined;
+    for (let i = step.changes.length - 1; i >= 0; i--) replay(step.changes[i], false);
+    this.redoStack.push(step);
+    this.history.value++;
+    return step.label;
+  }
+
+  /** Does the last undone step again; returns its name. */
+  redo(): string | undefined {
+    this.commit();
+    const step = this.redoStack.pop();
+    if (!step) return undefined;
+    for (const n of step.changes) replay(n, true);
+    this.undoStack.push(step);
+    this.history.value++;
+    return step.label;
+  }
+
   /** The brokers of the binding model. */
   brokers(): Broker[] {
     return brokersOf(this.binding);
@@ -251,6 +315,67 @@ export class FlowDocument {
 
   byId(id: string): EObject | undefined {
     return this.all().find((o) => (o as { id?: string }).id === id);
+  }
+}
+
+/** One step of the undo history. */
+interface Step { label: string; changes: Notification[] }
+const UNDO_LIMIT = 100;
+
+type List = { size(): number; addAt(i: number, o: unknown): void; remove(o: unknown): boolean; set(i: number, o: unknown): unknown; move(to: number, from: number): unknown; indexOf?(o: unknown): number };
+
+/** Applies one recorded change again (forward) or its opposite (backward). */
+function replay(n: Notification, forward: boolean): void {
+  const o = n.getNotifier() as EObject | undefined;
+  const f = n.getFeature();
+  if (!o || !f || typeof (o as { eGet?: unknown }).eGet !== 'function') return;
+  const many = f.isMany();
+  const list = () => o.eGet(f) as List;
+  const at = (l: List, i: number) => (i >= 0 && i <= l.size() ? i : l.size());
+  const oldV = n.getOldValue(), newV = n.getNewValue(), pos = n.getPosition();
+  switch (n.getEventType()) {
+    case 1: // SET
+      if (many) { const l = list(); if (pos >= 0 && pos < l.size()) l.set(pos, forward ? newV : oldV); return; }
+      if (forward) o.eSet(f, newV);
+      else if ((oldV === null || oldV === undefined) && !n.wasSet()) o.eUnset(f);
+      else o.eSet(f, oldV);
+      return;
+    case 2: // UNSET
+      if (forward) o.eUnset(f); else if (!many) o.eSet(f, oldV);
+      return;
+    case 3: { // ADD
+      const l = list();
+      if (forward) l.addAt(at(l, pos), newV); else l.remove(newV);
+      return;
+    }
+    case 4: { // REMOVE
+      const l = list();
+      if (forward) l.remove(oldV); else l.addAt(at(l, pos), oldV);
+      return;
+    }
+    case 5: { // ADD_MANY
+      const l = list();
+      const items = (newV ?? []) as unknown[];
+      if (forward) items.forEach((x, i) => l.addAt(at(l, pos + i), x)); else for (const x of items) l.remove(x);
+      return;
+    }
+    case 6: { // REMOVE_MANY
+      const l = list();
+      const items = (oldV ?? []) as unknown[];
+      if (forward) for (const x of items) l.remove(x);
+      else {
+        const positions = Array.isArray(newV) ? (newV as number[]) : undefined;
+        items.forEach((x, i) => l.addAt(at(l, positions?.[i] ?? pos + i), x));
+      }
+      return;
+    }
+    case 7: { // MOVE: old value is the old position
+      const l = list();
+      if (typeof oldV !== 'number') return;
+      if (forward) l.move(pos, oldV); else l.move(oldV, pos);
+      return;
+    }
+    default: return;
   }
 }
 
