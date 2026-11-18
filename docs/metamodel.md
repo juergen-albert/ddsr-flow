@@ -8,9 +8,11 @@ Dateien (`packages/flow-model/model/`):
 | Paket | nsURI | Inhalt |
 |---|---|---|
 | `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks, Ausdrücke, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
-| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Broker, Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
+| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
 | `flowdi.ecore` | `…/flow/di/1.0` | Anzeigemodell (`.flowdi`) nach BPMN DI: Positionen der Knoten. Nicht Teil des Ausführungsmodells (siehe „Anzeigemodell“) |
+| `flowbind.ecore` | `…/flow/bind/1.0` | Bindungsmodell (`.flowbind`), generischer Teil: `FlowBinding`, `Binding` (Erweiterungspunkt), `ElementBinding`, `SignalBinding` (siehe „Bindungsmodell“) |
+| `ddsrbind.ecore` | `…/flow/ddsr/bind/1.0` | Bindungen des DDSR-Bündels: `Broker` (vorher `ddsr:Broker` im Ausführungsmodell) |
 
 Entwurf 1 (eigenes `ServiceNode`/`Wire`/`Port`-Modell) ist damit ersetzt.
 
@@ -70,7 +72,7 @@ Grundsätze aus Spike und Entwurf 1, die bleiben:
 
 Eine **Instanz** ist eine DDSR-Implementierung, also eine Entität, die einen Vertrag erfüllt
 (`vplug:accept : flow.test.VirtualPlug`). `ddsr:DdsrInstance` stellt sie als **einen** Knoten
-dar: Broker, Vertrag (Verweis), Selektor. Ein- und Ausgänge sind die Operationen des Vertrags:
+dar: Vertrag (Verweis), Selektor; den Broker nennt das Bindungsmodell. Ein- und Ausgänge sind die Operationen des Vertrags:
 
 - Ein Draht **in** eine Operation (`SequenceFlow.targetElement`) ruft sie auf; die ankommende
   Nachricht ist das Argument (ein Parameter: `msg.payload`; mehrere: ein Objekt nach Namen).
@@ -120,7 +122,8 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
 
 - `flow:InstanceSource` (abstrakt, `FlowNode`): ein Ausgang mit Instanz-Ereignissen
   (hinzugekommen, geändert, entfernt). `classifier` = Klasse der Instanzen.
-  `ddsr:DdsrInstanceSource` fügt `broker` und `pollInterval` hinzu (Instanz = Implementierung).
+  `ddsr:DdsrInstanceSource` fügt `pollInterval` hinzu (Instanz = Implementierung); den Broker nennt
+  das Bindungsmodell (`.flowbind`).
 - `flow:InstanceBox` (**Entwurf 2**, 17.11.: eine Komponente, `Activity`, **kein** Container):
   `classifier`, `selector` (`FormalExpression`: OCL, JavaScript oder Glob
   `http://eclipse.org/fennec/flow/glob`; leer = alle; er allein legt fest, welche Instanzen zur
@@ -358,6 +361,72 @@ Die Verweise gehen über Dokumentgrenzen, relativ, über die id:
   sind im neuen Format.
 - Kein Undo im Editor (gibt es auch sonst nicht); Verschieben ändert nur das Diagramm.
 
+## Bindungsmodell `.flowbind` (2026-11-18)
+
+Entscheidung Markus (`wires-and-messaging.md` §7, Punkt 5; Schritt 7): Der Broker gehört nicht ins
+Ausführungsmodell. `<name>.xmi` ist **transportfrei**: kein `ddsr:Broker`, kein Attribut `broker`
+an `DdsrInstanceSource`, `DdsrInstance`, `DdsrServiceTask`, `DdsrStateEventDefinition`,
+`DdsrRegistryEventDefinition`, `DdsrProvider`. Die dritte Ressource je Flow ist `<name>.flowbind`:
+
+| Klasse | Paket | Inhalt |
+|---|---|---|
+| `FlowBinding` (id, name, `element`, `bindings`, `elements`) | `flowbind` | Wurzel der `.flowbind`; `element` zeigt auf `flow:Definitions` |
+| `Binding` (abstrakt; id, name) | `flowbind` | **Erweiterungspunkt**: ein Bündel leitet in seinem eigenen EPackage ab |
+| `ElementBinding` (`element`, `binding`) | `flowbind` | ein Element des Ausführungsmodells nutzt eine Bindung (höchstens ein Eintrag je Element) |
+| `SignalBinding` (`transport`: `SignalTransport` = `LOCAL`) | `flowbind` | Transport eines `flow:Signal` (Entscheidung 4: LOCAL); DDSR-Messaging kommt mit dem Bündel |
+| `Broker` (url, callBase, transport, events, mqttUrl) | `ddsrbind` | DDSR-Broker; Attribute wie früher `ddsr:Broker`. Enums `Transport`, `RegistryEvents` liegen mit ihm in `ddsrbind` |
+
+```xml
+<flowbind:FlowBinding … id="vplug-off-binding">
+  <element xsi:type="flow:Definitions" href="steckdosen-box.xmi#vplug-off"/>
+  <bindings xsi:type="ddsrbind:Broker" id="broker-1" name="lokal" url="http://localhost:18887/ddsr/rest"
+            transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
+  <elements binding="broker-1">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="steckdosen-box.xmi#source-1"/>
+  </elements>
+</flowbind:FlowBinding>
+```
+
+**Richtung des Verweises: von der Bindung zum Element** (`href`, wie `.flowdi`), nicht ein
+Schlüssel `binding="pi"` am Element. Gründe: (1) Das Ausführungsmodell bleibt ganz frei von
+Bindung – kein Attribut, das nur für einen Transport da ist; ein Modell ohne `.flowbind` ist gültig
+EMF, nur nicht lauffähig. (2) Dasselbe Muster wie `flowdi:Shape.element`: dieselben Werkzeuge
+(Laden in eine Ressourcenmenge, relative hrefs, Umbenennen, Aufräumen entfernter Elemente).
+(3) Echte EMF-Querverweise statt Strings: Werkzeuge (Validierung, Editor) lösen sie auf.
+(4) Dasselbe Ausführungsmodell lässt sich mit anderen Bindungen deployen (Test-Broker, Pi).
+Ein Schlüssel am Element hätte in `flow.ecore` (oder in jeder DDSR-Klasse) ein Feld gebraucht.
+
+**Wo die DDSR-Bindung liegt:** eigenes Paket `ddsrbind.ecore`, nicht in `ddsr.ecore`. Beide gehören
+dem DDSR-Bündel, aber `ddsr.ecore` ist Ausführung (wird deployt, braucht nur `flow.ecore`),
+`ddsrbind.ecore` ist Bindung (braucht `flowbind.ecore`). So lädt ein Werkzeug das Ausführungsmodell
+ohne Bindungspakete. Ein weiteres Bündel macht es genauso: `<bündel>bind.ecore` mit Unterklassen
+von `flowbind:Binding`.
+
+- **API** (`flow-model/src/binding.ts`): `bindingOf(element)`, `brokerFor(element)`,
+  `brokersOf(o)`, `setBinding(element, binding)` (undefined löscht), `removeBindings(element)`,
+  `createBroker({...})`, `attachBinding(defs)`, `bindingResolver(flowBinding)`. Sie finden das
+  Bindungsmodell über die Ressourcenmenge des Elements (wie `positionOf`).
+- **Laden/Speichern:** `loadFlow(xmi, flowdi?, { name, flowbind })` legt alle drei Ressourcen in eine
+  Ressourcenmenge; `saveFlow` liefert `{ xmi, flowdi, flowbind }` (Einträge entfernter Elemente
+  fallen weg). `loadXmi` legt bei alten Dateien ein Bindungsmodell in dieselbe Ressourcenmenge.
+- **Migration:** `splitBinding(xmi)` nimmt `ddsr:Broker`-Wurzelelemente und die Attribute
+  `broker="<id>"` der DDSR-Elemente aus dem Text (wie `splitLayout`); `loadFlow`/`migrateFlow`
+  legen sie ins Bindungsmodell (gleiche ids; ein Broker mit gleicher id in einer vorhandenen
+  `.flowbind` bekommt die Werte der alten Datei). Server: beim Start, bei GET und PUT; Editor: beim
+  Öffnen („Positionen und Broker aus dem alten Format übernommen“).
+- **REST:** `GET/PUT /api/flows/:name/binding` (404: noch keins). PUT antwortet mit den Problemen
+  (erst mit der Bindung sind die Broker da). Der Editor speichert Modell, Bindung, Anzeige.
+- **Engine:** `Engine.deploy(definitions, name, bindings)` – `bindings` ist ein Resolver
+  `(element) => Binding | undefined` (Vorgabe: das Bindungsmodell in der Ressourcenmenge). Der
+  Server übergibt `bindingResolver(<name>.flowbind)`. Die eine Stelle, die den Broker liest:
+  `brokerOf(source, bindings)` (heute `engine.ts`, zieht ins DDSR-Bündel).
+- **M2T:** die `ddsr-broker`-Knoten kommen aus dem Bindungsmodell; `flows.json` unverändert.
+- **Editor:** Knopf „Broker: …“ (Wurzelleiste) zeigt die Broker der Bindung; „Neu“ legt den Broker
+  des lokalen Stacks in der Bindung an; im Inspektor einer Instanzquelle (und der anderen
+  DDSR-Elemente) wählt „Bindung (.flowbind)“ den Broker oder legt einen neuen an und bearbeitet ihn.
+- Golden-Dateien: `packages/m2t/test/golden/*.flowbind`, `editor/test/fixtures/built-box.flowbind`.
+  `docs/examples/*.xmi` und die Engine-Fixtures bleiben im alten Format (Eingabe der Migration).
+
 ## Beispiel 1: Marks Nachtlicht-Regel
 
 ```
@@ -393,6 +462,9 @@ Process "spike"
 ## Offen im Entwurf
 
 - ~~Layout steht noch in `FlowNode.x/y`~~ – erledigt 2026-11-18: Anzeigemodell `.flowdi` (oben).
+- ~~Broker im Ausführungsmodell~~ – erledigt 2026-11-18: Bindungsmodell `.flowbind` (oben).
+  Offen: `DdsrProvider.mqttUrl`/`channel` sind noch Transport im Ausführungsmodell; Signale
+  zwischen Flows (`SignalBinding` LOCAL) führt die Engine noch nicht aus.
 - `Property`-Gültigkeit (Rule, Process, global) und Zustand über Neustarts (Marks offene Frage).
 - `DdsrStateEventDefinition` neben `ConditionalEventDefinition` braucht `parallelMultiple = true`
   – prüfen, ob eine eigene, kombinierte Form im Editor leichter ist.

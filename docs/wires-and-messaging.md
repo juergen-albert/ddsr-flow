@@ -251,3 +251,13 @@ Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join �
   `docs/examples/*.xmi` bleiben im alten Format (Eingabe der Migrationstests). Einzelheiten:
   `metamodel.md`, Abschnitt „Anzeigemodell `.flowdi`“. Die Dateiendung des Ausführungsmodells bleibt
   vorerst `.xmi` (in §4 als `.flow` genannt).
+- **Schritt 7 erledigt (2026-11-18), Teil Broker:** `.flowbind` abgetrennt. `flowbind.ecore`
+  (`FlowBinding`, `Binding` als Erweiterungspunkt, `ElementBinding`, `SignalBinding` mit `LOCAL`) und
+  `ddsrbind.ecore` (`Broker`, Bündel DDSR). `ddsr:Broker` und das Attribut `broker` der DDSR-Elemente
+  sind aus dem Ausführungsmodell entfernt; die Bindung verweist per `href` auf das Element (wie
+  `.flowdi`). Je Flow drei Dateien: `<name>.xmi`, `.flowdi`, `.flowbind`; `GET/PUT
+  /api/flows/:name/binding`. Deploy: `Engine.deploy(defs, name, bindings)` mit Resolver; die Engine
+  liest den Broker nur in `brokerOf`. Alte Dateien: Migration beim Start, GET, PUT und Öffnen im
+  Editor. Editor: Broker im Inspektor der Instanzquelle wählen und bearbeiten. Offen: Signale
+  zwischen Flows ausführen (`SignalBinding`), Transport am `DdsrProvider` (`mqttUrl`, `channel`).
+  Einzelheiten: `metamodel.md`, Abschnitt „Bindungsmodell `.flowbind`“.
