@@ -18,6 +18,8 @@ export class FakeConnector implements Connector {
   };
   /** Result of a ONCE call; may return a promise (never resolving: a timeout). */
   answer: (call: Call) => unknown = (c) => c.args.on;
+  /** The time of the calls (a scenario sets the virtual clock). */
+  now: () => number = () => Date.now();
   private listeners = new Set<(e: InstanceEvent) => void>();
   closed = false;
 
@@ -76,7 +78,7 @@ export class FakeConnector implements Connector {
   }
 
   async once(i: Instance, operation: string, args: Record<string, unknown>): Promise<unknown> {
-    const call = { at: Date.now(), id: i.id, operation, args };
+    const call = { at: this.now(), id: i.id, operation, args };
     this.calls.push(call);
     return this.answer(call);
   }
@@ -89,7 +91,7 @@ export class FakeConnector implements Connector {
   }
 
   async send(i: Instance, operation: string, args: Record<string, unknown>): Promise<void> {
-    this.sent.push({ at: Date.now(), id: i.id, operation, args });
+    this.sent.push({ at: this.now(), id: i.id, operation, args });
   }
 
   async close(): Promise<void> {

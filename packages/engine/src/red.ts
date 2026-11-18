@@ -12,6 +12,7 @@
 // Node-RED (packages/server/src/red-adapter.ts), tests with a fake.
 import type { Definitions, FlowNode, RedTask, SequenceFlow } from '@ddsr-flow/model';
 import { Cancelled, once } from './calls.js';
+import type { Clock } from './clock.js';
 import { durationMs, kind, type Msg } from './expressions.js';
 import { FlowFailure, type Delivery, type EngineEvent } from './types.js';
 
@@ -78,6 +79,8 @@ export interface RedHost<T extends { msg: Msg; signal: AbortSignal }> {
   readonly definitions: Definitions;
   readonly signal: AbortSignal;
   readonly callTimeoutMs: number;
+  /** The clock of the timeouts. */
+  readonly clock?: Clock;
   emit(event: Omit<EngineEvent, 'at' | 'deployment'>): void;
   fire(flows: SequenceFlow[] | undefined, token: T): void;
   outgoingOf(n: FlowNode): SequenceFlow[];
@@ -189,7 +192,7 @@ export class RedRuntime<T extends { msg: Msg; signal: AbortSignal }> {
             });
             signal.addEventListener('abort', () => this.pending.delete(id), { once: true });
             session.call(task.id!, payload, id);
-          }), ms, token.signal, what);
+          }), ms, token.signal, what, this.host.clock);
           out(m);
         } finally {
           this.pending.delete(id);

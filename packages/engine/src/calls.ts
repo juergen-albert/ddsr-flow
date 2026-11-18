@@ -1,6 +1,7 @@
 // Promises with a timeout and a cancel (AbortSignal). The end of an activation aborts its
 // signal: open calls, timers and streams stop, and nothing of them is reported as a failure.
 import { FlowFailure } from './types.js';
+import { realClock, type Clock } from './clock.js';
 
 export class Cancelled extends Error {
   constructor() {
@@ -11,16 +12,16 @@ export class Cancelled extends Error {
 
 export const isCancelled = (err: unknown): boolean => err instanceof Cancelled;
 
-/** Waits ms; rejects with Cancelled when the signal aborts first (the timer is cleared). */
-export function sleep(ms: number, signal: AbortSignal): Promise<void> {
+/** Waits ms on the clock; rejects with Cancelled when the signal aborts first (the timer is cleared). */
+export function sleep(ms: number, signal: AbortSignal, clock: Clock = realClock): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Cancelled());
-    const timer = setTimeout(() => {
+    const timer = clock.setTimer(() => {
       signal.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
     const onAbort = () => {
-      clearTimeout(timer);
+      clock.clearTimer(timer);
       reject(new Cancelled());
     };
     signal.addEventListener('abort', onAbort, { once: true });
@@ -33,6 +34,7 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
  */
 export function once<T>(
   call: (signal: AbortSignal) => Promise<T>, ms: number, signal: AbortSignal, what: { element?: string; operation?: string },
+  clock: Clock = realClock,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     if (signal.aborted) return reject(new Cancelled());
@@ -41,13 +43,13 @@ export function once<T>(
     const finish = (fn: () => void) => {
       if (done) return;
       done = true;
-      clearTimeout(timer);
+      clock.clearTimer(timer);
       signal.removeEventListener('abort', onAbort);
       own.abort();
       fn();
     };
     const onAbort = () => finish(() => reject(new Cancelled()));
-    const timer = setTimeout(
+    const timer = clock.setTimer(
       () => finish(() => reject(new FlowFailure('timeout', `${what.operation ?? 'call'}: no result within ${ms} ms`, what))), ms);
     signal.addEventListener('abort', onAbort, { once: true });
     let started: Promise<T>;

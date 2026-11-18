@@ -8,3 +8,4 @@ export { OCL, JAVASCRIPT, GLOB, LITERAL, PRIMITIVE_TYPES, isPrimitive, parseLite
 export { RedRuntime, redTasksOf, deliveryOfTask, isRedPrimitive, RED_PRIMITIVES, RED_UNTYPED, RED_UNSUPPORTED, RED_OWN, type RedAdapter, type RedSession, type RedMessage } from './red.js';
 export { serialize, cast, checkObject, classKey, keyName, isEObject, toEmfJson, registryClasses, castTargetOf, formatOf, runCodec, targetName, type ClassResolver, type CastTarget, type CodecFormat } from './codecs.js';
 export { applyLive, emptyLive, mergeState, LIVE_EVENTS_MAX, LIVE_PATH_MAX, LIVE_GONE_MAX, type LiveState, type LiveToken, type LiveInstance, type LiveEntry, type LiveField, type LiveStep, type ElementCounts } from './live.js';
+export { realClock, VirtualClock, type Clock, type TimerHandle } from './clock.js';

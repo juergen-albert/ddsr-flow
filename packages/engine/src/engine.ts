@@ -20,6 +20,7 @@ import type {
 } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
+import { realClock, type Clock } from './clock.js';
 import { DdsrConnector } from './ddsr.js';
 import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
 import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem, type StreamEndReason, type TokenEndReason } from './types.js';
@@ -47,6 +48,8 @@ export interface EngineOptions {
    * connector then takes no new value (DDSR: no new credit for the session). BROADCAST has none.
    */
   streamWindow?: number;
+  /** The time of timers, timeouts and events (default: the wall clock; tests: VirtualClock). */
+  clock?: Clock;
 }
 
 export class EngineValidationError extends Error {
@@ -233,19 +236,21 @@ class Deployment {
   private readonly running = new Set<string>();
   readonly callTimeoutMs: number;
   readonly streamWindow: number;
+  readonly clock: Clock;
   /** The Node-RED nodes of the model (red.ts). */
   private red?: RedRuntime<Token>;
 
   constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions) {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
     this.streamWindow = Math.max(1, options.streamWindow ?? 16);
+    this.clock = options.clock ?? realClock;
   }
 
   get signal() { return this.controller.signal; }
 
   emit(event: Omit<EngineEvent, 'at' | 'deployment'>): void {
     try {
-      this.options.onEvent?.({ at: Date.now(), deployment: this.name, ...event });
+      this.options.onEvent?.({ at: this.clock.now(), deployment: this.name, ...event });
     } catch { /* a listener must not stop the engine */ }
   }
 
@@ -354,13 +359,13 @@ class Deployment {
   /** A start event at process level: once at the deploy, once after timeDuration, or every timeCycle. */
   private async startEvent(s: FlowNode): Promise<void> {
     const t = timerOf(s);
-    const token = (): Token => ({ id: this.nextToken(), at: s.id ?? undefined, msg: { payload: Date.now() }, origins: [], signal: this.signal });
+    const token = (): Token => ({ id: this.nextToken(), at: s.id ?? undefined, msg: { payload: this.clock.now() }, origins: [], signal: this.signal });
     const manual = this.manual.get(s.id!);
     if (manual?.cycle) {
       // a manual start with a repeat: like a timer start, each time the value of the start
       for (let i = 0; manual.cycle.repeat === undefined || i < manual.cycle.repeat; i++) {
         try {
-          await sleep(manual.cycle.ms, this.signal);
+          await sleep(manual.cycle.ms, this.signal, this.clock);
         } catch {
           return;
         }
@@ -372,12 +377,12 @@ class Deployment {
     try {
       if (!t) return this.fire(this.outgoingOf(s), token());
       if (t.timeDuration) {
-        await sleep(durationMs(t.timeDuration) ?? 0, this.signal);
+        await sleep(durationMs(t.timeDuration) ?? 0, this.signal, this.clock);
         return this.fire(this.outgoingOf(s), token());
       }
       const cycle = cycleOf(t.timeCycle);
       for (let i = 0; cycle && (cycle.repeat === undefined || i < cycle.repeat); i++) {
-        await sleep(cycle.ms, this.signal);
+        await sleep(cycle.ms, this.signal, this.clock);
         this.emit({ type: 'timer-fired', element: s.id });
         this.fire(this.outgoingOf(s), token());
       }
@@ -487,7 +492,7 @@ class Deployment {
       case 'IntermediateCatchEvent': {
         const ms = this.timers.get(node) ?? 0;
         this.emit({ type: 'timer-started', box: at?.box.node.id, instance: msg.instanceId, element: node.id, value: ms, token: token.id });
-        await sleep(ms, token.signal);
+        await sleep(ms, token.signal, this.clock);
         this.emit({ type: 'timer-fired', box: at?.box.node.id, instance: msg.instanceId, element: node.id, token: token.id });
         return this.fireOrEnd(this.outgoingOf(node), token);
       }
@@ -875,7 +880,7 @@ class Activation {
       case 'ONCE': {
         const ms = durationMs(this.box.node.callTimeout) ?? this.d.callTimeoutMs;
         try {
-          const result = await once((s) => this.connector.once(this.instance, op, args, s), ms, signal, what);
+          const result = await once((s) => this.connector.once(this.instance, op, args, s), ms, signal, what, this.d.clock);
           this.d.emit({ type: 'result', box: this.box.node.id, instance: this.instance.id, operation: op, value: result });
           this.output(op, result, token);
         } catch (err) {
