@@ -10,6 +10,8 @@ import { basicItems, dropClass } from '../src/palette.js';
 import { choosePort } from '../src/boxes.js';
 import { instanceRows } from '../src/instance.js';
 import { text, wireType } from '../src/types.js';
+import { catalogModel, readCatalog } from '@ddsr-flow/catalog';
+import { oracleFromCatalog } from '@ddsr-flow/engine/validate';
 import { EngineLog, entryLabel, filterLog, instancesIn, preview, toEntry, type LogEntry } from '../src/engine-log.js';
 
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
@@ -86,5 +88,27 @@ describe('log line names', () => {
     // a name in the event wins (log nodes, filters)
     expect(entryLabel({ name: 'Log', element: 'cast-1' }, nameOf)).toBe('Log');
     expect(entryLabel({}, nameOf)).toBe('');
+  });
+});
+
+describe('loop warning in the editor', () => {
+  it('"Schleife möglich" comes live with the types of the catalog, not only from the server after saving', () => {
+    const doc = FlowDocument.create('loop');
+    doc.useCatalog(localCatalog);
+    const p = doc.processes()[0] as unknown as FlowElementsContainer;
+    const { box } = dropClass(doc, p, VP, 300, 60);
+    const b = box as unknown as FlowNode;
+    choosePort(b, 'outputs', 'changes', true);
+    choosePort(b, 'inputs', 'setOn', true);
+    const log = place(p, item('log').create(doc), 600, 60);
+    const changes = instanceRows(b).find((r) => r.name === 'changes' && !r.feature)!.op;
+    const setOn = instanceRows(b).find((r) => r.name === 'setOn' && r.input && !r.parameter)!;
+    expect(typeof connect(doc, b, log, { sourceElement: changes })).not.toBe('string');
+    expect(typeof connect(doc, log, b, { targetElement: setOn.op })).not.toBe('string');
+    const loop = (ps: Array<{ message: string }>) => ps.filter((x) => x.message.startsWith('Schleife möglich'));
+    // without the catalog's types: no warning (as before)
+    expect(loop(doc.problems())).toEqual([]);
+    const types = oracleFromCatalog(catalogModel(readCatalog(localCatalog)));
+    expect(loop(doc.problems(types))).toHaveLength(1);
   });
 });

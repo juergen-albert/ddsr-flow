@@ -10,6 +10,7 @@ import {
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
 import { validateForEngine } from './engine-registry';
+import type { TypeOracle } from '@ddsr-flow/engine/validate';
 import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
@@ -142,10 +143,14 @@ export class FlowDocument {
     return brokersOf(this.binding);
   }
 
-  /** Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types). */
-  problems(): Problem[] {
+  /**
+   * Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types).
+   * With the types of the catalog (oracleFromCatalog), the engine's checks that need them run here too, as on
+   * the server after saving: strict types at the boxes, "Schleife möglich".
+   */
+  problems(types?: TypeOracle): Problem[] {
     // models with instance sources or boxes run in the engine: its structure check, not the Node-RED transformation's
-    const structure = this.usesEngine() ? validateForEngine(this.defs) : validate(this.defs);
+    const structure = this.usesEngine() ? validateForEngine(this.defs, { types }) : validate(this.defs);
     return [...structure, ...typeProblems(this.all())];
   }
 
