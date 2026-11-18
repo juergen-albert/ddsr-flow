@@ -7,14 +7,42 @@ Dateien (`packages/flow-model/model/`):
 
 | Paket | nsURI | Inhalt |
 |---|---|---|
-| `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks, Ausdrücke, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
-| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung: Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
+| `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks (`ScriptTask`), Ausdrücke, Signale, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
+| `instances.ecore` | `…/flow/instances/1.0` (Präfix `inst`) | (2026-11-18) `InstanceSource` (abstrakt), `InstanceBox`, `InstancePort`, `Concurrency`; Bündel `engine-instances` |
+| `operators.ecore` | `…/flow/operators/1.0` (`ops`) | (2026-11-18) `LogTask`, `FilterTask`, `AggregateTask`, `LogLevel`; Bündel `engine-operators` |
+| `codecs.ecore` | `…/flow/codecs/1.0` (`codecs`) | (2026-11-18) `SerializeTask`, `CastTask`, `CodecFormat`; Bündel `engine-codecs` |
+| `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung (hängt von `instances` ab: `DdsrInstanceSource` erbt `inst:InstanceSource`): Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
 | `flowdi.ecore` | `…/flow/di/1.0` | Anzeigemodell (`.flowdi`) nach BPMN DI: Positionen der Knoten. Nicht Teil des Ausführungsmodells (siehe „Anzeigemodell“) |
 | `flowbind.ecore` | `…/flow/bind/1.0` | Bindungsmodell (`.flowbind`), generischer Teil: `FlowBinding`, `Binding` (Erweiterungspunkt), `ElementBinding`, `SignalBinding` (siehe „Bindungsmodell“) |
 | `ddsrbind.ecore` | `…/flow/ddsr/bind/1.0` | Bindungen des DDSR-Bündels: `Broker` (vorher `ddsr:Broker` im Ausführungsmodell) |
 
 Entwurf 1 (eigenes `ServiceNode`/`Wire`/`Port`-Modell) ist damit ersetzt.
+
+## Pakete je Bündel (2026-11-18)
+
+Entscheidung Markus: Engine **und** Metamodell feiner geschnitten; jedes Engine-Bündel bringt sein
+EPackage (`engine-spi.md` §6). BPMN-Klassen bleiben in `flow.ecore` (auch `ScriptTask`, `Signal`,
+`SignalEventDefinition`, `ManualEventDefinition`); Erweiterungen von BPMN mit eigener Ausführung
+liegen in eigenen Paketen. Abhängigkeiten ohne Zyklus:
+
+```
+flow ◀── instances ◀── ddsr        flow ◀── operators        flow ◀── codecs        flow ◀── red, flowdi, flowbind ◀── ddsrbind
+```
+
+In den Beispielen dieses Dokuments heißen die verschobenen Klassen daher `inst:InstanceBox`,
+`ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `codecs:SerializeTask`, `codecs:CastTask` (die
+XML-Beispiele unten zeigen zum Teil noch das alte Präfix `flow:`; sie laden weiter, siehe Migration).
+
+**Migration:** `migrateNamespaces(text)` (`flow-model/src/legacy-namespaces.ts`) schreibt alte
+Dokumente als Text um, vor dem Parsen: `xsi:type="flow:FilterTask"` → `xsi:type="ops:FilterTask"`
+(auch Elementnamen und EClass-Verweise `http://eclipse.org/fennec/flow/1.0#//FilterTask`) und
+deklariert die neuen Präfixe an der Wurzel. Das gilt für alle drei Dokumente (`.xmi`, `.flowdi`,
+`.flowbind`: deren `href`-Verweise tragen den Typ). Es läuft in `loadXmi` (Engine, Server-Deploy,
+Tests), `loadFlow` (Editor beim Öffnen: „aus dem alten Format übernommen“, `migrated = true`) und
+`migrateFlow` (Server: Start, GET, PUT schreiben die Dateien im neuen Format). `docs/examples/*.xmi`
+und die Engine-Fixtures bleiben alt (Eingabe der Tests); die Golden-Dateien des Editors
+(`built-box.*`) sind neu. Tests: `flow-model/test/namespaces.test.ts`, `server/test/server.test.ts`.
 
 ## Warum nicht das BPMN-Ecore aus `common.models` direkt?
 

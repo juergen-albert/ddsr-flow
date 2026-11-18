@@ -11,7 +11,8 @@ EPackages plus Engine-Bündel**, Regeln laufen in **unserer Flow-Engine**.
 | Generierter TS-Code des Ecore | `packages/engine-spi/src/org/eclipse/fennec/flow/engine/` (exportiert als Namensraum `model`) |
 | TS-Bindung (was die TS-Engine und TS-Bündel nutzen) | `packages/engine-spi/src/types.ts`, `spi.ts` |
 | Spurmodell (Konformität) | `engine.ecore` (`Trace`, `EngineEvent` und Unterklassen), `trace.ts` (`toTrace`) |
-| Kern der TS-Engine | `packages/engine` (Token, Routing, Boxen, Postfächer, Timer, Join, Signale, Prüfung) |
+| Kern der TS-Engine | `packages/engine` (Token, Routing, Postfächer, Timer, Join, Clock, Registry, Prüfrahmen; BPMN-Grundlagen) |
+| Bündel der Engine | `packages/engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`, `engine-signals` (§6) |
 | Bündel DDSR | `packages/engine-ddsr` |
 | Bündel Node-RED | `packages/engine-red` |
 
@@ -34,19 +35,26 @@ EPackages plus Engine-Bündel**, Regeln laufen in **unserer Flow-Engine**.
 ```
 
 Der Kern kennt **keine** Elementart fest. Jede Klasse eines Flow-Modells, die die Engine ausführt,
-hat einen `ElementHandler`, registriert unter dem Schlüssel `nsURI#Name` ihrer EClass. Die Klassen
-der Kerns (`flow.ecore`: Gateways, Ereignisse, Skript, Log, Filter, Serialisieren, Cast, Box) haben
-eingebaute Handler (`packages/engine/src/core-handlers.ts`). Eine Klasse ohne Handler (auch über
+hat einen `ElementHandler`, registriert unter dem Schlüssel `nsURI#Name` ihrer EClass. Seit der
+Aufteilung (2026-11-18, §6) hat der Kern nur die BPMN-Grundlagen von `flow.ecore` eingebaut
+(`packages/engine/src/core-handlers.ts`): Start-, End-, Zwischen- und Rand-Ereignis mit Timer
+(`timerMode`, `throttle`), exklusive, parallele und Ereignis-Weiche, `ScriptTask`. Alles andere
+bringen Bündel: Box und Instanzquelle, Log, Filter, Sammeln, Serialisieren, Cast, die Sprachen, Signale. Eine Klasse ohne Handler (auch über
 ihre Oberklassen) ist ein **Prüffehler**, kein Absturz:
 
 > `RedTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)`
 
-Was nur der Kern kann und deshalb nicht in Handlern steckt: Token und ihre Herkunft (Box, Instanz),
-das Routing an Box-Eingängen (von außen: alle gewählten Instanzen; aus einer Instanz: nur diese),
-die Postfächer je (Eingang, Instanz) mit `concurrency`, Timer-Modi und Drosseln, Join-Barrieren,
-Fristen an Boxen, Exception-Ausgang, Signale, Live-Ereignisse. Die Kern-Handler für Box, Warten,
-Join, Log und Signale rufen diese Teile über eine interne Schnittstelle (`CoreHost`) auf; ein Bündel
-bekommt nur den `DeploymentContext`.
+Was der Kern behält: Token und ihre Herkunft (`Origin`: Box und Instanz, abstrakt), das Routing
+entlang der Drähte, Timer-Modi und Drosseln, Join-Barrieren, die Ereignis-Weiche, Start-Ereignisse,
+den Exception-Ausgang eines Fehlers, das Postfach (`Mailbox`, Regeln von `concurrency`), `Clock`,
+Live-Ereignisse und den Prüfrahmen. Die Bündel dieses Repos nutzen dafür die TS-Schnittstelle
+`CoreHost` (`packages/engine/src/host.ts`; z. B. `originate`, `raise`, `wait`, `addStatus`); ein
+fremdes Bündel bekommt nur den `DeploymentContext`. Eine Ereignis-Definition, die ein Bündel
+ausführt (Signal), hat einen eigenen Handler unter dem Schlüssel ihrer Klasse
+(`EventDefinitionHandler`: `starts`, `throws`, `catches`); die Ereignisse des Kerns rufen dessen
+Laufzeit (`throwEvent`, `wait`). Das Routing je Instanz (von außen: alle gewählten Instanzen; aus
+einer Instanz: nur diese), die Postfächer je (Eingang, Instanz) und die Frist an der Box liegen im
+Bündel instances.
 
 ## 2. Dienste und Dienst-IDs
 
@@ -56,12 +64,12 @@ TSM und OSGi trägt jeder Dienst die Eigenschaften `bundle` und `key` (`classKey
 
 | Dienst-ID | Schnittstelle (`engine.ecore`) | Schlüssel | Kern bringt mit |
 |---|---|---|---|
-| `flow.engine.ElementHandler` | `ElementHandler` → `ElementRuntime` | `classKey` = `nsURI#Name` | alle Klassen von `flow.ecore`, die die Engine ausführt |
+| `flow.engine.ElementHandler` | `ElementHandler` → `ElementRuntime` | `classKey` = `nsURI#Name` | BPMN-Grundlagen von `flow.ecore` (Ereignisse, Weichen, `ScriptTask`) |
 | `flow.engine.InstanceSourceConnector` | `InstanceSourceConnector` → `Connector` | `classKey` | – (DDSR ist ein Bündel) |
-| `flow.engine.ExpressionLanguage` | `ExpressionLanguage` → `CompiledExpression` | `uri` | OCL, JavaScript, Glob |
-| `flow.engine.Codec` | `Codec` | `format` | JSON, XMI |
+| `flow.engine.ExpressionLanguage` | `ExpressionLanguage` → `CompiledExpression` | `uri` | – (OCL, JavaScript, Glob: Bündel) |
+| `flow.engine.Codec` | `Codec` | `format` | – (JSON, XMI: Bündel codecs) |
 | `flow.engine.ValidationRule` | `ValidationRule` | `classKey` oder `*` | – |
-| `flow.engine.SignalTransport` | `SignalTransport` | – | LOCAL (in einer Engine) |
+| `flow.engine.SignalTransport` | `SignalTransport` | – | – (LOCAL: Bündel signals) |
 | `flow.red.adapter` | (Bündel Node-RED) `RedAdapter` | – | der Server (eingebettetes Node-RED) |
 
 Gleicher Schlüssel: der spätere Dienst ersetzt den früheren. Ein Dienst kann wieder gehen
@@ -92,6 +100,7 @@ den Eingangstyp nur aus, wenn der Handler ihn braucht); im Ecore ist `inputType`
 | Operation | Bedeutung |
 |---|---|
 | `start()` | nachdem alle Runtimes übersetzt sind, **bevor** die Instanzquellen starten (Node-RED-Quellen dürfen sofort Token schicken). |
+| `started()` | (neu 2026-11-18) nachdem alle Runtimes gestartet sind, vor den Start-Ereignissen: hier beginnen die Instanzquellen (Bündel instances). |
 | `arrive(element, flow, Token)` | ein Token kommt über `flow` am Element an. Der Handler gibt es weiter (`fire`), beendet es (`end`, `drop`) oder meldet einen Fehler (`fail`, oder er wirft: Fehlerart `script` bzw. die geworfene `Failure`). |
 | `stop()` | beim Zurückziehen, vor dem Schließen der Instanzquellen. |
 
@@ -160,9 +169,9 @@ Jedes Strom-Ende ist ein Ereignis `stream-ended` mit Grund (`completed`, `failed
 | `compile(body, role): CompiledExpression` | einmal je Deploy |
 | `CompiledExpression.evaluate(EvaluationContext): JsonValue` | je Token. Variablen: `payload` (OCL: `self`), `previous`, `instance`, `instanceId`, `now`. Beim Selektor ist `payload` die Instanz. |
 
-Eingebaut: OCL `http://www.omg.org/spec/OCL` (auch ohne Angabe), JavaScript
-`http://ecma-international.org/ecma-262`, Glob `http://eclipse.org/fennec/flow/glob` (nur
-Selektor). **Erweiterungspunkt** für QVT (`http://www.omg.org/spec/QVT`) und Python
+Als Bündel: OCL `http://www.omg.org/spec/OCL` (auch ohne Angabe; `engine-lang-ocl`), JavaScript
+`http://ecma-international.org/ecma-262` (`engine-lang-js`), Glob `http://eclipse.org/fennec/flow/glob`
+(nur Selektor; `engine-instances`). **Erweiterungspunkt** für QVT (`http://www.omg.org/spec/QVT`) und Python
 (`https://www.python.org`): ein Bündel registriert die Sprache unter der URI; bis dahin ist jede
 Verwendung ein Prüffehler:
 
@@ -186,10 +195,14 @@ Handlers, für Elemente der Klasse und ihrer Unterklassen.
 
 `ValidationContext`: `error(element, message)`, `warning(element, message)`, `incoming(node)`,
 `outgoing(node)`, `expression(owner, expression, what, role)` (vorhanden, nicht leer, Sprache
-registriert und für die Rolle erlaubt, Syntax), `language(uri)`, `bindings(element)`.
+registriert und für die Rolle erlaubt, Syntax), `language(uri)`, `bindings(element)`; nur TS:
+`types` (Typen des Katalogs) und `typeOf(flow)` (Typ eines Drahts). `outputType` und `inputProblem`
+bekommen den Kontext in TS als letztes Argument (die Box braucht die Typen ihrer Operationen).
 
-Den Rahmen der Prüfung behält der Kern: eindeutige IDs, Drähte im selben Prozess, Ports der Boxen,
-strenge Typen der Drähte (mit `TypeOracle` aus dem Katalog), Schleifen-Warnung. Die Meldungen der
+Den Rahmen der Prüfung behält der Kern: eindeutige IDs, Drähte im selben Prozess, Bedingungen nur
+nach einer exklusiven Weiche, strenge Typen der Drähte (Typ aus `outputType` der Quelle, Prüfung mit
+`inputProblem` des Ziels). Ports der Boxen, Typen an den Ports und die Schleifen-Warnung prüft das
+Bündel instances. Die Meldungen der
 Kern-Handler sind englisch, die neuen Meldungen der Registries deutsch.
 
 ### 3.9 `SignalTransport`
@@ -241,13 +254,44 @@ Ein Bündel ist ein Paket mit einem `EngineBundle { id, version, register(sink) 
 seine Dienste an eine Senke (`ServiceSink.register(id, dienst)`): die Registry der Engine direkt,
 oder eine TSM- bzw. OSGi-Dienst-Registry.
 
-| Bündel | Dienste | braucht |
-|---|---|---|
-| `@ddsr-flow/engine-ddsr` | `InstanceSourceConnector` für `ddsr:DdsrInstanceSource` | Broker aus der Bindung (`brokerOf`, die einzige Stelle) |
-| `@ddsr-flow/engine-red` | `ElementHandler` für `red:RedTask` | Dienst `flow.red.adapter` (zum Deploy) |
+Aufteilung vom 2026-11-18 (Entscheidung Markus, Schritt 1 von 2): jedes Bündel bringt sein EPackage
+(`metamodel.md`, „Pakete“) und registriert seine Dienste über die Registry. Abhängigkeiten der Pakete
+ohne Zyklus: `instances → flow`, `operators → flow`, `codecs → flow`, `ddsr → instances, flow`,
+`red → flow`. Jedes Bündel hängt vom Kern ab (`@ddsr-flow/engine`), keines von einem anderen.
+
+| Bündel | EPackage | Dienste | braucht |
+|---|---|---|---|
+| `@ddsr-flow/engine` (Kern) | `flow` (BPMN) | Handler der BPMN-Grundlagen | – |
+| `@ddsr-flow/engine-instances` | `instances` (`inst`) | Handler `inst:InstanceBox`, `inst:InstanceSource`; Regel `*` (Ports nur an Boxen); Sprache Glob | Connector der konkreten Quelle (Bündel ddsr) |
+| `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask` | Sprache der Ausdrücke |
+| `@ddsr-flow/engine-codecs` | `codecs` (`codecs`) | Handler `codecs:SerializeTask`, `codecs:CastTask`; Codecs JSON, XMI | – |
+| `@ddsr-flow/engine-lang-ocl` | – | Sprache OCL | `@ddsr-flow/ocl` |
+| `@ddsr-flow/engine-lang-js` | – | Sprache JavaScript | – |
+| `@ddsr-flow/engine-signals` | – (BPMN-Klassen in `flow`) | Handler `flow:SignalEventDefinition`; `SignalTransport` LOCAL | – |
+| `@ddsr-flow/engine-ddsr` | `ddsr`, `ddsrbind` | `InstanceSourceConnector` für `ddsr:DdsrInstanceSource` | Bündel instances; Broker aus der Bindung (`brokerOf`) |
+| `@ddsr-flow/engine-red` | `red` | `ElementHandler` für `red:RedTask` | Dienst `flow.red.adapter` (zum Deploy) |
+
+**`ScriptTask` bleibt im Kern** (Entscheidung dieses Schritts): BPMN kennt `ScriptTask`, und sein
+Handler ist sprachneutral – er holt die Sprache seines `scriptFormat` aus der Registry. Ein
+OCL-Skript braucht also kein JavaScript-Bündel; das Bündel lang-js bringt nur die Sprache.
+
+Fehlt ein Bündel, ist jedes Element seiner Klassen ein Prüffehler (deutsch, „fehlt ein Bundle?“):
+ohne operators z. B. `FilterTask führt die Engine nicht aus: kein Handler für
+http://eclipse.org/fennec/flow/operators/1.0#FilterTask registriert (fehlt ein Bundle?)`, ohne OCL
+`Bedingung: Ausdruckssprache „http://www.omg.org/spec/OCL“ ist in der Engine nicht registriert (fehlt
+ein Bundle?)`, ohne signals derselbe Text für `SignalEventDefinition` (Test `engine/test/split.test.ts`).
+
+**Beitrag für den Editor** (`contribution`, Export `./contribution` jedes Bündels; Typ
+`EditorContribution` in `engine-spi/src/contribution.ts`, nur TS): EPackages (nsURI, Präfix,
+Klassen), Einträge der Palette als Daten (Schlüssel, Gruppe, Text, Klasse, Attribute, Definitionen),
+Inspektor-Panel je Klasse (eine ID: `box`, `source`, `deadline`, `operator`, `codec`, `signal`,
+`instance`, `red-task`), Sprachen, Prüfteil (`validation`: ein `EngineBundle` ohne Transport). In
+Schritt 1 importiert der Editor die Bündel noch statisch und prüft mit den Prüfteilen der Beiträge
+(`editor/src/engine-registry.ts`); ein Test hält Beiträge und Palette gleich (`editor/test/contributions.test.ts`).
+Schritt 2 (anderer Auftrag) baut Palette und Inspektor aus den Beiträgen.
 
 Die DDSR-Prüfung (`@ddsr-flow/engine-ddsr/validation`) hat keinen Transport und läuft im Browser;
-der Editor prüft mit Kern + Prüfteil DDSR + Node-RED (`packages/editor/src/engine-registry.ts`).
+der Editor prüft mit dem Kern und den Prüfteilen aller Bündel des Servers (`packages/editor/src/engine-registry.ts`).
 Ohne Bündel Node-RED ist ein Modell mit `RedTask` ein Prüffehler (Test `registry.test.ts`).
 
 **Laden mit TSM** (`@eclipse-daanse/tsm`, OSGi-ähnliches Modulsystem): jedes Bündel ist ein
@@ -274,8 +318,10 @@ braucht, ist beim Deploy ein Prüffehler und startet nicht. `LoadedBundles.stop(
 `start(id | manifest, container?)` halten Bündel an bzw. starten sie (Test mit einem Schein-Bündel:
 `packages/server/test/bundles.test.ts`). Ohne TSM (`plain`) gibt es das nicht.
 
-TSM ist heute als `link:` auf `~/dev2/EMFTs/tsm` (gebautes `dist`) eingebunden; für andere Rechner
-braucht es ein veröffentlichtes Paket oder ein Tarball in `vendor/`.
+TSM kommt von npm (`@eclipse-daanse/tsm` 0.1.0-next.1). Der Server lädt alle acht Bündel
+(`SERVER_BUNDLES` in `packages/server/src/bundles.ts`, Reihenfolge wie in der Tabelle oben); jedes hat
+`tsm.json` und `dist/tsm.js`. Der LOCAL-Transport der Signale gehört einer Registry: Engines mit
+derselben Registry teilen ihn.
 
 **Java (Fennec, OSGi):** jede Schnittstelle von §3 ist ein Dienst (Declarative Services) unter dem
 Namen der Dienst-ID, mit den Eigenschaften `key` und `bundle`. Die Engine bindet die Dienste

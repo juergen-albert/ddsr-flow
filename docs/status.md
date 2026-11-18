@@ -85,6 +85,16 @@ betont die Drähte der gewählten Instanz, Zustand als Formular aus den Ergebnis
 Drähten (`.flowdi` `Edge.waypoints`); Warnung „Schleife möglich“ live (Editor-Prüfung mit den Typen
 des Katalogs); `DdsrProvider.mqttUrl`/`channel` → `ddsrbind:ProviderEndpoint` mit Migration.
 
+**18.11. (split-worker): Engine und Metamodell aufgeteilt (Schritt 1 von 2).** `flow.ecore` nur noch
+BPMN; neue Pakete `instances.ecore` (`inst`), `operators.ecore` (`ops`), `codecs.ecore` (`codecs`),
+nsURIs `http://eclipse.org/fennec/flow/<name>/1.0`; `ddsr` hängt von `instances` ab. Alte Dokumente
+(`flow:FilterTask` …) werden beim Laden umgeschrieben (Server: Start, GET, PUT; Editor: Öffnen).
+Engine: Kern (BPMN-Grundlagen, Token, Routing, `Mailbox`, Clock, Registry, Prüfrahmen) und Bündel
+`engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`,
+`engine-signals` (je `tsm.json`); der Server lädt alle acht. `ScriptTask` bleibt im Kern. Jedes Bündel
+exportiert `contribution` (Palette, Inspektor, Prüfteil) für Schritt 2. Tests: **406 grün** (2 volle Läufe). Details:
+`engine-spi.md` §6, `metamodel.md` „Pakete je Bündel“.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
