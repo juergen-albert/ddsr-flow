@@ -94,6 +94,16 @@ export class FlowFailure extends Error {
     this.name = 'FlowFailure';
   }
 
+  /**
+   * A failure from another copy of this module also counts: a bundle loaded by TSM (native
+   * import of its dist) and the engine (for example transformed by a test runner) may each have
+   * their own class object, and a plain instanceof would turn a timeout into a script failure.
+   */
+  static [Symbol.hasInstance](x: unknown): boolean {
+    return x instanceof Error && x.name === 'FlowFailure' && typeof (x as { kind?: unknown }).kind === 'string'
+      && typeof (x as { toJSON?: unknown }).toJSON === 'function';
+  }
+
   /** The value an exception output carries. */
   toJSON(): Record<string, unknown> {
     const { cause: _cause, ...rest } = this.details;
