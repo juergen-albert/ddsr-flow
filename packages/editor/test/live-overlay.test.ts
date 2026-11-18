@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyLive, type LiveInstance, type LiveToken } from '@ddsr-flow/engine/live';
 import {
   DOT_LIMIT, MOVE_MS, REST_BEFORE_END, chipCapacity, chipLabel, chipsOf, countBadges, groupColor, groupOffsets, instanceColor, movingPoint,
-  pointAt, polyline, progress, restGroups, restPoint, ringDash, stateRows, timerLeft,
+  pointAt, polyline, progress, restGroups, restPoint, ringDash, stateRows, timerLeft, flowFocus,
 } from '../src/live-overlay';
 import { LiveView } from '../src/live-view';
 
@@ -114,5 +114,23 @@ describe('LiveView', () => {
     v.receive({ seq: 6, at: 6, deployment: 'vp', type: 'token-ended', token: 't0', reason: 'end', element: 'wait' });
     expect(Object.keys(v.state.value.tokens)).toEqual(['t1']);
     expect(v.state.value.counts.wait).toEqual({ end: 1 });
+  });
+});
+
+describe('wires of the chosen instance', () => {
+  it('collects the wires its tokens went along (snapshot paths, then token-moved); the others are dim', () => {
+    const view = new LiveView('d');
+    const s = emptyLive('d');
+    s.tokens.t1 = token('t1', 'log', { instance: 'a', path: [{ element: 'box', at: 0 }, { element: 'log', flow: 'f1', at: 1 }] });
+    view.start(s, 5);
+    view.receive({ seq: 6, type: 'token-moved', at: 2, deployment: 'd', token: 't1', element: 'gw', flow: 'f2', instance: 'a' } as never);
+    view.receive({ seq: 7, type: 'token-moved', at: 3, deployment: 'd', token: 't2', element: 'log', flow: 'f3', instance: 'b' } as never);
+    expect([...view.flows.get('a')!]).toEqual(['f1', 'f2']);
+    expect(flowFocus(view.flows, 'a', 'f2')).toBe('on');
+    expect(flowFocus(view.flows, 'a', 'f3')).toBe('dim');
+    expect(flowFocus(view.flows, undefined, 'f3')).toBe('');
+    // a new snapshot starts again
+    view.start(emptyLive('d'), 10);
+    expect(view.flows.size).toBe(0);
   });
 });

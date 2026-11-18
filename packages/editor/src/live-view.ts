@@ -3,6 +3,7 @@
 // reducer of the engine (applyLive). View state next to the model, like live.ts and engine-log.ts.
 import { shallowRef, triggerRef } from 'vue';
 import { applyLive, emptyLive, type EngineEvent, type LiveState } from '@ddsr-flow/engine/live';
+import { noteFlow, snapshotFlows, type InstanceFlows } from './live-overlay.js';
 
 type Seq = EngineEvent & { seq: number };
 
@@ -14,6 +15,8 @@ export class LiveView {
   readonly connected = shallowRef(false);
   /** The time a token moved last (ms, Date.now()): the dot runs along its wire from then. */
   readonly moves = new Map<string, number>();
+  /** By instance: the wires its tokens went along since the view opened (the snapshot: the paths of the running tokens). */
+  readonly flows: InstanceFlows = new Map();
   private source?: EventSource;
   private seq = 0;
   private boot?: number;
@@ -56,6 +59,8 @@ export class LiveView {
     this.seq = seq;
     this.state.value = state;
     this.moves.clear();
+    this.flows.clear();
+    snapshotFlows(state, this.flows);
     for (const e of queued) this.receive(e);
     triggerRef(this.state);
   }
@@ -65,7 +70,7 @@ export class LiveView {
     if (e.seq <= this.seq) return; // in the snapshot already, or replayed
     this.seq = e.seq;
     if (!applyLive(this.state.value, e)) return;
-    if (e.type === 'token-moved' && e.token) this.moves.set(e.token, Date.now());
+    if (e.type === 'token-moved' && e.token) { this.moves.set(e.token, Date.now()); noteFlow(this.flows, e.instance, e.flow); }
     if (e.type === 'token-ended' && e.token) this.moves.delete(e.token);
     triggerRef(this.state);
   }

@@ -22,6 +22,7 @@ import LiveOverlay from './LiveOverlay.vue';
 import { waypointsOf, setWaypoints } from '@ddsr-flow/model';
 import { isBackwards, lowLine, middleOf, wireEnds, wirePath, withWaypoint, type Point, type WireEnds } from '../wire-path';
 import type { LiveSelection, LiveView } from '../live-view';
+import { flowFocus } from '../live-overlay';
 
 const props = defineProps<{
   doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
@@ -444,6 +445,17 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
 
 // --- live view (LiveOverlay): the geometry it needs ---
 const livePaths = computed(() => Object.fromEntries(edges.value.filter((e) => e.flow.id).map((e) => [e.flow.id!, e.d])));
+/** While an instance is chosen in the live view: the wires its tokens went along are stressed, the others pale. */
+const focusFlows = computed(() => {
+  const lv = props.liveView;
+  if (!lv || !props.liveFocus) return undefined;
+  void lv.state.value; // a new object after each live event
+  return { flows: lv.flows, focus: props.liveFocus };
+});
+const liveWire = (f: SequenceFlow) => {
+  const k = focusFlows.value ? flowFocus(focusFlows.value.flows, focusFlows.value.focus, f.id) : '';
+  return k ? `live-${k}` : '';
+};
 const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) => ({ id: s.node.id!, ...s.box, box: isBox(s.node) })));
 </script>
 
@@ -470,7 +482,7 @@ const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) =
       </g>
 
       <g class="edges">
-        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]"
+        <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, liveWire(e.flow), { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]"
            @mousedown.stop="onEdgeDown(e, $event)" @dblclick.stop="onEdgeDouble(e, $event)">
           <path :d="e.d" class="hit" />
           <path :d="e.d" class="line" :marker-end="`url(#arrow-${e.family})`" />
@@ -616,7 +628,7 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
       </g>
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
       <g class="pills">
-        <g v-for="e in edges.filter((x) => x.pill)" :key="'p' + e.flow.id" class="type-pill" :class="'t-' + e.family"
+        <g v-for="e in edges.filter((x) => x.pill)" :key="'p' + e.flow.id" class="type-pill" :class="['t-' + e.family, liveWire(e.flow)]"
            :transform="`translate(${e.mx},${e.my})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-((e.type ?? '').length * 3.3 + 7)" y="-9" :width="(e.type ?? '').length * 6.6 + 14" height="16" rx="8" />
           <text y="3">{{ e.type }}</text>
@@ -751,6 +763,9 @@ Ziehen oder Doppelklick: Knickpunkt einfügen</title>
 .node.source.selected .body { stroke: var(--accent); stroke-width: 3; }
 .node.source .handle { stroke: var(--t-instances); opacity: 1; }
 .out-label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--t-instances); text-anchor: end; }
+/* live view: the wires of the chosen instance stressed, the others pale */
+.edge.live-dim, .type-pill.live-dim { opacity: 0.18; }
+.edge.live-on .line { stroke-width: 3.6; }
 .waypoint { fill: var(--panel); stroke: var(--accent); stroke-width: 2; cursor: move; }
 .waypoint:hover { stroke-width: 3; }
 .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }

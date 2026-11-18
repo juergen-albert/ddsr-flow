@@ -1,7 +1,7 @@
 // Pure functions of the live view on the canvas (docs/live-view.md): token dots along the wire
 // paths, groups and counters, timer rings, instance chips at the boxes. No DOM: the wire paths are
 // sampled from their SVG path text (M, L, C), so this is testable without a browser.
-import type { ElementCounts, LiveInstance, LiveToken } from '@ddsr-flow/engine/live';
+import type { ElementCounts, LiveInstance, LiveState, LiveToken } from '@ddsr-flow/engine/live';
 
 export interface Point { x: number; y: number }
 
@@ -197,3 +197,26 @@ export const EVENT_WORDS: Record<string, string> = {
   'activation-started': 'ausgewählt', 'activation-ended': 'nicht mehr ausgewählt',
   'instance-added': 'registriert', 'instance-changed': 'geändert', 'instance-removed': 'weg',
 };
+
+/** By instance id: the wires its tokens went along (to highlight them when the instance is chosen). */
+export type InstanceFlows = Map<string, Set<string>>;
+
+/** Notes one step of a token (token-moved): the wire, for the instance the token comes from. */
+export function noteFlow(m: InstanceFlows, instance: string | undefined, flow: string | undefined): void {
+  if (!instance || !flow) return;
+  let set = m.get(instance);
+  if (!set) m.set(instance, (set = new Set()));
+  set.add(flow);
+}
+
+/** The wires of the running tokens of a snapshot (their paths so far), by instance. */
+export function snapshotFlows(s: LiveState, m: InstanceFlows = new Map()): InstanceFlows {
+  for (const t of Object.values(s.tokens)) for (const step of t.path) noteFlow(m, t.instance, step.flow);
+  return m;
+}
+
+/** How a wire shows while an instance is chosen: its tokens went along it (on), or not (dim); no instance: as always. */
+export function flowFocus(m: InstanceFlows, focus: string | undefined, flow: string | undefined): 'on' | 'dim' | '' {
+  if (!focus) return '';
+  return flow && m.get(focus)?.has(flow) ? 'on' : 'dim';
+}
