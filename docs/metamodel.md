@@ -245,6 +245,37 @@ eigene Definition, **Extension to BPMN**: `StartEvent` + `flow:ManualEventDefini
 </flowElements>
 ```
 
+## Drähte: Parallelität und Zeit (Engine, 2026-11-18)
+
+Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `flow.ecore`:
+
+| Element | Attribut | Bedeutung |
+|---|---|---|
+| `flow:InstanceBox` | `concurrency : Concurrency = SERIAL` | Aufrufe je Instanz: ein Postfach je Eingang und Instanz |
+| `flow:InstancePort` | `concurrency : Concurrency = INHERIT` | nur Eingänge: eigene Regel, INHERIT = wie die Box |
+| `flow:IntermediateCatchEvent` | `timerMode : TimerMode = DELAY` | neuer Token desselben Schlüssels: DELAY (jeder für sich), RESTART (Entprellen), KEEP_FIRST (neue verwerfen) |
+| `flow:ParallelGateway` | `timeout : EString` (ISO-8601) | nur Join: Frist ab dem ersten Token eines Schlüssels; danach Fehler Art `timeout` |
+| `flow:CatchEvent` | `throttle` (gab es) | wird jetzt von der Engine ausgeführt, je Schlüssel |
+
+- `Concurrency` = `INHERIT | SERIAL | PARALLEL | LATEST | DROP_WHILE_BUSY` (INHERIT an der Box = SERIAL).
+- `TimerMode` = `DELAY | RESTART | KEEP_FIRST`.
+- Schlüssel ist die Instanz, für die der Token läuft (Herkunft); Tokens von außen haben den leeren Schlüssel.
+- Eine Frist an der Box ist ein `BoundaryEvent` mit `TimerEventDefinition` (`timeDuration`) – keine
+  neue Klasse; der Exception-Ausgang bleibt das `BoundaryEvent` mit `ErrorEventDefinition`.
+- Alte Modelle laden unverändert (Vorgaben werden nicht geschrieben); sie laufen aber jetzt **seriell
+  je Instanz** statt parallel.
+
+```xml
+<flowElements xsi:type="flow:InstanceBox" id="box" concurrency="LATEST">…
+  <inputs concurrency="PARALLEL"><operation href="ddsr://contracts#matter.OnOff@1.0.0/getState"/></inputs>
+</flowElements>
+<flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-1" timerMode="KEEP_FIRST">
+  <eventDefinitions xsi:type="flow:TimerEventDefinition" id="timer-1" timeDuration="PT5S"/>
+</flowElements>
+<flowElements xsi:type="flow:IntermediateCatchEvent" id="throttle-1" throttle="PT5S"/>
+<flowElements xsi:type="flow:ParallelGateway" id="join" timeout="PT2S"/>
+```
+
 ## Verweise auf Verträge und Operationen
 
 Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs

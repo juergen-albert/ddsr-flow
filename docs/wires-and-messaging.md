@@ -104,8 +104,11 @@ Gecko für ein Abo vorgibt („parallel processing ... buffers behind it“, §7
 | Innerhalb von (Frist) | Timer-`BoundaryEvent` an der Box; `EventBasedGateway` | Frist für einen Aufruf; „B innerhalb 10 s nach A, sonst …“ |
 | „nach A und B“ | `ParallelGateway` (Join) | je Schlüssel ein Token je Eingang (`mode = ALL`) oder neuester je Eingang (`LATEST`, wie heute die Parameter); `timeout` → Exception Art `timeout` |
 
-Beispiel Steckdose (heute mehrere `off`): Abfrage → `an?` → **Timer 5 s mit `restart`** →
-`off`. Je Instanz läuft nur ein Timer; jede neue „an“-Meldung startet ihn neu; genau ein `off`.
+Beispiel Steckdose (heute mehrere `off`): Abfrage → `an?` → **Timer 5 s, „erster bleibt“** →
+`off`. Je Instanz wartet nur ein Token; neue „an“-Meldungen werden verworfen; genau ein `off`.
+(Korrektur 18.11.: mit `restart` gäbe es **kein** `off` – die Abfrage alle 2 s startet den 5-s-Timer
+immer neu, solange die Steckdose an ist. Entprellen passt zu einem Änderungsstrom, nicht zu einer
+Abfrage, die kürzer ist als die Wartezeit.)
 
 **Abhängigkeiten zwischen Flows:** BPMN `Signal`/`Message` mit `IntermediateThrowEvent` und
 `StartEvent`/Catch (Klassen gibt es in `flow.ecore`). Der Korrelationsschlüssel einer Message ist
@@ -221,3 +224,20 @@ Die Regelsprache ist Marks Idee (`emf.matter/docs/rule-language.md`, `rules-in-f
    Regelsprache abzustimmen. Sprachen für Bedingungen: **OCL** (da), **JavaScript** (da), vorsehen:
    **QVT**, **Python**.
 8. **BROADCAST als eigene Port-Art** (geteilter Strom, kein Gegendruck): ja.
+
+## 8. Stand der Umsetzung (2026-11-18)
+
+Schritte 1–5 umgesetzt (Details, Semantik und Spurformat: `engine-results.md`, Abschnitt „Drähte“;
+Metamodell: `metamodel.md`, Abschnitt „Drähte“).
+
+| Schritt | Stand |
+|---|---|
+| 1. Strom-Ende, Gegendruck | `stream-ended` mit Grund; gescheitertes Ende → Exception-Ausgang. `subscribe` holt den nächsten Wert erst nach der Annahme; die Session gibt Credit nur für genommene Werte. Fenster je Strom: `streamWindow` (16). Eigener Credit-Wert: der TS-Client erlaubt ihn nicht |
+| 2. `Clock`, Spur | `Clock` real/virtuell; `runScenario` (Modell + Skript + erwartete Spur); Fälle in `conformance.test.ts`, `semantics.test.ts`. `trace.ecore` offen |
+| 3. Parallelität | statt `WirePolicy` am Draht: `concurrency` an Box und Eingang (Entscheidung 1), Vorgabe SERIAL; Postfach je (Eingang, Instanz); `dropped` nie still. `key`, `buffer`, `overflow`, `ordering` offen |
+| 4. Zeit | `timerMode` DELAY/RESTART/KEEP_FIRST, `throttle` je Instanz; Palette „Entprellen“, „Drosseln“. Beispiel Steckdose: KEEP_FIRST, genau ein `off` (Test) |
+| 5. Join, Frist | `ParallelGateway` Fork und Join (Barriere je Instanz, `timeout`); Timer-Boundary an der Box = Frist eines Aufrufs. `EventBasedGateway` offen |
+| BROADCAST | eigene Lieferart in Engine und `ddsr.ts`, ohne Gegendruck; Editor-Port `⇉` |
+
+Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join „neuester je Eingang“,
+`AggregateTask`, `EventBasedGateway`, Signale zwischen Flows (Schritt 7), `trace.ecore`.

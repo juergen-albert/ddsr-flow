@@ -9,7 +9,7 @@ Instanz-Boxen aus, nicht Node-RED. Vertrag: `models-and-instances.md` Abschnitte
 |---|---|
 | Metamodell | `flow:InstanceSource` (abstrakt, `classifier`), `flow:InstanceBox` (`SubProcess`: `classifier`, `selector` als `FormalExpression` OCL/JavaScript/Glob, `callTimeout`), `ddsr:DdsrInstanceSource` (`broker`, `pollInterval`). `classifier` ist ein Katalogverweis (`ddsr://contracts#Vertrag`, später auch `nsURI#//Klasse`). Code neu erzeugt (`pnpm generate`), `DdsrInstance` unverändert |
 | `packages/engine` (`@ddsr-flow/engine`, nur Node) | `Engine.deploy(defs, name)` / `undeploy(name)`, mehrere Modelle zugleich, `status()`, Ereignisse (`onEvent`). Je Box und passender Instanz eine **Aktivierung** mit eigenem `AbortSignal` |
-| Aufrufe | asynchron mit Lieferart **ONCE** (Ergebnis oder Fehler, Zeitlimit), **STREAM** (Werte bis Ende/Abbruch), **NONE** (senden). DDSR: `VALUE`/`PROMISE` → ONCE, `STREAM`/`BROADCAST` → STREAM |
+| Aufrufe | asynchron mit Lieferart **ONCE** (Ergebnis oder Fehler, Zeitlimit), **STREAM** (Werte bis Ende/Abbruch, mit Gegendruck), **BROADCAST** (geteilter Strom, ohne Gegendruck; seit 18.11.), **NONE** (senden). DDSR: `VALUE`/`PROMISE` → ONCE, `STREAM` → STREAM, `BROADCAST` → BROADCAST |
 | Elemente in der Box | Start (einmal je Aktivierung, Wert = Instanz), Operations-Eingang (Aufruf; ein Parameter: der Wert, mehrere: Objekt oder je `services:Parameter`), Operations-Ausgang (Ergebnis, Stromwert, Attribut, deklarierte Exception), `ExclusiveGateway` (OCL/JS), Warten (`timeDuration`), `ScriptTask` (OCL/JS), Ende |
 | Exception-Ausgang | `BoundaryEvent` + `ErrorEventDefinition` an der Box (`errorCode` leer = alle, sonst Art oder Exception-Name). Arten: `call`, `timeout`, `declared`, `stream`, `script`, `selector`. Ohne Ausgang: Ereignis `unhandled` |
 | Strenge Typen | `validate(defs, { types })`: Typ am Draht aus dem Ausgang (Rückgabetyp, Klasse beim Start, Weiche/Warten reichen durch, Skript = beliebig) gegen Parametertyp; kein impliziter Cast. Quelle → Box nur bei gleicher Klasse. `oracleFromCatalog(catalogModel(...))` |
@@ -152,6 +152,43 @@ Browser-Prüfung mit dem von Hand gebauten Modell: `editor-boxes.md`.
   statt der Weiche (nicht deployt; ein Test prüft es gegen die Engine).
 - Die Liste der Node-RED-Typen, die Engine-Modelle nicht nutzen können (`RED_UNSUPPORTED`, `RED_OWN`),
   liegt jetzt in der Engine (`engine/src/red.ts`); Server und Editor-Palette nutzen dieselbe Liste.
+
+## Drähte: Parallelität, Zeit, Join, Strom-Ende (18.11.)
+
+Umsetzung der Schritte 1–5 aus `wires-and-messaging.md` §6 mit den Entscheidungen §7.
+
+| Teil | Semantik |
+|---|---|
+| Aufrufe in eine Box | **Postfach je (Eingang, Instanz).** `InstanceBox.concurrency` (Vorgabe **SERIAL**), je Eingang `InstancePort.concurrency` (Vorgabe INHERIT = wie die Box). SERIAL: ein Aufruf zugleich, die anderen warten in Reihenfolge. PARALLEL: alle sofort (bisheriges Verhalten). LATEST: höchstens einer wartet, ein neuer ersetzt ihn. DROP_WHILE_BUSY: verwerfen, solange ein Aufruf läuft. Ein Aufruf ist fertig bei Ergebnis/Fehler/Zeitlimit (ONCE), wenn der Strom offen ist (STREAM/BROADCAST), wenn gesendet (NONE). **Alte Modelle laufen jetzt seriell je Instanz** (Entscheidung 1) |
+| Warten | `IntermediateCatchEvent.timerMode` je Schlüssel (= Instanz des Tokens): DELAY (Vorgabe, jeder für sich), RESTART (Entprellen: der neue startet neu, der alte endet `replaced`), KEEP_FIRST (der wartende bleibt, neue enden `dropped`) |
+| Drosseln | `CatchEvent.throttle` (ISO-8601) wird jetzt ausgeführt: je Schlüssel höchstens ein Token je Zeitraum (der erste geht durch), die anderen enden `dropped`. Ein Warten ohne Timer und mit `throttle` ist ein reiner Drossel-Knoten |
+| `ParallelGateway` | Ein Eingang: Fork (Kopie je Ausgang). Mehrere Eingänge: **Join**, Barriere je Schlüssel, ein Token je Eingang; weiter geht ein Token mit der Liste der Werte in der Reihenfolge der Eingänge (Ereignis `joined`, die anderen enden `joined`). `ParallelGateway.timeout`: nicht vollständig → Fehler Art `timeout` an den Exception-Ausgang der Box, aus der der Token kam |
+| Frist an der Box | `BoundaryEvent` + `TimerEventDefinition` (`timeDuration`) an der Box: ist ein Aufruf nicht rechtzeitig fertig, geht der Token aus diesem Ausgang; mit `cancelActivity` (Vorgabe) endet der Aufruf ohne Fehler |
+| Strom-Ende | Ereignis `stream-ended` mit Grund `completed`, `failed`, `declared:<code>`, `cancelled`; ein gescheitertes Ende geht zusätzlich an den Exception-Ausgang (Art `stream`) |
+| Gegendruck | STREAM: höchstens `streamWindow` (Vorgabe 16) Tokens eines Stroms laufen zugleich; darüber nimmt die Engine den nächsten Wert erst an, wenn einer endet. `messaging.ts subscribe` holt den nächsten Wert erst danach – die DDSR-Session gibt Credit nur für genommene Werte (`@ddsr/transport-mqtt` `took()`), so bremst die Engine den Anbieter. Der TS-Client erlaubt keinen eigenen Credit-Wert; wirksam ist der Puffer der Session |
+| BROADCAST | eigene Lieferart (Entscheidung 8): geteilter Strom ohne Gegendruck; die Engine nimmt jeden Wert sofort an. Editor: Port `changes ⇉ boolean` |
+| Live-Ansicht | `token-ended` hat neue Gründe `replaced`, `dropped`, `joined`; neue Ereignisse `dropped` (mit `reason`), `joined`, `stream-ended`. Zähler am Knoten: ⤼ (verworfen/ersetzt), ⋈ (zusammengeführt) |
+| Uhr | `Clock` (`engine/src/clock.ts`): `realClock`, `VirtualClock` (`advance`, `advanceTo`). Timer, Zeitlimits, Zeit-Starts und `at` der Ereignisse laufen über `EngineOptions.clock` |
+| Editor | Palette „Entprellen“ (RESTART, 1 s), „Drosseln“ (throttle 5 s), „Parallel / Zusammenführen“; Inspektor zeigt die Literale deutsch („erster bleibt, neue verwerfen (KEEP_FIRST)“) |
+
+Beispiel `docs/examples/matter-plug-auto-off.xmi`: das Warten `5 s` steht auf **KEEP_FIRST**. Abfrage
+alle 2 s → `an?` → 5 s → `off` gibt in virtueller Zeit **genau ein** `off` je Einschalten (Test
+`engine/test/semantics.test.ts`); mit DELAY waren es mehrere. Entprellen (RESTART) passt hier nicht:
+die Abfrage startet den Timer alle 2 s neu, er läuft nie ab. Entprellen gehört zu einem Änderungsstrom.
+
+### Konformitätsformat (erster Stand)
+
+`engine/test/conformance.ts`: `runScenario({ xmi, setup, steps, until, types })` – Modell, Skript der
+Instanzquelle (Instanzen, Antworten, Stromwerte zu virtuellen Zeiten) und die erwartete Spur. Eine
+Zeile je Engine-Ereignis, stabil:
+
+```
+<ms> <type> [box=<id>] [inst=<id>] [el=<id>] [op=<name>] [reason=<grund>] [value=<JSON>]
+```
+
+`ms` = virtuelle Zeit ab Deploy. Token-IDs und Texte (`message`) gehören nicht dazu. Vorgabe: alle
+Typen außer `token-moved`, `deployed`, `undeployed`. Fälle: `conformance.test.ts`,
+`semantics.test.ts`. Das EMF-konforme `trace.ecore` folgt später mit derselben Form.
 
 ## Befunde
 
