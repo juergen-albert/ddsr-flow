@@ -39,6 +39,7 @@ import { oracleFromCatalog } from '@ddsr-flow/engine/validate';
 import { RED_DEFS, type RedNodeDef } from './red';
 import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
+import { mergeTypes } from './state-form';
 
 const api = new Api();
 const flows = ref<StoredFlow[]>([]);
@@ -461,6 +462,14 @@ function liveName(id: string | undefined): string {
 /** The name of a model element by id, if it has one (the log panel: events that carry only the id). */
 const modelName = (id: string) => (elementById(id) as unknown as { name?: string } | undefined)?.name || undefined;
 const liveClass = (box: string) => { const o = elementById(box); return o && isBox(o) ? shortClass(o as unknown as FlowNode) : undefined; };
+/** The contract of a box and the types known here (catalog of the broker, model sources): the state of an instance as a form. */
+const knownTypes = computed(() => mergeTypes(contracts.value?.types, sourceModel.value?.types));
+function liveTypes(box: string) {
+  const o = elementById(box);
+  const name = o && isBox(o) ? classNameOf(o as unknown as FlowNode) : undefined;
+  const m = contracts.value;
+  return { contract: name && m ? contractNamed(m, name) : undefined, types: knownTypes.value };
+}
 function liveElement(id: string) {
   liveSel.value = undefined;
   selectElement(id);
@@ -543,7 +552,7 @@ watch(() => {
     </main>
 
     <aside class="inspector">
-      <LivePanel v-if="liveView && liveSel" :live="liveView" :selection="liveSel" :name-of="liveName" :class-of="liveClass"
+      <LivePanel v-if="liveView && liveSel" :live="liveView" :selection="liveSel" :name-of="liveName" :class-of="liveClass" :types-of="liveTypes"
                  @select="liveSel = $event" @element="liveElement" @close="liveSel = undefined" />
       <template v-else-if="doc">
         <div class="roots">

@@ -5,7 +5,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { LiveInstance, LiveToken } from '@ddsr-flow/engine/live';
 import type { LiveSelection, LiveView } from '../live-view';
+import type { ContractInfo, TypeInfo } from '@ddsr-flow/catalog';
 import { EVENT_WORDS, chipLabel, clockMs, instanceColor, preview, stateRows, timerLeft } from '../live-overlay';
+import { stateForm } from '../state-form';
 
 const props = defineProps<{
   live: LiveView;
@@ -14,6 +16,8 @@ const props = defineProps<{
   nameOf: (id: string | undefined) => string;
   /** The class of a box by id. */
   classOf: (box: string) => string | undefined;
+  /** The contract of a box and the known types (catalog, model sources): the state as a form. */
+  typesOf?: (box: string) => { contract?: ContractInfo; types: Record<string, TypeInfo> } | undefined;
 }>();
 const emit = defineEmits<{ select: [LiveSelection]; element: [string]; close: [] }>();
 
@@ -37,6 +41,14 @@ const version = computed(() => { void state.value; return {}; });
 const cur = computed(() => (void version.value, { instance: instance.value, token: token.value }));
 const tokensOf = computed(() => (void version.value, instance.value ? Object.values(state.value.tokens).filter((t) => t.instance === instance.value!.id) : []));
 const rows = computed(() => (void version.value, instance.value ? stateRows(instance.value, now.value) : []));
+/** The state as a form from the result classes, when they are known; what no type covers stays a JSON row. */
+const form = computed(() => {
+  void version.value;
+  const i = instance.value;
+  const t = i ? props.typesOf?.(i.box) : undefined;
+  return i && t ? stateForm(i, t.contract, t.types, now.value) : undefined;
+});
+const restRows = computed(() => (form.value?.sections.length ? rows.value.filter((r) => form.value!.rest.includes(r.name)) : rows.value));
 const events = computed(() => (void version.value, instance.value ? [...instance.value.events].reverse() : []));
 /** The box of the token's origin, to open its instance. */
 const originBox = computed(() => (void version.value, token.value?.box));
@@ -77,8 +89,26 @@ const pretty = (v: unknown) => { try { return JSON.stringify(v, null, 2); } catc
 
         <h4>Innerer Zustand <small>zuletzt bekannt, aus Ergebnissen lesender Aufrufe und gepushten Werten</small></h4>
         <p v-if="!rows.length" class="empty">Noch nichts angekommen. Der Zustand zeigt nur, was der Flow abfragt oder was gepusht wird.</p>
-        <table v-else class="state">
-          <tr v-for="r in rows" :key="r.name" :class="{ fresh: r.fresh }">
+        <template v-if="rows.length && form?.sections.length">
+          <!-- a form per result class (read-only, typed like the inspector), from the catalog or a model source -->
+          <fieldset v-for="sec in form.sections" :key="sec.title" class="form">
+            <legend>{{ sec.title }} <small>aus {{ sec.operations.join(', ') }}</small></legend>
+            <label v-for="f in sec.fields" :key="f.name" :class="{ fresh: f.fresh, unset: !f.set }"
+                   :title="f.set ? `${f.source ?? ''} durch ${f.operation ?? '?'} um ${f.at ? clockMs(f.at) : '?'}` : 'noch kein Wert angekommen'">
+              <span class="fname">{{ f.name }} <small>{{ f.type }}</small></span>
+              <input v-if="f.widget === 'checkbox'" type="checkbox" :checked="f.value === true" disabled />
+              <input v-else-if="f.widget === 'number' || f.widget === 'text' || f.widget === 'enum'" :type="f.widget === 'number' ? 'number' : 'text'"
+                     :value="f.set ? (typeof f.value === 'object' ? JSON.stringify(f.value) : f.value) : ''" placeholder="–" readonly />
+              <details v-else-if="isObject(f.value)"><summary><code>{{ preview(f.value, 28) }}</code></summary><pre>{{ pretty(f.value) }}</pre></details>
+              <code v-else>{{ f.set ? preview(f.value, 30) : '–' }}</code>
+            </label>
+          </fieldset>
+        </template>
+        <p v-if="rows.length && form?.unknown.length" class="hint">
+          Klasse {{ form.unknown.join(', ') }}: Paket nicht geladen (der Broker liefert es nicht; in „Modelle“ aus dem Atlas oder als .ecore laden) – Werte als JSON.
+        </p>
+        <table v-if="restRows.length" class="state">
+          <tr v-for="r in restRows" :key="r.name" :class="{ fresh: r.fresh }">
             <th>{{ r.name }}</th>
             <td>
               <details v-if="isObject(r.value)"><summary><code>{{ preview(r.value, 32) }}</code></summary><pre>{{ pretty(r.value) }}</pre></details>
@@ -154,6 +184,15 @@ dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
 .empty { color: var(--muted); margin: 2px 0; }
+fieldset.form { border: 1px solid var(--line); border-radius: 4px; margin: 2px 0 6px; padding: 2px 8px 6px; }
+fieldset.form legend { font-weight: 600; padding: 0 4px; }
+fieldset.form legend small { font-weight: 400; color: var(--muted); }
+fieldset.form label { display: grid; grid-template-columns: 45% 1fr; align-items: center; gap: 6px; padding: 1px 0; }
+fieldset.form label.unset .fname { color: var(--muted); }
+fieldset.form label.fresh { animation: fresh 3s ease-out; }
+fieldset.form .fname small { color: var(--muted); font-size: 10.5px; }
+fieldset.form input[type='text'], fieldset.form input[type='number'] { width: 100%; font-size: 11px; padding: 1px 4px; background: var(--canvas); }
+.hint { color: var(--muted); font-size: 11px; margin: 2px 0; }
 table.state { border-collapse: collapse; width: 100%; }
 table.state th { text-align: left; font-weight: 600; padding: 2px 6px 2px 0; vertical-align: top; }
 table.state td { padding: 2px 4px; vertical-align: top; }
