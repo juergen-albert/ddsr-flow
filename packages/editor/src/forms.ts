@@ -81,6 +81,24 @@ function createWidget(feat: EStructuralFeature): WidgetComponent {
 // value never showed as selected. EnumSelect.vue uses these instead.
 
 /** The literal names of an enum feature, in order. */
+/** German words for literals whose name alone does not say enough (EEnum name + literal). */
+const LITERAL_WORDS: Record<string, string> = {
+  'Concurrency.INHERIT': 'wie die Box (Box: seriell)',
+  'Concurrency.SERIAL': 'seriell je Instanz',
+  'Concurrency.PARALLEL': 'parallel',
+  'Concurrency.LATEST': 'nur der neueste wartet',
+  'Concurrency.DROP_WHILE_BUSY': 'verwerfen, solange beschäftigt',
+  'TimerMode.DELAY': 'jeder wartet für sich',
+  'TimerMode.RESTART': 'neu starten (entprellen)',
+  'TimerMode.KEEP_FIRST': 'erster bleibt, neue verwerfen',
+};
+
+/** The text of a literal in a select: the German word and the name, or the name. */
+export function literalLabel(feat: EStructuralFeature, name: string): string {
+  const word = LITERAL_WORDS[`${feat.getEType()?.getName() ?? ''}.${name}`];
+  return word ? `${word} (${name})` : name;
+}
+
 export function enumNames(feat: EStructuralFeature): string[] {
   const t = feat.getEType() as unknown as { getELiterals?(): { toArray?(): unknown[] } | unknown[] } | null;
   const lits = t?.getELiterals?.();

@@ -7,7 +7,7 @@ import type { EObject } from '@emfts/core';
 import {
   DdsrFactory, FlowFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
-  LogLevel, RegistryEvents, Transport,
+  LogLevel, RegistryEvents, TimerMode, Transport,
 } from '@ddsr-flow/model';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/m2t';
 import { contractRef } from '@ddsr-flow/catalog';
@@ -103,8 +103,32 @@ export function basicItems(): PaletteItem[] {
         return s;
       },
     },
+    {
+      // a wait with restart per instance: only the last token of a burst goes on
+      key: 'debounce', group: 'Ereignisse', label: 'Entprellen', hint: 'nach 1 s Ruhe, je Instanz', create: (doc) => {
+        const s = withId(doc, f.createIntermediateCatchEvent(), 'debounce', 'entprellen 1 s');
+        s.timerMode = TimerMode.RESTART;
+        const t = defId(doc, f.createTimerEventDefinition(), 'timer');
+        t.timeDuration = 'PT1S';
+        s.eventDefinitions.add(t);
+        return s;
+      },
+    },
+    {
+      // no timer: at most one token per period and instance, the others are dropped
+      key: 'throttle', group: 'Ereignisse', label: 'Drosseln', hint: 'höchstens 1 je 5 s, je Instanz', create: (doc) => {
+        const s = withId(doc, f.createIntermediateCatchEvent(), 'throttle', 'drosseln 5 s');
+        s.throttle = 'PT5S';
+        return s;
+      },
+    },
     { key: 'end', group: 'Ereignisse', label: 'Ende', create: (doc) => withId(doc, f.createEndEvent(), 'end', 'Ende') },
     { key: 'gateway', group: 'Ablauf', label: 'Weiche', hint: 'exklusiv', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
+    {
+      // one way in: copies; several ways in: waits for one token on each, per instance
+      key: 'parallel', group: 'Ablauf', label: 'Parallel / Zusammenführen', hint: 'verteilt, oder wartet auf alle Eingänge',
+      create: (doc) => withId(doc, f.createParallelGateway(), 'parallel', '+'),
+    },
     {
       // one way in, one way out: the token passes when the condition is true, else it ends (event "filtered")
       key: 'filter', group: 'Ablauf', label: 'Filter', hint: 'lässt durch, wenn die Bedingung gilt', create: (doc) => {

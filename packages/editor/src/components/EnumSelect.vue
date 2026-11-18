@@ -4,7 +4,7 @@
 import { computed, toRef } from 'vue';
 import type { EObject, EStructuralFeature } from '@emfts/core';
 import { useFeatureValue } from '@emfts/vue-registry';
-import { enumName, enumNames, setEnum } from '../forms';
+import { enumName, enumNames, literalLabel, setEnum } from '../forms';
 
 // eClass and custom come from the composer's widget; declared so that they do not land on the element
 const props = defineProps<{ eObject: EObject; feature: EStructuralFeature; readonly?: boolean; eClass?: unknown; custom?: unknown }>();
@@ -23,7 +23,7 @@ const required = computed(() => props.feature.getLowerBound() >= 1);
     <select :id="feature.getName() ?? 'field'" class="emfts-select" :value="value" :disabled="readonly"
             @change="setEnum(eObject, feature, ($event.target as HTMLSelectElement).value)">
       <option v-if="!required" value="">—</option>
-      <option v-for="n in names" :key="n" :value="n">{{ n }}</option>
+      <option v-for="n in names" :key="n" :value="n">{{ literalLabel(feature, n) }}</option>
     </select>
   </div>
 </template>

@@ -95,7 +95,7 @@ export function text(t: WireType): string {
   return `${t.kind === 'value' ? shortName(t.name) : t.name}${t.many ? '[*]' : ''}`;
 }
 
-const PASS_THROUGH = new Set(['ExclusiveGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
+const PASS_THROUGH = new Set(['ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'LogTask', 'FilterTask']);
 
 /** The type of what a node emits at an output (an instance port, or a pass-through node's input type). */
 export function outputType(n: FlowNode, element?: EObject, feature?: EObject, seen = new Set<FlowNode>()): WireType {
@@ -124,6 +124,8 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
   const incoming = c ? flowsOf(c).filter((f) => f.targetRef === n) : [];
+  // a join gives the list of the values of its inputs
+  if (kind(n as unknown as EObject) === 'ParallelGateway' && incoming.length > 1) return ANY;
   const types = incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen));
   const known = types.filter((t) => t.kind !== 'any');
   if (!known.length) return ANY;

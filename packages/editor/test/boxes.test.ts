@@ -38,7 +38,7 @@ describe('instance boxes (draft 2)', () => {
     // inputs on the left (Instanzen, calls), outputs on the right (results, values)
     const ports = boxPorts(box);
     expect(ports.left.map((p) => p.label)).toEqual(['Instanzen', 'setOn(on)']);
-    expect(ports.right.map((p) => p.label)).toEqual(['setOn → boolean', 'changes → boolean']);
+    expect(ports.right.map((p) => p.label)).toEqual(['setOn → boolean', 'changes ⇉ boolean']);
     expect(wiredPorts(box)).toEqual({ in: new Set(['op:setOn']), out: new Set(['op:changes']) });
     const b = boxOf(box);
     expect(portPoint(box, 'op:changes', 'out')).toEqual({ x: b.x + b.w, y: b.y + ports.right[1].y });
@@ -85,7 +85,7 @@ describe('instance boxes (draft 2)', () => {
     expect(choosePort(b, 'outputs', 'changes', true)).toBe(true);
     expect([...chosen(b, 'inputs')]).toEqual(['setOn']);
     expect(boxPorts(b).left.map((x) => x.label)).toEqual(['Instanzen', 'setOn(on)']);
-    expect(boxPorts(b).right.map((x) => x.label)).toEqual(['changes → boolean']);
+    expect(boxPorts(b).right.map((x) => x.label)).toEqual(['changes ⇉ boolean']);
     const gw = place(p, item('gateway').create(doc), 700, 60);
     const w = connect(doc, b, gw, { sourceElement: row(b, 'changes').op }) as SequenceFlow;
     expect(typeof w).not.toBe('string');

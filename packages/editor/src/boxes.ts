@@ -89,7 +89,13 @@ export function boxPorts(n: FlowNode): { left: BoxPort[]; right: BoxPort[] } {
     if (output) {
       const t = text(outputType(n, r.op, r.feature));
       const pushed = isPushed(r.delivery);
-      right.push({ key: r.key, row: r, side: 'right', y, label: `${r.name} → ${t}`, title: `${pushed ? `Werte von ${r.name} (${r.delivery})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz`, paired: input });
+      // BROADCAST is its own kind (decision 8, 2026-11-18): a shared stream without backpressure
+      const broadcast = r.delivery === 'BROADCAST';
+      const how = broadcast ? 'BROADCAST: geteilter Strom, ohne Gegendruck' : r.delivery === 'STREAM' ? 'STREAM: mit Gegendruck' : r.delivery;
+      right.push({
+        key: r.key, row: r, side: 'right', y, label: `${r.name} ${broadcast ? '⇉' : '→'} ${t}`,
+        title: `${pushed ? `Werte von ${r.name} (${how})` : `Ergebnis von ${r.name}`}: ${t} – je Instanz`, paired: input,
+      });
     }
     y += BOX_ROW;
     if (!input) continue;
@@ -222,8 +228,10 @@ export function exceptionOf(box: FlowNode, nodes: FlowNode[]): FlowNode | undefi
     && ((x as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? []).some((d) => kind(d) === 'ErrorEventDefinition'));
 }
 
-/** A boundary event attached to a box: drawn as the box's exception output. */
+/** A boundary event attached to a box: drawn as the box's exception output (a timer on a box is a deadline, not this). */
 export function isBoxException(n: FlowNode | undefined): boolean {
   if (!n || kind(n as unknown as EObject) !== 'BoundaryEvent') return false;
+  const defs = (n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
+  if (defs.some((d) => kind(d) === 'TimerEventDefinition')) return false;
   return isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef);
 }

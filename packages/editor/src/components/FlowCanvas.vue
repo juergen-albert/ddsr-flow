@@ -159,6 +159,7 @@ function subtitle(n: FlowNode): string {
   if (k === 'ScriptTask') return 'Skript';
   if (k === 'RedTask') return `Node-RED ${redDefs?.value.get(o.type)?.label ?? o.type ?? ''}`;
   if (k === 'ExclusiveGateway') return 'Weiche';
+  if (k === 'ParallelGateway') return `parallel${o.timeout ? ` ⏱ ${o.timeout}` : ''}`;
   if (k === 'FilterTask') return conditionOf(n) || 'keine Bedingung';
   if (k === 'LogTask') return `Log ${String(o.level ?? 'INFO').toLowerCase()}`;
   if (k === 'SerializeTask' || k === 'CastTask') return codecText(n);
@@ -178,6 +179,13 @@ function subtitle(n: FlowNode): string {
       default: return kind(d);
     }
   });
+  // a wait: its timer mode and throttle (per instance)
+  if (k === 'IntermediateCatchEvent') {
+    const mode = String(o.timerMode ?? 'DELAY');
+    if (mode === 'RESTART') words.push('entprellen');
+    if (mode === 'KEEP_FIRST') words.push('erster bleibt');
+    if (o.throttle) words.push(`drosseln ${o.throttle}`);
+  }
   return words.join(' · ') || k.replace(/Event$/, '');
 }
 

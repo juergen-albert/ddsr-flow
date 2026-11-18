@@ -43,16 +43,18 @@ export function filterLog(entries: LogEntry[], f: LogFilter): LogEntry[] {
 export const instancesIn = (entries: LogEntry[]) => [...new Set(entries.map((e) => e.instance).filter((i): i is string => !!i))].sort();
 
 /** The engine events the log panel shows as lines besides the entries of the log nodes. */
-export const LOG_EVENTS = ['filtered', 'cast-failed', 'exception', 'unhandled'] as const;
+export const LOG_EVENTS = ['filtered', 'cast-failed', 'exception', 'unhandled', 'dropped', 'stream-ended'] as const;
 /** The types the panel asks the event stream for. */
 export const LOG_TYPES = ['log', ...LOG_EVENTS].join(',');
 
-const EVENT_LEVEL: Record<string, LogLevelName> = { filtered: 'debug', 'cast-failed': 'error', exception: 'warn', unhandled: 'error' };
+const EVENT_LEVEL: Record<string, LogLevelName> = { filtered: 'debug', 'cast-failed': 'error', exception: 'warn', unhandled: 'error', dropped: 'debug', 'stream-ended': 'info' };
 const EVENT_TEXT: Record<string, string> = {
   filtered: 'gefiltert: Bedingung nicht erfüllt, Token endet',
   'cast-failed': 'Cast fehlgeschlagen, Token endet',
   exception: 'Fehler',
   unhandled: 'nicht behandelt (keine Exception-Leitung)',
+  dropped: 'verworfen (Eingang beschäftigt, Drosseln oder neuerer Token)',
+  'stream-ended': 'Strom beendet',
 };
 
 /**

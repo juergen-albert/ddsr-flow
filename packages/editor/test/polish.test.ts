@@ -11,7 +11,7 @@ import { shortName, text } from '../src/types.js';
 
 describe('log panel: engine events as lines', () => {
   it('asks the stream for log, filtered, cast-failed, exception and unhandled', () => {
-    expect(LOG_TYPES.split(',')).toEqual(['log', 'filtered', 'cast-failed', 'exception', 'unhandled']);
+    expect(LOG_TYPES.split(',')).toEqual(['log', 'filtered', 'cast-failed', 'exception', 'unhandled', 'dropped', 'stream-ended']);
   });
 
   it('gives each event a level and a short German text; log entries stay as they are', () => {

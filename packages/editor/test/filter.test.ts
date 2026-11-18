@@ -46,7 +46,7 @@ describe('rows of a box', () => {
       ['right:isOn → boolean'],
       ['left:setOn(on)', 'right:setOn → boolean'],
       ['left:toggle()'],
-      ['right:changes → boolean'],
+      ['right:changes ⇉ boolean'],
     ]);
     // the wires still attach at the ports of their rows
     const gw = place(p, item('gateway').create(doc), 700, 60);

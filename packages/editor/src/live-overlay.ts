@@ -123,13 +123,17 @@ export function groupColor(g: TokenGroup): string {
   return ids.size === 1 ? instanceColor(g.tokens[0].instance) : 'hsl(220, 15%, 35%)';
 }
 
-/** The counters at an element: ended there (done), stopped by a filter, failed, aborted. */
-export function countBadges(c: ElementCounts | undefined): Array<{ kind: 'done' | 'filtered' | 'error' | 'aborted'; n: number; text: string; title: string }> {
+export type BadgeKind = 'done' | 'filtered' | 'dropped' | 'joined' | 'error' | 'aborted';
+
+/** The counters at an element: ended there (done), stopped by a filter, dropped or replaced, joined, failed, aborted. */
+export function countBadges(c: ElementCounts | undefined): Array<{ kind: BadgeKind; n: number; text: string; title: string }> {
   if (!c) return [];
-  const out: Array<{ kind: 'done' | 'filtered' | 'error' | 'aborted'; n: number; text: string; title: string }> = [];
-  const add = (kind: 'done' | 'filtered' | 'error' | 'aborted', n: number, sign: string, title: string) => { if (n) out.push({ kind, n, text: `${sign}${n}`, title: `${n} ${title}` }); };
+  const out: Array<{ kind: BadgeKind; n: number; text: string; title: string }> = [];
+  const add = (kind: BadgeKind, n: number, sign: string, title: string) => { if (n) out.push({ kind, n, text: `${sign}${n}`, title: `${n} ${title}` }); };
   add('done', c.end ?? 0, '✓', 'beendet');
   add('filtered', c.filtered ?? 0, '⊘', 'gefiltert');
+  add('dropped', (c.dropped ?? 0) + (c.replaced ?? 0), '⤼', 'verworfen oder durch einen neueren ersetzt');
+  add('joined', c.joined ?? 0, '⋈', 'zusammengeführt');
   add('error', (c.error ?? 0) + (c['cast-failed'] ?? 0), '✕', 'Fehler');
   add('aborted', c.aborted ?? 0, '↯', 'abgebrochen (Instanz weg oder zurückgezogen)');
   return out;
@@ -188,7 +192,8 @@ export const clockMs = (at: number) => {
 /** German words for engine event types in the history of an instance. */
 export const EVENT_WORDS: Record<string, string> = {
   call: 'Aufruf', result: 'Ergebnis', value: 'Wert (gepusht)', exception: 'Fehler', unhandled: 'Fehler (unbehandelt)', log: 'Log',
-  filtered: 'gefiltert', 'cast-failed': 'Cast fehlgeschlagen', 'stream-opened': 'Strom offen',
+  filtered: 'gefiltert', 'cast-failed': 'Cast fehlgeschlagen', 'stream-opened': 'Strom offen', 'stream-ended': 'Strom beendet',
+  dropped: 'verworfen', joined: 'zusammengeführt', 'timer-fired': 'Timer abgelaufen',
   'activation-started': 'ausgewählt', 'activation-ended': 'nicht mehr ausgewählt',
   'instance-added': 'registriert', 'instance-changed': 'geändert', 'instance-removed': 'weg',
 };

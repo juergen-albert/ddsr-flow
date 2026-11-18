@@ -151,6 +151,8 @@ function chipTitle(i: LiveInstance): string {
 .counts text { font: 600 10.5px system-ui, sans-serif; text-anchor: end; }
 .counts .done { fill: var(--start); }
 .counts .filtered { fill: var(--muted); }
+.counts .dropped { fill: var(--muted); }
+.counts .joined { fill: var(--start); }
 .counts .error { fill: var(--error); }
 .counts .aborted { fill: var(--warning); }
 .chip rect { fill: var(--panel); stroke-width: 1.6; }
