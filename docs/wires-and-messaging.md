@@ -312,3 +312,56 @@ nach der Ereignis-Weiche.
 
 **Offen an Markus:** (a) Broadcast-Operationen für Zustandsänderungen im Matter-Anbieter (mit Marc);
 (b) bis dahin ein Knoten „Änderung erkennen“ hinter dem Poll; (c) MODIFIED des Brokers nicht als Nachricht.
+
+### Beispiel Bewegungsmelder (2026-11-18)
+
+Ein Ereignis einer Instanz als BROADCAST-Operation, Ende zu Ende auf dem lokalen Stack, nur mit
+vorhandenen Modell-Elementen (Box, Skript, Weiche, Warten mit `timerMode`).
+
+- **Gerät:** virtueller Bewegungsmelder, Vertrag `flow.test.MotionSensor` 1.0.0
+  (`packages/messaging/fixtures/virtual-motion.xmi`): `getState(): MotionState` (VALUE; `occupied`, `room`,
+  `lastMotion`) und `movements(): Movement` (BROADCAST, `overflow = DISCARD_OLDEST`; `room`, `at`).
+  Implementierung `vmotion:<name>` mit der Eigenschaft `room` (Selektor: `properties.room = 'flur'`).
+  Code: `startVirtualMotionSensor({ name, room, brokerUrl, mqttUrl })` in
+  `packages/messaging/src/testing/virtual-motion.ts`, `trigger()` = eine Bewegung.
+- **Flow:** `docs/examples/bewegungsmelder-licht.xmi` (+ `.flowdi`, `.flowbind`, Broker lokal). Box
+  „Bewegungsmelder“ hat nur den Ausgang `movements ⇉ Movement`, keinen Aufruf links: die Box abonniert
+  `movements` bei der Aktivierung (`observe()`), jeder Wert ist ein Token. → Skript „an“ (`true`) →
+  `setOn` der Box „Licht“ (`vplug:flur-licht`) → Ergebnis → Weiche „an?“ (`self = true`) → Warten 30 s
+  mit `timerMode = RESTART` (Schlüssel: die Steckdose; jede neue Bewegung schaltet erneut an und startet
+  die Wartezeit neu, das wartende Token endet als `replaced`) → Skript „aus“ (`false`) → `setOn` derselben
+  Steckdose. Das Ergebnis `false` endet an der Weiche.
+- **Test:** `packages/engine-ddsr/test/motion.test.ts` (lokaler Stack, sonst übersprungen; 1 s statt 30 s,
+  Lauf-Tag, `HoldableClock`): Bewegung → an; zweite Bewegung in der Wartezeit → neu gestartet, genau ein
+  `off`; Bewegung in einem anderen Raum → nichts.
+
+**Von Hand ausprobieren:**
+
+```sh
+docker compose -f dev/docker-compose.yml up -d                 # Broker :18887, Mosquitto :18830
+pnpm -r build
+node packages/messaging/scripts/virtual-plug.mjs flur-licht    # vplug:flur-licht (eigenes Terminal)
+node packages/messaging/scripts/virtual-motion.mjs flur --room flur      # vmotion:flur, HTTP :18990
+node packages/messaging/scripts/virtual-motion.mjs kueche --room kueche --port 18991   # anderer Raum
+cp docs/examples/bewegungsmelder-licht.* <data>/flows/          # Datenverzeichnis des Servers
+curl -X POST http://127.0.0.1:1890/api/flows/bewegungsmelder-licht/deploy   # oder „Deploy“ im Editor
+curl -X POST http://127.0.0.1:18990/motion    # Bewegung im Flur (oder Enter im Terminal des Melders)
+```
+
+Das Licht geht an (`virtual-plug.mjs` schreibt `on=true`) und 30 s nach der letzten Bewegung aus.
+`curl -X POST http://127.0.0.1:18991/motion` (Küche) ändert nichts. `GET /state` am Melder zeigt `getState`.
+
+**Befunde (Lücken):**
+
+- Werte mit eigenem Typ: der DDSR-TS-Transport trägt eine Struktur nur als EObject eines Pakets, das der
+  Empfänger kennt (`EObjectProperty`); ein JS-Objekt käme als `"[object Object]"` an. `Movement` und
+  `MotionState` sind darum nur Typnamen im Vertrag (`type`, kein `eType`), die Werte reisen als JSON-Text.
+  Für echte Typen fehlt: ein Ecore-Paket der Typen im Katalog (`eType`) und dessen Registrierung im
+  Empfänger (Engine/Server), oder ein Cast (Bundle `codecs`) hinter dem Ausgang.
+- Das Beispiel nutzt das Ereignis direkt am Box-Ausgang (Start eines Tokens je Wert). Für das Ereignis
+  **hinter einer Ereignis-Weiche** (ein wartendes Token nimmt die nächste Bewegung, sonst Frist) fehlen im
+  Modell `Message` und `MessageEventDefinition` (Vorschlag oben), die Korrelation „dieselbe Instanz wie das
+  Token“ über zwei Boxen (Melder ≠ Steckdose: ein Ausdruck oder ein Raum-Schlüssel) und die Regel für
+  frühe Nachrichten. Heute hat `IntermediateCatchEvent` nur Timer und Signal.
+- Der Schlüssel von `timerMode` ist die Instanz des Tokens (`msg.instanceId`). Hier ist es die Steckdose
+  (nach dem Aufruf); ein eigener Schlüssel (z. B. der Raum) ist nicht einstellbar (`key` offen, §8).

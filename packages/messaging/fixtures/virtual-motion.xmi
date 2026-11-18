@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ddsr-flow test device: a virtual motion sensor (Bewegungsmelder) served over MQTT only.
+  Contract, implementation and messaging flavor as one document; src/testing/virtual-motion.ts
+  fills in the provider name, the implementation id, the room, the MQTT broker and the channel.
+  movements is the message event of the sensor (docs/wires-and-messaging.md §9): a BROADCAST
+  without arguments, subscribed, not called; every receiver gets the same value; nothing is
+  retained (a movement that nobody hears is lost). getState is the state to read at any time.
+  Movement and MotionState are named types; their fields are in the descriptions. The values
+  travel as JSON text (StringProperty): the DDSR TS transport carries a structure only as an
+  EObject of a package that the receiver knows, and these two types have no package.
+-->
+<xmi:XMI xmi:version="2.0"
+    xmlns:xmi="http://www.omg.org/XMI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:services="http://eclipse.org/fennec/services/1.0">
+  <services:ServiceProvider name="virtual-motion">
+    <implementations name="virtual-motion-mqtt" implementationId="vmotion:1" serviceInterfaces="/1">
+      <flavors xsi:type="services:MessagingFlavor" name="virtual-motion-mqtt" kind="MQTT" channel="ddsr/rpc/virtual-motion">
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="getState" operation="/1/@operations.0"/>
+        <operationFlavors xsi:type="services:MessagingOperationFlavor" name="movements" operation="/1/@operations.1"/>
+      </flavors>
+      <properties xsi:type="services:StringProperty" name="ddsr.provider.lang" value="typescript"/>
+      <properties xsi:type="services:StringProperty" name="room" value="?"/>
+    </implementations>
+  </services:ServiceProvider>
+  <services:ServiceInterface name="flow.test.MotionSensor" version="1.0.0" description="Ein Bewegungsmelder, den es nur im Speicher gibt (ddsr-flow Tests). Der Raum steht in der Eigenschaft room der Implementierung.">
+    <operations name="getState" description="Der Zustand jetzt: MotionState { occupied: boolean, room: string, lastMotion: string (ISO-Zeit) | null }.">
+      <returnValue name="result" type="MotionState"/>
+    </operations>
+    <operations name="movements" description="Jede Bewegung, wenn sie geschieht: Movement { room: string, at: string (ISO-Zeit) }. Ereignis der Instanz: BROADCAST, ohne Argumente, abonniert statt gerufen.">
+      <returnValue name="result" type="Movement" upperBound="-1" delivery="BROADCAST" overflow="DISCARD_OLDEST"/>
+    </operations>
+  </services:ServiceInterface>
+</xmi:XMI>

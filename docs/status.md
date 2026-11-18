@@ -284,3 +284,12 @@ Danach: 47 Verträge / 39 Implementierungen (vorher 45/37; neu nur broker-eigene
 `matter-steckdose` aktiv nur auf 2/1. Bekannt: `OclParserSupport` startet nicht (Build von Marc) → Invarianten
 werden beim Registrieren nicht geprüft. Rückweg: alten Jar + State-Tarball zurück, Zeile AUTH_MODE löschen.
 Nächstes: Matter-Runtime `stateChanges(): BROADCAST <Cluster>` (matter-worker, nur lokal; Deploy macht der Koordinator).
+**18.11. (motion-worker): Beispiel Bewegungsmelder (Ereignis als BROADCAST).** Virtueller Melder
+`flow.test.MotionSensor` (`getState` VALUE, `movements` BROADCAST/DISCARD_OLDEST; `vmotion:<name>`, Eigenschaft
+`room`), `startVirtualMotionSensor` + `trigger()`, Skript `virtual-motion.mjs` (Enter oder `POST :18990/motion`).
+Beispiel `docs/examples/bewegungsmelder-licht.{xmi,flowdi,flowbind}`: Box nur mit `movements ⇉ Movement` →
+an → Steckdose → 30 s RESTART → aus; nur vorhandene Elemente. Test `engine-ddsr/test/motion.test.ts`
+(lokaler Stack). Im Editor auf eigenem Server (1951/5251) geprüft und deployt: an nach ~0,1 s, aus 30,2 s
+nach der letzten Bewegung, Küche ohne Wirkung. Anleitung und Lücken: `wires-and-messaging.md` §9 „Beispiel
+Bewegungsmelder“ (Strukturwerte nur als JSON-Text; `MessageEventDefinition` und Korrelation fehlen für die
+Ereignis-Weiche; Schlüssel von `timerMode` nicht einstellbar).

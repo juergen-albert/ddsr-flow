@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="bewegungsmelder-licht-diagram" name="Bewegungsmelder Flur: Licht 30 s an">
+  <element xsi:type="flow:Definitions" href="bewegungsmelder-licht.xmi#bewegungsmelder-licht"/>
+  <shapes x="-30" y="80">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="bewegungsmelder-licht.xmi#source-motion"/>
+  </shapes>
+  <shapes x="200" y="60">
+    <element xsi:type="inst:InstanceBox" href="bewegungsmelder-licht.xmi#box-motion"/>
+  </shapes>
+  <shapes x="560" y="330">
+    <element xsi:type="flow:ScriptTask" href="bewegungsmelder-licht.xmi#script-on"/>
+  </shapes>
+  <shapes x="480" y="200">
+    <element xsi:type="ddsr:DdsrInstanceSource" href="bewegungsmelder-licht.xmi#source-plug"/>
+  </shapes>
+  <shapes x="760" y="260">
+    <element xsi:type="inst:InstanceBox" href="bewegungsmelder-licht.xmi#box-plug"/>
+  </shapes>
+  <shapes x="1120" y="300">
+    <element xsi:type="flow:ExclusiveGateway" href="bewegungsmelder-licht.xmi#gateway-on"/>
+  </shapes>
+  <shapes x="1260" y="300">
+    <element xsi:type="flow:IntermediateCatchEvent" href="bewegungsmelder-licht.xmi#wait-30"/>
+  </shapes>
+  <shapes x="560" y="470">
+    <element xsi:type="flow:ScriptTask" href="bewegungsmelder-licht.xmi#script-off"/>
+  </shapes>
+  <shapes x="760" y="378">
+    <element xsi:type="flow:BoundaryEvent" href="bewegungsmelder-licht.xmi#box-plug-error"/>
+  </shapes>
+  <shapes x="820" y="500">
+    <element xsi:type="flow:EndEvent" href="bewegungsmelder-licht.xmi#end-error"/>
+  </shapes>
+</flowdi:FlowDiagram>

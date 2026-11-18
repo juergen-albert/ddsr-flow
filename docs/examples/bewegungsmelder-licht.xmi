@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Beispiel Bewegungsmelder (docs/wires-and-messaging.md §9): ein Ereignis einer Instanz als
+  BROADCAST-Operation. Der Bewegungsmelder im Flur (flow.test.MotionSensor, Eigenschaft room)
+  sendet jede Bewegung über movements (BROADCAST, abonniert, nicht gerufen). Jede Bewegung schaltet
+  das Licht (virtuelle Steckdose vplug:flur-licht) an; 30 s nach der letzten Bewegung geht es aus
+  (Warten mit timerMode RESTART: jede neue Bewegung startet die Wartezeit neu).
+  Anzeige: bewegungsmelder-licht.flowdi, Broker: bewegungsmelder-licht.flowbind.
+-->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:inst="http://eclipse.org/fennec/flow/instances/1.0" id="bewegungsmelder-licht" name="Bewegungsmelder Flur: Licht 30 s an">
+  <rootElements xsi:type="flow:Process" id="bewegungsmelder-licht-process" name="Bewegungsmelder Flur: Licht 30 s an">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-motion" name="MotionSensor">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.MotionSensor@1.0.0"/>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box-motion" name="Bewegungsmelder">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.MotionSensor@1.0.0"/>
+      <selector body="properties.room = &apos;flur&apos;"/>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.MotionSensor@1.0.0/movements"/>
+      </outputs>
+    </flowElements>
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-plug" name="VirtualPlug">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+    </flowElements>
+    <flowElements xsi:type="inst:InstanceBox" id="box-plug" name="Licht">
+      <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
+      <selector body="name = &apos;vplug:flur-licht&apos;"/>
+      <inputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+      </inputs>
+      <outputs>
+        <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+      </outputs>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="script-on" name="an" scriptFormat="http://ecma-international.org/ecma-262" script="true"/>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="gateway-on" name="an?"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-30" name="30 s nach der letzten Bewegung" timerMode="RESTART">
+      <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-30-timer" timeDuration="PT30S"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="script-off" name="aus" scriptFormat="http://ecma-international.org/ecma-262" script="false"/>
+    <flowElements xsi:type="flow:EndEvent" id="end-error" name="Fehler"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="box-plug-error" name="exception" attachedToRef="box-plug" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="box-plug-error-def"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-motion" sourceRef="source-motion" targetRef="box-motion"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-plug" sourceRef="source-plug" targetRef="box-plug"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-movement" sourceRef="box-motion" targetRef="script-on">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.MotionSensor@1.0.0/movements"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-on" sourceRef="script-on" targetRef="box-plug">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-result" sourceRef="box-plug" targetRef="gateway-on">
+      <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-is-on" sourceRef="gateway-on" targetRef="wait-30">
+      <conditionExpression body="self = true"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-waited" sourceRef="wait-30" targetRef="script-off"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-off" sourceRef="script-off" targetRef="box-plug">
+      <targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="flow-error" sourceRef="box-plug-error" targetRef="end-error"/>
+  </rootElements>
+</flow:Definitions>
