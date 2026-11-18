@@ -7,14 +7,12 @@
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { InstanceSource } from '../index.js';
-import type { Broker } from './Broker.js';
 
 /**
  * DdsrInstanceSource
  * @generated
  */
 export interface DdsrInstanceSource extends InstanceSource {
-  broker: Broker;
   pollInterval?: string;
 
 }

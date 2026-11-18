@@ -7,7 +7,6 @@
 
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { FlowNode } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { FlowNodeImpl } from '../index.js';
 import type { DdsrInstance } from './DdsrInstance.js';
@@ -19,13 +18,11 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 3;
-  static readonly CONTRACT: number = 4;
-  static readonly SELECTOR: number = 5;
-  static readonly POLL_INTERVAL: number = 6;
+  static readonly CONTRACT: number = 3;
+  static readonly SELECTOR: number = 4;
+  static readonly POLL_INTERVAL: number = 5;
 
   // Private fields
-  private _broker?: Broker;
   private _contract?: EObject;
   private _selector?: ImplementationSelector;
   private _pollInterval?: string;
@@ -38,30 +35,6 @@ export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   }
 
   // Getters and Setters
-  get broker(): Broker {
-    return this._broker!;
-  }
-
-  set broker(value: Broker) {
-    const oldValue = this._broker;
-    this._broker = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DdsrInstanceImpl.BROKER),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DdsrInstanceImpl.BROKER,
-        merge: () => false
-      });
-    }
-  }
-
   get contract(): EObject {
     return this._contract!;
   }
@@ -176,8 +149,6 @@ export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceImpl.BROKER:
-        return this.broker;
       case DdsrInstanceImpl.CONTRACT:
         return this.contract;
       case DdsrInstanceImpl.SELECTOR:
@@ -195,10 +166,6 @@ export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceImpl.BROKER:
-        this.broker = newValue as Broker;
-        super.eSet(feature, newValue);
-        break;
       case DdsrInstanceImpl.CONTRACT:
         this.contract = newValue as EObject;
         super.eSet(feature, newValue);
@@ -222,8 +189,6 @@ export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceImpl.BROKER:
-        return this._broker !== undefined;
       case DdsrInstanceImpl.CONTRACT:
         return this._contract !== undefined;
       case DdsrInstanceImpl.SELECTOR:
@@ -241,9 +206,6 @@ export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceImpl.BROKER:
-        this._broker = undefined;
-        return;
       case DdsrInstanceImpl.CONTRACT:
         this._contract = undefined;
         return;

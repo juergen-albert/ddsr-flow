@@ -8,8 +8,6 @@
 import { BasicEFactory } from '@emfts/core';
 import type { EClass, EObject } from '@emfts/core';
 import { DdsrPackage } from './DdsrPackage.js';
-import type { Broker } from './Broker.js';
-import { BrokerImpl } from './BrokerImpl.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 import type { DdsrServiceTask } from './DdsrServiceTask.js';
@@ -49,13 +47,6 @@ export class DdsrFactory extends BasicEFactory {
   private constructor() {
     super();
     this.setEPackage(DdsrPackage.eINSTANCE);
-  }
-
-  /**
-   * Create a new Broker instance
-   */
-  createBroker(): Broker {
-    return new BrokerImpl();
   }
 
   /**
@@ -133,8 +124,6 @@ export class DdsrFactory extends BasicEFactory {
    */
   override create(eClass: EClass): EObject {
     switch (eClass.getName()) {
-      case 'Broker':
-        return this.createBroker();
       case 'ImplementationSelector':
         return this.createImplementationSelector();
       case 'DdsrServiceTask':

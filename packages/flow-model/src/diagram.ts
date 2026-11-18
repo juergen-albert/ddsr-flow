@@ -9,6 +9,10 @@ import { ContractsResource } from '@ddsr-flow/catalog';
 import { FlowDiFactory, FlowDiPackage, type FlowDiagram, type Shape } from './org/eclipse/fennec/flow/di/index.js';
 import { addResource, flowResourceSet } from './resources.js';
 import { splitLayout, type Position } from './legacy-layout.js';
+import { splitBinding } from './legacy-binding.js';
+import { modelUri } from './uris.js';
+import { applyLegacyBinding, bindingModelOf, bindingUri, newBindingModel, pruneBinding } from './binding.js';
+import type { FlowBinding } from './org/eclipse/fennec/flow/bind/index.js';
 
 void FlowDiFactory.eINSTANCE;
 
@@ -19,7 +23,7 @@ export const DIAGRAM_EXT = '.flowdi';
 export { hasLegacyLayout, splitLayout, type Position } from './legacy-layout.js';
 
 /** URIs of the two resources of a flow (only the file names matter: the hrefs are relative). */
-export const modelUri = (name: string) => URI.createURI(`temp://flow/${name}.xmi`);
+export { modelUri } from './uris.js';
 export const diagramUri = (name: string) => URI.createURI(`temp://flow/${name}${DIAGRAM_EXT}`);
 
 // --- old files: x/y on the flow nodes -----------------------------------------------------------
@@ -104,15 +108,17 @@ export function pruneDiagram(d: FlowDiagram, root: EObject): number {
   return n;
 }
 
-// --- load and save of the two resources ---------------------------------------------------------
+// --- load and save of the three resources -------------------------------------------------------
 
-/** A flow with its display model, both in one resource set. */
+/** A flow with its display model and its binding model, all in one resource set. */
 export interface FlowFiles {
   /** The flow:Definitions (root of the .xmi). */
   defs: EObject;
   diagram: FlowDiagram;
+  /** The binding model (.flowbind): brokers and which element uses which. */
+  binding: FlowBinding;
   contracts: ContractsResource;
-  /** True when positions came from an old .xmi (save both to finish the migration). */
+  /** True when positions or brokers came from an old .xmi (save all three to finish the migration). */
   migrated: boolean;
 }
 
@@ -120,6 +126,8 @@ export interface FlowLoadOptions {
   /** The stored name (file name without extension); default: the id of the definitions. */
   name?: string;
   contracts?: ContractsResource;
+  /** The binding model (.flowbind) as text, when there is one. */
+  flowbind?: string;
 }
 
 function newDiagram(defs: EObject): FlowDiagram {
@@ -155,13 +163,20 @@ export function attachDiagram(defs: EObject, options: FlowLoadOptions = {}): Flo
   return d;
 }
 
+// relative references to a .xmi point to the flow model of this name, whatever file name the
+// hrefs carry (a copied or renamed set of files)
+const rebase = (text: string, name: string) => text.replace(/href="[^"#:/]*\.xmi#/g, `href="${name}.xmi#`);
+
 /**
- * Loads a flow: the flow model and, when given, its display model. An old flow model with x/y
- * loads without warnings: the positions move into the diagram (migrated = true).
+ * Loads a flow: the flow model and, when given, its display model and its binding model. An old
+ * flow model loads without warnings: x/y move into the diagram, ddsr:Broker root elements and the
+ * broker of the DDSR elements into the binding model (migrated = true).
  */
 export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions = {}): FlowFiles {
   const contracts = options.contracts ?? new ContractsResource();
-  const { xmi: clean, positions } = splitLayout(xmi);
+  const layout = splitLayout(xmi);
+  const { xmi: clean, brokers, refs } = splitBinding(layout.xmi);
+  const positions = layout.positions;
   const name = options.name ?? /<[\w:]*Definitions\b[^>]*?\sid="([^"]*)"/.exec(clean)?.[1] ?? 'flow';
   const rs = flowResourceSet(contracts);
   const model = new XMIResource(modelUri(name));
@@ -173,9 +188,7 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
   addResource(rs, resource);
   let diagram: FlowDiagram | undefined;
   if (flowdi?.trim()) {
-    // the diagram belongs to this flow model, whatever file name its hrefs carry (a copied or
-    // renamed pair of files): relative references to a .xmi point to this one
-    resource.loadFromString(flowdi.replace(/href="[^"#:/]*\.xmi#/g, `href="${name}.xmi#`));
+    resource.loadFromString(rebase(flowdi, name));
     const root = resource.getContents().size() ? (resource.getContents().get(0) as EObject) : undefined;
     if (!isDiagram(root)) throw new Error('not a display model (root must be flowdi:FlowDiagram)');
     diagram = root;
@@ -191,30 +204,64 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
     const o = byId.get(id);
     if (o) setPosition(o, p.x, p.y, diagram);
   }
-  return { defs, diagram, contracts, migrated: positions.size > 0 };
+  const bindingResource = new XMIResource(bindingUri(name));
+  addResource(rs, bindingResource);
+  let binding: FlowBinding | undefined;
+  if (options.flowbind?.trim()) {
+    bindingResource.loadFromString(rebase(options.flowbind, name));
+    const root = bindingResource.getContents().size() ? (bindingResource.getContents().get(0) as EObject) : undefined;
+    if (root?.eClass().getName() !== 'FlowBinding') throw new Error('not a binding model (root must be flowbind:FlowBinding)');
+    binding = root as unknown as FlowBinding;
+    if (!binding.element) binding.element = defs as never;
+    pruneBinding(binding, defs);
+  } else {
+    binding = newBindingModel(defs);
+    bindingResource.getContents().push(binding as unknown as EObject);
+  }
+  if (brokers.length || refs.size) applyLegacyBinding(binding, defs, brokers, refs);
+  return { defs, diagram, binding, contracts, migrated: positions.size > 0 || brokers.length > 0 || refs.size > 0 };
 }
 
+/** The documents of a flow as text. */
+export interface FlowTexts { xmi: string; flowdi: string; flowbind: string }
+
 /**
- * Serializes a flow into its two documents. With a name, the resources are named after it first
- * (the hrefs of the diagram then point to <name>.xmi).
+ * Serializes a flow into its three documents. With a name, the resources are named after it first
+ * (the hrefs of the diagram and of the binding model then point to <name>.xmi). Without a binding
+ * model one is created (empty).
  */
-export function saveFlow(files: { defs: EObject; diagram: FlowDiagram }, name?: string): { xmi: string; flowdi: string } {
+export function saveFlow(files: { defs: EObject; diagram: FlowDiagram; binding?: FlowBinding }, name?: string): FlowTexts {
   const model = files.defs.eResource() as XMIResource | null;
   const resource = (files.diagram as unknown as EObject).eResource() as XMIResource | null;
   if (!model || !resource) throw new Error('flow and diagram must be in resources (loadFlow, attachDiagram)');
+  let binding = files.binding ?? bindingModelOf(files.defs);
+  let bindingResource = binding ? ((binding as unknown as EObject).eResource() as XMIResource | null) : null;
+  if (!binding || !bindingResource) {
+    binding = binding ?? newBindingModel(files.defs);
+    bindingResource = new XMIResource(bindingUri(name ?? (files.defs as { id?: string }).id ?? 'flow'));
+    addResource(model.getResourceSet() as never, bindingResource);
+    bindingResource.getContents().push(binding as unknown as EObject);
+  }
   if (name) {
     model.setURI(modelUri(name));
     resource.setURI(diagramUri(name));
+    bindingResource.setURI(bindingUri(name));
   }
   pruneDiagram(files.diagram, files.defs);
-  return { xmi: model.saveToString(), flowdi: resource.saveToString() };
+  pruneBinding(binding, files.defs);
+  return { xmi: model.saveToString(), flowdi: resource.saveToString(), flowbind: bindingResource.saveToString() };
 }
 
-/** Splits an old flow model with x/y into the two documents; undefined when it has no positions. */
-export function migrateFlow(xmi: string, name?: string): { xmi: string; flowdi: string } | undefined {
-  const split = splitLayout(xmi);
-  if (!split.positions.size) return undefined;
-  // the flow model keeps its text (only x/y go); the diagram is new
-  const files = loadFlow(xmi, undefined, { name });
-  return { xmi: split.xmi, flowdi: saveFlow(files, name).flowdi };
+/**
+ * Splits an old flow model (x/y on the nodes, ddsr:Broker as root element) into the three
+ * documents; undefined when it is in the current format.
+ */
+export function migrateFlow(xmi: string, name?: string, stored: { flowdi?: string; flowbind?: string } = {}): FlowTexts | undefined {
+  const layout = splitLayout(xmi);
+  const split = splitBinding(layout.xmi);
+  if (!layout.positions.size && !split.brokers.length && !split.refs.size) return undefined;
+  const files = loadFlow(xmi, stored.flowdi, { name, flowbind: stored.flowbind });
+  // the flow model keeps its text (only x/y and the brokers go); diagram and binding are saved
+  const texts = saveFlow(files, name);
+  return { ...texts, xmi: split.xmi };
 }

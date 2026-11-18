@@ -7,7 +7,6 @@
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
 import type { InstanceSource } from '../index.js';
-import type { Broker } from './Broker.js';
 import { InstanceSourceImpl } from '../index.js';
 import type { DdsrInstanceSource } from './DdsrInstanceSource.js';
 import { DdsrPackage } from './DdsrPackage.js';
@@ -18,11 +17,9 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrInstanceSource {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 4;
-  static readonly POLL_INTERVAL: number = 5;
+  static readonly POLL_INTERVAL: number = 4;
 
   // Private fields
-  private _broker?: Broker;
   private _pollInterval?: string;
 
   /**
@@ -33,30 +30,6 @@ export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrIn
   }
 
   // Getters and Setters
-  get broker(): Broker {
-    return this._broker!;
-  }
-
-  set broker(value: Broker) {
-    const oldValue = this._broker;
-    this._broker = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DdsrInstanceSourceImpl.BROKER),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DdsrInstanceSourceImpl.BROKER,
-        merge: () => false
-      });
-    }
-  }
-
   get pollInterval(): string {
     return this._pollInterval!;
   }
@@ -89,8 +62,6 @@ export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrIn
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceSourceImpl.BROKER:
-        return this.broker;
       case DdsrInstanceSourceImpl.POLL_INTERVAL:
         return this.pollInterval;
       default:
@@ -104,10 +75,6 @@ export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrIn
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceSourceImpl.BROKER:
-        this.broker = newValue as Broker;
-        super.eSet(feature, newValue);
-        break;
       case DdsrInstanceSourceImpl.POLL_INTERVAL:
         this.pollInterval = newValue as string;
         super.eSet(feature, newValue);
@@ -123,8 +90,6 @@ export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrIn
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceSourceImpl.BROKER:
-        return this._broker !== undefined;
       case DdsrInstanceSourceImpl.POLL_INTERVAL:
         return this._pollInterval !== undefined;
       default:
@@ -138,9 +103,6 @@ export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrIn
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrInstanceSourceImpl.BROKER:
-        this._broker = undefined;
-        return;
       case DdsrInstanceSourceImpl.POLL_INTERVAL:
         this._pollInterval = undefined;
         return;

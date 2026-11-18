@@ -10,7 +10,6 @@ export { DdsrPackage } from './DdsrPackage.js';
 export { DdsrFactory } from './DdsrFactory.js';
 
 // Interfaces
-export type { Broker } from './Broker.js';
 export type { ImplementationSelector } from './ImplementationSelector.js';
 export type { DdsrServiceTask } from './DdsrServiceTask.js';
 export type { DdsrInstance } from './DdsrInstance.js';
@@ -23,7 +22,6 @@ export type { DdsrBroadcastEventDefinition } from './DdsrBroadcastEventDefinitio
 export type { DdsrInstanceSource } from './DdsrInstanceSource.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
-export { BrokerImpl } from './BrokerImpl.js';
 export { ImplementationSelectorImpl } from './ImplementationSelectorImpl.js';
 export { DdsrServiceTaskImpl } from './DdsrServiceTaskImpl.js';
 export { DdsrInstanceImpl } from './DdsrInstanceImpl.js';
@@ -36,5 +34,3 @@ export { DdsrBroadcastEventDefinitionImpl } from './DdsrBroadcastEventDefinition
 export { DdsrInstanceSourceImpl } from './DdsrInstanceSourceImpl.js';
 
 // Enums
-export { Transport, getTransport, getTransportByLiteral } from './Transport.js';
-export { RegistryEvents, getRegistryEvents, getRegistryEventsByLiteral } from './RegistryEvents.js';

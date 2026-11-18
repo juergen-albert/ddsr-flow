@@ -7,7 +7,6 @@
 
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { ServiceTask } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { ServiceTaskImpl } from '../index.js';
 import type { DdsrServiceTask } from './DdsrServiceTask.js';
@@ -19,13 +18,11 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceTask {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 6;
-  static readonly CONTRACT: number = 7;
-  static readonly SELECTOR: number = 8;
-  static readonly OPERATION: number = 9;
+  static readonly CONTRACT: number = 6;
+  static readonly SELECTOR: number = 7;
+  static readonly OPERATION: number = 8;
 
   // Private fields
-  private _broker?: Broker;
   private _contract?: EObject;
   private _selector?: ImplementationSelector;
   private _operation?: EObject;
@@ -38,30 +35,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
   }
 
   // Getters and Setters
-  get broker(): Broker {
-    return this._broker!;
-  }
-
-  set broker(value: Broker) {
-    const oldValue = this._broker;
-    this._broker = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DdsrServiceTaskImpl.BROKER),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DdsrServiceTaskImpl.BROKER,
-        merge: () => false
-      });
-    }
-  }
-
   get contract(): EObject {
     return this._contract!;
   }
@@ -176,8 +149,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrServiceTaskImpl.BROKER:
-        return this.broker;
       case DdsrServiceTaskImpl.CONTRACT:
         return this.contract;
       case DdsrServiceTaskImpl.SELECTOR:
@@ -195,10 +166,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrServiceTaskImpl.BROKER:
-        this.broker = newValue as Broker;
-        super.eSet(feature, newValue);
-        break;
       case DdsrServiceTaskImpl.CONTRACT:
         this.contract = newValue as EObject;
         super.eSet(feature, newValue);
@@ -222,8 +189,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrServiceTaskImpl.BROKER:
-        return this._broker !== undefined;
       case DdsrServiceTaskImpl.CONTRACT:
         return this._contract !== undefined;
       case DdsrServiceTaskImpl.SELECTOR:
@@ -241,9 +206,6 @@ export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceT
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrServiceTaskImpl.BROKER:
-        this._broker = undefined;
-        return;
       case DdsrServiceTaskImpl.CONTRACT:
         this._contract = undefined;
         return;

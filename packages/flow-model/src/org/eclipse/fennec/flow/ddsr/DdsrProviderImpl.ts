@@ -8,7 +8,6 @@
 import { createBasicEList } from '@emfts/core';
 import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
 import type { RootElement } from '../index.js';
-import type { Broker } from './Broker.js';
 import { RootElementImpl } from '../index.js';
 import type { DdsrProvider } from './DdsrProvider.js';
 import { DdsrPackage } from './DdsrPackage.js';
@@ -19,16 +18,14 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 2;
-  static readonly CONTRACT: number = 3;
-  static readonly OWN_CONTRACT: number = 4;
-  static readonly IMPLEMENTATION_ID: number = 5;
-  static readonly PROPERTIES: number = 6;
-  static readonly MQTT_URL: number = 7;
-  static readonly CHANNEL: number = 8;
+  static readonly CONTRACT: number = 2;
+  static readonly OWN_CONTRACT: number = 3;
+  static readonly IMPLEMENTATION_ID: number = 4;
+  static readonly PROPERTIES: number = 5;
+  static readonly MQTT_URL: number = 6;
+  static readonly CHANNEL: number = 7;
 
   // Private fields
-  private _broker?: Broker;
   private _contract?: EObject;
   private _ownContract?: EObject;
   private _implementationId?: string;
@@ -44,30 +41,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   }
 
   // Getters and Setters
-  get broker(): Broker {
-    return this._broker!;
-  }
-
-  set broker(value: Broker) {
-    const oldValue = this._broker;
-    this._broker = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DdsrProviderImpl.BROKER),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DdsrProviderImpl.BROKER,
-        merge: () => false
-      });
-    }
-  }
-
   get contract(): EObject {
     return this._contract!;
   }
@@ -237,8 +210,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrProviderImpl.BROKER:
-        return this.broker;
       case DdsrProviderImpl.CONTRACT:
         return this.contract;
       case DdsrProviderImpl.OWN_CONTRACT:
@@ -262,10 +233,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrProviderImpl.BROKER:
-        this.broker = newValue as Broker;
-        super.eSet(feature, newValue);
-        break;
       case DdsrProviderImpl.CONTRACT:
         this.contract = newValue as EObject;
         super.eSet(feature, newValue);
@@ -302,8 +269,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrProviderImpl.BROKER:
-        return this._broker !== undefined;
       case DdsrProviderImpl.CONTRACT:
         return this._contract !== undefined;
       case DdsrProviderImpl.OWN_CONTRACT:
@@ -327,9 +292,6 @@ export class DdsrProviderImpl extends RootElementImpl implements DdsrProvider {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrProviderImpl.BROKER:
-        this._broker = undefined;
-        return;
       case DdsrProviderImpl.CONTRACT:
         this._contract = undefined;
         return;

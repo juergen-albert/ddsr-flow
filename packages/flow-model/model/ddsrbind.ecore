@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="ddsrbind" nsURI="http://eclipse.org/fennec/flow/ddsr/bind/1.0" nsPrefix="ddsrbind">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Bindings of the DDSR bundle (binding model .flowbind): the broker. Belongs to the DDSR bundle like ddsr.ecore, but is not part of the flow model that is deployed."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="Broker" eSuperTypes="flowbind.ecore#//Binding">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A DDSR broker (until 2026-11-18 ddsr:Broker, a RootElement of the flow model). Binds DdsrInstanceSource, DdsrInstance, DdsrServiceTask, DdsrStateEventDefinition, DdsrRegistryEventDefinition and DdsrProvider through flowbind:ElementBinding. Becomes one ddsr-broker config node in Node-RED; in the engine one FlowClient per instance source."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="url" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="callBase" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional relay prefix, e.g. http://pi:8096/runtime: a call to http://host:port/path goes to callBase/host:port/path (same meaning as in datasource-ddsr)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transport" eType="#//Transport">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Preferred when an implementation offers an operation over REST and over messaging. An implementation that offers it over one only is called over that one."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" eType="#//RegistryEvents">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Where registry events come from: NONE, SSE (GET url/events) or MQTT (mqttUrl, topic ddsr/events/#). Events drop the cached catalog, restart observers of new implementations and drive DdsrRegistryEventDefinition."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mqttUrl" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="MQTT broker of the registry events (events = MQTT), e.g. mqtt://localhost:1883. Calls over messaging use the brokers the implementation announces."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="Transport">
+    <eLiterals name="REST"/>
+    <eLiterals name="MESSAGING" value="1"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="RegistryEvents">
+    <eLiterals name="NONE"/>
+    <eLiterals name="SSE" value="1"/>
+    <eLiterals name="MQTT" value="2"/>
+  </eClassifiers>
+</ecore:EPackage>

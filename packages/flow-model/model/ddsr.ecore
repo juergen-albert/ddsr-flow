@@ -3,35 +3,8 @@
 <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="ddsr" nsURI="http://eclipse.org/fennec/flow/ddsr/1.0" nsPrefix="ddsr">
   <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-    <details key="documentation" value="DDSR extension of flow: brokers, contracts, consumer tasks, state events, provider side."/>
+    <details key="documentation" value="DDSR extension of flow: contracts, consumer tasks, state events, provider side. Transport-free: the broker of an element is in the binding model (.flowbind, ddsrbind:Broker)."/>
   </eAnnotations>
-  <eClassifiers xsi:type="ecore:EClass" name="Broker" eSuperTypes="flow.ecore#//RootElement">
-    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="A DDSR broker. Becomes one ddsr-broker config node."/>
-    </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="url" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="callBase" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Optional relay prefix, e.g. http://pi:8096/runtime: a call to http://host:port/path goes to callBase/host:port/path (same meaning as in datasource-ddsr)."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transport" eType="#//Transport">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Preferred when an implementation offers an operation over REST and over messaging. An implementation that offers it over one only is called over that one."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" eType="#//RegistryEvents">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Where registry events come from: NONE, SSE (GET url/events) or MQTT (mqttUrl, topic ddsr/events/#). Events drop the cached catalog, restart observers of new implementations and drive DdsrRegistryEventDefinition."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mqttUrl" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="MQTT broker of the registry events (events = MQTT), e.g. mqtt://localhost:1883. Calls over messaging use the brokers the implementation announces."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ImplementationSelector">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="Which implementation(s) a consumer uses."/>
@@ -56,7 +29,6 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="CONSUMER: calls one operation of a contract (becomes one ddsr-call). Parameters through dataInputAssociations; declared exceptions as error boundary events."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="A services:ServiceInterface (http://eclipse.org/fennec/services/1.0), typed as EObject because the services package is loaded at run time. A cross-document reference by name: href=&quot;ddsr://contracts#name[@version]&quot; (no version: the newest), resolved against the catalogs of the flow (ContractsResource); unresolved it keeps its URI."/>
@@ -79,7 +51,6 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="An instance in DDSR terms: an implementation that fulfils a contract (vplug:accept : flow.test.VirtualPlug), as one node. Its inputs are the operations (a flow whose targetElement is an operation calls it; the arriving msg.payload is the argument, or an object of the arguments by name when there are several), its outputs the results of operations, the values of BROADCAST/STREAM operations and attributes of results (a flow's sourceElement and sourceFeature). Becomes ddsr-call per called operation and ddsr-in per observed operation."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="The contract the instance fulfils (see DdsrServiceTask.contract)."/>
@@ -103,7 +74,6 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="OBSERVER: fires when the state (readings) of the selected implementation(s) changes; self in a conditional definition next to it is the new state. REST: polling; messaging: push."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="A services:ServiceInterface (http://eclipse.org/fennec/services/1.0), typed as EObject because the services package is loaded at run time. A cross-document reference by name: href=&quot;ddsr://contracts#name[@version]&quot; (no version: the newest), resolved against the catalogs of the flow (ContractsResource); unresolved it keeps its URI."/>
@@ -131,7 +101,6 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="OBSERVER of the registry: fires when an implementation of the contract appears, changes or goes (becomes ddsr-registry). Needs Broker.events. msg.payload: type, implementationId, contracts, reason."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="Only events of implementations of this contract; empty: all. A services:ServiceInterface (http://eclipse.org/fennec/services/1.0), typed as EObject because the services package is loaded at run time. A cross-document reference by name: href=&quot;ddsr://contracts#name[@version]&quot; (no version: the newest), resolved against the catalogs of the flow (ContractsResource); unresolved it keeps its URI."/>
@@ -155,7 +124,6 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="PROVIDER: the flow implements a contract and registers at the broker on deploy, withdraws on undeploy (becomes one ddsr-provider config node). Served over MQTT (MessagingFlavor); every operation of the contract needs a start event with a DdsrOperationEventDefinition, every BROADCAST operation is fed by DdsrBroadcastEventDefinition."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="A services:ServiceInterface (http://eclipse.org/fennec/services/1.0), typed as EObject because the services package is loaded at run time. A cross-document reference by name: href=&quot;ddsr://contracts#name[@version]&quot; (no version: the newest), resolved against the catalogs of the flow (ContractsResource); unresolved it keeps its URI."/>
@@ -224,20 +192,10 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="Instance source of DDSR: the implementations of one contract (the classifier, a services:ServiceInterface) at a broker. The initial set comes from the catalog, then the registry events of the broker (Broker.events; with NONE the catalog is read again every pollInterval) add, change and remove instances. An instance is one implementation; its identity is the implementation id. Executed by the engine (@ddsr-flow/engine)."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EReference" name="broker" lowerBound="1" eType="#//Broker"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="pollInterval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="ISO-8601 duration: how often the catalog is read when the broker has no registry events (default 5 s)."/>
       </eAnnotations>
     </eStructuralFeatures>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="Transport">
-    <eLiterals name="REST"/>
-    <eLiterals name="MESSAGING" value="1"/>
-  </eClassifiers>
-  <eClassifiers xsi:type="ecore:EEnum" name="RegistryEvents">
-    <eLiterals name="NONE"/>
-    <eLiterals name="SSE" value="1"/>
-    <eLiterals name="MQTT" value="2"/>
   </eClassifiers>
 </ecore:EPackage>

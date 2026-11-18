@@ -7,7 +7,6 @@
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { ServiceTask } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 
 /**
@@ -15,7 +14,6 @@ import type { ImplementationSelector } from './ImplementationSelector.js';
  * @generated
  */
 export interface DdsrServiceTask extends ServiceTask {
-  broker: Broker;
   contract: EObject;
   selector: ImplementationSelector;
   operation: EObject;

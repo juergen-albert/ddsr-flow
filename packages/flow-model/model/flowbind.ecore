@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="flowbind" nsURI="http://eclipse.org/fennec/flow/bind/1.0" nsPrefix="flowbind">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Binding model of a flow (.flowbind): how the elements of the flow model reach the outside (brokers, transports). The flow model (.xmi, the one that is deployed) names no broker and no transport. Like the display model (.flowdi) it references the flow elements across documents (href=&quot;&lt;name&gt;.xmi#&lt;id&gt;&quot;). Bundles add their own bindings as subclasses of Binding in their own EPackage (DDSR: ddsrbind.ecore)."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="FlowBinding">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Root of a .flowbind document; one per flow model."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="id" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" iD="true"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="element" eType="ecore:EClass flow.ecore#//BaseElement">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The flow:Definitions this binding is for."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="bindings" upperBound="-1" eType="#//Binding" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The bindings (brokers, signal transports); several elements may use one."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="elements" upperBound="-1" eType="#//ElementBinding" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Which element of the flow model uses which binding (at most one entry per element)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Binding" abstract="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension point: a bundle subclasses it in its own EPackage (e.g. ddsrbind:Broker). The engine finds the binding of an element through a resolver (deploy option bindings)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="id" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" iD="true"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ElementBinding">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Binds one element of the flow model (an instance source, a DDSR task or event, a signal) to a binding. The reference goes from the binding model to the flow model, like flowdi:Shape.element: the flow model knows nothing of it."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="element" lowerBound="1" eType="ecore:EClass flow.ecore#//BaseElement"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="binding" lowerBound="1" eType="#//Binding"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalBinding" eSuperTypes="#//Binding">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Transport of a flow:Signal (bound through an ElementBinding). LOCAL: inside one engine (decision 4, 2026-11-18). Other transports (DDSR messaging) come with their bundle."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transport" eType="#//SignalTransport"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="SignalTransport">
+    <eLiterals name="LOCAL"/>
+  </eClassifiers>
+</ecore:EPackage>

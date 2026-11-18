@@ -5,10 +5,14 @@ import { FlowFactory, FlowPackage } from './org/eclipse/fennec/flow/index.js';
 import { DdsrFactory, DdsrPackage } from './org/eclipse/fennec/flow/ddsr/index.js';
 import { RedFactory, RedPackage } from './org/eclipse/fennec/flow/red/index.js';
 import { FlowDiFactory, FlowDiPackage } from './org/eclipse/fennec/flow/di/index.js';
+import { FlowBindFactory, FlowBindPackage } from './org/eclipse/fennec/flow/bind/index.js';
+import { DdsrBindFactory, DdsrBindPackage } from './org/eclipse/fennec/flow/ddsr/bind/index.js';
 import { ContractsResource, SERVICES_NS, servicesPackage } from '@ddsr-flow/catalog';
 import { splitLayout } from './legacy-layout.js';
+import { splitBinding } from './legacy-binding.js';
+import { applyLegacyBinding, attachBinding } from './binding.js';
 
-const packages = [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE];
+const packages = [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE, FlowBindPackage.eINSTANCE, DdsrBindPackage.eINSTANCE];
 for (const p of packages) EPackageRegistry.INSTANCE.set(p.getNsURI()!, p);
 // The generated packages wire their features when the factory is first touched
 // (see @ddsr/client xmi-support): touch them before any parse.
@@ -16,6 +20,8 @@ void FlowFactory.eINSTANCE;
 void DdsrFactory.eINSTANCE;
 void RedFactory.eINSTANCE;
 void FlowDiFactory.eINSTANCE;
+void FlowBindFactory.eINSTANCE;
+void DdsrBindFactory.eINSTANCE;
 
 // Contracts and operations are referenced across documents (services:ServiceInterface and
 // ServiceOperation, see @ddsr-flow/catalog refs.ts): the services package must be known to read
@@ -62,13 +68,19 @@ export interface LoadOptions {
 /**
  * Parses an XMI document and returns its roots. An old flow model with positions (x/y on the
  * flow nodes, before the display model .flowdi) loads too: the positions are dropped (loadFlow keeps them).
+ * An old flow model with brokers (ddsr:Broker as root element, before the binding model .flowbind)
+ * loads too: the brokers go into a binding model in the same resource set (brokerFor finds them).
  */
 export function loadXmi(xmi: string, options: LoadOptions | string = {}): EObject[] {
   const { baseUri = 'temp://flow.xmi', contracts = new ContractsResource() } = typeof options === 'string' ? { baseUri: options } : options;
   const resource = new XMIResource(URI.createURI(baseUri));
   addResource(flowResourceSet(contracts), resource);
-  resource.loadFromString(xmi.includes(' x="') || xmi.includes(' y="') ? splitLayout(xmi).xmi : xmi);
+  const text = xmi.includes(' x="') || xmi.includes(' y="') ? splitLayout(xmi).xmi : xmi;
+  const { xmi: clean, brokers, refs } = splitBinding(text);
+  resource.loadFromString(clean);
   const contents = resource.getContents();
+  const first = contents.size() ? (contents.get(0) as EObject) : undefined;
+  if (first && (brokers.length || refs.size)) applyLegacyBinding(attachBinding(first), first, brokers, refs);
   const roots: EObject[] = [];
   for (let i = 0; i < contents.size(); i++) roots.push(contents.get(i));
   return roots;

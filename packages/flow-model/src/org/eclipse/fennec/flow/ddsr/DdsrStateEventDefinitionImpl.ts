@@ -7,7 +7,6 @@
 
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
 import type { EventDefinition } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 import { EventDefinitionImpl } from '../index.js';
 import type { DdsrStateEventDefinition } from './DdsrStateEventDefinition.js';
@@ -19,14 +18,12 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements DdsrStateEventDefinition {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 2;
-  static readonly CONTRACT: number = 3;
-  static readonly SELECTOR: number = 4;
-  static readonly POLL_INTERVAL: number = 5;
-  static readonly OPERATION: number = 6;
+  static readonly CONTRACT: number = 2;
+  static readonly SELECTOR: number = 3;
+  static readonly POLL_INTERVAL: number = 4;
+  static readonly OPERATION: number = 5;
 
   // Private fields
-  private _broker?: Broker;
   private _contract?: EObject;
   private _selector?: ImplementationSelector;
   private _pollInterval?: string;
@@ -40,30 +37,6 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   }
 
   // Getters and Setters
-  get broker(): Broker {
-    return this._broker!;
-  }
-
-  set broker(value: Broker) {
-    const oldValue = this._broker;
-    this._broker = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DdsrStateEventDefinitionImpl.BROKER),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DdsrStateEventDefinitionImpl.BROKER,
-        merge: () => false
-      });
-    }
-  }
-
   get contract(): EObject {
     return this._contract!;
   }
@@ -202,8 +175,6 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrStateEventDefinitionImpl.BROKER:
-        return this.broker;
       case DdsrStateEventDefinitionImpl.CONTRACT:
         return this.contract;
       case DdsrStateEventDefinitionImpl.SELECTOR:
@@ -223,10 +194,6 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrStateEventDefinitionImpl.BROKER:
-        this.broker = newValue as Broker;
-        super.eSet(feature, newValue);
-        break;
       case DdsrStateEventDefinitionImpl.CONTRACT:
         this.contract = newValue as EObject;
         super.eSet(feature, newValue);
@@ -254,8 +221,6 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrStateEventDefinitionImpl.BROKER:
-        return this._broker !== undefined;
       case DdsrStateEventDefinitionImpl.CONTRACT:
         return this._contract !== undefined;
       case DdsrStateEventDefinitionImpl.SELECTOR:
@@ -275,9 +240,6 @@ export class DdsrStateEventDefinitionImpl extends EventDefinitionImpl implements
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DdsrStateEventDefinitionImpl.BROKER:
-        this._broker = undefined;
-        return;
       case DdsrStateEventDefinitionImpl.CONTRACT:
         this._contract = undefined;
         return;

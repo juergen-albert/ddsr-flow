@@ -7,7 +7,6 @@
 
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { EventDefinition } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 
 /**
@@ -15,7 +14,6 @@ import type { ImplementationSelector } from './ImplementationSelector.js';
  * @generated
  */
 export interface DdsrRegistryEventDefinition extends EventDefinition {
-  broker: Broker;
   contract?: EObject;
   selector?: ImplementationSelector;
   types: EList<string>;

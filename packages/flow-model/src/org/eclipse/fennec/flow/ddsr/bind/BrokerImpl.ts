@@ -6,28 +6,26 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { RootElement } from '../index.js';
+import type { Binding } from '../../bind/index.js';
 import { Transport } from './Transport.js';
 import { RegistryEvents } from './RegistryEvents.js';
-import { RootElementImpl } from '../index.js';
+import { BindingImpl } from '../../bind/index.js';
 import type { Broker } from './Broker.js';
-import { DdsrPackage } from './DdsrPackage.js';
+import { DdsrBindPackage } from './DdsrBindPackage.js';
 
 /**
  * Implementation of Broker
  * @generated
  */
-export class BrokerImpl extends RootElementImpl implements Broker {
+export class BrokerImpl extends BindingImpl implements Broker {
   // Feature ID Constants (eLiterals)
-  static readonly NAME: number = 2;
-  static readonly URL: number = 3;
-  static readonly CALL_BASE: number = 4;
-  static readonly TRANSPORT: number = 5;
-  static readonly EVENTS: number = 6;
-  static readonly MQTT_URL: number = 7;
+  static readonly URL: number = 2;
+  static readonly CALL_BASE: number = 3;
+  static readonly TRANSPORT: number = 4;
+  static readonly EVENTS: number = 5;
+  static readonly MQTT_URL: number = 6;
 
   // Private fields
-  private _name?: string;
   private _url?: string;
   private _callBase?: string;
   private _transport: Transport = Transport.REST;
@@ -38,34 +36,10 @@ export class BrokerImpl extends RootElementImpl implements Broker {
    * Returns the EClass of this object
    */
   override eClass(): EClass {
-    return DdsrPackage.Literals.BROKER;
+    return DdsrBindPackage.Literals.BROKER;
   }
 
   // Getters and Setters
-  get name(): string {
-    return this._name!;
-  }
-
-  set name(value: string) {
-    const oldValue = this._name;
-    this._name = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(BrokerImpl.NAME),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => BrokerImpl.NAME,
-        merge: () => false
-      });
-    }
-  }
-
   get url(): string {
     return this._url!;
   }
@@ -194,8 +168,6 @@ export class BrokerImpl extends RootElementImpl implements Broker {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case BrokerImpl.NAME:
-        return this.name;
       case BrokerImpl.URL:
         return this.url;
       case BrokerImpl.CALL_BASE:
@@ -217,10 +189,6 @@ export class BrokerImpl extends RootElementImpl implements Broker {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case BrokerImpl.NAME:
-        this.name = newValue as string;
-        super.eSet(feature, newValue);
-        break;
       case BrokerImpl.URL:
         this.url = newValue as string;
         super.eSet(feature, newValue);
@@ -252,8 +220,6 @@ export class BrokerImpl extends RootElementImpl implements Broker {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case BrokerImpl.NAME:
-        return this._name !== undefined;
       case BrokerImpl.URL:
         return this._url !== undefined;
       case BrokerImpl.CALL_BASE:
@@ -275,9 +241,6 @@ export class BrokerImpl extends RootElementImpl implements Broker {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case BrokerImpl.NAME:
-        this._name = undefined;
-        return;
       case BrokerImpl.URL:
         this._url = undefined;
         return;

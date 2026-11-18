@@ -5,11 +5,9 @@
  * @generated
  */
 
-import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage, BasicEEnum, BasicEEnumLiteral } from '@emfts/core';
+import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage } from '@emfts/core';
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { DdsrFactory } from './DdsrFactory.js';
-import { Transport } from './Transport.js';
-import { RegistryEvents } from './RegistryEvents.js';
 
 /**
  * Resolve a dependency package from the registry, failing with an actionable
@@ -47,40 +45,28 @@ export class DdsrPackage extends BasicEPackage {
    * Literals for quick access to metaclasses and features
    */
   static readonly Literals = {
-    BROKER: null as unknown as EClass,
-    BROKER__NAME: null as unknown as EAttribute | EReference,
-    BROKER__URL: null as unknown as EAttribute | EReference,
-    BROKER__CALL_BASE: null as unknown as EAttribute | EReference,
-    BROKER__TRANSPORT: null as unknown as EAttribute | EReference,
-    BROKER__EVENTS: null as unknown as EAttribute | EReference,
-    BROKER__MQTT_URL: null as unknown as EAttribute | EReference,
     IMPLEMENTATION_SELECTOR: null as unknown as EClass,
     IMPLEMENTATION_SELECTOR__IMPLEMENTATION_ID: null as unknown as EAttribute | EReference,
     IMPLEMENTATION_SELECTOR__FILTER: null as unknown as EAttribute | EReference,
     IMPLEMENTATION_SELECTOR__MULTIPLE: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK: null as unknown as EClass,
-    DDSR_SERVICE_TASK__BROKER: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK__SELECTOR: null as unknown as EAttribute | EReference,
     DDSR_SERVICE_TASK__OPERATION: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE: null as unknown as EClass,
-    DDSR_INSTANCE__BROKER: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE__SELECTOR: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE__POLL_INTERVAL: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION: null as unknown as EClass,
-    DDSR_STATE_EVENT_DEFINITION__BROKER: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION__SELECTOR: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION__POLL_INTERVAL: null as unknown as EAttribute | EReference,
     DDSR_STATE_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
     DDSR_REGISTRY_EVENT_DEFINITION: null as unknown as EClass,
-    DDSR_REGISTRY_EVENT_DEFINITION__BROKER: null as unknown as EAttribute | EReference,
     DDSR_REGISTRY_EVENT_DEFINITION__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_REGISTRY_EVENT_DEFINITION__SELECTOR: null as unknown as EAttribute | EReference,
     DDSR_REGISTRY_EVENT_DEFINITION__TYPES: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER: null as unknown as EClass,
-    DDSR_PROVIDER__BROKER: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__OWN_CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__IMPLEMENTATION_ID: null as unknown as EAttribute | EReference,
@@ -96,10 +82,7 @@ export class DdsrPackage extends BasicEPackage {
     DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER: null as unknown as EAttribute | EReference,
     DDSR_BROADCAST_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE_SOURCE: null as unknown as EClass,
-    DDSR_INSTANCE_SOURCE__BROKER: null as unknown as EAttribute | EReference,
     DDSR_INSTANCE_SOURCE__POLL_INTERVAL: null as unknown as EAttribute | EReference,
-    TRANSPORT: null as unknown as EEnum,
-    REGISTRY_EVENTS: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -119,63 +102,6 @@ export class DdsrPackage extends BasicEPackage {
     EPackageRegistry.INSTANCE.set(DdsrPackage.eNS_URI, this);
     // Wire the generated factory so loaded/created instances are typed Impls.
     this.setEFactoryInstance(DdsrFactory.eINSTANCE);
-
-    // Create Broker class
-    const brokerClass = new BasicEClass();
-    brokerClass.setName('Broker');
-    brokerClass.setAbstract(false);
-    brokerClass.setInterface(false);
-    this.getEClassifiers().push(brokerClass);
-    brokerClass.setEPackage(this);
-    DdsrPackage.Literals.BROKER = brokerClass;
-
-    // Create name feature
-    const broker_name = new BasicEAttribute();
-    broker_name.setName('name');
-    broker_name.setLowerBound(1);
-    broker_name.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_name);
-    DdsrPackage.Literals.BROKER__NAME = broker_name;
-
-    // Create url feature
-    const broker_url = new BasicEAttribute();
-    broker_url.setName('url');
-    broker_url.setLowerBound(1);
-    broker_url.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_url);
-    DdsrPackage.Literals.BROKER__URL = broker_url;
-
-    // Create callBase feature
-    const broker_callBase = new BasicEAttribute();
-    broker_callBase.setName('callBase');
-    broker_callBase.setLowerBound(0);
-    broker_callBase.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_callBase);
-    DdsrPackage.Literals.BROKER__CALL_BASE = broker_callBase;
-
-    // Create transport feature
-    const broker_transport = new BasicEAttribute();
-    broker_transport.setName('transport');
-    broker_transport.setLowerBound(0);
-    broker_transport.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_transport);
-    DdsrPackage.Literals.BROKER__TRANSPORT = broker_transport;
-
-    // Create events feature
-    const broker_events = new BasicEAttribute();
-    broker_events.setName('events');
-    broker_events.setLowerBound(0);
-    broker_events.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_events);
-    DdsrPackage.Literals.BROKER__EVENTS = broker_events;
-
-    // Create mqttUrl feature
-    const broker_mqttUrl = new BasicEAttribute();
-    broker_mqttUrl.setName('mqttUrl');
-    broker_mqttUrl.setLowerBound(0);
-    broker_mqttUrl.setUpperBound(1);
-    brokerClass.getEStructuralFeatures().push(broker_mqttUrl);
-    DdsrPackage.Literals.BROKER__MQTT_URL = broker_mqttUrl;
 
     // Create ImplementationSelector class
     const implementationSelectorClass = new BasicEClass();
@@ -219,15 +145,6 @@ export class DdsrPackage extends BasicEPackage {
     ddsrServiceTaskClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_SERVICE_TASK = ddsrServiceTaskClass;
 
-    // Create broker feature
-    const ddsrServiceTask_broker = new BasicEReference();
-    ddsrServiceTask_broker.setContainment(false);
-    ddsrServiceTask_broker.setName('broker');
-    ddsrServiceTask_broker.setLowerBound(1);
-    ddsrServiceTask_broker.setUpperBound(1);
-    ddsrServiceTaskClass.getEStructuralFeatures().push(ddsrServiceTask_broker);
-    DdsrPackage.Literals.DDSR_SERVICE_TASK__BROKER = ddsrServiceTask_broker;
-
     // Create contract feature
     const ddsrServiceTask_contract = new BasicEReference();
     ddsrServiceTask_contract.setContainment(false);
@@ -264,15 +181,6 @@ export class DdsrPackage extends BasicEPackage {
     ddsrInstanceClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_INSTANCE = ddsrInstanceClass;
 
-    // Create broker feature
-    const ddsrInstance_broker = new BasicEReference();
-    ddsrInstance_broker.setContainment(false);
-    ddsrInstance_broker.setName('broker');
-    ddsrInstance_broker.setLowerBound(1);
-    ddsrInstance_broker.setUpperBound(1);
-    ddsrInstanceClass.getEStructuralFeatures().push(ddsrInstance_broker);
-    DdsrPackage.Literals.DDSR_INSTANCE__BROKER = ddsrInstance_broker;
-
     // Create contract feature
     const ddsrInstance_contract = new BasicEReference();
     ddsrInstance_contract.setContainment(false);
@@ -307,15 +215,6 @@ export class DdsrPackage extends BasicEPackage {
     this.getEClassifiers().push(ddsrStateEventDefinitionClass);
     ddsrStateEventDefinitionClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION = ddsrStateEventDefinitionClass;
-
-    // Create broker feature
-    const ddsrStateEventDefinition_broker = new BasicEReference();
-    ddsrStateEventDefinition_broker.setContainment(false);
-    ddsrStateEventDefinition_broker.setName('broker');
-    ddsrStateEventDefinition_broker.setLowerBound(1);
-    ddsrStateEventDefinition_broker.setUpperBound(1);
-    ddsrStateEventDefinitionClass.getEStructuralFeatures().push(ddsrStateEventDefinition_broker);
-    DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__BROKER = ddsrStateEventDefinition_broker;
 
     // Create contract feature
     const ddsrStateEventDefinition_contract = new BasicEReference();
@@ -361,15 +260,6 @@ export class DdsrPackage extends BasicEPackage {
     ddsrRegistryEventDefinitionClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION = ddsrRegistryEventDefinitionClass;
 
-    // Create broker feature
-    const ddsrRegistryEventDefinition_broker = new BasicEReference();
-    ddsrRegistryEventDefinition_broker.setContainment(false);
-    ddsrRegistryEventDefinition_broker.setName('broker');
-    ddsrRegistryEventDefinition_broker.setLowerBound(1);
-    ddsrRegistryEventDefinition_broker.setUpperBound(1);
-    ddsrRegistryEventDefinitionClass.getEStructuralFeatures().push(ddsrRegistryEventDefinition_broker);
-    DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__BROKER = ddsrRegistryEventDefinition_broker;
-
     // Create contract feature
     const ddsrRegistryEventDefinition_contract = new BasicEReference();
     ddsrRegistryEventDefinition_contract.setContainment(false);
@@ -404,15 +294,6 @@ export class DdsrPackage extends BasicEPackage {
     this.getEClassifiers().push(ddsrProviderClass);
     ddsrProviderClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_PROVIDER = ddsrProviderClass;
-
-    // Create broker feature
-    const ddsrProvider_broker = new BasicEReference();
-    ddsrProvider_broker.setContainment(false);
-    ddsrProvider_broker.setName('broker');
-    ddsrProvider_broker.setLowerBound(1);
-    ddsrProvider_broker.setUpperBound(1);
-    ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_broker);
-    DdsrPackage.Literals.DDSR_PROVIDER__BROKER = ddsrProvider_broker;
 
     // Create contract feature
     const ddsrProvider_contract = new BasicEReference();
@@ -544,15 +425,6 @@ export class DdsrPackage extends BasicEPackage {
     ddsrInstanceSourceClass.setEPackage(this);
     DdsrPackage.Literals.DDSR_INSTANCE_SOURCE = ddsrInstanceSourceClass;
 
-    // Create broker feature
-    const ddsrInstanceSource_broker = new BasicEReference();
-    ddsrInstanceSource_broker.setContainment(false);
-    ddsrInstanceSource_broker.setName('broker');
-    ddsrInstanceSource_broker.setLowerBound(1);
-    ddsrInstanceSource_broker.setUpperBound(1);
-    ddsrInstanceSourceClass.getEStructuralFeatures().push(ddsrInstanceSource_broker);
-    DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__BROKER = ddsrInstanceSource_broker;
-
     // Create pollInterval feature
     const ddsrInstanceSource_pollInterval = new BasicEAttribute();
     ddsrInstanceSource_pollInterval.setName('pollInterval');
@@ -561,73 +433,10 @@ export class DdsrPackage extends BasicEPackage {
     ddsrInstanceSourceClass.getEStructuralFeatures().push(ddsrInstanceSource_pollInterval);
     DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__POLL_INTERVAL = ddsrInstanceSource_pollInterval;
 
-    // Create Transport enum
-    const transportEnumType = new BasicEEnum();
-    transportEnumType.setName('Transport');
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("REST");
-      literal.setValue(0);
-      literal.setLiteral("REST");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Transport.REST);
-      transportEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("MESSAGING");
-      literal.setValue(1);
-      literal.setLiteral("MESSAGING");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(Transport.MESSAGING);
-      transportEnumType.addLiteral(literal);
-    }
-    DdsrPackage.Literals.TRANSPORT = transportEnumType;
-    this.getEClassifiers().push(transportEnumType);
-
-    // Create RegistryEvents enum
-    const registryEventsEnumType = new BasicEEnum();
-    registryEventsEnumType.setName('RegistryEvents');
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("NONE");
-      literal.setValue(0);
-      literal.setLiteral("NONE");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(RegistryEvents.NONE);
-      registryEventsEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("SSE");
-      literal.setValue(1);
-      literal.setLiteral("SSE");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(RegistryEvents.SSE);
-      registryEventsEnumType.addLiteral(literal);
-    }
-    {
-      const literal = new BasicEEnumLiteral();
-      literal.setName("MQTT");
-      literal.setValue(2);
-      literal.setLiteral("MQTT");
-      // the generated string constant is the literal's instance, so
-      // createFromString returns the value the generated type declares (#53)
-      literal.setInstance(RegistryEvents.MQTT);
-      registryEventsEnumType.addLiteral(literal);
-    }
-    DdsrPackage.Literals.REGISTRY_EVENTS = registryEventsEnumType;
-    this.getEClassifiers().push(registryEventsEnumType);
-
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
     // ============================================
-    (DdsrPackage.Literals.BROKER as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('RootElement')! as EClass);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('ServiceTask')! as EClass);
     (DdsrPackage.Literals.DDSR_INSTANCE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FlowNode')! as EClass);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('EventDefinition')! as EClass);
@@ -643,33 +452,22 @@ export class DdsrPackage extends BasicEPackage {
     // An EAttribute without eType leaves the XMI reader no EDataType to
     // convert against - every value would arrive as a raw string (#37)
     // ============================================
-    (DdsrPackage.Literals.BROKER__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.BROKER__URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.BROKER__CALL_BASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.BROKER__TRANSPORT as BasicEAttribute).setEType(DdsrPackage.Literals.TRANSPORT);
-    (DdsrPackage.Literals.BROKER__EVENTS as BasicEAttribute).setEType(DdsrPackage.Literals.REGISTRY_EVENTS);
-    (DdsrPackage.Literals.BROKER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__FILTER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.IMPLEMENTATION_SELECTOR__MULTIPLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
-    (DdsrPackage.Literals.DDSR_SERVICE_TASK__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_SERVICE_TASK__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (DdsrPackage.Literals.DDSR_INSTANCE__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_INSTANCE__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_INSTANCE__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_INSTANCE__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_STATE_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__SELECTOR as BasicEReference).setEType(DdsrPackage.Literals.IMPLEMENTATION_SELECTOR);
     (DdsrPackage.Literals.DDSR_REGISTRY_EVENT_DEFINITION__TYPES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.DDSR_PROVIDER__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_PROVIDER__CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__OWN_CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
@@ -681,7 +479,6 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
     (DdsrPackage.Literals.DDSR_BROADCAST_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
-    (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__BROKER as BasicEReference).setEType(DdsrPackage.Literals.BROKER);
     (DdsrPackage.Literals.DDSR_INSTANCE_SOURCE__POLL_INTERVAL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================

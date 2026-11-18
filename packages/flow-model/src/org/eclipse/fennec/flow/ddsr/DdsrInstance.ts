@@ -7,7 +7,6 @@
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { FlowNode } from '../index.js';
-import type { Broker } from './Broker.js';
 import type { ImplementationSelector } from './ImplementationSelector.js';
 
 /**
@@ -15,7 +14,6 @@ import type { ImplementationSelector } from './ImplementationSelector.js';
  * @generated
  */
 export interface DdsrInstance extends FlowNode {
-  broker: Broker;
   contract: EObject;
   selector: ImplementationSelector;
   pollInterval?: string;

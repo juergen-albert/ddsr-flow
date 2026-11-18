@@ -6,7 +6,7 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
-import type { RootElement } from '../index.js';
+import type { Binding } from '../../bind/index.js';
 import type { Transport } from './Transport.js';
 import type { RegistryEvents } from './RegistryEvents.js';
 
@@ -14,8 +14,7 @@ import type { RegistryEvents } from './RegistryEvents.js';
  * Broker
  * @generated
  */
-export interface Broker extends RootElement {
-  name: string;
+export interface Broker extends Binding {
   url: string;
   callBase?: string;
   transport?: Transport;

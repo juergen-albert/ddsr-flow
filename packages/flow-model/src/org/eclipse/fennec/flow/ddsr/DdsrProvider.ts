@@ -7,14 +7,12 @@
 
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { RootElement } from '../index.js';
-import type { Broker } from './Broker.js';
 
 /**
  * DdsrProvider
  * @generated
  */
 export interface DdsrProvider extends RootElement {
-  broker: Broker;
   contract?: EObject;
   ownContract?: EObject;
   implementationId: string;

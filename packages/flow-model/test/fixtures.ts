@@ -1,6 +1,6 @@
 // The spike flow of Phase 0, built as a model. Switches only matter:2/1 (test rule).
 import {
-  FlowFactory, DdsrFactory, type Definitions, type FlowNode, type Process,
+  FlowFactory, DdsrFactory, attachBinding, createBroker, setBinding, type Definitions, type FlowNode, type Process,
 } from '../src/index.js';
 import { contractRef, operationRef } from '@ddsr-flow/catalog';
 
@@ -12,12 +12,10 @@ export function spikeDefinitions(): Definitions {
   defs.id = 'defs-spike';
   defs.name = 'spike';
 
-  const broker = d.createBroker();
-  broker.id = 'broker-pi';
-  broker.name = 'pi';
-  broker.url = 'http://192.168.60.106:8096/broker';
-  broker.callBase = 'http://192.168.60.106:8096/runtime';
-  defs.rootElements.add(broker);
+  // the broker is in the binding model (.flowbind), not in the flow model
+  const binding = attachBinding(defs as never);
+  const broker = createBroker({ id: 'broker-pi', name: 'pi', url: 'http://192.168.60.106:8096/broker', callBase: 'http://192.168.60.106:8096/runtime' });
+  binding.bindings.add(broker as never);
 
   const process = f.createProcess();
   process.id = 'process-spike';
@@ -33,13 +31,14 @@ export function spikeDefinitions(): Definitions {
   };
   const call = (id: string, name: string, operation: string, x: number) => {
     const task = d.createDdsrServiceTask();
-    task.broker = broker;
     task.contract = contractRef('matter.OnOff');
     task.operation = operationRef('matter.OnOff', operation);
     const selector = d.createImplementationSelector();
     selector.implementationId = 'matter:2/1';
     task.selector = selector;
-    return add(task, id, name, x);
+    const node = add(task, id, name, x);
+    setBinding(task as never, broker as never);
+    return node;
   };
 
   const start = add(f.createStartEvent(), 'start', 'on deploy', 0);
@@ -72,5 +71,5 @@ export function spikeDefinitions(): Definitions {
 }
 
 export function processOf(defs: Definitions): Process {
-  return defs.rootElements.get(1) as Process;
+  return defs.rootElements.get(0) as Process;
 }
