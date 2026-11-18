@@ -261,3 +261,23 @@ Offen: Timer-Boundary im Editor anlegen und zeichnen (heute nur im XMI), Join �
   Editor. Editor: Broker im Inspektor der Instanzquelle wählen und bearbeiten. Offen: Signale
   zwischen Flows ausführen (`SignalBinding`), Transport am `DdsrProvider` (`mqttUrl`, `channel`).
   Einzelheiten: `metamodel.md`, Abschnitt „Bindungsmodell `.flowbind`“.
+- **Schritt 8 erledigt (2026-11-18): SPI, Registries, Bündel.** SPI als Ecore
+  (`packages/engine-spi/model/engine.ecore`, nsURI `http://eclipse.org/fennec/flow/engine/1.0`):
+  `ElementHandler`, `ElementRuntime`, `InstanceSourceConnector`/`Connector` (Strom mit `end(reason)`,
+  `request(n)`, `cancel`), `Codec`, `ExpressionLanguage`, `ValidationRule`, `Clock`, `SignalTransport`,
+  Kontexte, und das Spurmodell (`Trace`, `EngineEvent` mit je einer Klasse pro Ereignistyp – das
+  offene `trace.ecore` ist damit erledigt). TS-Code generiert; Text für eine Java-Engine:
+  `engine-spi.md`. Engine: der `switch` über Elementarten ist ersetzt durch eine Handler-Registry je
+  EClass (`nsURI#Name`); Ausdruckssprachen je URI (OCL, JavaScript eingebaut; QVT und Python als
+  Erweiterungspunkt), Codecs je Format (JSON, XMI); fehlender Handler, Connector oder fehlende
+  Sprache = Prüffehler (deutsch). DDSR und Node-RED sind eigene Bündel (`packages/engine-ddsr`,
+  `packages/engine-red`); der Server lädt sie mit **TSM** in Node (`ModuleLoader`, Module per
+  `file:`-URL), Rückfall ohne TSM mit denselben Dienst-IDs (`FLOW_BUNDLES=plain`). `brokerOf` liegt im
+  Bündel DDSR (einzige Stelle des Brokers).
+- **Signale zwischen Flows (LOCAL, Entscheidung 4):** `IntermediateThrowEvent`/`EndEvent` werfen ein
+  `flow:Signal` (über den Namen) mit dem Wert des Tokens; `StartEvent` startet je Signal ein Token,
+  `IntermediateCatchEvent` lässt wartende Token weiterlaufen. Korrelation je Instanz (Box-Eingang ruft
+  nur die Instanz des Werfers; ein wartendes Token nimmt nur ein Signal seiner Instanz). Über Deploys
+  einer Engine; zwischen Engines (DDSR-Messaging) nur die Schnittstelle `SignalTransport`. Editor:
+  Palette „Signal senden“, „Signal empfangen“, „Auf Signal warten“, Name im Inspektor. Tests in
+  virtueller Zeit mit zwei Deploys. Offen: `flowbind:SignalBinding` auswerten, Transport DDSR.

@@ -36,3 +36,10 @@ stub), or at least not serialised. Workaround: features removed from the model.
 
 Every run prints `[XMLHandler] Forward ref UNRESOLVED: '<nsURI>#/' on feature 'ecorePackage'`
 for the genconfig, also in `@ddsr/model`. Generation works; the warning hides real ones.
+
+## C5 (new) – many-valued EOperation parameters and results generated as single values
+
+`engine.ecore` (`packages/engine-spi`): `ElementHandler.compile(elements: EObject [0..*], …)` and
+`DeploymentContext.outgoing(node): EObject [0..*]` are generated as `elements: EObject` and
+`outgoing(node): EObject`. Expected: `EList<EObject>` (or `EObject[]`) when `upperBound` is -1, as for
+features. Workaround: the hand-written TS binding (`spi.ts`) uses arrays; the Ecore stays correct.

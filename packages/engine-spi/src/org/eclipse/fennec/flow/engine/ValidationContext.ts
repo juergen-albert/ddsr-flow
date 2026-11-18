@@ -19,4 +19,5 @@ export interface ValidationContext extends EObject {
   incoming(node: EObject): EObject;
   outgoing(node: EObject): EObject;
   expression(owner: EObject, expression: EObject, what: string, role: ExpressionRole): void;
+  binding(element: EObject): EObject;
 }

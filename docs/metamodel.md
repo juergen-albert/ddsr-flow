@@ -280,6 +280,34 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
 <flowElements xsi:type="flow:ParallelGateway" id="join" timeout="PT2S"/>
 ```
 
+## Signale zwischen Flows (Engine, 2026-11-18)
+
+Keine neue Klasse: `flow:Signal` (`RootElement`, `name`) und `flow:SignalEventDefinition`
+(`signalRef`) aus `flow.ecore`. Signale passen **über den Namen** zusammen (jedes Modell hat sein
+eigenes `Signal`-Element; der Editor hält eins je Name).
+
+| Element | Palette | Engine |
+|---|---|---|
+| `IntermediateThrowEvent` + Signal | „Signal senden“ | wirft mit dem Wert des Tokens, Token läuft weiter |
+| `EndEvent` + Signal | – (Definition im Inspektor) | wirft, Token endet |
+| `StartEvent` + Signal | „Signal empfangen“ | startet je Signal ein Token mit dessen Wert |
+| `IntermediateCatchEvent` + Signal | „Auf Signal warten“ | Token wartet, läuft mit dem Wert des Signals weiter |
+
+Korrelation: das Signal trägt die Instanz des werfenden Tokens; der Box-Eingang ruft dann nur
+diese Instanz, ein wartendes Token nimmt nur ein Signal seiner Instanz (oder eins ohne Instanz).
+Transport: LOCAL (alle Deploys einer Engine). Modelle mit Signalen sind Engine-Modelle
+(`ENGINE_ONLY` enthält `SignalEventDefinition`). SPI und Ereignisse: `engine-spi.md`, §4.
+
+## Engine-SPI als Ecore (2026-11-18)
+
+`packages/engine-spi/model/engine.ecore` (nsURI `http://eclipse.org/fennec/flow/engine/1.0`,
+Präfix `engine`): Schnittstellen als EClasses mit `interface="true"` und EOperations
+(`ElementHandler`, `InstanceSourceConnector`, `Connector`, `Codec`, `ExpressionLanguage`,
+`ValidationRule`, `Clock`, `SignalTransport`, Kontexte), Daten (`Instance`, `CallTarget`,
+`Failure`, `SignalMessage`, `Problem`) und das Spurmodell (`Trace`, `EngineEvent` mit einer
+Unterklasse je Ereignistyp). Erweiterungen sind eigene EPackages (`ddsr.ecore`, `red.ecore`) plus
+Bündel mit Handlern je EClass. Text: `engine-spi.md`.
+
 ## Verweise auf Verträge und Operationen
 
 Vertrag und Operation sind **Querverweise** auf die Objekte des DDSR-Katalogs
