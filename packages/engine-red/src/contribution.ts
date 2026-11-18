@@ -8,6 +8,7 @@ export const contribution: EditorContribution = {
   bundle: redBundle.id,
   packages: [{ nsURI: RED_NS, prefix: 'red', classes: ['RedTask'] }],
   palette: [],
-  inspector: [{ classKey: `${RED_NS}#RedTask`, panel: 'red-task' }],
+  // the form of a Node-RED node or config node from the definition of its type
+  inspector: [{ classKey: `${RED_NS}#RedTask`, panel: 'red-task' }, { classKey: `${RED_NS}#RedConfig`, panel: 'red-task' }],
   validation: redBundle,
 };

@@ -1,8 +1,7 @@
-// What a bundle contributes to the editor (prepared in step 1 of the split, 2026-11-18; the editor
-// loads it in step 2). Plain data and functions, no UI code: the palette entries of its classes,
-// the inspector panel of each class (an id the editor maps to a component), and the part of the
-// bundle the editor validates with (no transport, runs in the browser). TS only (the Java engine
-// has no editor).
+// What a bundle contributes to the editor (docs/engine-spi.md §6). Plain data and functions, no UI
+// code: the palette entries of its classes, the inspector panel of each class (an id; the editor
+// part of the bundle, export "./editor", brings the component), and the part of the bundle the
+// editor validates with (no transport, runs in the browser). TS only (the Java engine has no editor).
 import type { EngineBundle } from './spi.js';
 
 /** An EPackage of the bundle. */
@@ -20,6 +19,8 @@ export interface PaletteContribution {
   key: string;
   /** Group of the palette (German): Ereignisse, Ablauf, Instanzen, Anbieter. */
   group: string;
+  /** Place in the palette (the core entries are 10, 20, …; groups show in the order of their first entry). */
+  order?: number;
   /** Label and hint (German). */
   label: string;
   hint?: string;
@@ -40,7 +41,7 @@ export interface PaletteContribution {
 export interface InspectorContribution {
   /** The class: nsURI#Name (an element, or the event definition an element has). */
   classKey: string;
-  /** Id of the panel; the editor maps it to its component (step 2: the bundle brings it). */
+  /** Id of the panel: the editor part of a bundle (or the core editor) brings its component. */
   panel: string;
 }
 
