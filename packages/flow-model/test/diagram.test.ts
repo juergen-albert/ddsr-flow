@@ -74,6 +74,10 @@ describe('display model (.flowdi)', () => {
     const { flowdi } = saveFlow(files, 'copy');
     expect(flowdi).toMatch(/href="copy\.xmi#/);
     expect(flowdi).not.toMatch(/auto-off\.xmi/);
+    // a pair of files copied under a new name still fits together
+    const migrated = migrateFlow(OLD, 'auto-off')!;
+    const copy = loadFlow(migrated.xmi, migrated.flowdi, { name: 'renamed' });
+    for (const [id, p] of splitLayout(OLD).positions) expect(positionOf(byId(copy.defs, id)), id).toEqual(p);
   });
 
   it('places, moves and removes shapes of a model built in memory', () => {

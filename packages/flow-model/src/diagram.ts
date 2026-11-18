@@ -173,7 +173,9 @@ export function loadFlow(xmi: string, flowdi?: string, options: FlowLoadOptions 
   addResource(rs, resource);
   let diagram: FlowDiagram | undefined;
   if (flowdi?.trim()) {
-    resource.loadFromString(flowdi);
+    // the diagram belongs to this flow model, whatever file name its hrefs carry (a copied or
+    // renamed pair of files): relative references to a .xmi point to this one
+    resource.loadFromString(flowdi.replace(/href="[^"#:/]*\.xmi#/g, `href="${name}.xmi#`));
     const root = resource.getContents().size() ? (resource.getContents().get(0) as EObject) : undefined;
     if (!isDiagram(root)) throw new Error('not a display model (root must be flowdi:FlowDiagram)');
     diagram = root;

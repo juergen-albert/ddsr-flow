@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { saveXmi } from '@ddsr-flow/model';
 import { FlowServer } from '../src/index.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
@@ -43,16 +44,51 @@ const server = new FlowServer({
 let base = '';
 const api = (path: string, init?: RequestInit) => realFetch(`${base}${path}`, init);
 const put = (name: string, xmi: string) => api(`/api/flows/${name}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
+const putDiagram = (name: string, flowdi: string) => api(`/api/flows/${name}/diagram`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: flowdi });
+/** An old model (before .flowdi), stored in the data directory before the server starts: migrated at the start. */
+const OLD = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
 
-beforeAll(async () => { base = `http://127.0.0.1:${(await server.start()).port}`; }, 30000);
+beforeAll(async () => {
+  mkdirSync(join(dataDir, 'flows'), { recursive: true });
+  writeFileSync(join(dataDir, 'flows', 'old-format.xmi'), OLD);
+  base = `http://127.0.0.1:${(await server.start()).port}`;
+}, 30000);
 afterAll(async () => { await server.stop(); rmSync(dataDir, { recursive: true, force: true }); globalThis.fetch = realFetch; });
 
 describe('flow server', () => {
+  it('moved the positions of an old model into its display model at the start', async () => {
+    const flows = join(dataDir, 'flows');
+    expect(readFileSync(join(flows, 'old-format.xmi'), 'utf8')).not.toMatch(/\s[xy]="/);
+    expect(existsSync(join(flows, 'old-format.flowdi'))).toBe(true);
+    const xmi = await (await api('/api/flows/old-format')).text();
+    expect(xmi).not.toMatch(/\s[xy]="/);
+    const di = await api('/api/flows/old-format/diagram');
+    expect(di.status).toBe(200);
+    const flowdi = await di.text();
+    expect(flowdi).toContain('<flowdi:FlowDiagram');
+    expect(flowdi).toMatch(/<shapes x="\d+" y="\d+">\s*<element xsi:type="[^"]+" href="old-format\.xmi#/);
+    expect((await api('/api/flows/old-format', { method: 'DELETE' })).status).toBe(200);
+    expect(existsSync(join(flows, 'old-format.flowdi'))).toBe(false);
+  });
+
   it('stores a model and checks it against the catalog', async () => {
     const res = await put('toggle', golden('toggle-twice.xmi'));
     expect(res.status).toBe(200);
     expect((await res.json()).problems).toEqual([]);
     expect(await (await api('/api/flows')).json()).toEqual([{ name: 'toggle', deployed: false }]);
+    // no display model yet; then the one of the golden files (its hrefs name another file: it still fits)
+    expect((await api('/api/flows/toggle/diagram')).status).toBe(404);
+    expect((await putDiagram('toggle', golden('toggle-twice.flowdi'))).status).toBe(200);
+    expect((await putDiagram('toggle', '<not-a-diagram/>')).status).toBe(400);
+    expect((await putDiagram('nothing', golden('toggle-twice.flowdi'))).status).toBe(404);
+  });
+
+  it('takes an old XMI with x/y (an older editor): the positions go into the display model', async () => {
+    const res = await put('old-client', OLD);
+    expect(res.status).toBe(200);
+    expect(await (await api('/api/flows/old-client')).text()).not.toMatch(/\s[xy]="/);
+    expect(await (await api('/api/flows/old-client/diagram')).text()).toContain('href="old-client.xmi#');
+    expect((await api('/api/flows/old-client', { method: 'DELETE' })).status).toBe(200);
   });
 
   it('previews exactly the golden flows.json', async () => {
@@ -116,6 +152,9 @@ describe('flow server', () => {
     const body = await res.json();
     expect(res.status, JSON.stringify(body)).toBe(200);
     expect(body).toMatchObject({ engine: true, nodes: 0 });
+    // the fixture has x/y (old format): stored and deployed is the flow model without them
+    expect(saveXmi(server.model('plugs'))).not.toMatch(/\s[xy]="/);
+    expect(readFileSync(join(dataDir, 'flows', 'plugs.xmi'), 'utf8')).not.toMatch(/\s[xy]="/);
     const engine = await (await api('/api/engine')).json();
     expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0 }] }]);
     expect(engine.events.map((e: { type: string }) => e.type)).toContain('deployed');
