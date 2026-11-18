@@ -2,15 +2,15 @@
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:services="http://eclipse.org/fennec/services/1.0" id="auto-off-instance" name="auto off (instance)">
   <rootElements xsi:type="ddsr:Broker" id="broker-local" name="local" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
   <rootElements xsi:type="flow:Process" id="plug-process" name="virtual plug">
-    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug" x="100" y="100" broker="broker-local">
+    <flowElements xsi:type="ddsr:DdsrInstance" id="plug" name="plug" broker="broker-local">
       <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
       <selector implementationId="vplug:accept"/>
     </flowElements>
-    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="is on?" x="460" y="100"/>
-    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s" x="620" y="100">
+    <flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="is on?"/>
+    <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait" name="1 s">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" x="780" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = false;
+    <flowElements xsi:type="flow:ScriptTask" id="off" name="off" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = false;
 return msg;"/>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="plug" targetRef="is-on">
       <sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>

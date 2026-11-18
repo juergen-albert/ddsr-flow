@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadXmi, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { diagramOf, loadFlow, loadXmi, saveFlow, saveXmi, type Definitions, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { BasicEAttribute, URI, type EObject } from '@emfts/core';
 import { operationRef } from '@ddsr-flow/catalog';
 import { toFlows, toFlowsJson, TransformError, validate, type RedNode } from '../src/index.js';
@@ -19,12 +19,22 @@ describe('model to flows.json', () => {
     it(`${name}: matches the golden file`, () => {
       expect(validate(build())).toEqual([]);
       golden(`${name}.flows.json`, toFlowsJson(build()));
-      golden(`${name}.xmi`, saveXmi(build()));
+      // the flow model without layout; the positions of the Node-RED nodes come from the display model
+      const defs = build() as unknown as EObject;
+      const files = saveFlow({ defs, diagram: diagramOf(defs)! }, name);
+      expect(files.xmi).not.toMatch(/\s[xy]="/);
+      golden(`${name}.xmi`, files.xmi);
+      golden(`${name}.flowdi`, files.flowdi);
     });
 
-    it(`${name}: the same after an XMI round trip`, () => {
-      const [reloaded] = loadXmi(saveXmi(build())) as Definitions[];
+    it(`${name}: the same after an XMI round trip (flow model and display model)`, () => {
+      const defs = build() as unknown as EObject;
+      const files = saveFlow({ defs, diagram: diagramOf(defs)! }, name);
+      const reloaded = loadFlow(files.xmi, files.flowdi, { name }).defs as unknown as Definitions;
       expect(toFlowsJson(reloaded)).toBe(toFlowsJson(build()));
+      // the flow model alone: the same flows, only the positions (and sizes of groups) are gone
+      const [alone] = loadXmi(files.xmi) as Definitions[];
+      expect(toFlowsJson(alone).replace(/"[xywh]": -?[\d.]+/g, '')).toBe(toFlowsJson(build()).replace(/"[xywh]": -?[\d.]+/g, ''));
     });
   }
 

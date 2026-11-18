@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="auto-off-diagram" name="auto off">
+  <element xsi:type="flow:Definitions" href="auto-off.xmi#auto-off"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="auto-off.xmi#switched-on"/>
+  </shapes>
+  <shapes x="250" y="100">
+    <element xsi:type="flow:IntermediateCatchEvent" href="auto-off.xmi#wait"/>
+  </shapes>
+  <shapes x="400" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="auto-off.xmi#set-off"/>
+  </shapes>
+  <shapes x="550" y="100">
+    <element xsi:type="flow:ScriptTask" href="auto-off.xmi#log-off"/>
+  </shapes>
+  <shapes x="700" y="100">
+    <element xsi:type="flow:EndEvent" href="auto-off.xmi#off-done"/>
+  </shapes>
+  <shapes x="100" y="300">
+    <element xsi:type="flow:StartEvent" href="auto-off.xmi#appeared"/>
+  </shapes>
+  <shapes x="250" y="300">
+    <element xsi:type="flow:ScriptTask" href="auto-off.xmi#log-registry"/>
+  </shapes>
+  <shapes x="400" y="300">
+    <element xsi:type="flow:EndEvent" href="auto-off.xmi#registry-done"/>
+  </shapes>
+</flowdi:FlowDiagram>

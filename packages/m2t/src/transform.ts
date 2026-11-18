@@ -6,10 +6,13 @@ import type {
   TimerEventDefinition, Process, Rule, Activity,
 } from '@ddsr-flow/model';
 import { EcoreUtil, type EObject } from '@emfts/core';
-import { saveXmi } from '@ddsr-flow/model';
+import { positionOf, saveXmi } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf, redId } from './util.js';
 import { validate, type Problem } from './validate.js';
+
+/** Where a node sits in the display model (.flowdi) next to the model; (0, 0) without one. */
+const at0 = (n: unknown) => positionOf(n as EObject) ?? { x: 0, y: 0 };
 
 /** One entry of flows.json. */
 export interface RedNode {
@@ -162,7 +165,7 @@ export function toFlows(defs: Definitions): RedNode[] {
     let row = 0;
     const at = (suffix: string, type: string, extra: Record<string, unknown>, dx = 0, outputs = 1): RedNode => ({
       id: nid(n.id, suffix), type, z, name: `${n.name || n.id} ${suffix.replace(/^[a-z]+-/, '')}`, ...extra,
-      x: (n.x ?? 0) + dx, y: (n.y ?? 0) + row++ * 40, wires: Array.from({ length: outputs }, () => []),
+      x: at0(n).x + dx, y: at0(n).y + row++ * 40, wires: Array.from({ length: outputs }, () => []),
     });
     const props = { broker: nid(n.broker.id), ...contractProps(n.contract, n.selector) };
     const nodes: RedNode[] = [];
@@ -229,7 +232,7 @@ export function toFlows(defs: Definitions): RedNode[] {
   function node(n: FlowNode, z: string): Fragment {
     const base = (suffix: string, type: string, outputs: number, extra: Record<string, unknown>, dx = 0): RedNode => ({
       id: nid(n.id, suffix), type, z, name: n.name ?? '', ...extra,
-      x: (n.x ?? 0) + dx, y: n.y ?? 0,
+      x: at0(n).x + dx, y: at0(n).y,
       wires: Array.from({ length: outputs }, () => []),
     });
     const single = (nodes: RedNode[]): Fragment => {

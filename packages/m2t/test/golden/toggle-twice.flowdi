@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="toggle-twice-diagram" name="toggle twice">
+  <element xsi:type="flow:Definitions" href="toggle-twice.xmi#toggle-twice"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="toggle-twice.xmi#start"/>
+  </shapes>
+  <shapes x="250" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read0"/>
+  </shapes>
+  <shapes x="400" y="100">
+    <element xsi:type="flow:ScriptTask" href="toggle-twice.xmi#keep"/>
+  </shapes>
+  <shapes x="550" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#toggle1"/>
+  </shapes>
+  <shapes x="700" y="100">
+    <element xsi:type="flow:IntermediateCatchEvent" href="toggle-twice.xmi#wait1"/>
+  </shapes>
+  <shapes x="850" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read1"/>
+  </shapes>
+  <shapes x="1000" y="100">
+    <element xsi:type="flow:ExclusiveGateway" href="toggle-twice.xmi#check"/>
+  </shapes>
+  <shapes x="1150" y="60">
+    <element xsi:type="flow:ScriptTask" href="toggle-twice.xmi#toggled"/>
+  </shapes>
+  <shapes x="1150" y="140">
+    <element xsi:type="flow:ScriptTask" href="toggle-twice.xmi#not-toggled"/>
+  </shapes>
+  <shapes x="1300" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#toggle2"/>
+  </shapes>
+  <shapes x="1450" y="100">
+    <element xsi:type="flow:IntermediateCatchEvent" href="toggle-twice.xmi#wait2"/>
+  </shapes>
+  <shapes x="1600" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="toggle-twice.xmi#read2"/>
+  </shapes>
+  <shapes x="1750" y="100">
+    <element xsi:type="flow:ScriptTask" href="toggle-twice.xmi#report"/>
+  </shapes>
+  <shapes x="1900" y="100">
+    <element xsi:type="flow:EndEvent" href="toggle-twice.xmi#end"/>
+  </shapes>
+  <shapes x="550" y="220">
+    <element xsi:type="flow:BoundaryEvent" href="toggle-twice.xmi#failed"/>
+  </shapes>
+  <shapes x="700" y="220">
+    <element xsi:type="flow:ScriptTask" href="toggle-twice.xmi#log-error"/>
+  </shapes>
+</flowdi:FlowDiagram>

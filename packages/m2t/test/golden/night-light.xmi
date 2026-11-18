@@ -3,7 +3,7 @@
   <rootElements xsi:type="ddsr:Broker" id="broker-pi" name="pi" url="http://192.168.60.106:8096/broker" callBase="http://192.168.60.106:8096/runtime"/>
   <rootElements xsi:type="flow:Process" id="hallway" name="hallway">
     <flowElements xsi:type="flow:Rule" id="night-light" name="nightLight" triggeredByEvent="true">
-      <flowElements xsi:type="flow:StartEvent" id="occupied-at-night" name="occupied at night" x="100" y="100" parallelMultiple="true" throttle="PT1M">
+      <flowElements xsi:type="flow:StartEvent" id="occupied-at-night" name="occupied at night" parallelMultiple="true" throttle="PT1M">
         <eventDefinitions xsi:type="ddsr:DdsrStateEventDefinition" id="occupancy-state" broker="broker-pi" pollInterval="PT5S">
           <contract xsi:type="services:ServiceInterface" href="ddsr://contracts#matter.OccupancySensing"/>
           <selector implementationId="matter:*/2" multiple="true"/>
@@ -12,7 +12,7 @@
           <condition body="self.occupancy.occupied and (now().hour &gt;= 22 or now().hour &lt; 6)"/>
         </eventDefinitions>
       </flowElements>
-      <flowElements xsi:type="ddsr:DdsrServiceTask" id="light-on" name="on" x="300" y="100" broker="broker-pi">
+      <flowElements xsi:type="ddsr:DdsrServiceTask" id="light-on" name="on" broker="broker-pi">
         <dataInputAssociations id="light-on-request" target="request">
           <transformation language="http://ecma-international.org/ecma-262" body="{}"/>
         </dataInputAssociations>
@@ -20,11 +20,11 @@
         <selector implementationId="matter:2/1"/>
         <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#matter.OnOff/on"/>
       </flowElements>
-      <flowElements xsi:type="flow:EndEvent" id="done" name="done" x="450" y="100"/>
+      <flowElements xsi:type="flow:EndEvent" id="done" name="done"/>
       <flowElements xsi:type="flow:SequenceFlow" id="r1" sourceRef="occupied-at-night" targetRef="light-on"/>
       <flowElements xsi:type="flow:SequenceFlow" id="r2" sourceRef="light-on" targetRef="done"/>
     </flowElements>
-    <flowElements xsi:type="red:RedTask" id="debug" name="debug" x="100" y="300" type="debug">
+    <flowElements xsi:type="red:RedTask" id="debug" name="debug" type="debug">
       <properties name="active" value="true"/>
     </flowElements>
   </rootElements>

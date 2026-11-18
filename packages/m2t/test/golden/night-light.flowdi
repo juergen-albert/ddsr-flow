@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" xmlns:red="http://eclipse.org/fennec/flow/red/1.0" id="hallway-defs-diagram" name="hallway">
+  <element xsi:type="flow:Definitions" href="night-light.xmi#hallway-defs"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="night-light.xmi#occupied-at-night"/>
+  </shapes>
+  <shapes x="300" y="100">
+    <element xsi:type="ddsr:DdsrServiceTask" href="night-light.xmi#light-on"/>
+  </shapes>
+  <shapes x="450" y="100">
+    <element xsi:type="flow:EndEvent" href="night-light.xmi#done"/>
+  </shapes>
+  <shapes x="100" y="300">
+    <element xsi:type="red:RedTask" href="night-light.xmi#debug"/>
+  </shapes>
+</flowdi:FlowDiagram>

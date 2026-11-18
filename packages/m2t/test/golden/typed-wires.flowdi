@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="typed-wires-diagram" name="typed wires">
+  <element xsi:type="flow:Definitions" href="typed-wires.xmi#typed-wires"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="typed-wires.xmi#start"/>
+  </shapes>
+  <shapes x="450" y="100">
+    <element xsi:type="ddsr:DdsrInstance" href="typed-wires.xmi#presence"/>
+  </shapes>
+  <shapes x="450" y="300">
+    <element xsi:type="ddsr:DdsrInstance" href="typed-wires.xmi#catalog"/>
+  </shapes>
+  <shapes x="250" y="100">
+    <element xsi:type="flow:ScriptTask" href="typed-wires.xmi#mode"/>
+  </shapes>
+  <shapes x="860" y="100">
+    <element xsi:type="flow:ScriptTask" href="typed-wires.xmi#log-exception"/>
+  </shapes>
+  <shapes x="250" y="300">
+    <element xsi:type="flow:ScriptTask" href="typed-wires.xmi#name"/>
+  </shapes>
+  <shapes x="860" y="300">
+    <element xsi:type="flow:ScriptTask" href="typed-wires.xmi#log-entry"/>
+  </shapes>
+</flowdi:FlowDiagram>

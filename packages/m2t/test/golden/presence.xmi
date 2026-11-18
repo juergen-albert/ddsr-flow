@@ -23,42 +23,42 @@
     </ownContract>
   </rootElements>
   <rootElements xsi:type="flow:Process" id="presence-process" name="presence">
-    <flowElements xsi:type="flow:StartEvent" id="call-set" name="setPresent" x="100" y="100">
+    <flowElements xsi:type="flow:StartEvent" id="call-set" name="setPresent">
       <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-set-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.0"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="store" name="store" x="250" y="100" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;present&apos;, !!msg.payload.present);
+    <flowElements xsi:type="flow:ScriptTask" id="store" name="store" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;present&apos;, !!msg.payload.present);
 msg.payload = flow.get(&apos;present&apos;);
 return msg;"/>
-    <flowElements xsi:type="flow:IntermediateThrowEvent" id="cast" name="changes" x="400" y="100">
+    <flowElements xsi:type="flow:IntermediateThrowEvent" id="cast" name="changes">
       <eventDefinitions xsi:type="ddsr:DdsrBroadcastEventDefinition" id="cast-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.3"/>
     </flowElements>
-    <flowElements xsi:type="flow:EndEvent" id="reply-set" name="reply" x="550" y="100">
+    <flowElements xsi:type="flow:EndEvent" id="reply-set" name="reply">
       <eventDefinitions xsi:type="ddsr:DdsrReplyEventDefinition" id="reply-set-def"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="p1" sourceRef="call-set" targetRef="store"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p2" sourceRef="store" targetRef="cast"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p3" sourceRef="cast" targetRef="reply-set"/>
-    <flowElements xsi:type="flow:StartEvent" id="call-is" name="isPresent" x="100" y="200">
+    <flowElements xsi:type="flow:StartEvent" id="call-is" name="isPresent">
       <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-is-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.1"/>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="read" name="read" x="250" y="200" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = !!flow.get(&apos;present&apos;);
+    <flowElements xsi:type="flow:ScriptTask" id="read" name="read" scriptFormat="http://ecma-international.org/ecma-262" script="msg.payload = !!flow.get(&apos;present&apos;);
 return msg;"/>
-    <flowElements xsi:type="flow:EndEvent" id="reply-is" name="reply" x="400" y="200">
+    <flowElements xsi:type="flow:EndEvent" id="reply-is" name="reply">
       <eventDefinitions xsi:type="ddsr:DdsrReplyEventDefinition" id="reply-is-def"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="p4" sourceRef="call-is" targetRef="read"/>
     <flowElements xsi:type="flow:SequenceFlow" id="p5" sourceRef="read" targetRef="reply-is"/>
-    <flowElements xsi:type="flow:StartEvent" id="call-mode" name="setMode" x="100" y="300">
+    <flowElements xsi:type="flow:StartEvent" id="call-mode" name="setMode">
       <eventDefinitions xsi:type="ddsr:DdsrOperationEventDefinition" id="call-mode-def" provider="presence-provider" operation="//@rootElements.1/@ownContract/@operations.2"/>
     </flowElements>
-    <flowElements xsi:type="flow:ExclusiveGateway" id="valid" name="known mode?" x="250" y="300" default="p8"/>
-    <flowElements xsi:type="flow:ScriptTask" id="keep-mode" name="keep-mode" x="400" y="260" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;mode&apos;, msg.payload.mode);
+    <flowElements xsi:type="flow:ExclusiveGateway" id="valid" name="known mode?" default="p8"/>
+    <flowElements xsi:type="flow:ScriptTask" id="keep-mode" name="keep-mode" scriptFormat="http://ecma-international.org/ecma-262" script="flow.set(&apos;mode&apos;, msg.payload.mode);
 msg.payload = msg.payload.mode;
 return msg;"/>
-    <flowElements xsi:type="flow:EndEvent" id="reply-mode" name="reply" x="550" y="260">
+    <flowElements xsi:type="flow:EndEvent" id="reply-mode" name="reply">
       <eventDefinitions xsi:type="ddsr:DdsrReplyEventDefinition" id="reply-mode-def"/>
     </flowElements>
-    <flowElements xsi:type="flow:EndEvent" id="unknown-mode" name="UnknownMode" x="400" y="340">
+    <flowElements xsi:type="flow:EndEvent" id="unknown-mode" name="UnknownMode">
       <eventDefinitions xsi:type="ddsr:DdsrReplyEventDefinition" id="unknown-mode-def" exception="UnknownMode"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="p6" sourceRef="call-mode" targetRef="valid"/>

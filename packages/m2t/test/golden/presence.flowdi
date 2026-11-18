@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" id="presence-diagram" name="presence">
+  <element xsi:type="flow:Definitions" href="presence.xmi#presence"/>
+  <shapes x="100" y="100">
+    <element xsi:type="flow:StartEvent" href="presence.xmi#call-set"/>
+  </shapes>
+  <shapes x="250" y="100">
+    <element xsi:type="flow:ScriptTask" href="presence.xmi#store"/>
+  </shapes>
+  <shapes x="400" y="100">
+    <element xsi:type="flow:IntermediateThrowEvent" href="presence.xmi#cast"/>
+  </shapes>
+  <shapes x="550" y="100">
+    <element xsi:type="flow:EndEvent" href="presence.xmi#reply-set"/>
+  </shapes>
+  <shapes x="100" y="200">
+    <element xsi:type="flow:StartEvent" href="presence.xmi#call-is"/>
+  </shapes>
+  <shapes x="250" y="200">
+    <element xsi:type="flow:ScriptTask" href="presence.xmi#read"/>
+  </shapes>
+  <shapes x="400" y="200">
+    <element xsi:type="flow:EndEvent" href="presence.xmi#reply-is"/>
+  </shapes>
+  <shapes x="100" y="300">
+    <element xsi:type="flow:StartEvent" href="presence.xmi#call-mode"/>
+  </shapes>
+  <shapes x="250" y="300">
+    <element xsi:type="flow:ExclusiveGateway" href="presence.xmi#valid"/>
+  </shapes>
+  <shapes x="400" y="260">
+    <element xsi:type="flow:ScriptTask" href="presence.xmi#keep-mode"/>
+  </shapes>
+  <shapes x="550" y="260">
+    <element xsi:type="flow:EndEvent" href="presence.xmi#reply-mode"/>
+  </shapes>
+  <shapes x="400" y="340">
+    <element xsi:type="flow:EndEvent" href="presence.xmi#unknown-mode"/>
+  </shapes>
+</flowdi:FlowDiagram>

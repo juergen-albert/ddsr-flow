@@ -1,9 +1,10 @@
 // Small builder for test models; keeps fixtures readable.
 import {
-  FlowFactory, DdsrFactory, RedFactory, type Broker, type Definitions, type FlowElementsContainer, type FlowNode,
+  FlowFactory, DdsrFactory, RedFactory, attachDiagram, setPosition, type Broker, type Definitions, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type Process, type SequenceFlow, type DdsrServiceTask, type Activity,
 } from '@ddsr-flow/model';
 import { contractRef, operationRef } from '@ddsr-flow/catalog';
+import type { EObject } from '@emfts/core';
 
 export const f = FlowFactory.eINSTANCE;
 export const d = DdsrFactory.eINSTANCE;
@@ -14,6 +15,7 @@ export function definitions(id: string, name: string): Definitions {
   const defs = f.createDefinitions();
   defs.id = id;
   defs.name = name;
+  attachDiagram(defs as unknown as EObject);
   return defs;
 }
 
@@ -38,9 +40,9 @@ export function process(defs: Definitions, id: string, name: string): Process {
 export function place<T extends FlowNode>(c: FlowElementsContainer, n: T, id: string, name: string, x: number, y = 100): T {
   n.id = id;
   n.name = name;
-  n.x = x;
-  n.y = y;
   c.flowElements.add(n);
+  // the position goes into the display model (attachDiagram in definitions())
+  setPosition(n as unknown as EObject, x, y);
   return n;
 }
 

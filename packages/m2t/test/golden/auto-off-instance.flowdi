@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ddsr="http://eclipse.org/fennec/flow/ddsr/1.0" id="auto-off-instance-diagram" name="auto off (instance)">
+  <element xsi:type="flow:Definitions" href="auto-off-instance.xmi#auto-off-instance"/>
+  <shapes x="100" y="100">
+    <element xsi:type="ddsr:DdsrInstance" href="auto-off-instance.xmi#plug"/>
+  </shapes>
+  <shapes x="460" y="100">
+    <element xsi:type="flow:ExclusiveGateway" href="auto-off-instance.xmi#is-on"/>
+  </shapes>
+  <shapes x="620" y="100">
+    <element xsi:type="flow:IntermediateCatchEvent" href="auto-off-instance.xmi#wait"/>
+  </shapes>
+  <shapes x="780" y="100">
+    <element xsi:type="flow:ScriptTask" href="auto-off-instance.xmi#off"/>
+  </shapes>
+</flowdi:FlowDiagram>
