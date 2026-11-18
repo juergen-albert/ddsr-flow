@@ -115,6 +115,8 @@ describe('enum fields in the inspector', () => {
     setEnum(broker, feature(broker, 'events'), 'SSE');
     const xmi = doc.toXmi();
     expect(xmi).toContain('level="WARN"');
-    expect(xmi).toContain('events="SSE"');
+    // the broker is in the binding model, not in the flow model
+    expect(xmi).not.toContain('events=');
+    expect(doc.toFiles().flowbind).toContain('events="SSE"');
   });
 });

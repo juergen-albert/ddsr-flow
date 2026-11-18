@@ -7,9 +7,9 @@ import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { isResolved, refName, resolveRef } from '@ddsr-flow/catalog';
 import { catalogTypeOf, choices, operationLabel, setCatalogRef } from '../src/catalog-refs.js';
 import { boxOf, connect, containerAt, moveBy, place, remove } from '../src/ops.js';
-import { DdsrFactory, positionOf, shapeOf } from '@ddsr-flow/model';
+import { DdsrFactory, brokerFor, positionOf, shapeOf } from '@ddsr-flow/model';
 import { contractRef } from '@ddsr-flow/catalog';
-import { basicItems, brokerOf, providerItems, redItems } from '../src/palette.js';
+import { basicItems, bindBroker, brokerOf, newBroker, providerItems, redItems } from '../src/palette.js';
 import { expandKey, expanded, instanceRows, instanceTitle, targetOf, wiredPorts } from '../src/instance.js';
 import { outputType, rowIn, text, wireType } from '../src/types.js';
 
@@ -24,7 +24,7 @@ function ddsrInstance(doc: FlowDocument, implementationId: string, contract: str
   const n = DdsrFactory.eINSTANCE.createDdsrInstance();
   n.id = doc.newId('instance');
   n.name = implementationId;
-  n.broker = brokerOf(doc);
+  bindBroker(doc, n, brokerOf(doc));
   n.contract = doc.contracts.contract(contract) ?? contractRef(contract);
   const s = DdsrFactory.eINSTANCE.createImplementationSelector();
   s.implementationId = implementationId;
@@ -36,7 +36,7 @@ const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-cat
 
 describe('references into the catalog', () => {
   it('offers the catalog contracts and the operations of the chosen contract, and saves them by name', () => {
-    const doc = FlowDocument.parse(golden('auto-off.xmi'));
+    const doc = FlowDocument.parse(golden('auto-off.xmi'), undefined, 'auto-off', golden('auto-off.flowbind'));
     doc.useCatalog(localCatalog);
     const task = doc.byId('set-off')!;
     const ref = (n: string) => task.eClass().getEStructuralFeature(n) as unknown as EReference;
@@ -59,7 +59,7 @@ describe('references into the catalog', () => {
 
 describe('DDSR instances', () => {
   it('have a row per operation, inputs for calls, outputs for results and broadcasts', () => {
-    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'));
+    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'), undefined, 'auto-off-instance', golden('auto-off-instance.flowbind'));
     const plug = doc.byId('plug') as unknown as FlowNode;
     // without catalog: the rows the wires name
     expect(instanceRows(plug).map((r) => `${r.key}${r.input ? ' in' : ''}`)).toEqual(['op:changes', 'op:setOn in']);
@@ -74,7 +74,7 @@ describe('DDSR instances', () => {
   });
 
   it('are wired at their ports only', () => {
-    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'));
+    const doc = FlowDocument.parse(golden('auto-off-instance.xmi'), undefined, 'auto-off-instance', golden('auto-off-instance.flowbind'));
     doc.useCatalog(localCatalog);
     const plug = doc.byId('plug') as unknown as FlowNode;
     const off = doc.byId('off') as unknown as FlowNode;
@@ -103,7 +103,7 @@ describe('DDSR instances', () => {
 
 describe('typed wires', () => {
   const typed = () => {
-    const doc = FlowDocument.parse(golden('typed-wires.xmi'));
+    const doc = FlowDocument.parse(golden('typed-wires.xmi'), undefined, 'typed-wires', golden('typed-wires.flowbind'));
     doc.useCatalog(localCatalog);
     return doc;
   };
@@ -152,7 +152,7 @@ describe('typed wires', () => {
 
 describe('FlowDocument', () => {
   it('reads a stored model, follows its notifications and writes it back unchanged', () => {
-    const doc = FlowDocument.parse(golden('presence.xmi'));
+    const doc = FlowDocument.parse(golden('presence.xmi'), undefined, 'presence', golden('presence.flowbind'));
     expect(doc.processes().map((p) => p.id)).toEqual(['presence-process']);
     const before = doc.rev.value;
     const start = doc.byId('call-set') as unknown as FlowNode;
@@ -164,7 +164,7 @@ describe('FlowDocument', () => {
   });
 
   it('notices changes deep in the model (a binding expression)', () => {
-    const doc = FlowDocument.parse(golden('night-light.xmi'));
+    const doc = FlowDocument.parse(golden('night-light.xmi'), undefined, 'night-light', golden('night-light.flowbind'));
     const before = doc.rev.value;
     const cond = doc.all().find((o) => kind(o) === 'FormalExpression') as unknown as { body: string };
     cond.body = 'false';
@@ -204,7 +204,7 @@ describe('editing', () => {
   });
 
   it('removes a node with its flows', () => {
-    const doc = FlowDocument.parse(golden('toggle-twice.xmi'));
+    const doc = FlowDocument.parse(golden('toggle-twice.xmi'), undefined, 'toggle-twice', golden('toggle-twice.flowbind'));
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
     const flows = flowsOf(p).length;
     const nodes = nodesOf(p).length;
@@ -220,13 +220,14 @@ describe('editing', () => {
     const p = doc.processes()[0] as unknown as FlowElementsContainer;
     // the palette has no instances (a class from "Modelle" becomes an instance box)
     expect([...basicItems(), ...providerItems()].map((i) => i.key).filter((k) => k.startsWith('instance:'))).toEqual([]);
-    const plug = place(p, ddsrInstance(doc, 'vplug:a', 'flow.test.VirtualPlug'), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string }; broker: { url: string } };
-    expect(plug).toMatchObject({ selector: { implementationId: 'vplug:a' }, broker: { url: 'http://localhost:18887/ddsr/rest' } });
+    const plug = place(p, ddsrInstance(doc, 'vplug:a', 'flow.test.VirtualPlug'), 300, 100) as unknown as { contract: EObject; selector: { implementationId: string } };
+    expect(plug).toMatchObject({ selector: { implementationId: 'vplug:a' } });
+    expect(brokerFor(plug as unknown as EObject)?.url).toBe('http://localhost:18887/ddsr/rest');
     // no catalog in the document: a reference by name; with the catalog it resolves
     expect(refName(plug.contract)).toEqual({ contract: 'flow.test.VirtualPlug', version: undefined });
     doc.useCatalog(localCatalog);
     expect(isResolved(resolveRef(plug as unknown as EObject, plug.contract))).toBe(true);
-    expect(doc.rootsOf('Broker')).toHaveLength(1);
+    expect(doc.brokers()).toHaveLength(1);
 
     const red = redItems([{ type: 'debug', module: 'node-red', set: 'node-red/debug', enabled: true }, { type: 'ddsr-call', module: 'x', set: 'x', enabled: true }]);
     expect(red.map((i) => i.key)).toEqual(['red:debug']);
@@ -249,6 +250,29 @@ describe('display model (.flowdi) in the editor', () => {
     const again = FlowDocument.parse(files.xmi, files.flowdi, 'auto-off');
     expect(again.migrated).toBe(false);
     expect(positionOf(again.byId(first.id!)!)).toEqual(positionOf(first as unknown as EObject));
+  });
+
+  it('opens an old flow model with ddsr:Broker: the broker in the binding model, three documents on save', () => {
+    const doc = FlowDocument.parse(OLD, undefined, 'auto-off');
+    expect(doc.rootsOf('Broker')).toEqual([]);
+    expect(doc.brokers().map((b) => b.url)).toEqual(['http://192.168.60.106:8887/ddsr/rest']);
+    const source = doc.byId('source-1')!;
+    expect(brokerFor(source)).toBe(doc.brokers()[0]);
+    // change the broker in the binding (as the inspector does), save, open again
+    doc.brokers()[0].url = 'http://pi.invalid:8887/ddsr/rest';
+    const files = doc.toFiles('auto-off');
+    expect(files.xmi).not.toMatch(/broker/i);
+    expect(files.flowbind).toContain('url="http://pi.invalid:8887/ddsr/rest"');
+    const again = FlowDocument.parse(files.xmi, files.flowdi, 'auto-off', files.flowbind);
+    expect(again.migrated).toBe(false);
+    expect(brokerFor(again.byId('source-1')!)?.url).toBe('http://pi.invalid:8887/ddsr/rest');
+    // a new broker for the source (inspector: "+ neuer Broker"), the old one stays for others
+    bindBroker(again, again.byId('source-1'), newBroker(again));
+    expect(again.brokers()).toHaveLength(2);
+    expect(brokerFor(again.byId('source-1')!)?.url).toBe('http://localhost:18887/ddsr/rest');
+    // remove the source: its entry in the binding model goes too
+    remove(again.byId('source-1')!);
+    expect(again.binding.elements.size()).toBe(0);
   });
 
   it('a new node gets a shape, a move changes only the diagram, remove drops the shape', () => {

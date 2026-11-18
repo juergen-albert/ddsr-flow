@@ -3,7 +3,7 @@
 // state next to the model, not in it: it is what the devices say now, not what the flow is.
 import { reactive } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { Broker, FlowNode } from '@ddsr-flow/model';
+import { brokerFor, type FlowNode } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
 
 export interface LiveValue { value: unknown; at: number; source: 'read' | 'push' }
@@ -20,8 +20,8 @@ const streams = new Map<string, { key: string; source: EventSource }>();
 
 /** The stream an instance needs (empty when it cannot be watched: no broker, no single id). */
 function streamUrl(n: FlowNode): string {
-  const o = n as unknown as { broker?: Broker; contract?: EObject; selector?: { implementationId?: string } };
-  const b = o.broker;
+  const o = n as unknown as { contract?: EObject; selector?: { implementationId?: string } };
+  const b = brokerFor(n as unknown as EObject);
   const contract = refName(o.contract)?.contract;
   const id = o.selector?.implementationId;
   if (!b?.url || !contract || !id || /[*,]/.test(id)) return '';

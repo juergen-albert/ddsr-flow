@@ -5,7 +5,7 @@
 // instance source shows its instances.
 import type { EObject } from '@emfts/core';
 import {
-  DdsrFactory, FlowFactory, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
+  DdsrFactory, FlowFactory, brokerFor, createBroker, setBinding, type Broker, type DdsrInstanceSource, type DdsrProvider, type FlowElementsContainer, type FlowNode,
   type FormalExpression, type InstanceBox, type SequenceFlow,
   LogLevel, RegistryEvents, TimerMode, Transport,
 } from '@ddsr-flow/model';
@@ -42,21 +42,29 @@ const expr = (body: string, language: string): FormalExpression => {
   return e;
 };
 
-/** The broker of the model; created when there is none (edit its URL in the inspector). */
+/**
+ * The first broker of the binding model (.flowbind); created when there is none (edit it in the
+ * inspector: "Broker: …" or the binding of an instance source).
+ */
 export function brokerOf(doc: FlowDocument): Broker {
-  const existing = doc.rootsOf('Broker')[0] as unknown as Broker | undefined;
-  if (existing) return existing;
-  const b = d.createBroker();
-  b.id = doc.newId('broker');
-  b.name = 'broker';
-  b.url = 'http://localhost:18887/ddsr/rest';
+  return doc.brokers()[0] ?? newBroker(doc);
+}
+
+/** A new broker in the binding model, with the settings of the local stack. */
+export function newBroker(doc: FlowDocument): Broker {
   // the local stack (dev/docker-compose.yml): registry events and calls over its Mosquitto, so
   // instance sources see plugs come and go and push values arrive without editing the broker first
-  b.events = RegistryEvents.MQTT;
-  b.transport = Transport.MESSAGING;
-  b.mqttUrl = 'mqtt://localhost:18830';
-  doc.defs.rootElements.add(b);
+  const b = createBroker({
+    id: doc.newId('broker'), name: doc.brokers().length ? doc.newId('broker') : 'broker', url: 'http://localhost:18887/ddsr/rest',
+    events: RegistryEvents.MQTT, transport: Transport.MESSAGING, mqttUrl: 'mqtt://localhost:18830',
+  });
+  doc.binding.bindings.add(b as never);
   return b;
+}
+
+/** Binds an element (also one not yet in the model) to a broker of the binding model. */
+export function bindBroker(doc: FlowDocument, o: unknown, b: Broker | undefined): void {
+  setBinding(o as EObject, b as never, doc.binding);
 }
 
 function providerOf(doc: FlowDocument): DdsrProvider {
@@ -64,7 +72,7 @@ function providerOf(doc: FlowDocument): DdsrProvider {
   if (existing) return existing;
   const p = d.createDdsrProvider();
   p.id = doc.newId('provider');
-  p.broker = brokerOf(doc);
+  bindBroker(doc, p, brokerOf(doc));
   p.implementationId = `flow:${doc.name}`;
   doc.defs.rootElements.add(p);
   return p;
@@ -160,7 +168,7 @@ export function basicItems(): PaletteItem[] {
     {
       key: 'instance-source', group: 'Instanzen', label: 'Instanzquelle DDSR', hint: 'Klasse im Inspektor wählen', create: (doc) => {
         const s = withId(doc, d.createDdsrInstanceSource(), 'source', 'Instanzquelle');
-        s.broker = brokerOf(doc);
+        bindBroker(doc, s, brokerOf(doc));
         return s;
       },
     },
@@ -240,10 +248,10 @@ export function dropClass(doc: FlowDocument, process: FlowElementsContainer, con
   placeAt(box, x, y);
   const broker = brokerOf(doc);
   let source = nodesOf(process).find((n) => kind(n as unknown as EObject) === 'DdsrInstanceSource'
-    && (n as unknown as DdsrInstanceSource).broker === broker && classNameOf(n) === contract) as unknown as DdsrInstanceSource | undefined;
+    && brokerFor(n as unknown as EObject, doc.binding) === broker && classNameOf(n) === contract) as unknown as DdsrInstanceSource | undefined;
   if (!source) {
     source = withId(doc, d.createDdsrInstanceSource(), 'source', short);
-    source.broker = broker;
+    bindBroker(doc, source, broker);
     source.classifier = ref();
     process.flowElements.add(source);
     placeAt(source, Math.round(x) - SOURCE_W - 120, Math.round(y) + 20);

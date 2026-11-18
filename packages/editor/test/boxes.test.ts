@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
-import { FlowFactory, positionOf, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, brokerFor, positionOf, splitBinding, splitLayout, type FlowElementsContainer, type FlowNode, type InstanceBox, type SequenceFlow } from '@ddsr-flow/model';
 import { validate as validateForEngine } from '@ddsr-flow/engine/validate';
 import { FlowDocument, flowsOf, kind, nodesOf } from '../src/document.js';
 import { boxOf, connect, containerAt, place, portPoint, remove } from '../src/ops.js';
@@ -16,6 +16,7 @@ const fixture = readFileSync(new URL('../../engine/test/fixtures/virtual-plug-bo
 const localCatalog = readFileSync(new URL('../../catalog/test/fixtures/local-catalog.xmi', import.meta.url), 'utf8');
 const expected = readFileSync(new URL('./fixtures/built-box.xmi', import.meta.url), 'utf8');
 const expectedDiagram = readFileSync(new URL('./fixtures/built-box.flowdi', import.meta.url), 'utf8');
+const expectedBinding = (() => { try { return readFileSync(new URL('./fixtures/built-box.flowbind', import.meta.url), 'utf8'); } catch { return ''; } })();
 const item = (key: string) => basicItems().find((i) => i.key === key)!;
 const VP = 'flow.test.VirtualPlug';
 
@@ -35,7 +36,9 @@ describe('instance boxes (draft 2)', () => {
     expect(doc.migrated).toBe(true);
     const { xmi: withoutLayout, positions } = splitLayout(fixture);
     // the serializer writes ' as &apos; (the fixture was written by hand); otherwise byte-equal
-    expect(doc.toXmi().replaceAll('&apos;', "'")).toBe(withoutLayout);
+    // (without the broker: it moved into the binding model)
+    expect(doc.toXmi().replaceAll('&apos;', "'")).toBe(splitBinding(withoutLayout).xmi);
+    expect(brokerFor(doc.byId('plugs')!)?.url).toBe('http://localhost:18887/ddsr/rest');
     for (const [id, p] of positions) expect(positionOf(doc.byId(id)!), id).toEqual(p);
     doc.useCatalog(localCatalog);
     expect(errors(doc)).toEqual([]);
@@ -73,11 +76,12 @@ describe('instance boxes (draft 2)', () => {
     expect(selectorText(box as unknown as FlowNode)).toBe('alle');
     expect(boxPorts(box as unknown as FlowNode)).toMatchObject({ left: [{ key: 'instances' }], right: [] });
     expect(wire && [wire.sourceRef, wire.targetRef]).toEqual([source, box]);
-    expect(source.broker.url).toBe('http://localhost:18887/ddsr/rest');
+    expect(brokerFor(source as unknown as EObject)?.url).toBe('http://localhost:18887/ddsr/rest');
     const second = dropClass(doc, p, VP, 300, 400);
     expect(second.source).toBe(source);
     expect(nodesOf(p).filter((n) => kind(n as unknown as EObject) === 'DdsrInstanceSource')).toHaveLength(1);
-    expect(doc.rootsOf('Broker')).toHaveLength(1);
+    expect(doc.brokers()).toHaveLength(1);
+    expect(doc.rootsOf('Broker')).toHaveLength(0);
     expect(errors(doc)).toEqual([]);
   });
 
@@ -198,14 +202,17 @@ describe('instance boxes (draft 2)', () => {
     if (process.env.WRITE_GOLDEN) {
       writeFileSync(new URL('./fixtures/built-box.xmi', import.meta.url), files.xmi);
       writeFileSync(new URL('./fixtures/built-box.flowdi', import.meta.url), files.flowdi);
+      writeFileSync(new URL('./fixtures/built-box.flowbind', import.meta.url), files.flowbind);
     }
     expect(files.xmi).toBe(expected);
     expect(files.xmi).not.toMatch(/\s[xy]="/);
     expect(files.flowdi).toBe(expectedDiagram);
+    expect(files.flowbind).toBe(expectedBinding);
+    expect(files.xmi).not.toMatch(/broker=/);
     // and back
-    const reopened = FlowDocument.parse(expected, expectedDiagram, 'built-box');
+    const reopened = FlowDocument.parse(expected, expectedDiagram, 'built-box', expectedBinding);
     expect(reopened.migrated).toBe(false);
-    expect(reopened.toFiles('built-box')).toEqual({ xmi: expected, flowdi: expectedDiagram });
+    expect(reopened.toFiles('built-box')).toEqual({ xmi: expected, flowdi: expectedDiagram, flowbind: expectedBinding });
     expect(positionOf(reopened.byId(b.id!)!)).toEqual({ x: 300, y: 60 });
   });
 });

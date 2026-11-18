@@ -4,7 +4,8 @@
 // While the engine runs the model, the selection is the engine's (GET /api/engine); before
 // that, the editor's preview of the selector (glob, JavaScript, simple OCL).
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import type { Broker, FlowElementsContainer, FlowNode } from '@ddsr-flow/model';
+import type { EObject } from '@emfts/core';
+import { brokerFor, type FlowElementsContainer, type FlowNode } from '@ddsr-flow/model';
 import type { Api, CatalogView } from '../api';
 import { containerOf, flowsOf } from '../document';
 import { classNameOf, isBox, shortClass } from '../instance';
@@ -15,7 +16,7 @@ const props = defineProps<{ node: FlowNode; rev: number; api: Api; activity?: Re
 const catalog = ref<CatalogView | undefined>();
 const error = ref('');
 const at = ref(0);
-const broker = computed(() => { void props.rev; return (props.node as unknown as { broker?: Broker }).broker; });
+const broker = computed(() => { void props.rev; return brokerFor(props.node as unknown as EObject); });
 const cls = computed(() => { void props.rev; return classNameOf(props.node); });
 
 async function load() {

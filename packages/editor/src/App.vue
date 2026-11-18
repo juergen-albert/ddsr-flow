@@ -3,7 +3,7 @@
 // inspector, problems (live from the model, plus the server's catalog check after saving).
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { Broker, FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, Process, SequenceFlow } from '@ddsr-flow/model';
 import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import { Api, type CatalogView, type NodeType, type StoredFlow } from './api';
@@ -14,6 +14,7 @@ import { classNameOf, instanceTitle, isBox, isInstance, isSource, portKey, short
 import { choosePort, chosen, type PortSide } from './boxes';
 import BoxPanel from './components/BoxPanel.vue';
 import SourcePanel from './components/SourcePanel.vue';
+import BindingPanel from './components/BindingPanel.vue';
 import { labelOfRef } from './catalog-refs';
 import InstancePanel from './components/InstancePanel.vue';
 import { closeAll, watchInstances } from './live';
@@ -52,7 +53,7 @@ const overlay = ref<{ key: string; title: string; highlight?: string; marks: Rec
 const leftTab = ref<'models' | 'blocks'>('blocks');
 /** The class diagram of a package or class from a model source (Atlas, upload), over the canvas. */
 const classOverlay = shallowRef<{ title: string; model: CatalogModel; types: string[] } | undefined>();
-const brokerUrl = computed(() => { void rev.value; return (doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined)?.url; });
+const brokerUrl = computed(() => { void rev.value; return doc.value?.brokers()[0]?.url; });
 const nodeTypes = shallowRef<Array<NodeType & Partial<RedNodeDef>>>([]);
 /** Definitions of the Node-RED node types by type: the inspector's form, the canvas's colours. */
 const redDefs = computed(() => new Map(nodeTypes.value.filter((t) => t.fields).map((t) => [t.type, t as RedNodeDef])));
@@ -97,7 +98,12 @@ async function trigger(n: FlowNode) {
     }
   } catch (err) { status.value = `Auslösen fehlgeschlagen: ${(err as Error).message}`; }
 }
-const roots = computed(() => { void rev.value; return doc.value ? doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process') as unknown as EObject[] : []; });
+// the root elements of the flow model and the brokers of the binding model (.flowbind)
+const roots = computed(() => {
+  void rev.value;
+  if (!doc.value) return [];
+  return [...doc.value.defs.rootElements.toArray().filter((r) => kind(r as unknown as EObject) !== 'Process'), ...doc.value.brokers()] as unknown as EObject[];
+});
 
 // Live validation, debounced; the server's findings stay until the model changes again.
 const problems = ref<Problem[]>([]);
@@ -117,7 +123,7 @@ async function refresh() {
   nodeTypes.value = await api.palette().catch(() => []);
 }
 async function loadCatalog(refresh = false) {
-  const b = doc.value?.rootsOf('Broker')[0] as unknown as Broker | undefined;
+  const b = doc.value?.brokers()[0];
   if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
   contractsError.value = '';
   const forDoc = doc.value!;
@@ -144,17 +150,17 @@ function open(next: FlowDocument, name: string) {
 async function openStored(name: string) {
   if (!name) return;
   try {
-    const [xmi, flowdi] = await Promise.all([api.load(name), api.loadDiagram(name)]);
-    const opened = FlowDocument.parse(xmi, flowdi, name);
+    const [xmi, flowdi, flowbind] = await Promise.all([api.load(name), api.loadDiagram(name), api.loadBinding(name)]);
+    const opened = FlowDocument.parse(xmi, flowdi, name, flowbind);
     open(opened, name);
-    status.value = opened.migrated ? `${name} geöffnet (Positionen aus dem alten Format übernommen – beim Speichern getrennt abgelegt)` : `${name} geöffnet`;
+    status.value = opened.migrated ? `${name} geöffnet (Positionen und Broker aus dem alten Format übernommen – beim Speichern getrennt abgelegt)` : `${name} geöffnet`;
   } catch (err) { status.value = (err as Error).message; }
 }
 function createNew() {
   const name = window.prompt('Name des neuen Flows (Buchstaben, Ziffern, . _ -)', 'neuer-flow');
   if (!name) return;
   const created = FlowDocument.create(name);
-  brokerOf(created); // the local broker, so the catalog (classes) loads at once; edit its URL in the inspector
+  brokerOf(created); // the local broker in the binding model, so the catalog (classes) loads at once; edit it in the inspector
   open(created, name);
   status.value = `${name} angelegt (noch nicht gespeichert)`;
 }
@@ -162,9 +168,10 @@ async function save(): Promise<boolean> {
   if (!doc.value) return false;
   busy.value = true;
   try {
-    // two documents: the flow model (deployed, no layout) and the display model (.flowdi)
+    // three documents: the flow model (deployed, no layout, no broker), the display model (.flowdi)
+    // and the binding model (.flowbind, the brokers)
     const files = doc.value.toFiles(storedName.value);
-    const { problems: found } = await api.save(storedName.value, files.xmi, files.flowdi);
+    const { problems: found } = await api.save(storedName.value, files.xmi, files.flowdi, files.flowbind);
     serverProblems.value = found;
     await refresh();
     status.value = `gespeichert${found.length ? ` – ${found.length} Hinweis(e)` : ''}`;
@@ -542,6 +549,7 @@ watch(() => {
           <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
                         :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
           <CodecPanel v-if="isCodec(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes" />
+          <BindingPanel :obj="selected" :doc="doc" :rev="rev" />
           <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
           <button v-if="isA(selected, 'FlowElement')" class="danger" @click="remove(selected!); selected = undefined">Löschen</button>

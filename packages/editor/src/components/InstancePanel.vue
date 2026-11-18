@@ -4,7 +4,7 @@
 // the declared exception is shown under the operation.
 import { computed, reactive } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { Broker, FlowNode } from '@ddsr-flow/model';
+import { brokerFor, type FlowNode } from '@ddsr-flow/model';
 import { all, get, refName } from '@ddsr-flow/catalog';
 import type { Api } from '../api';
 import { contractOfInstance, instanceRows } from '../instance';
@@ -36,8 +36,8 @@ function setValue(op: string, p: Param, v: unknown) { (values[op] ??= {})[p.name
 const resolved = computed(() => { void props.rev; const c = contractOfInstance(props.node); return !!c && !(c as unknown as { eIsProxy(): boolean }).eIsProxy(); });
 
 async function call(op: string, params: Param[]) {
-  const n = props.node as unknown as { broker?: Broker; contract?: EObject; selector?: { implementationId?: string } };
-  const b = n.broker;
+  const n = props.node as unknown as { contract?: EObject; selector?: { implementationId?: string } };
+  const b = brokerFor(props.node as unknown as EObject);
   const contract = refName(n.contract)?.contract;
   const implementationId = n.selector?.implementationId;
   if (!b?.url || !contract || !implementationId) { answers[op] = { ok: false, text: 'Broker, Vertrag und Implementierung angeben' }; return; }

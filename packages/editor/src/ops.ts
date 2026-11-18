@@ -1,7 +1,7 @@
 // Edits of the model from the canvas: place, connect, remove. Everything goes through the
 // model; the view follows its notifications.
 import type { EObject } from '@emfts/core';
-import { FlowFactory, positionOf, removeShapes, setPosition, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
+import { FlowFactory, positionOf, removeBindings, removeShapes, setPosition, type FlowElementsContainer, type FlowNode, type SequenceFlow } from '@ddsr-flow/model';
 import { containerOf, flowsOf, isA, nodesOf, type FlowDocument } from './document.js';
 import { INSTANCE_W, instanceHeight, isBox, isInstance, isSource, portKey, portOffset } from './instance.js';
 import { refName } from '@ddsr-flow/catalog';
@@ -163,6 +163,7 @@ export function remove(o: EObject): void {
   const c = containerOf(o);
   if (!c) return;
   removeShapes(o); // its shape (and those of its content) in the display model
+  removeBindings(o); // its broker entries (and those of its content) in the binding model
   if (isA(o, 'FlowNode')) {
     for (const f of flowsOf(c)) if (f.sourceRef === (o as unknown) || f.targetRef === (o as unknown)) { removeShapes(f as unknown as EObject); c.flowElements.remove(f); }
     for (const n of nodesOf(c)) {

@@ -14,7 +14,7 @@
         <operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0/setOn"/>
       </outputs>
     </flowElements>
-    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-1" name="VirtualPlug" broker="broker-1">
+    <flowElements xsi:type="ddsr:DdsrInstanceSource" id="source-1" name="VirtualPlug">
       <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug@1.0.0"/>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-1" sourceRef="source-1" targetRef="box-1"/>
@@ -39,5 +39,4 @@
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="flow-6" sourceRef="box-1-error" targetRef="end-1"/>
   </rootElements>
-  <rootElements xsi:type="ddsr:Broker" id="broker-1" name="broker" url="http://localhost:18887/ddsr/rest" transport="MESSAGING" events="MQTT" mqttUrl="mqtt://localhost:18830"/>
 </flow:Definitions>

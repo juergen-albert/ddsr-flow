@@ -4,8 +4,8 @@
 import { ref, type Ref } from 'vue';
 import { EContentAdapter, type EObject, type Notification } from '@emfts/core';
 import {
-  FlowFactory, attachDiagram, diagramOf, loadFlow, saveFlow, saveXmi,
-  type Definitions, type FlowDiagram, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
+  FlowFactory, attachBinding, attachDiagram, bindingModelOf, brokersOf, diagramOf, loadFlow, saveFlow, saveXmi,
+  type Broker, type Definitions, type FlowBinding, type FlowDiagram, type FlowTexts, type FlowElementsContainer, type FlowNode, type Process, type SequenceFlow,
 } from '@ddsr-flow/model';
 import { ContractsResource, servicesPackage } from '@ddsr-flow/catalog';
 import { validate, type Problem } from '@ddsr-flow/m2t';
@@ -49,36 +49,44 @@ class Tick extends EContentAdapter {
 }
 
 /**
- * The open flow: the flow model (.xmi, deployed, no layout) and its display model (.flowdi,
- * a Shape per placed node). Both sit in one resource set; positions are read and written
- * through the diagram (ops.ts boxOf/placeAt).
+ * The open flow: the flow model (.xmi, deployed, no layout, no broker), its display model
+ * (.flowdi, a Shape per placed node) and its binding model (.flowbind, the brokers and which
+ * element uses which). All three sit in one resource set; positions are read and written through
+ * the diagram (ops.ts boxOf/placeAt), brokers through the binding model (brokerFor, setBinding).
  */
 export class FlowDocument {
   /** Bumped on every change of the model or of its diagram. */
   readonly rev: Ref<number> = ref(0);
   /** The display model of the flow. */
   readonly diagram: FlowDiagram;
-  /** True when the positions came from an old flow model with x/y (save writes both documents). */
+  /** The binding model of the flow (brokers; deployed with the flow model). */
+  readonly binding: FlowBinding;
+  /** True when positions or brokers came from an old flow model (save writes all three documents). */
   readonly migrated: boolean;
-  private readonly tick = new Tick(() => { this.rev.value++; }, () => [this.defs as unknown as EObject, this.diagram as unknown as EObject]);
+  private readonly tick = new Tick(() => { this.rev.value++; }, () => this.roots());
 
-  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false) {
+  constructor(readonly defs: Definitions, readonly contracts: ContractsResource = new ContractsResource(), diagram?: FlowDiagram, migrated = false, binding?: FlowBinding) {
     this.diagram = diagram ?? diagramOf(defs as unknown as EObject) ?? attachDiagram(defs as unknown as EObject, { contracts });
+    this.binding = binding ?? bindingModelOf(defs as unknown as EObject) ?? attachBinding(defs as unknown as EObject, { contracts });
     this.migrated = migrated;
-    this.tick.attach(defs as unknown as EObject);
-    this.tick.attach(this.diagram as unknown as EObject);
+    for (const r of this.roots()) this.tick.attach(r);
+  }
+
+  private roots(): EObject[] {
+    return [this.defs, this.diagram, this.binding] as unknown as EObject[];
   }
 
   /**
-   * Opens a flow from its documents: the flow model and (when there is one) its display model.
-   * An old flow model with x/y opens too; its positions move into the diagram.
+   * Opens a flow from its documents: the flow model and (when there are) its display model and its
+   * binding model. An old flow model opens too: x/y move into the diagram, ddsr:Broker and the
+   * broker of the DDSR elements into the binding model.
    */
-  static parse(xmi: string, flowdi?: string, name?: string): FlowDocument {
+  static parse(xmi: string, flowdi?: string, name?: string, flowbind?: string): FlowDocument {
     servicesPackage(); // an own contract (DdsrProvider.ownContract) is a services:ServiceInterface
     const contracts = new ContractsResource();
-    const files = loadFlow(xmi, flowdi, { contracts, name });
+    const files = loadFlow(xmi, flowdi, { contracts, name, flowbind });
     if (kind(files.defs) !== 'Definitions') throw new Error('not a flow model (root must be flow:Definitions)');
-    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated);
+    return new FlowDocument(files.defs as unknown as Definitions, contracts, files.diagram, files.migrated, files.binding);
   }
 
   /** A new model with one empty process. */
@@ -94,7 +102,8 @@ export class FlowDocument {
     defs.rootElements.add(p);
     const contracts = new ContractsResource();
     const diagram = attachDiagram(defs as unknown as EObject, { contracts, name: id });
-    return new FlowDocument(defs, contracts, diagram);
+    const binding = attachBinding(defs as unknown as EObject, { contracts, name: id });
+    return new FlowDocument(defs, contracts, diagram, false, binding);
   }
 
   /**
@@ -107,8 +116,7 @@ export class FlowDocument {
   }
 
   dispose(): void {
-    this.tick.detach(this.defs as unknown as EObject);
-    this.tick.detach(this.diagram as unknown as EObject);
+    for (const r of this.roots()) this.tick.detach(r);
   }
 
   get name(): string { return this.defs.id ?? 'flow'; }
@@ -121,11 +129,17 @@ export class FlowDocument {
   }
 
   /**
-   * Both documents for storing under a name: the flow model and the display model, whose
-   * references point to <name>.xmi. Shapes of removed elements are dropped.
+   * The three documents for storing under a name: the flow model, the display model and the
+   * binding model, whose references point to <name>.xmi. Shapes and bindings of removed elements
+   * are dropped.
    */
-  toFiles(name: string = this.name): { xmi: string; flowdi: string } {
-    return saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram }, name);
+  toFiles(name: string = this.name): FlowTexts {
+    return saveFlow({ defs: this.defs as unknown as EObject, diagram: this.diagram, binding: this.binding }, name);
+  }
+
+  /** The brokers of the binding model. */
+  brokers(): Broker[] {
+    return brokersOf(this.binding);
   }
 
   /** Validation of the model, and wires whose value does not fit their input (needs the catalog to know the types). */
@@ -155,9 +169,10 @@ export class FlowDocument {
     return [root, ...root.eAllContents()];
   }
 
-  /** A fresh id of the form prefix-n. */
+  /** A fresh id of the form prefix-n (unique in the flow model and the binding model). */
   newId(prefix: string): string {
-    const used = new Set(this.all().map((o) => (o as { id?: string }).id).filter(Boolean));
+    const binding = this.binding as unknown as EObject;
+    const used = new Set([...this.all(), binding, ...binding.eAllContents()].map((o) => (o as { id?: string }).id).filter(Boolean));
     for (let n = 1; ; n++) if (!used.has(`${prefix}-${n}`)) return `${prefix}-${n}`;
   }
 

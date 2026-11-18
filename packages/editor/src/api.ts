@@ -45,10 +45,24 @@ export class Api {
     return r.text();
   }
 
-  /** Stores the flow model (the document that is deployed) and, when given, its display model. */
-  async save(name: string, xmi: string, flowdi?: string): Promise<{ problems: Problem[] }> {
-    const result = await this.json<{ problems: Problem[] }>(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: xmi });
-    if (flowdi !== undefined) await this.json(`/flows/${encodeURIComponent(name)}/diagram`, { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: flowdi });
+  /** The binding model of a stored flow (.flowbind), or undefined when it has none. */
+  async loadBinding(name: string): Promise<string | undefined> {
+    const r = await this.fetcher(`${this.base}/flows/${encodeURIComponent(name)}/binding`);
+    if (r.status === 404) return undefined;
+    if (!r.ok) throw new Error(`GET binding ${name}: HTTP ${r.status}`);
+    return r.text();
+  }
+
+  /**
+   * Stores the flow model (the document that is deployed) and, when given, its binding model and
+   * its display model. The problems are those after the last document the server checks (the
+   * binding model: the brokers are there).
+   */
+  async save(name: string, xmi: string, flowdi?: string, flowbind?: string): Promise<{ problems: Problem[] }> {
+    const xml = { 'content-type': 'application/xml' };
+    let result = await this.json<{ problems: Problem[] }>(`/flows/${encodeURIComponent(name)}`, { method: 'PUT', headers: xml, body: xmi });
+    if (flowbind !== undefined) result = await this.json<{ problems: Problem[] }>(`/flows/${encodeURIComponent(name)}/binding`, { method: 'PUT', headers: xml, body: flowbind });
+    if (flowdi !== undefined) await this.json(`/flows/${encodeURIComponent(name)}/diagram`, { method: 'PUT', headers: xml, body: flowdi });
     return result;
   }
 
