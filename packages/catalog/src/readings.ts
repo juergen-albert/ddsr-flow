@@ -23,7 +23,8 @@ export function readingCalls(implementation: EObject): OperationCall[] {
 /** State reads: GET operations without required inputs and without path templates. */
 export function readingCallsVia(implementation: EObject, callBase: string | undefined): OperationCall[] {
   return operationCallsVia(implementation, callBase).filter(
-    (call) => call.method.toUpperCase() === 'GET' && call.inputs.every((input) => input.optional) && !/\{[^}]+\}/.test(call.url),
+    // a STREAM or BROADCAST (e.g. GET …/stateChanges as SSE) does not end: it is no reading
+    (call) => call.method.toUpperCase() === 'GET' && !['STREAM', 'BROADCAST'].includes(call.delivery) && call.inputs.every((input) => input.optional) && !/\{[^}]+\}/.test(call.url),
   );
 }
 

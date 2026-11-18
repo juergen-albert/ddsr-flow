@@ -30,6 +30,8 @@ export interface OperationCall {
   inputs: OperationInput[];
   /** ddsr-flow: media type of the request body from the binding's consumes (default JSON). */
   consumes: string;
+  /** ddsr-flow: delivery of the return value (VALUE, PROMISE, STREAM, BROADCAST); VALUE when not set. */
+  delivery: string;
 }
 
 export interface CallResult {
@@ -103,6 +105,7 @@ export function operationCallsVia(implementation: EObject, callBase: string | un
         url: base + (get(binding, 'path') ?? ''),
         inputs: byIndex(all(operation, 'parameters')).map(inputOf),
         consumes: (all<string>(binding, 'consumes')[0] as string | undefined) ?? 'application/json',
+        delivery: text(get(get(operation, 'returnValue'), 'delivery')) || 'VALUE',
       };
     });
   });

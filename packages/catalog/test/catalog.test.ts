@@ -72,3 +72,15 @@ describe('services.ecore', () => {
     expect(readFileSync(new URL('../model/services.ecore', import.meta.url), 'utf8')).toBe(readFileSync(vendored, 'utf8'));
   });
 });
+
+describe('catalog of the Pi broker with BROADCAST (fixture, 2026-11-18)', () => {
+  const catalog = readCatalog(readFileSync(new URL('./fixtures/pi-catalog-2026-11-18.xmi', import.meta.url), 'utf8'));
+
+  it('does not read a BROADCAST as state: GET …/stateChanges is an SSE stream that does not end', () => {
+    const [sensor] = implementationsOf(catalog, 'matter.OccupancySensing', 'matter:1/2');
+    const calls = operationCallsVia(sensor, '');
+    expect(calls.find((c) => c.operation === 'stateChanges')).toMatchObject({ method: 'GET', delivery: 'BROADCAST' });
+    expect(calls.find((c) => c.operation === 'getState')).toMatchObject({ delivery: 'VALUE' });
+    expect(readingCallsVia(sensor, '').map((c) => c.operation)).toEqual(['getState']);
+  });
+});
