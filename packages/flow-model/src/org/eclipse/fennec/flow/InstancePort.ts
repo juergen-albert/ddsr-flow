@@ -6,6 +6,7 @@
  */
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { Concurrency } from './Concurrency.js';
 
 /**
  * InstancePort
@@ -14,5 +15,6 @@ import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/c
 export interface InstancePort extends EObject {
   operation: EObject;
   feature?: EObject;
+  concurrency?: Concurrency;
 
 }

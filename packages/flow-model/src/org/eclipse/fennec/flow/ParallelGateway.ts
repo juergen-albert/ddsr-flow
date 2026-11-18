@@ -13,5 +13,6 @@ import type { Gateway } from './Gateway.js';
  * @generated
  */
 export interface ParallelGateway extends Gateway {
+  timeout?: string;
 
 }

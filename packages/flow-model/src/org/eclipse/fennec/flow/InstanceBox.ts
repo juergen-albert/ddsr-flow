@@ -8,6 +8,7 @@
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { Activity } from './Activity.js';
 import type { FormalExpression } from './FormalExpression.js';
+import type { Concurrency } from './Concurrency.js';
 import type { InstancePort } from './InstancePort.js';
 
 /**
@@ -18,6 +19,7 @@ export interface InstanceBox extends Activity {
   classifier: EObject;
   selector?: FormalExpression;
   callTimeout?: string;
+  concurrency?: Concurrency;
   inputs: EList<InstancePort>;
   outputs: EList<InstancePort>;
 

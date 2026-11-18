@@ -122,3 +122,5 @@ export { LifecycleKind, getLifecycleKind, getLifecycleKindByLiteral } from './Li
 export { LogLevel, getLogLevel, getLogLevelByLiteral } from './LogLevel.js';
 export { CodecFormat, getCodecFormat, getCodecFormatByLiteral } from './CodecFormat.js';
 export { RuleMode, getRuleMode, getRuleModeByLiteral } from './RuleMode.js';
+export { Concurrency, getConcurrency, getConcurrencyByLiteral } from './Concurrency.js';
+export { TimerMode, getTimerMode, getTimerModeByLiteral } from './TimerMode.js';

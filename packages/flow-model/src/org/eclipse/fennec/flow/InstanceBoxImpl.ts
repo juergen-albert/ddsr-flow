@@ -10,6 +10,7 @@ import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@em
 import type { Activity } from './Activity.js';
 import type { FormalExpression } from './FormalExpression.js';
 import type { InstancePort } from './InstancePort.js';
+import { Concurrency } from './Concurrency.js';
 import { ActivityImpl } from './ActivityImpl.js';
 import type { InstanceBox } from './InstanceBox.js';
 import { FlowPackage } from './FlowPackage.js';
@@ -23,13 +24,15 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
   static readonly CLASSIFIER: number = 7;
   static readonly SELECTOR: number = 8;
   static readonly CALL_TIMEOUT: number = 9;
-  static readonly INPUTS: number = 10;
-  static readonly OUTPUTS: number = 11;
+  static readonly CONCURRENCY: number = 10;
+  static readonly INPUTS: number = 11;
+  static readonly OUTPUTS: number = 12;
 
   // Private fields
   private _classifier?: EObject;
   private _selector?: FormalExpression;
   private _callTimeout?: string;
+  private _concurrency: Concurrency = Concurrency.SERIAL;
   private _inputs!: EList<InstancePort>;
   private _outputs!: EList<InstancePort>;
 
@@ -123,6 +126,30 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
     }
   }
 
+  get concurrency(): Concurrency {
+    return this._concurrency!;
+  }
+
+  set concurrency(value: Concurrency) {
+    const oldValue = this._concurrency;
+    this._concurrency = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(InstanceBoxImpl.CONCURRENCY),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => InstanceBoxImpl.CONCURRENCY,
+        merge: () => false
+      });
+    }
+  }
+
   get inputs(): EList<InstancePort> {
     if (!this._inputs) {
       this._inputs = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('inputs') as EReference);
@@ -175,6 +202,8 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
         return this.selector;
       case InstanceBoxImpl.CALL_TIMEOUT:
         return this.callTimeout;
+      case InstanceBoxImpl.CONCURRENCY:
+        return this.concurrency;
       case InstanceBoxImpl.INPUTS:
         return this.inputs;
       case InstanceBoxImpl.OUTPUTS:
@@ -200,6 +229,10 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
         break;
       case InstanceBoxImpl.CALL_TIMEOUT:
         this.callTimeout = newValue as string;
+        super.eSet(feature, newValue);
+        break;
+      case InstanceBoxImpl.CONCURRENCY:
+        this.concurrency = newValue as Concurrency;
         super.eSet(feature, newValue);
         break;
       case InstanceBoxImpl.INPUTS:
@@ -229,6 +262,8 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
         return this._selector !== undefined;
       case InstanceBoxImpl.CALL_TIMEOUT:
         return this._callTimeout !== undefined;
+      case InstanceBoxImpl.CONCURRENCY:
+        return this._concurrency !== Concurrency.SERIAL;
       case InstanceBoxImpl.INPUTS:
         return this._inputs !== undefined && !this._inputs.isEmpty();
       case InstanceBoxImpl.OUTPUTS:
@@ -253,6 +288,9 @@ export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
         return;
       case InstanceBoxImpl.CALL_TIMEOUT:
         this._callTimeout = undefined;
+        return;
+      case InstanceBoxImpl.CONCURRENCY:
+        this._concurrency = Concurrency.SERIAL;
         return;
       case InstanceBoxImpl.INPUTS:
         if (this._inputs) this._inputs.clear();

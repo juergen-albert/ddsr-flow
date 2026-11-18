@@ -7,11 +7,13 @@
 
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { CatchEvent } from './CatchEvent.js';
+import type { TimerMode } from './TimerMode.js';
 
 /**
  * IntermediateCatchEvent
  * @generated
  */
 export interface IntermediateCatchEvent extends CatchEvent {
+  timerMode?: TimerMode;
 
 }

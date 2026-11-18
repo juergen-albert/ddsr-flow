@@ -17,8 +17,10 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway {
   // Feature ID Constants (eLiterals)
+  static readonly TIMEOUT: number = 5;
 
   // Private fields
+  private _timeout?: string;
 
   /**
    * Returns the EClass of this object
@@ -28,6 +30,30 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
   }
 
   // Getters and Setters
+  get timeout(): string {
+    return this._timeout!;
+  }
+
+  set timeout(value: string) {
+    const oldValue = this._timeout;
+    this._timeout = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(ParallelGatewayImpl.TIMEOUT),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => ParallelGatewayImpl.TIMEOUT,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -36,6 +62,8 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case ParallelGatewayImpl.TIMEOUT:
+        return this.timeout;
       default:
         return super.eGet(feature);
     }
@@ -47,6 +75,10 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case ParallelGatewayImpl.TIMEOUT:
+        this.timeout = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -58,6 +90,8 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case ParallelGatewayImpl.TIMEOUT:
+        return this._timeout !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -69,6 +103,9 @@ export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway 
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case ParallelGatewayImpl.TIMEOUT:
+        this._timeout = undefined;
+        return;
       default:
         super.eUnset(feature);
     }

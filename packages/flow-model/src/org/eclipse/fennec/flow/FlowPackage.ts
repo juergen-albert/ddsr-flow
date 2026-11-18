@@ -12,6 +12,8 @@ import { LifecycleKind } from './LifecycleKind.js';
 import { LogLevel } from './LogLevel.js';
 import { CodecFormat } from './CodecFormat.js';
 import { RuleMode } from './RuleMode.js';
+import { Concurrency } from './Concurrency.js';
+import { TimerMode } from './TimerMode.js';
 
 /**
  * Flow Package
@@ -92,6 +94,7 @@ export class FlowPackage extends BasicEPackage {
     START_EVENT: null as unknown as EClass,
     START_EVENT__IS_INTERRUPTING: null as unknown as EAttribute | EReference,
     INTERMEDIATE_CATCH_EVENT: null as unknown as EClass,
+    INTERMEDIATE_CATCH_EVENT__TIMER_MODE: null as unknown as EAttribute | EReference,
     BOUNDARY_EVENT: null as unknown as EClass,
     BOUNDARY_EVENT__ATTACHED_TO_REF: null as unknown as EAttribute | EReference,
     BOUNDARY_EVENT__CANCEL_ACTIVITY: null as unknown as EAttribute | EReference,
@@ -136,6 +139,7 @@ export class FlowPackage extends BasicEPackage {
     EXCLUSIVE_GATEWAY: null as unknown as EClass,
     EXCLUSIVE_GATEWAY__DEFAULT: null as unknown as EAttribute | EReference,
     PARALLEL_GATEWAY: null as unknown as EClass,
+    PARALLEL_GATEWAY__TIMEOUT: null as unknown as EAttribute | EReference,
     EVENT_BASED_GATEWAY: null as unknown as EClass,
     ACTIVITY: null as unknown as EClass,
     ACTIVITY__DATA_INPUT_ASSOCIATIONS: null as unknown as EAttribute | EReference,
@@ -177,15 +181,19 @@ export class FlowPackage extends BasicEPackage {
     INSTANCE_BOX__CLASSIFIER: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__SELECTOR: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__CALL_TIMEOUT: null as unknown as EAttribute | EReference,
+    INSTANCE_BOX__CONCURRENCY: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__INPUTS: null as unknown as EAttribute | EReference,
     INSTANCE_BOX__OUTPUTS: null as unknown as EAttribute | EReference,
     INSTANCE_PORT: null as unknown as EClass,
     INSTANCE_PORT__OPERATION: null as unknown as EAttribute | EReference,
     INSTANCE_PORT__FEATURE: null as unknown as EAttribute | EReference,
+    INSTANCE_PORT__CONCURRENCY: null as unknown as EAttribute | EReference,
     LIFECYCLE_KIND: null as unknown as EEnum,
     LOG_LEVEL: null as unknown as EEnum,
     CODEC_FORMAT: null as unknown as EEnum,
     RULE_MODE: null as unknown as EEnum,
+    CONCURRENCY: null as unknown as EEnum,
+    TIMER_MODE: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -686,6 +694,15 @@ export class FlowPackage extends BasicEPackage {
     intermediateCatchEventClass.setEPackage(this);
     FlowPackage.Literals.INTERMEDIATE_CATCH_EVENT = intermediateCatchEventClass;
 
+    // Create timerMode feature
+    const intermediateCatchEvent_timerMode = new BasicEAttribute();
+    intermediateCatchEvent_timerMode.setName('timerMode');
+    intermediateCatchEvent_timerMode.setLowerBound(0);
+    intermediateCatchEvent_timerMode.setUpperBound(1);
+    intermediateCatchEvent_timerMode.setDefaultValueLiteral("DELAY");
+    intermediateCatchEventClass.getEStructuralFeatures().push(intermediateCatchEvent_timerMode);
+    FlowPackage.Literals.INTERMEDIATE_CATCH_EVENT__TIMER_MODE = intermediateCatchEvent_timerMode;
+
     // Create BoundaryEvent class
     const boundaryEventClass = new BasicEClass();
     boundaryEventClass.setName('BoundaryEvent');
@@ -1070,6 +1087,14 @@ export class FlowPackage extends BasicEPackage {
     parallelGatewayClass.setEPackage(this);
     FlowPackage.Literals.PARALLEL_GATEWAY = parallelGatewayClass;
 
+    // Create timeout feature
+    const parallelGateway_timeout = new BasicEAttribute();
+    parallelGateway_timeout.setName('timeout');
+    parallelGateway_timeout.setLowerBound(0);
+    parallelGateway_timeout.setUpperBound(1);
+    parallelGatewayClass.getEStructuralFeatures().push(parallelGateway_timeout);
+    FlowPackage.Literals.PARALLEL_GATEWAY__TIMEOUT = parallelGateway_timeout;
+
     // Create EventBasedGateway class
     const eventBasedGatewayClass = new BasicEClass();
     eventBasedGatewayClass.setName('EventBasedGateway');
@@ -1430,6 +1455,15 @@ export class FlowPackage extends BasicEPackage {
     instanceBoxClass.getEStructuralFeatures().push(instanceBox_callTimeout);
     FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT = instanceBox_callTimeout;
 
+    // Create concurrency feature
+    const instanceBox_concurrency = new BasicEAttribute();
+    instanceBox_concurrency.setName('concurrency');
+    instanceBox_concurrency.setLowerBound(0);
+    instanceBox_concurrency.setUpperBound(1);
+    instanceBox_concurrency.setDefaultValueLiteral("SERIAL");
+    instanceBoxClass.getEStructuralFeatures().push(instanceBox_concurrency);
+    FlowPackage.Literals.INSTANCE_BOX__CONCURRENCY = instanceBox_concurrency;
+
     // Create inputs feature
     const instanceBox_inputs = new BasicEReference();
     instanceBox_inputs.setContainment(true);
@@ -1474,6 +1508,15 @@ export class FlowPackage extends BasicEPackage {
     instancePort_feature.setUpperBound(1);
     instancePortClass.getEStructuralFeatures().push(instancePort_feature);
     FlowPackage.Literals.INSTANCE_PORT__FEATURE = instancePort_feature;
+
+    // Create concurrency feature
+    const instancePort_concurrency = new BasicEAttribute();
+    instancePort_concurrency.setName('concurrency');
+    instancePort_concurrency.setLowerBound(0);
+    instancePort_concurrency.setUpperBound(1);
+    instancePort_concurrency.setDefaultValueLiteral("INHERIT");
+    instancePortClass.getEStructuralFeatures().push(instancePort_concurrency);
+    FlowPackage.Literals.INSTANCE_PORT__CONCURRENCY = instancePort_concurrency;
 
     // Create LifecycleKind enum
     const lifecycleKindEnumType = new BasicEEnum();
@@ -1627,6 +1670,110 @@ export class FlowPackage extends BasicEPackage {
     FlowPackage.Literals.RULE_MODE = ruleModeEnumType;
     this.getEClassifiers().push(ruleModeEnumType);
 
+    // Create Concurrency enum
+    const concurrencyEnumType = new BasicEEnum();
+    concurrencyEnumType.setName('Concurrency');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("INHERIT");
+      literal.setValue(0);
+      literal.setLiteral("INHERIT");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Concurrency.INHERIT);
+      concurrencyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SERIAL");
+      literal.setValue(1);
+      literal.setLiteral("SERIAL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Concurrency.SERIAL);
+      concurrencyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PARALLEL");
+      literal.setValue(2);
+      literal.setLiteral("PARALLEL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Concurrency.PARALLEL);
+      concurrencyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LATEST");
+      literal.setValue(3);
+      literal.setLiteral("LATEST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Concurrency.LATEST);
+      concurrencyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DROP_WHILE_BUSY");
+      literal.setValue(4);
+      literal.setLiteral("DROP_WHILE_BUSY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Concurrency.DROP_WHILE_BUSY);
+      concurrencyEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How the tokens at an input of a box are called per instance (wires-and-messaging.md section 3). INHERIT: at an input, as the box; at the box, SERIAL.");
+      concurrencyEnumType.getEAnnotations().push(annotation);
+    }
+    FlowPackage.Literals.CONCURRENCY = concurrencyEnumType;
+    this.getEClassifiers().push(concurrencyEnumType);
+
+    // Create TimerMode enum
+    const timerModeEnumType = new BasicEEnum();
+    timerModeEnumType.setName('TimerMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DELAY");
+      literal.setValue(0);
+      literal.setLiteral("DELAY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(TimerMode.DELAY);
+      timerModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("RESTART");
+      literal.setValue(1);
+      literal.setLiteral("RESTART");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(TimerMode.RESTART);
+      timerModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("KEEP_FIRST");
+      literal.setValue(2);
+      literal.setLiteral("KEEP_FIRST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(TimerMode.KEEP_FIRST);
+      timerModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "What a wait does with a new token of the same key: DELAY (each on its own), RESTART (debounce: the new one restarts the wait, the old one ends), KEEP_FIRST (the waiting one stays, the new one is dropped).");
+      timerModeEnumType.getEAnnotations().push(annotation);
+    }
+    FlowPackage.Literals.TIMER_MODE = timerModeEnumType;
+    this.getEClassifiers().push(timerModeEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -1724,6 +1871,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.CATCH_EVENT__DATA_OUTPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.THROW_EVENT__DATA_INPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.START_EVENT__IS_INTERRUPTING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FlowPackage.Literals.INTERMEDIATE_CATCH_EVENT__TIMER_MODE as BasicEAttribute).setEType(FlowPackage.Literals.TIMER_MODE);
     (FlowPackage.Literals.BOUNDARY_EVENT__ATTACHED_TO_REF as BasicEReference).setEType(FlowPackage.Literals.ACTIVITY);
     (FlowPackage.Literals.BOUNDARY_EVENT__CANCEL_ACTIVITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FlowPackage.Literals.TIMER_EVENT_DEFINITION__TIME_DATE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
@@ -1751,6 +1899,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.MESSAGE__DATA_CONTENT_TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.SIGNAL__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.EXCLUSIVE_GATEWAY__DEFAULT as BasicEReference).setEType(FlowPackage.Literals.SEQUENCE_FLOW);
+    (FlowPackage.Literals.PARALLEL_GATEWAY__TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.ACTIVITY__DATA_INPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.ACTIVITY__DATA_OUTPUT_ASSOCIATIONS as BasicEReference).setEType(FlowPackage.Literals.DATA_ASSOCIATION);
     (FlowPackage.Literals.SERVICE_TASK__IMPLEMENTATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
@@ -1776,10 +1925,12 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.INSTANCE_BOX__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.INSTANCE_BOX__SELECTOR as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
     (FlowPackage.Literals.INSTANCE_BOX__CALL_TIMEOUT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FlowPackage.Literals.INSTANCE_BOX__CONCURRENCY as BasicEAttribute).setEType(FlowPackage.Literals.CONCURRENCY);
     (FlowPackage.Literals.INSTANCE_BOX__INPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
     (FlowPackage.Literals.INSTANCE_BOX__OUTPUTS as BasicEReference).setEType(FlowPackage.Literals.INSTANCE_PORT);
     (FlowPackage.Literals.INSTANCE_PORT__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.INSTANCE_PORT__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (FlowPackage.Literals.INSTANCE_PORT__CONCURRENCY as BasicEAttribute).setEType(FlowPackage.Literals.CONCURRENCY);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

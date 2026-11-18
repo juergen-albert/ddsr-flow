@@ -7,6 +7,7 @@
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
 import type { CatchEvent } from './CatchEvent.js';
+import { TimerMode } from './TimerMode.js';
 import { CatchEventImpl } from './CatchEventImpl.js';
 import type { IntermediateCatchEvent } from './IntermediateCatchEvent.js';
 import { FlowPackage } from './FlowPackage.js';
@@ -17,8 +18,10 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class IntermediateCatchEventImpl extends CatchEventImpl implements IntermediateCatchEvent {
   // Feature ID Constants (eLiterals)
+  static readonly TIMER_MODE: number = 9;
 
   // Private fields
+  private _timerMode: TimerMode = TimerMode.DELAY;
 
   /**
    * Returns the EClass of this object
@@ -28,6 +31,30 @@ export class IntermediateCatchEventImpl extends CatchEventImpl implements Interm
   }
 
   // Getters and Setters
+  get timerMode(): TimerMode {
+    return this._timerMode!;
+  }
+
+  set timerMode(value: TimerMode) {
+    const oldValue = this._timerMode;
+    this._timerMode = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(IntermediateCatchEventImpl.TIMER_MODE),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => IntermediateCatchEventImpl.TIMER_MODE,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -36,6 +63,8 @@ export class IntermediateCatchEventImpl extends CatchEventImpl implements Interm
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case IntermediateCatchEventImpl.TIMER_MODE:
+        return this.timerMode;
       default:
         return super.eGet(feature);
     }
@@ -47,6 +76,10 @@ export class IntermediateCatchEventImpl extends CatchEventImpl implements Interm
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case IntermediateCatchEventImpl.TIMER_MODE:
+        this.timerMode = newValue as TimerMode;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -58,6 +91,8 @@ export class IntermediateCatchEventImpl extends CatchEventImpl implements Interm
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case IntermediateCatchEventImpl.TIMER_MODE:
+        return this._timerMode !== TimerMode.DELAY;
       default:
         return super.eIsSet(feature);
     }
@@ -69,6 +104,9 @@ export class IntermediateCatchEventImpl extends CatchEventImpl implements Interm
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
+      case IntermediateCatchEventImpl.TIMER_MODE:
+        this._timerMode = TimerMode.DELAY;
+        return;
       default:
         super.eUnset(feature);
     }

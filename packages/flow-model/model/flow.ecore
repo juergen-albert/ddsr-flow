@@ -179,6 +179,11 @@
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="BPMN: IntermediateCatchEvent. With a timer: rule language 'after d'."/>
     </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timerMode" eType="#//TimerMode" defaultValueLiteral="DELAY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Extension to BPMN (wires-and-messaging.md, 2026-11-18): what a new token does while a token of the same key (the instance it runs for) waits here. DELAY: each token waits on its own. RESTART (debounce): the new token restarts the wait, the old one ends (replaced). KEEP_FIRST: the waiting token stays, the new one is dropped. Executed by the engine."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="BoundaryEvent" eSuperTypes="#//CatchEvent">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -329,8 +334,13 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ParallelGateway" eSuperTypes="#//Gateway">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="BPMN: ParallelGateway. Split: fan-out; join: Node-RED join."/>
+      <details key="documentation" value="BPMN: ParallelGateway. Split (one incoming flow): a copy of the token on each outgoing flow. Join (several incoming flows): a barrier per key (the instance the token runs for): when one token is there on each incoming flow, they go on as one token whose value is the list of their values in the order of the incoming flows (the others end: joined). Executed by the engine."/>
     </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Join only: ISO-8601 duration from the first token of a key; when the barrier is not complete by then, its tokens end and a failure of kind timeout goes to the exception output. Empty: no timeout."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="EventBasedGateway" eSuperTypes="#//Gateway">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -522,6 +532,11 @@
         <details key="documentation" value="ISO-8601 duration: the time a call with one result (delivery ONCE) may take before it fails with a timeout (default 10 s)."/>
       </eAnnotations>
     </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="concurrency" eType="#//Concurrency" defaultValueLiteral="SERIAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Decision Markus 2026-11-18: how the tokens at an input are called per instance (one mailbox per input and instance). SERIAL (default): one call at a time, the others wait in order. PARALLEL: every token at once. LATEST: one call at a time, at most one waits, a newer one replaces it. DROP_WHILE_BUSY: a token that comes while a call runs is dropped. A call is done at its result, failure or timeout (ONCE), when the stream is open (STREAM, BROADCAST) or when it is sent (NONE). An input can set its own."/>
+      </eAnnotations>
+    </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="inputs" upperBound="-1" eType="#//InstancePort" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="The chosen inputs (left border, below &quot;Instanzen&quot;): calls of operations of the class. A new box has none. Only a chosen operation may be the targetElement of a flow into the box."/>
@@ -550,5 +565,28 @@
         <details key="documentation" value="Outputs only, later: an attribute of the result (an EAttribute of the result class) instead of the whole result. Empty: the result or the values of the operation."/>
       </eAnnotations>
     </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="concurrency" eType="#//Concurrency" defaultValueLiteral="INHERIT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Inputs only: the concurrency of this input (see InstanceBox.concurrency). INHERIT (default): as the box."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="Concurrency">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="How the tokens at an input of a box are called per instance (wires-and-messaging.md section 3). INHERIT: at an input, as the box; at the box, SERIAL."/>
+    </eAnnotations>
+    <eLiterals name="INHERIT"/>
+    <eLiterals name="SERIAL" value="1"/>
+    <eLiterals name="PARALLEL" value="2"/>
+    <eLiterals name="LATEST" value="3"/>
+    <eLiterals name="DROP_WHILE_BUSY" value="4"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="TimerMode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What a wait does with a new token of the same key: DELAY (each on its own), RESTART (debounce: the new one restarts the wait, the old one ends), KEEP_FIRST (the waiting one stays, the new one is dropped)."/>
+    </eAnnotations>
+    <eLiterals name="DELAY"/>
+    <eLiterals name="RESTART" value="1"/>
+    <eLiterals name="KEEP_FIRST" value="2"/>
   </eClassifiers>
 </ecore:EPackage>

@@ -7,6 +7,7 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature, EObject } from '@emfts/core';
+import { Concurrency } from './Concurrency.js';
 import type { InstancePort } from './InstancePort.js';
 import { FlowPackage } from './FlowPackage.js';
 
@@ -18,10 +19,12 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
   // Feature ID Constants (eLiterals)
   static readonly OPERATION: number = 0;
   static readonly FEATURE: number = 1;
+  static readonly CONCURRENCY: number = 2;
 
   // Private fields
   private _operation?: EObject;
   private _feature?: EObject;
+  private _concurrency: Concurrency = Concurrency.INHERIT;
 
   /**
    * Returns the EClass of this object
@@ -79,6 +82,30 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
     }
   }
 
+  get concurrency(): Concurrency {
+    return this._concurrency!;
+  }
+
+  set concurrency(value: Concurrency) {
+    const oldValue = this._concurrency;
+    this._concurrency = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(InstancePortImpl.CONCURRENCY),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => InstancePortImpl.CONCURRENCY,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -91,6 +118,8 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
         return this.operation;
       case InstancePortImpl.FEATURE:
         return this.feature;
+      case InstancePortImpl.CONCURRENCY:
+        return this.concurrency;
       default:
         return super.eGet(feature);
     }
@@ -110,6 +139,10 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
         this.feature = newValue as EObject;
         super.eSet(feature, newValue);
         break;
+      case InstancePortImpl.CONCURRENCY:
+        this.concurrency = newValue as Concurrency;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -125,6 +158,8 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
         return this._operation !== undefined;
       case InstancePortImpl.FEATURE:
         return this._feature !== undefined;
+      case InstancePortImpl.CONCURRENCY:
+        return this._concurrency !== Concurrency.INHERIT;
       default:
         return super.eIsSet(feature);
     }
@@ -141,6 +176,9 @@ export class InstancePortImpl extends BasicEObject implements InstancePort {
         return;
       case InstancePortImpl.FEATURE:
         this._feature = undefined;
+        return;
+      case InstancePortImpl.CONCURRENCY:
+        this._concurrency = Concurrency.INHERIT;
         return;
       default:
         super.eUnset(feature);
