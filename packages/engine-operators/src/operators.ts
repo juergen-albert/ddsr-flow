@@ -162,7 +162,8 @@ function validatePath(n: EObject, ctx: ValidationContext, what: string): void {
  */
 function missing(ctx: DeploymentContext, e: EObject, token: Token, path: string, at: string): void {
   const node = e as unknown as FlowNode & { onMissing?: string | null };
-  const message = `Path ${path}: no value at ${at || '(value)'}`;
+  // the same text as the function nodes of m2t (Node-RED): path a.b: no value at a
+  const message = `path ${path}: no value at ${at || 'the value'}`;
   if (String(node.onMissing ?? 'DROP') === 'EXCEPTION') {
     return ctx.fail(token, new FlowFailure('path', message, { element: node.id ?? undefined }));
   }

@@ -4,7 +4,9 @@
 // Get: change "set msg.payload to the JSONata expression payload.a.b". JSONata gives no value for a
 // missing step (no error) and takes a list on the path element by element (flat), as the engine.
 // Then DROP: a switch "is not null" (no value: the message ends, without the event "filtered" of the
-// engine); EXCEPTION: a function node that calls node.error (a catch node of Node-RED gets it).
+// engine); EXCEPTION: first a function node that walks the path and calls node.error with the step
+// where the value is missing (a catch node of Node-RED gets it), then the change. The text of the
+// error is the text of the engine: "path a.b: no value at a".
 //
 // Set: first the check that the value before the last step is an object (DROP: switch with a
 // JSONata condition; EXCEPTION: function node with node.error), then change "set msg.payload.a.b to
@@ -53,18 +55,51 @@ const FUNCTION = { timeout: 0, noerr: 0, initialize: '', finalize: '', libs: [] 
 const fn = (func: string) => ({ func, outputs: 1, ...FUNCTION });
 const exception = (onMissing: string | null | undefined) => String(onMissing ?? 'DROP') === 'EXCEPTION';
 
-/** The nodes of a get: change, then the check for a missing value. */
+/**
+ * The text of a missing value, the same as in the engine (engine-operators): "path a.b: no value
+ * at a". The function nodes compute `at` (the steps up to the missing one) when the message comes.
+ */
+const missingError = (path: string) => `node.error(${JSON.stringify(`path ${path}: no value at `)} + (at || 'the value'), msg);`;
+
+/**
+ * The nodes of a get. DROP: change, then a switch "is not null". EXCEPTION: first a function node
+ * that walks the path as the engine does (a list on the path: each element) and calls node.error
+ * with the step where the value is missing, then the change.
+ */
 export function getNodes(g: GetLike, base: NodeOf) {
   const names = pathNames(g.path.toArray());
   const text = names.join('.');
-  const change = base('get', 'change', 1, {
-    rules: [{ t: 'set', p: 'payload', pt: 'msg', to: jsonataPath(names), tot: 'jsonata' }], action: '', property: '', from: '', to: '', reg: false,
-  });
-  const missing = exception(g.onMissing)
-    ? base('missing', 'function', 1, fn(`if (msg.payload === undefined || msg.payload === null) {\n  node.error(${JSON.stringify(`path ${text}: no value`)}, msg);\n  return null;\n}\nreturn msg;`), 60)
-    : base('missing', 'switch', 1, { property: 'payload', propertyType: 'msg', rules: [{ t: 'nnull' }], checkall: 'true', repair: false, outputs: 1 }, 60);
+  if (exception(g.onMissing)) {
+    const check = base('missing', 'function', 1, fn([
+      `const names = ${JSON.stringify(names)};`,
+      `let v = msg.payload, many = false, at;`,
+      `for (let i = 0; i < names.length && at === undefined; i++) {`,
+      `  const k = names[i];`,
+      `  if (Array.isArray(v)) many = true;`,
+      `  if (many) {`,
+      `    v = (Array.isArray(v) ? v : [v]).flatMap((e) => { const x = e !== null && typeof e === 'object' ? e[k] : undefined; return x === undefined || x === null ? [] : Array.isArray(x) ? x : [x]; });`,
+      `  } else if (v === null || typeof v !== 'object' || v[k] === undefined || v[k] === null) {`,
+      `    at = names.slice(0, i + 1).join('.');`,
+      `  } else v = v[k];`,
+      `}`,
+      `if (at === undefined && !many && (v === undefined || v === null)) at = '';`,
+      `if (at !== undefined) {`,
+      `  ${missingError(text)}`,
+      `  return null;`,
+      `}`,
+      `return msg;`,
+    ].join('\n')));
+    return [check, base('get', 'change', 1, getRule(names), 60)];
+  }
+  const change = base('get', 'change', 1, getRule(names));
+  const missing = base('missing', 'switch', 1, { property: 'payload', propertyType: 'msg', rules: [{ t: 'nnull' }], checkall: 'true', repair: false, outputs: 1 }, 60);
   return [change, missing];
 }
+
+/** The change node of a get: msg.payload becomes the value at the path (JSONata). */
+const getRule = (names: string[]) => ({
+  rules: [{ t: 'set', p: 'payload', pt: 'msg', to: jsonataPath(names), tot: 'jsonata' }], action: '', property: '', from: '', to: '', reg: false,
+});
 
 /** The type of the literal of a set from the feature of the last step, when it is known here. */
 function literalKind(step: StepLike | undefined): 'num' | 'bool' | 'str' | 'json' | undefined {
@@ -113,12 +148,20 @@ export function setNodes(s: SetLike, base: NodeOf) {
   const names = pathNames(steps);
   const parent = names.slice(0, -1);
   const text = names.join('.');
+  // the steps as the engine walks them (setAt), but without lists (a set in Node-RED does not go into lists)
   const check = exception(s.onMissing)
     ? base('missing', 'function', 1, fn([
-      `let v = msg.payload;`,
-      `for (const k of ${JSON.stringify(parent)}) v = v !== null && typeof v === 'object' && !Array.isArray(v) ? v[k] : undefined;`,
-      `if (v === null || typeof v !== 'object' || Array.isArray(v)) {`,
-      `  node.error(${JSON.stringify(`path ${text}: no value at ${parent.length ? parent.join('.') : 'the value'}`)}, msg);`,
+      `const names = ${JSON.stringify(names)};`,
+      `const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);`,
+      `let v = msg.payload, at;`,
+      `for (let i = 0; i < names.length - 1 && at === undefined; i++) {`,
+      `  if (!isObject(v)) at = names.slice(0, i).join('.');`,
+      `  else if (v[names[i]] === undefined || v[names[i]] === null) at = names.slice(0, i + 1).join('.');`,
+      `  else v = v[names[i]];`,
+      `}`,
+      `if (at === undefined && names.length && !isObject(v)) at = names.slice(0, -1).join('.');`,
+      `if (at !== undefined) {`,
+      `  ${missingError(text)}`,
       `  return null;`,
       `}`,
       `return msg;`,

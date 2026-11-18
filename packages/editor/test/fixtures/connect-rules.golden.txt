@@ -336,9 +336,9 @@ box -> filter [exception]: ok box-error->filter
 box -> filter2 [exception]: ok box-error->filter2 
 box -> log [exception]: ok box-error->log 
 box -> collect [exception]: ok box-error->collect 
-box -> red-none [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box -> red-two [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box -> red-one [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
+box -> red-none [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box -> red-two [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box -> red-one [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
 box -> cast [exception]: ok box-error->cast 
 box -> ser [exception]: ok box-error->ser 
 box -> script [exception]: ok box-error->script 
@@ -609,9 +609,9 @@ box2 -> filter [exception]: ok box2-error->filter
 box2 -> filter2 [exception]: ok box2-error->filter2 
 box2 -> log [exception]: ok box2-error->log 
 box2 -> collect [exception]: ok box2-error->collect 
-box2 -> red-none [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box2 -> red-two [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box2 -> red-one [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
+box2 -> red-none [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box2 -> red-two [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box2 -> red-one [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
 box2 -> cast [exception]: ok box2-error->cast 
 box2 -> ser [exception]: ok box2-error->ser 
 box2 -> script [exception]: ok box2-error->script 
@@ -862,29 +862,29 @@ box-error -> source [in=op:setOn]: an instance source has no input
 box-error -> source [in=op:toggle]: an instance source has no input
 box-error -> box []: Type: the input "Instances" accepts only Instances of VirtualPlug (from an instance source)
 box-error -> box [in=op:isOn]: isOn is not a selected input of the box (⚙ in the head of the box)
-box-error -> box [in=op:setOn]: Type: an exception (error) is not an argument (boolean)
+box-error -> box [in=op:setOn]: Type: an exception is not an argument (boolean)
 box-error -> box [in=op:toggle]: toggle is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 []: Type: the input "Instances" accepts only Instances of Presence (from an instance source)
 box-error -> box2 [in=op:setPresent]: setPresent is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 [in=op:isPresent]: isPresent is not a selected input of the box (⚙ in the head of the box)
-box-error -> box2 [in=op:setMode]: Type: an exception (error) is not an argument (string)
+box-error -> box2 [in=op:setMode]: Type: an exception is not an argument (string)
 box-error -> box-error []: an element cannot connect to itself
 box-error -> box-deadline []: ok box-error->box-deadline 
 box-error -> plug []: on an instance, drop on an input (left of the operation)
 box-error -> plug [in=op:isOn]: ok box-error->plug in=op:isOn
-box-error -> plug [in=op:setOn]: Type: an exception (error) is not an argument (boolean)
+box-error -> plug [in=op:setOn]: Type: an exception is not an argument (boolean)
 box-error -> plug [in=op:toggle]: ok box-error->plug in=op:toggle
 box-error -> presence []: on an instance, drop on an input (left of the operation)
-box-error -> presence [in=op:setPresent]: Type: an exception (error) is not an argument (boolean)
+box-error -> presence [in=op:setPresent]: Type: an exception is not an argument (boolean)
 box-error -> presence [in=op:isPresent]: ok box-error->presence in=op:isPresent
-box-error -> presence [in=op:setMode]: Type: an exception (error) is not an argument (string)
+box-error -> presence [in=op:setMode]: Type: an exception is not an argument (string)
 box-error -> filter []: ok box-error->filter 
 box-error -> filter2 []: ok box-error->filter2 
 box-error -> log []: ok box-error->log 
 box-error -> collect []: ok box-error->collect 
-box-error -> red-none []: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-two []: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-one []: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
+box-error -> red-none []: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-two []: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-one []: Type: Serializer necessary: an exception is not a primitive value for Node-RED
 box-error -> cast []: ok box-error->cast 
 box-error -> ser []: ok box-error->ser 
 box-error -> script []: ok box-error->script 
@@ -901,29 +901,29 @@ box-error -> source [in=op:setOn exception]: an instance source has no input
 box-error -> source [in=op:toggle exception]: an instance source has no input
 box-error -> box [exception]: Type: the input "Instances" accepts only Instances of VirtualPlug (from an instance source)
 box-error -> box [in=op:isOn exception]: isOn is not a selected input of the box (⚙ in the head of the box)
-box-error -> box [in=op:setOn exception]: Type: an exception (error) is not an argument (boolean)
+box-error -> box [in=op:setOn exception]: Type: an exception is not an argument (boolean)
 box-error -> box [in=op:toggle exception]: toggle is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 [exception]: Type: the input "Instances" accepts only Instances of Presence (from an instance source)
 box-error -> box2 [in=op:setPresent exception]: setPresent is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 [in=op:isPresent exception]: isPresent is not a selected input of the box (⚙ in the head of the box)
-box-error -> box2 [in=op:setMode exception]: Type: an exception (error) is not an argument (string)
+box-error -> box2 [in=op:setMode exception]: Type: an exception is not an argument (string)
 box-error -> box-error [exception]: an element cannot connect to itself
 box-error -> box-deadline [exception]: ok box-error->box-deadline 
 box-error -> plug [exception]: on an instance, drop on an input (left of the operation)
 box-error -> plug [in=op:isOn exception]: ok box-error->plug in=op:isOn
-box-error -> plug [in=op:setOn exception]: Type: an exception (error) is not an argument (boolean)
+box-error -> plug [in=op:setOn exception]: Type: an exception is not an argument (boolean)
 box-error -> plug [in=op:toggle exception]: ok box-error->plug in=op:toggle
 box-error -> presence [exception]: on an instance, drop on an input (left of the operation)
-box-error -> presence [in=op:setPresent exception]: Type: an exception (error) is not an argument (boolean)
+box-error -> presence [in=op:setPresent exception]: Type: an exception is not an argument (boolean)
 box-error -> presence [in=op:isPresent exception]: ok box-error->presence in=op:isPresent
-box-error -> presence [in=op:setMode exception]: Type: an exception (error) is not an argument (string)
+box-error -> presence [in=op:setMode exception]: Type: an exception is not an argument (string)
 box-error -> filter [exception]: ok box-error->filter 
 box-error -> filter2 [exception]: ok box-error->filter2 
 box-error -> log [exception]: ok box-error->log 
 box-error -> collect [exception]: ok box-error->collect 
-box-error -> red-none [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-two [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-one [exception]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
+box-error -> red-none [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-two [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-one [exception]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
 box-error -> cast [exception]: ok box-error->cast 
 box-error -> ser [exception]: ok box-error->ser 
 box-error -> script [exception]: ok box-error->script 
@@ -940,29 +940,29 @@ box-error -> source [in=op:setOn port=1]: an instance source has no input
 box-error -> source [in=op:toggle port=1]: an instance source has no input
 box-error -> box [port=1]: Type: the input "Instances" accepts only Instances of VirtualPlug (from an instance source)
 box-error -> box [in=op:isOn port=1]: isOn is not a selected input of the box (⚙ in the head of the box)
-box-error -> box [in=op:setOn port=1]: Type: an exception (error) is not an argument (boolean)
+box-error -> box [in=op:setOn port=1]: Type: an exception is not an argument (boolean)
 box-error -> box [in=op:toggle port=1]: toggle is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 [port=1]: Type: the input "Instances" accepts only Instances of Presence (from an instance source)
 box-error -> box2 [in=op:setPresent port=1]: setPresent is not a selected input of the box (⚙ in the head of the box)
 box-error -> box2 [in=op:isPresent port=1]: isPresent is not a selected input of the box (⚙ in the head of the box)
-box-error -> box2 [in=op:setMode port=1]: Type: an exception (error) is not an argument (string)
+box-error -> box2 [in=op:setMode port=1]: Type: an exception is not an argument (string)
 box-error -> box-error [port=1]: an element cannot connect to itself
 box-error -> box-deadline [port=1]: ok box-error->box-deadline port=1
 box-error -> plug [port=1]: on an instance, drop on an input (left of the operation)
 box-error -> plug [in=op:isOn port=1]: ok box-error->plug in=op:isOn port=1
-box-error -> plug [in=op:setOn port=1]: Type: an exception (error) is not an argument (boolean)
+box-error -> plug [in=op:setOn port=1]: Type: an exception is not an argument (boolean)
 box-error -> plug [in=op:toggle port=1]: ok box-error->plug in=op:toggle port=1
 box-error -> presence [port=1]: on an instance, drop on an input (left of the operation)
-box-error -> presence [in=op:setPresent port=1]: Type: an exception (error) is not an argument (boolean)
+box-error -> presence [in=op:setPresent port=1]: Type: an exception is not an argument (boolean)
 box-error -> presence [in=op:isPresent port=1]: ok box-error->presence in=op:isPresent port=1
-box-error -> presence [in=op:setMode port=1]: Type: an exception (error) is not an argument (string)
+box-error -> presence [in=op:setMode port=1]: Type: an exception is not an argument (string)
 box-error -> filter [port=1]: ok box-error->filter port=1
 box-error -> filter2 [port=1]: ok box-error->filter2 port=1
 box-error -> log [port=1]: ok box-error->log port=1
 box-error -> collect [port=1]: ok box-error->collect port=1
-box-error -> red-none [port=1]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-two [port=1]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
-box-error -> red-one [port=1]: Type: Serializer necessary: an exception (error) is not a primitive value for Node-RED
+box-error -> red-none [port=1]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-two [port=1]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
+box-error -> red-one [port=1]: Type: Serializer necessary: an exception is not a primitive value for Node-RED
 box-error -> cast [port=1]: ok box-error->cast port=1
 box-error -> ser [port=1]: ok box-error->ser port=1
 box-error -> script [port=1]: ok box-error->script port=1

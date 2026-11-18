@@ -14,7 +14,7 @@ box2 op:isPresent out: boolean  in: trigger
 box2 op:setMode out: string  in: string
 box2 op:setMode!UnknownMode out: ⚡ UnknownMode
 box2 op:changes out: boolean
-box-error out: ⚡ error  in: any
+box-error out: ⚡ exception  in: any
 box-deadline out: any  in: any
 plug out: any  in: any
 plug op:isOn out: boolean  in: trigger

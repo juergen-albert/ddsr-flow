@@ -52,7 +52,7 @@ describe('get and set in Node-RED (m2t)', () => {
     const caught = nextTo('caught');
     const missing = none(sink(2));
     inject(first(2), { payload: {} });
-    expect((await caught).error.message).toBe('path occupancy.occupied: no value');
+    expect((await caught).error.message).toBe('path occupancy.occupied: no value at occupancy');
     expect(await missing).toBe('none');
   });
 

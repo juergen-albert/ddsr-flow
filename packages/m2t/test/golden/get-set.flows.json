@@ -118,6 +118,26 @@
     "y": 200,
     "wires": [
       [
+        "961edae172b9516f"
+      ]
+    ]
+  },
+  {
+    "id": "961edae172b9516f",
+    "type": "function",
+    "z": "b18a0e2867c9201a",
+    "name": "node 2",
+    "func": "const names = [\"occupancy\",\"occupied\"];\nlet v = msg.payload, many = false, at;\nfor (let i = 0; i < names.length && at === undefined; i++) {\n  const k = names[i];\n  if (Array.isArray(v)) many = true;\n  if (many) {\n    v = (Array.isArray(v) ? v : [v]).flatMap((e) => { const x = e !== null && typeof e === 'object' ? e[k] : undefined; return x === undefined || x === null ? [] : Array.isArray(x) ? x : [x]; });\n  } else if (v === null || typeof v !== 'object' || v[k] === undefined || v[k] === null) {\n    at = names.slice(0, i + 1).join('.');\n  } else v = v[k];\n}\nif (at === undefined && !many && (v === undefined || v === null)) at = '';\nif (at !== undefined) {\n  node.error(\"path occupancy.occupied: no value at \" + (at || 'the value'), msg);\n  return null;\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 200,
+    "wires": [
+      [
         "f7d07bf1665a1fff"
       ]
     ]
@@ -141,26 +161,6 @@
     "from": "",
     "to": "",
     "reg": false,
-    "x": 250,
-    "y": 200,
-    "wires": [
-      [
-        "961edae172b9516f"
-      ]
-    ]
-  },
-  {
-    "id": "961edae172b9516f",
-    "type": "function",
-    "z": "b18a0e2867c9201a",
-    "name": "node 2",
-    "func": "if (msg.payload === undefined || msg.payload === null) {\n  node.error(\"path occupancy.occupied: no value\", msg);\n  return null;\n}\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
     "x": 310,
     "y": 200,
     "wires": [
@@ -310,7 +310,7 @@
     "type": "function",
     "z": "b18a0e2867c9201a",
     "name": "node 4",
-    "func": "let v = msg.payload;\nfor (const k of [\"occupancy\"]) v = v !== null && typeof v === 'object' && !Array.isArray(v) ? v[k] : undefined;\nif (v === null || typeof v !== 'object' || Array.isArray(v)) {\n  node.error(\"path occupancy.count: no value at occupancy\", msg);\n  return null;\n}\nreturn msg;",
+    "func": "const names = [\"occupancy\",\"count\"];\nconst isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);\nlet v = msg.payload, at;\nfor (let i = 0; i < names.length - 1 && at === undefined; i++) {\n  if (!isObject(v)) at = names.slice(0, i).join('.');\n  else if (v[names[i]] === undefined || v[names[i]] === null) at = names.slice(0, i + 1).join('.');\n  else v = v[names[i]];\n}\nif (at === undefined && names.length && !isObject(v)) at = names.slice(0, -1).join('.');\nif (at !== undefined) {\n  node.error(\"path occupancy.count: no value at \" + (at || 'the value'), msg);\n  return null;\n}\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,

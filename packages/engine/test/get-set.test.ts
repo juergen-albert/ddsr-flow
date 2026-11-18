@@ -69,10 +69,10 @@ describe('get ("Get"): the value at a path, when a token comes', () => {
       '200 log box=box inst=vplug:a el=out op=changes value=true',
       '200 token-ended box=box inst=vplug:a el=out reason=end',
     ]);
-    expect(events.find((e) => e.type === 'filtered')?.message).toBe('Path occupancy.occupied: no value at occupancy');
+    expect(events.find((e) => e.type === 'filtered')?.message).toBe('path occupancy.occupied: no value at occupancy');
   });
 
-  const FAILURE = '{"kind":"path","message":"Path occupancy.occupied: no value at occupancy.occupied","element":"node"}';
+  const FAILURE = '{"kind":"path","message":"path occupancy.occupied: no value at occupancy.occupied","element":"node"}';
   it('a missing step: EXCEPTION goes to the exception output of the box (kind path)', async () => {
     const { trace, events } = await run(doc(get(['occupancy', 'occupied'], 'onMissing="EXCEPTION"')), [{ occupancy: {} }]);
     expect(trace).toEqual([

@@ -84,9 +84,12 @@ describe('get and set in Node-RED', () => {
     expect(drop).toMatchObject({ type: 'switch', property: 'payload', rules: [{ t: 'nnull' }] });
     expect(change.wires).toEqual([[drop.id]]);
     expect(drop.wires).toEqual([[byName(nodes, 'sink 1')[0].id]]);
-    const [, ex] = byName(nodes, 'node 2');
+    // EXCEPTION: first the function that walks the path, then the change
+    const [ex, change2] = byName(nodes, 'node 2');
     expect(ex).toMatchObject({ type: 'function' });
-    expect(ex.func).toContain('node.error("path occupancy.occupied: no value", msg)');
+    expect(ex.func).toContain(`node.error("path occupancy.occupied: no value at " + (at || 'the value'), msg)`);
+    expect(change2).toMatchObject({ type: 'change' });
+    expect(ex.wires).toEqual([[change2.id]]);
     // the start wires to the change node
     expect(byName(nodes, 'start 1')[0].wires).toEqual([[change.id]]);
   });
@@ -98,7 +101,7 @@ describe('get and set in Node-RED', () => {
     expect(set3).toMatchObject({ type: 'change', rules: [{ t: 'set', p: 'payload.occupancy.occupied', pt: 'msg', to: 'true', tot: 'bool' }] });
     const [check4, set4] = byName(nodes, 'node 4');
     expect(check4).toMatchObject({ type: 'function' });
-    expect(check4.func).toContain('path occupancy.count: no value at occupancy');
+    expect(check4.func).toContain('"path occupancy.count: no value at "');
     expect(set4).toMatchObject({ type: 'change', rules: [{ p: 'payload.occupancy.count', to: 'payload.occupancy.count * 2', tot: 'jsonata' }] });
     const [check5, set5] = byName(nodes, 'node 5');
     expect(check5.rules).toEqual([{ t: 'jsonata_exp', v: '$type(payload) = "object"', vt: 'jsonata' }]);

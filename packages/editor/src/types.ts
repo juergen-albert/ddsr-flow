@@ -56,7 +56,9 @@ export function classifierOf(t: unknown): EObject | undefined {
 export const ANY: WireType = { kind: 'any', name: 'any', many: false };
 export const SIGNAL: WireType = { kind: 'signal', name: 'trigger', many: false };
 /** What a failure carries (the exception output of a box). */
-export const EXCEPTION: WireType = { kind: 'exception', name: 'error', many: false };
+export const EXCEPTION: WireType = { kind: 'exception', name: 'exception', many: false };
+/** "an exception", with its name when it has another one. */
+const exceptionText = (t: WireType) => (t.name === EXCEPTION.name ? 'an exception' : `an exception (${t.name})`);
 /** What comes out of a Node-RED node, and what goes into one. */
 export const UNTYPED: WireType = { kind: 'untyped', name: 'any (Node-RED)', many: false };
 /** The input of a cast: untyped values or text. */
@@ -212,7 +214,7 @@ export function fits(out: WireType, into: WireType): true | string {
     return `a cast accepts untyped values (Node-RED) or text, not ${text(out)}: no casts between typed values`;
   }
   if (into.kind === 'untyped') {
-    if (out.kind === 'exception') return `Serializer necessary: an exception (${out.name}) is not a primitive value for Node-RED`;
+    if (out.kind === 'exception') return `Serializer necessary: ${exceptionText(out)} is not a primitive value for Node-RED`;
     if (out.kind === 'value' && (out.many || familyOf(out) === 'object')) {
       return `Serializer necessary: ${text(out)} is not a primitive value; an object goes into Node-RED only through a serializer`;
     }
@@ -221,7 +223,7 @@ export function fits(out: WireType, into: WireType): true | string {
   if (out.kind === 'untyped' && into.kind === 'value') return `Cast necessary: Node-RED gives untyped values, the input accepts ${text(into)}`;
   if (out.kind === 'untyped') return true;
   if (into.kind === 'signal' || into.kind === 'any' || out.kind === 'any') return true;
-  if (out.kind === 'exception') return `an exception (${out.name}) is not an argument (${text(into)})`;
+  if (out.kind === 'exception') return `${exceptionText(out)} is not an argument (${text(into)})`;
   if (out.kind === 'signal') return `no value arrives here, ${text(into)} expected`;
   if (into.name.startsWith('{')) return out.kind === 'value' && !FAMILY[out.name] ? true : `${text(out)} does not match ${text(into)} (an object with these names expected)`;
   const same = out.name === into.name || (out.name === 'integer' && into.name === 'number');
