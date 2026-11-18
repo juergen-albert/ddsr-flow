@@ -21,9 +21,9 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class SubProcessImpl extends ActivityImpl implements SubProcess {
   // Feature ID Constants (eLiterals)
-  static readonly TRIGGERED_BY_EVENT: number = 9;
-  static readonly FLOW_ELEMENTS: number = 7;
-  static readonly PROPERTIES: number = 8;
+  static readonly TRIGGERED_BY_EVENT: number = 7;
+  static readonly FLOW_ELEMENTS: number = 5;
+  static readonly PROPERTIES: number = 6;
 
   // Private fields
   private _triggeredByEvent: boolean = false;

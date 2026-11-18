@@ -17,7 +17,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class ServiceTaskImpl extends TaskImpl implements ServiceTask {
   // Feature ID Constants (eLiterals)
-  static readonly IMPLEMENTATION: number = 7;
+  static readonly IMPLEMENTATION: number = 5;
 
   // Private fields
   private _implementation?: string;

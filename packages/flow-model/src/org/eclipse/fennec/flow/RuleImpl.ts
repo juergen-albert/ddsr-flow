@@ -18,11 +18,11 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class RuleImpl extends SubProcessImpl implements Rule {
   // Feature ID Constants (eLiterals)
-  static readonly CONTEXT_TYPE: number = 10;
-  static readonly MODE: number = 11;
-  static readonly PRIORITY: number = 12;
-  static readonly ENABLED: number = 13;
-  static readonly AUTHOR: number = 14;
+  static readonly CONTEXT_TYPE: number = 8;
+  static readonly MODE: number = 9;
+  static readonly PRIORITY: number = 10;
+  static readonly ENABLED: number = 11;
+  static readonly AUTHOR: number = 12;
 
   // Private fields
   private _contextType?: EClass;

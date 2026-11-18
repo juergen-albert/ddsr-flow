@@ -18,9 +18,9 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class CastTaskImpl extends TaskImpl implements CastTask {
   // Feature ID Constants (eLiterals)
-  static readonly TYPE: number = 7;
-  static readonly CLASSIFIER: number = 8;
-  static readonly FORMAT: number = 9;
+  static readonly TYPE: number = 5;
+  static readonly CLASSIFIER: number = 6;
+  static readonly FORMAT: number = 7;
 
   // Private fields
   private _type?: string;

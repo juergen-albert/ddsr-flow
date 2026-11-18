@@ -17,8 +17,8 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class ScriptTaskImpl extends TaskImpl implements ScriptTask {
   // Feature ID Constants (eLiterals)
-  static readonly SCRIPT_FORMAT: number = 7;
-  static readonly SCRIPT: number = 8;
+  static readonly SCRIPT_FORMAT: number = 5;
+  static readonly SCRIPT: number = 6;
 
   // Private fields
   private _scriptFormat: string = "http://www.omg.org/spec/OCL";

@@ -3,9 +3,9 @@
 // diamond were numbered twice. Both broke XMI silently.
 import { describe, expect, it } from 'vitest';
 import type { EClass, EObject, EPackage } from '@emfts/core';
-import { DdsrPackage, FlowPackage, RedPackage } from '../src/index.js';
+import { DdsrPackage, FlowDiPackage, FlowPackage, RedPackage } from '../src/index.js';
 
-const packages: EPackage[] = [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE];
+const packages: EPackage[] = [FlowPackage.eINSTANCE, DdsrPackage.eINSTANCE, RedPackage.eINSTANCE, FlowDiPackage.eINSTANCE];
 const upperSnake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
 const concrete: EClass[] = packages.flatMap((p) =>

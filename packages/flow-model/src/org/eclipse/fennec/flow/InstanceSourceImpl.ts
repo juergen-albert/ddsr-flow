@@ -17,7 +17,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class InstanceSourceImpl extends FlowNodeImpl implements InstanceSource {
   // Feature ID Constants (eLiterals)
-  static readonly CLASSIFIER: number = 5;
+  static readonly CLASSIFIER: number = 3;
 
   // Private fields
   private _classifier?: EObject;

@@ -17,7 +17,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class ParallelGatewayImpl extends GatewayImpl implements ParallelGateway {
   // Feature ID Constants (eLiterals)
-  static readonly TIMEOUT: number = 5;
+  static readonly TIMEOUT: number = 3;
 
   // Private fields
   private _timeout?: string;

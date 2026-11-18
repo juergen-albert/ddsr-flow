@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class SerializeTaskImpl extends TaskImpl implements SerializeTask {
   // Feature ID Constants (eLiterals)
-  static readonly FORMAT: number = 7;
+  static readonly FORMAT: number = 5;
 
   // Private fields
   private _format: CodecFormat = CodecFormat.JSON;

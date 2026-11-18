@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class FilterTaskImpl extends TaskImpl implements FilterTask {
   // Feature ID Constants (eLiterals)
-  static readonly CONDITION: number = 7;
+  static readonly CONDITION: number = 5;
 
   // Private fields
   private _condition?: FormalExpression;

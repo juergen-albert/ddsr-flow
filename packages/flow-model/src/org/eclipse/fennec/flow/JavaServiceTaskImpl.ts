@@ -17,7 +17,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class JavaServiceTaskImpl extends ServiceTaskImpl implements JavaServiceTask {
   // Feature ID Constants (eLiterals)
-  static readonly HANDLER: number = 8;
+  static readonly HANDLER: number = 6;
 
   // Private fields
   private _handler?: string;

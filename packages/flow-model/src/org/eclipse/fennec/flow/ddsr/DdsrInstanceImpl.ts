@@ -19,10 +19,10 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrInstanceImpl extends FlowNodeImpl implements DdsrInstance {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 5;
-  static readonly CONTRACT: number = 6;
-  static readonly SELECTOR: number = 7;
-  static readonly POLL_INTERVAL: number = 8;
+  static readonly BROKER: number = 3;
+  static readonly CONTRACT: number = 4;
+  static readonly SELECTOR: number = 5;
+  static readonly POLL_INTERVAL: number = 6;
 
   // Private fields
   private _broker?: Broker;

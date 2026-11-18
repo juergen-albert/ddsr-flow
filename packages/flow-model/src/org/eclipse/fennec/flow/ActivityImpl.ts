@@ -19,8 +19,8 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class ActivityImpl extends FlowNodeImpl implements Activity {
   // Feature ID Constants (eLiterals)
-  static readonly DATA_INPUT_ASSOCIATIONS: number = 5;
-  static readonly DATA_OUTPUT_ASSOCIATIONS: number = 6;
+  static readonly DATA_INPUT_ASSOCIATIONS: number = 3;
+  static readonly DATA_OUTPUT_ASSOCIATIONS: number = 4;
 
   // Private fields
   private _dataInputAssociations!: EList<DataAssociation>;

@@ -19,9 +19,9 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class CatchEventImpl extends EventImpl implements CatchEvent {
   // Feature ID Constants (eLiterals)
-  static readonly PARALLEL_MULTIPLE: number = 6;
-  static readonly THROTTLE: number = 7;
-  static readonly DATA_OUTPUT_ASSOCIATIONS: number = 8;
+  static readonly PARALLEL_MULTIPLE: number = 4;
+  static readonly THROTTLE: number = 5;
+  static readonly DATA_OUTPUT_ASSOCIATIONS: number = 6;
 
   // Private fields
   private _parallelMultiple: boolean = false;

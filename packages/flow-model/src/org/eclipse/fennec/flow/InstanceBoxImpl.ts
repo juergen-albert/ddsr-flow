@@ -21,12 +21,12 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class InstanceBoxImpl extends ActivityImpl implements InstanceBox {
   // Feature ID Constants (eLiterals)
-  static readonly CLASSIFIER: number = 7;
-  static readonly SELECTOR: number = 8;
-  static readonly CALL_TIMEOUT: number = 9;
-  static readonly CONCURRENCY: number = 10;
-  static readonly INPUTS: number = 11;
-  static readonly OUTPUTS: number = 12;
+  static readonly CLASSIFIER: number = 5;
+  static readonly SELECTOR: number = 6;
+  static readonly CALL_TIMEOUT: number = 7;
+  static readonly CONCURRENCY: number = 8;
+  static readonly INPUTS: number = 9;
+  static readonly OUTPUTS: number = 10;
 
   // Private fields
   private _classifier?: EObject;

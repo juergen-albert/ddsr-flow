@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class ExclusiveGatewayImpl extends GatewayImpl implements ExclusiveGateway {
   // Feature ID Constants (eLiterals)
-  static readonly DEFAULT: number = 5;
+  static readonly DEFAULT: number = 3;
 
   // Private fields
   private _default?: SequenceFlow;

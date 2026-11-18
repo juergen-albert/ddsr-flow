@@ -61,8 +61,6 @@ export class FlowPackage extends BasicEPackage {
     FLOW_ELEMENT: null as unknown as EClass,
     FLOW_ELEMENT__NAME: null as unknown as EAttribute | EReference,
     FLOW_NODE: null as unknown as EClass,
-    FLOW_NODE__X: null as unknown as EAttribute | EReference,
-    FLOW_NODE__Y: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW: null as unknown as EClass,
     SEQUENCE_FLOW__SOURCE_REF: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__TARGET_REF: null as unknown as EAttribute | EReference,
@@ -404,22 +402,6 @@ export class FlowPackage extends BasicEPackage {
     this.getEClassifiers().push(flowNodeClass);
     flowNodeClass.setEPackage(this);
     FlowPackage.Literals.FLOW_NODE = flowNodeClass;
-
-    // Create x feature
-    const flowNode_x = new BasicEAttribute();
-    flowNode_x.setName('x');
-    flowNode_x.setLowerBound(0);
-    flowNode_x.setUpperBound(1);
-    flowNodeClass.getEStructuralFeatures().push(flowNode_x);
-    FlowPackage.Literals.FLOW_NODE__X = flowNode_x;
-
-    // Create y feature
-    const flowNode_y = new BasicEAttribute();
-    flowNode_y.setName('y');
-    flowNode_y.setLowerBound(0);
-    flowNode_y.setUpperBound(1);
-    flowNodeClass.getEStructuralFeatures().push(flowNode_y);
-    FlowPackage.Literals.FLOW_NODE__Y = flowNode_y;
 
     // Create SequenceFlow class
     const sequenceFlowClass = new BasicEClass();
@@ -1848,8 +1830,6 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.PROCESS__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.PROCESS__IS_EXECUTABLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FlowPackage.Literals.FLOW_ELEMENT__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (FlowPackage.Literals.FLOW_NODE__X as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
-    (FlowPackage.Literals.FLOW_NODE__Y as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_REF as BasicEReference).setEType(FlowPackage.Literals.FLOW_NODE);
     (FlowPackage.Literals.SEQUENCE_FLOW__TARGET_REF as BasicEReference).setEType(FlowPackage.Literals.FLOW_NODE);
     (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_PORT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

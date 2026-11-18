@@ -19,8 +19,8 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class LogTaskImpl extends TaskImpl implements LogTask {
   // Feature ID Constants (eLiterals)
-  static readonly LEVEL: number = 7;
-  static readonly MESSAGE: number = 8;
+  static readonly LEVEL: number = 5;
+  static readonly MESSAGE: number = 6;
 
   // Private fields
   private _level: LogLevel = LogLevel.INFO;

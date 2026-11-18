@@ -24,11 +24,10 @@ export function spikeDefinitions(): Definitions {
   process.name = 'spike: matter node 2';
   defs.rootElements.add(process);
 
-  const add = <T extends FlowNode>(node: T, id: string, name: string, x: number): T => {
+  // positions are not part of the flow model (display model .flowdi): only the order is kept here
+  const add = <T extends FlowNode>(node: T, id: string, name: string, _x: number): T => {
     node.id = id;
     node.name = name;
-    node.x = x;
-    node.y = 100;
     process.flowElements.add(node);
     return node;
   };

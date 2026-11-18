@@ -17,7 +17,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class StartEventImpl extends CatchEventImpl implements StartEvent {
   // Feature ID Constants (eLiterals)
-  static readonly IS_INTERRUPTING: number = 9;
+  static readonly IS_INTERRUPTING: number = 7;
 
   // Private fields
   private _isInterrupting: boolean = true;

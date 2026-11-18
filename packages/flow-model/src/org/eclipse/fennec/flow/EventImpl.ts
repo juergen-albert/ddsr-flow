@@ -19,7 +19,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class EventImpl extends FlowNodeImpl implements Event {
   // Feature ID Constants (eLiterals)
-  static readonly EVENT_DEFINITIONS: number = 5;
+  static readonly EVENT_DEFINITIONS: number = 3;
 
   // Private fields
   private _eventDefinitions!: EList<EventDefinition>;

@@ -15,11 +15,12 @@
     "./model/*": "./model/*"
   },
   "scripts": {
-    "generate": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src && emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src && emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src && emfts-codegen generate -m model/flowdi.ecore -c model/flowdi.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:flow": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src",
     "generate:ddsr": "emfts-codegen generate -m model/ddsr.ecore -c model/ddsr.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:red": "emfts-codegen generate -m model/red.ecore -c model/red.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
-    "build": "tsc"
+    "build": "tsc",
+    "generate:flowdi": "emfts-codegen generate -m model/flowdi.ecore -c model/flowdi.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src"
   },
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",

@@ -20,13 +20,13 @@ import { RedPackage } from './RedPackage.js';
  */
 export class RedTaskImpl extends TaskImpl implements RedTask {
   // Feature ID Constants (eLiterals)
-  static readonly TYPE: number = 7;
-  static readonly MODULE: number = 8;
-  static readonly MODULE_VERSION: number = 9;
-  static readonly OUTPUTS: number = 10;
-  static readonly PROPERTIES: number = 11;
-  static readonly DELIVERY: number = 12;
-  static readonly TIMEOUT: number = 13;
+  static readonly TYPE: number = 5;
+  static readonly MODULE: number = 6;
+  static readonly MODULE_VERSION: number = 7;
+  static readonly OUTPUTS: number = 8;
+  static readonly PROPERTIES: number = 9;
+  static readonly DELIVERY: number = 10;
+  static readonly TIMEOUT: number = 11;
 
   // Private fields
   private _type?: string;

@@ -18,8 +18,8 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class BoundaryEventImpl extends CatchEventImpl implements BoundaryEvent {
   // Feature ID Constants (eLiterals)
-  static readonly ATTACHED_TO_REF: number = 9;
-  static readonly CANCEL_ACTIVITY: number = 10;
+  static readonly ATTACHED_TO_REF: number = 7;
+  static readonly CANCEL_ACTIVITY: number = 8;
 
   // Private fields
   private _attachedToRef?: Activity;

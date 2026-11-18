@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class IntermediateCatchEventImpl extends CatchEventImpl implements IntermediateCatchEvent {
   // Feature ID Constants (eLiterals)
-  static readonly TIMER_MODE: number = 9;
+  static readonly TIMER_MODE: number = 7;
 
   // Private fields
   private _timerMode: TimerMode = TimerMode.DELAY;

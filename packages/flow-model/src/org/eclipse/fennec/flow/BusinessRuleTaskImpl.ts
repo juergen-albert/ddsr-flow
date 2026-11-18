@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class BusinessRuleTaskImpl extends TaskImpl implements BusinessRuleTask {
   // Feature ID Constants (eLiterals)
-  static readonly RULE_REF: number = 7;
+  static readonly RULE_REF: number = 5;
 
   // Private fields
   private _ruleRef?: Rule;

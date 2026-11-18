@@ -68,10 +68,8 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="FlowNode" abstract="true" eSuperTypes="#//FlowElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="BPMN: FlowNode (incoming/outgoing are not stored: computed from the SequenceFlows of the container). Position is kept here for now; BPMN keeps it in BPMNDI (later: separate diagram model)."/>
+      <details key="documentation" value="BPMN: FlowNode (incoming/outgoing are not stored: computed from the SequenceFlows of the container). No position: the layout is in the display model (flowdi.ecore, like BPMN DI)."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="x" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="y" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SequenceFlow" eSuperTypes="#//FlowElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

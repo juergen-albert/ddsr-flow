@@ -19,10 +19,10 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrServiceTaskImpl extends ServiceTaskImpl implements DdsrServiceTask {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 8;
-  static readonly CONTRACT: number = 9;
-  static readonly SELECTOR: number = 10;
-  static readonly OPERATION: number = 11;
+  static readonly BROKER: number = 6;
+  static readonly CONTRACT: number = 7;
+  static readonly SELECTOR: number = 8;
+  static readonly OPERATION: number = 9;
 
   // Private fields
   private _broker?: Broker;

@@ -13,7 +13,5 @@ import type { FlowElement } from './FlowElement.js';
  * @generated
  */
 export interface FlowNode extends FlowElement {
-  x?: number;
-  y?: number;
 
 }

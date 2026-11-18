@@ -18,7 +18,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export class SendTaskImpl extends TaskImpl implements SendTask {
   // Feature ID Constants (eLiterals)
-  static readonly MESSAGE_REF: number = 7;
+  static readonly MESSAGE_REF: number = 5;
 
   // Private fields
   private _messageRef?: Message;

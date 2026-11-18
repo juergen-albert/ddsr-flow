@@ -17,12 +17,8 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   // Feature ID Constants (eLiterals)
-  static readonly X: number = 3;
-  static readonly Y: number = 4;
 
   // Private fields
-  private _x: number = 0;
-  private _y: number = 0;
 
   /**
    * Returns the EClass of this object
@@ -32,54 +28,6 @@ export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   }
 
   // Getters and Setters
-  get x(): number {
-    return this._x!;
-  }
-
-  set x(value: number) {
-    const oldValue = this._x;
-    this._x = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(FlowNodeImpl.X),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => FlowNodeImpl.X,
-        merge: () => false
-      });
-    }
-  }
-
-  get y(): number {
-    return this._y!;
-  }
-
-  set y(value: number) {
-    const oldValue = this._y;
-    this._y = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(FlowNodeImpl.Y),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => FlowNodeImpl.Y,
-        merge: () => false
-      });
-    }
-  }
-
   // Reflective API
 
   /**
@@ -88,10 +36,6 @@ export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case FlowNodeImpl.X:
-        return this.x;
-      case FlowNodeImpl.Y:
-        return this.y;
       default:
         return super.eGet(feature);
     }
@@ -103,14 +47,6 @@ export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case FlowNodeImpl.X:
-        this.x = newValue as number;
-        super.eSet(feature, newValue);
-        break;
-      case FlowNodeImpl.Y:
-        this.y = newValue as number;
-        super.eSet(feature, newValue);
-        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -122,10 +58,6 @@ export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case FlowNodeImpl.X:
-        return this._x !== 0;
-      case FlowNodeImpl.Y:
-        return this._y !== 0;
       default:
         return super.eIsSet(feature);
     }
@@ -137,12 +69,6 @@ export abstract class FlowNodeImpl extends FlowElementImpl implements FlowNode {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case FlowNodeImpl.X:
-        this._x = 0;
-        return;
-      case FlowNodeImpl.Y:
-        this._y = 0;
-        return;
       default:
         super.eUnset(feature);
     }

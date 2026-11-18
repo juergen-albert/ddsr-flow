@@ -18,8 +18,8 @@ import { DdsrPackage } from './DdsrPackage.js';
  */
 export class DdsrInstanceSourceImpl extends InstanceSourceImpl implements DdsrInstanceSource {
   // Feature ID Constants (eLiterals)
-  static readonly BROKER: number = 6;
-  static readonly POLL_INTERVAL: number = 7;
+  static readonly BROKER: number = 4;
+  static readonly POLL_INTERVAL: number = 5;
 
   // Private fields
   private _broker?: Broker;

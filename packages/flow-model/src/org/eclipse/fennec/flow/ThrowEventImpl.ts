@@ -19,7 +19,7 @@ import { FlowPackage } from './FlowPackage.js';
  */
 export abstract class ThrowEventImpl extends EventImpl implements ThrowEvent {
   // Feature ID Constants (eLiterals)
-  static readonly DATA_INPUT_ASSOCIATIONS: number = 6;
+  static readonly DATA_INPUT_ASSOCIATIONS: number = 4;
 
   // Private fields
   private _dataInputAssociations!: EList<DataAssociation>;
