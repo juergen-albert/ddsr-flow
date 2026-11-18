@@ -33,6 +33,8 @@ import { insertCodec, isCodec, neededCodec } from './codec';
 import { inputType } from './types';
 import { EngineLog } from './engine-log';
 import { RED_DEFS, type RedNodeDef } from './red';
+import { LiveView, type LiveSelection } from './live-view';
+import LivePanel from './components/LivePanel.vue';
 
 const api = new Api();
 const flows = ref<StoredFlow[]>([]);
@@ -398,6 +400,35 @@ async function focusSelector(box: FlowNode) {
   selectorFocus.value++;
 }
 
+// The live view of the open model while the engine runs it (docs/live-view.md): tokens and
+// instance chips on the canvas, the instance or token panel on the right.
+const liveView = shallowRef<LiveView | undefined>();
+const liveSel = ref<LiveSelection | undefined>();
+watch([engineRunning, isEngineModel, storedName], ([running, engine, name]) => {
+  const on = running && engine && !!name;
+  if (on && liveView.value?.deployment === name) return;
+  liveView.value?.close();
+  liveView.value = on ? new LiveView(name) : undefined;
+  liveSel.value = undefined;
+}, { immediate: true });
+onBeforeUnmount(() => liveView.value?.close());
+/** The instance the live view highlights: the chosen one, or the origin of the chosen token. */
+const liveFocus = computed(() => {
+  const s = liveSel.value;
+  if (!s) return undefined;
+  return s.kind === 'instance' ? s.id : liveView.value?.state.value.tokens[s.id]?.instance;
+});
+const elementById = (id: string | undefined) => (id && doc.value ? doc.value.all().find((o) => (o as unknown as { id?: string }).id === id) : undefined);
+function liveName(id: string | undefined): string {
+  const o = elementById(id) as unknown as { name?: string; id?: string } | undefined;
+  return o?.name || id || '?';
+}
+const liveClass = (box: string) => { const o = elementById(box); return o && isBox(o) ? shortClass(o as unknown as FlowNode) : undefined; };
+function liveElement(id: string) {
+  liveSel.value = undefined;
+  selectElement(id);
+}
+
 // The live state of every instance of the open model (one stream each; follows adds, removes and edits).
 watch(() => {
   void rev.value;
@@ -441,6 +472,7 @@ watch(() => {
       </nav>
       <FlowCanvas v-if="doc && process" :doc="doc" :process="process" :rev="rev" :selected="selected" :problems="allProblems"
                   :activity="activity" :triggerable="engineRunning" :trigger-reason="triggerReason" :triggered="triggered" :inject-red="triggerRed"
+                  :live-view="liveView" :live-selection="liveSel" :live-focus="liveFocus" @live="liveSel = $event"
                   @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @drop="onDrop" @connect="onConnect" @open="openInstance" />
       <p v-else class="empty">Kein Flow geöffnet. „Neu“ legt einen an.</p>
@@ -474,7 +506,9 @@ watch(() => {
     </main>
 
     <aside class="inspector">
-      <template v-if="doc">
+      <LivePanel v-if="liveView && liveSel" :live="liveView" :selection="liveSel" :name-of="liveName" :class-of="liveClass"
+                 @select="liveSel = $event" @element="liveElement" @close="liveSel = undefined" />
+      <template v-else-if="doc">
         <div class="roots">
           <button :class="{ active: selected === (doc.defs as any) }" @click="selected = doc.defs as any">Modell</button>
           <button v-for="r in roots" :key="(r as any).id" :class="{ active: selected === r }" @click="selected = r">{{ kind(r) }}: {{ labelOf(r) }}</button>

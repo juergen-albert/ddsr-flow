@@ -18,6 +18,8 @@ import { isManualStart, triggerText } from '../trigger';
 import { conditionLabel, cutText, filterCondition, isDefault, placeLabels, wirePoint } from '../wire-labels';
 import { codecText } from '../codec';
 import { FAMILY_LABEL, familyOf, fits, instancesOf, outputType, rowIn, text as typeText, wireType, type TypeFamily } from '../types';
+import LiveOverlay from './LiveOverlay.vue';
+import type { LiveSelection, LiveView } from '../live-view';
 
 const props = defineProps<{
   doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
@@ -30,6 +32,11 @@ const props = defineProps<{
   triggered?: { id: string; at: number };
   /** The ▶ of an inject node while the engine runs the model: triggers it (resolves when done). */
   injectRed?: (n: FlowNode) => Promise<unknown>;
+  /** The live view of the deployed model (tokens, instance chips); only while the engine runs it. */
+  liveView?: LiveView;
+  liveSelection?: LiveSelection;
+  /** The instance the live view highlights. */
+  liveFocus?: string;
 }>();
 const emit = defineEmits<{
   select: [EObject | undefined];
@@ -42,6 +49,8 @@ const emit = defineEmits<{
   ports: [FlowNode];
   /** ▶ at a manual start: send one token. */
   trigger: [FlowNode];
+  /** A click on a token dot or an instance chip of the live view. */
+  live: [LiveSelection];
 }>();
 
 const svg = ref<SVGSVGElement | null>(null);
@@ -388,6 +397,10 @@ function onRedHandleDown(node: FlowNode, port: string | undefined, e: MouseEvent
 const isInject = (n: FlowNode) => isRed(n) && redType(n) === 'inject';
 const sources = computed(() => shapes.value.filter((x) => isSource(x.node)));
 const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(x.node) && !isSource(x.node) && !isBox(x.node) && !isBoxException(x.node)));
+
+// --- live view (LiveOverlay): the geometry it needs ---
+const livePaths = computed(() => Object.fromEntries(edges.value.filter((e) => e.flow.id).map((e) => [e.flow.id!, e.d])));
+const liveNodes = computed(() => shapes.value.filter((s) => s.node.id).map((s) => ({ id: s.node.id!, ...s.box, box: isBox(s.node) })));
 </script>
 
 <template>
@@ -557,6 +570,7 @@ const plain = computed(() => shapes.value.filter((x) => !x.frame && !isInstance(
           <title>Typ {{ e.type }}{{ e.problem ? ' – ' + e.problem : '' }}</title>
         </g>
       </g>
+      <LiveOverlay v-if="liveView" :live="liveView" :paths="livePaths" :nodes="liveNodes" :focus="liveFocus" :selection="liveSelection" @select="emit('live', $event)" />
       </g>
     </svg>
     <div class="zoom">
