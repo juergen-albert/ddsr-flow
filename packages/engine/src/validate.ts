@@ -440,6 +440,45 @@ export function validate(defs: Definitions, options: { types?: TypeOracle } = {}
         warn(f, `${opName(f.sourceElement)} is not called at the box: its results come only if it is a stream`);
       }
     }
+    loops(flows, (f) => opTypes(f, f.sourceRef as unknown as InstanceBox, f.sourceElement)?.delivery);
+  }
+
+  /**
+   * A direct loop: pushed values of a box (BROADCAST, STREAM; e.g. changes) reach an input of the
+   * same box with no filter or gateway between. When that call changes the state, it pushes a new
+   * value: the token goes round without end (docs/codecs.md: changes → function → setOn).
+   */
+  function loops(flows: SequenceFlow[], delivery: (f: SequenceFlow) => string | undefined) {
+    const GUARDS = new Set(['FilterTask', 'ExclusiveGateway']);
+    const reported = new Set<string>();
+    for (const start of flows) {
+      if (!isA(start.sourceRef, 'InstanceBox') || !start.sourceElement || refName(start.sourceFeature ?? undefined)?.exception) continue;
+      const d = delivery(start);
+      if (d !== 'BROADCAST' && d !== 'STREAM') continue;
+      const box = start.sourceRef;
+      const out = opName(start.sourceElement);
+      const seen = new Set<SequenceFlow>();
+      const queue = [start];
+      while (queue.length) {
+        const f = queue.shift()!;
+        if (seen.has(f)) continue;
+        seen.add(f);
+        const n = f.targetRef;
+        if (n === box) {
+          const input = opName(f.targetElement);
+          const key = `${(box as { id?: string }).id}|${out}|${input}`;
+          if (input && !reported.has(key)) {
+            reported.add(key);
+            warn(start, `Schleife möglich: ${out} der Box ${(box as { id?: string }).id} erreicht ohne Filter oder Weiche ihren Eingang ${input}. `
+              + `Ändert ${input} den Zustand, kommt ein neuer Wert aus ${out} – ohne Ende. Einen Filter oder eine Weiche einfügen.`);
+          }
+          continue;
+        }
+        // a guard can stop the token; another box starts new tokens (its own outputs)
+        if (GUARDS.has(kind(n)) || isA(n, 'InstanceBox')) continue;
+        queue.push(...flows.filter((x) => x.sourceRef === n));
+      }
+    }
   }
 
   return problems;

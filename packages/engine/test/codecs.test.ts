@@ -270,4 +270,20 @@ describe('validation through serializer and cast', () => {
       .replace('<conditionExpression body="self = true"/>', '');
     expect(errors(direct)).toContainEqual(expect.objectContaining({ element: 'b1', message: expect.stringContaining('Serialisierer nötig') }));
   });
+
+  it('a direct loop (changes → … → setOn of the same box, no filter or gateway) is a warning', () => {
+    const warnings = (xmi: string) => validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'warning' && p.message.startsWith('Schleife'));
+    // the fixture has the gateway "an?" between: no warning
+    expect(warnings(BOX)).toEqual([]);
+    const direct = BOX.replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="flow:LogTask" id="is-on" name="log"/>')
+      .replace('<conditionExpression body="self = true"/>', '');
+    expect(warnings(direct)).toEqual([expect.objectContaining({
+      element: 'b1', message: expect.stringContaining('Schleife möglich: changes der Box box erreicht ohne Filter oder Weiche ihren Eingang setOn'),
+    })]);
+    expect(errors(direct)).toEqual([]);
+    // a filter between: no warning
+    const filtered = direct.replace('<flowElements xsi:type="flow:LogTask" id="is-on" name="log"/>',
+      '<flowElements xsi:type="flow:FilterTask" id="is-on" name="an?"><condition body="self = true"/></flowElements>');
+    expect(warnings(filtered)).toEqual([]);
+  });
 });
