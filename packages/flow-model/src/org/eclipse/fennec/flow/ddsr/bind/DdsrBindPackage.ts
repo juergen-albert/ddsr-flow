@@ -53,6 +53,10 @@ export class DdsrBindPackage extends BasicEPackage {
     BROKER__TRANSPORT: null as unknown as EAttribute | EReference,
     BROKER__EVENTS: null as unknown as EAttribute | EReference,
     BROKER__MQTT_URL: null as unknown as EAttribute | EReference,
+    PROVIDER_ENDPOINT: null as unknown as EClass,
+    PROVIDER_ENDPOINT__BROKER: null as unknown as EAttribute | EReference,
+    PROVIDER_ENDPOINT__MQTT_URL: null as unknown as EAttribute | EReference,
+    PROVIDER_ENDPOINT__CHANNEL: null as unknown as EAttribute | EReference,
     TRANSPORT: null as unknown as EEnum,
     REGISTRY_EVENTS: null as unknown as EEnum,
   };
@@ -124,6 +128,40 @@ export class DdsrBindPackage extends BasicEPackage {
     brokerClass.getEStructuralFeatures().push(broker_mqttUrl);
     DdsrBindPackage.Literals.BROKER__MQTT_URL = broker_mqttUrl;
 
+    // Create ProviderEndpoint class
+    const providerEndpointClass = new BasicEClass();
+    providerEndpointClass.setName('ProviderEndpoint');
+    providerEndpointClass.setAbstract(false);
+    providerEndpointClass.setInterface(false);
+    this.getEClassifiers().push(providerEndpointClass);
+    providerEndpointClass.setEPackage(this);
+    DdsrBindPackage.Literals.PROVIDER_ENDPOINT = providerEndpointClass;
+
+    // Create broker feature
+    const providerEndpoint_broker = new BasicEReference();
+    providerEndpoint_broker.setContainment(false);
+    providerEndpoint_broker.setName('broker');
+    providerEndpoint_broker.setLowerBound(0);
+    providerEndpoint_broker.setUpperBound(1);
+    providerEndpointClass.getEStructuralFeatures().push(providerEndpoint_broker);
+    DdsrBindPackage.Literals.PROVIDER_ENDPOINT__BROKER = providerEndpoint_broker;
+
+    // Create mqttUrl feature
+    const providerEndpoint_mqttUrl = new BasicEAttribute();
+    providerEndpoint_mqttUrl.setName('mqttUrl');
+    providerEndpoint_mqttUrl.setLowerBound(0);
+    providerEndpoint_mqttUrl.setUpperBound(1);
+    providerEndpointClass.getEStructuralFeatures().push(providerEndpoint_mqttUrl);
+    DdsrBindPackage.Literals.PROVIDER_ENDPOINT__MQTT_URL = providerEndpoint_mqttUrl;
+
+    // Create channel feature
+    const providerEndpoint_channel = new BasicEAttribute();
+    providerEndpoint_channel.setName('channel');
+    providerEndpoint_channel.setLowerBound(0);
+    providerEndpoint_channel.setUpperBound(1);
+    providerEndpointClass.getEStructuralFeatures().push(providerEndpoint_channel);
+    DdsrBindPackage.Literals.PROVIDER_ENDPOINT__CHANNEL = providerEndpoint_channel;
+
     // Create Transport enum
     const transportEnumType = new BasicEEnum();
     transportEnumType.setName('Transport');
@@ -191,6 +229,7 @@ export class DdsrBindPackage extends BasicEPackage {
     // Set ESuperTypes (must be done after all classes are created)
     // ============================================
     (DdsrBindPackage.Literals.BROKER as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/bind/1.0').getEClassifier('Binding')! as EClass);
+    (DdsrBindPackage.Literals.PROVIDER_ENDPOINT as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/bind/1.0').getEClassifier('Binding')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -202,6 +241,9 @@ export class DdsrBindPackage extends BasicEPackage {
     (DdsrBindPackage.Literals.BROKER__TRANSPORT as BasicEAttribute).setEType(DdsrBindPackage.Literals.TRANSPORT);
     (DdsrBindPackage.Literals.BROKER__EVENTS as BasicEAttribute).setEType(DdsrBindPackage.Literals.REGISTRY_EVENTS);
     (DdsrBindPackage.Literals.BROKER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrBindPackage.Literals.PROVIDER_ENDPOINT__BROKER as BasicEReference).setEType(DdsrBindPackage.Literals.BROKER);
+    (DdsrBindPackage.Literals.PROVIDER_ENDPOINT__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (DdsrBindPackage.Literals.PROVIDER_ENDPOINT__CHANNEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

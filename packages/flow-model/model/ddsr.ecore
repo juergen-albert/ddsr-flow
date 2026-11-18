@@ -122,7 +122,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="DdsrProvider" eSuperTypes="flow.ecore#//RootElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="PROVIDER: the flow implements a contract and registers at the broker on deploy, withdraws on undeploy (becomes one ddsr-provider config node). Served over MQTT (MessagingFlavor); every operation of the contract needs a start event with a DdsrOperationEventDefinition, every BROADCAST operation is fed by DdsrBroadcastEventDefinition."/>
+      <details key="documentation" value="PROVIDER: the flow implements a contract and registers at the broker on deploy, withdraws on undeploy (becomes one ddsr-provider config node). Served over MQTT (MessagingFlavor); every operation of the contract needs a start event with a DdsrOperationEventDefinition, every BROADCAST operation is fed by DdsrBroadcastEventDefinition. Broker and transport (MQTT URL, topic prefix) are in the binding model (.flowbind): ddsrbind:Broker or ddsrbind:ProviderEndpoint; until 2026-11-19 mqttUrl and channel were attributes here."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="contract" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -141,16 +141,6 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="properties" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="key=value properties of the implementation."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mqttUrl" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="MQTT broker the flow serves the contract on (MessagingFlavor.brokers), as consumers reach it. Empty: the broker's mqttUrl."/>
-      </eAnnotations>
-    </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="channel" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="Topic prefix of the operations. Empty: ddsr/rpc/flow/ followed by the implementation id."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>

@@ -71,8 +71,6 @@ export class DdsrPackage extends BasicEPackage {
     DDSR_PROVIDER__OWN_CONTRACT: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__IMPLEMENTATION_ID: null as unknown as EAttribute | EReference,
     DDSR_PROVIDER__PROPERTIES: null as unknown as EAttribute | EReference,
-    DDSR_PROVIDER__MQTT_URL: null as unknown as EAttribute | EReference,
-    DDSR_PROVIDER__CHANNEL: null as unknown as EAttribute | EReference,
     DDSR_OPERATION_EVENT_DEFINITION: null as unknown as EClass,
     DDSR_OPERATION_EVENT_DEFINITION__PROVIDER: null as unknown as EAttribute | EReference,
     DDSR_OPERATION_EVENT_DEFINITION__OPERATION: null as unknown as EAttribute | EReference,
@@ -329,22 +327,6 @@ export class DdsrPackage extends BasicEPackage {
     ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_properties);
     DdsrPackage.Literals.DDSR_PROVIDER__PROPERTIES = ddsrProvider_properties;
 
-    // Create mqttUrl feature
-    const ddsrProvider_mqttUrl = new BasicEAttribute();
-    ddsrProvider_mqttUrl.setName('mqttUrl');
-    ddsrProvider_mqttUrl.setLowerBound(0);
-    ddsrProvider_mqttUrl.setUpperBound(1);
-    ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_mqttUrl);
-    DdsrPackage.Literals.DDSR_PROVIDER__MQTT_URL = ddsrProvider_mqttUrl;
-
-    // Create channel feature
-    const ddsrProvider_channel = new BasicEAttribute();
-    ddsrProvider_channel.setName('channel');
-    ddsrProvider_channel.setLowerBound(0);
-    ddsrProvider_channel.setUpperBound(1);
-    ddsrProviderClass.getEStructuralFeatures().push(ddsrProvider_channel);
-    DdsrPackage.Literals.DDSR_PROVIDER__CHANNEL = ddsrProvider_channel;
-
     // Create DdsrOperationEventDefinition class
     const ddsrOperationEventDefinitionClass = new BasicEClass();
     ddsrOperationEventDefinitionClass.setName('DdsrOperationEventDefinition');
@@ -472,8 +454,6 @@ export class DdsrPackage extends BasicEPackage {
     (DdsrPackage.Literals.DDSR_PROVIDER__OWN_CONTRACT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__IMPLEMENTATION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_PROVIDER__PROPERTIES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.DDSR_PROVIDER__MQTT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (DdsrPackage.Literals.DDSR_PROVIDER__CHANNEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__PROVIDER as BasicEReference).setEType(DdsrPackage.Literals.DDSR_PROVIDER);
     (DdsrPackage.Literals.DDSR_OPERATION_EVENT_DEFINITION__OPERATION as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (DdsrPackage.Literals.DDSR_REPLY_EVENT_DEFINITION__EXCEPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

@@ -10,6 +10,8 @@ import type { EClass, EObject } from '@emfts/core';
 import { DdsrBindPackage } from './DdsrBindPackage.js';
 import type { Broker } from './Broker.js';
 import { BrokerImpl } from './BrokerImpl.js';
+import type { ProviderEndpoint } from './ProviderEndpoint.js';
+import { ProviderEndpointImpl } from './ProviderEndpointImpl.js';
 
 /**
  * Factory for creating DdsrBind model objects
@@ -39,12 +41,21 @@ export class DdsrBindFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new ProviderEndpoint instance
+   */
+  createProviderEndpoint(): ProviderEndpoint {
+    return new ProviderEndpointImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
     switch (eClass.getName()) {
       case 'Broker':
         return this.createBroker();
+      case 'ProviderEndpoint':
+        return this.createProviderEndpoint();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

@@ -11,9 +11,11 @@ export { DdsrBindFactory } from './DdsrBindFactory.js';
 
 // Interfaces
 export type { Broker } from './Broker.js';
+export type { ProviderEndpoint } from './ProviderEndpoint.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { BrokerImpl } from './BrokerImpl.js';
+export { ProviderEndpointImpl } from './ProviderEndpointImpl.js';
 
 // Enums
 export { Transport, getTransport, getTransportByLiteral } from './Transport.js';
