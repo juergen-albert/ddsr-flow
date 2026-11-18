@@ -273,3 +273,14 @@ länger dauern, dann feuert der dritte Timer (nachgestellt: 1,5 s Verzögerung v
 Fehler). Jetzt eine `HoldableClock` (Wanduhr, SPI-Clock): für diesen Schritt hält sie die Timer bis zum Ende der
 Aktivierung; alle anderen Timer laufen echt. Dazu ein Lauf-Tag mit Trennzeichen (`e<pid>-<zeit>-`), damit kein
 Tag Präfix eines anderen ist. 5 volle Läufe grün.
+
+**18.11. (Koordinator): Broker auf dem Pi aktualisiert** (Freigabe Markus, „mit Sicherung vorher“). Sicherung:
+Pi `~/backup-2026-11-18-vor-broadcast` (alter `broker.jar` vom 5.11., `/var/lib/ddsr-broker`, `env.conf`,
+`/opt/matter-model`, Image-Tag `matter-runtime:backup-2026-11-18-vor-broadcast`), lokal
+`~/dev2/backup/matter-model-2026-11-18-vor-broadcast.tgz`. Neu: `broker.jar` aus Image
+`eclipsefennec/emf.services:broker-0.1.0.202611152113-SNAPSHOT` (BROADCAST, Streams über REST);
+`env.conf` + `DDSR_AUTH_MODE=none` (neuer Standard wäre bearer). Vorher lokal mit Kopie des Pi-Zustands geprobt.
+Danach: 47 Verträge / 39 Implementierungen (vorher 45/37; neu nur broker-eigene `ddsr-tags` und ein BrokerXxx),
+`matter-steckdose` aktiv nur auf 2/1. Bekannt: `OclParserSupport` startet nicht (Build von Marc) → Invarianten
+werden beim Registrieren nicht geprüft. Rückweg: alten Jar + State-Tarball zurück, Zeile AUTH_MODE löschen.
+Nächstes: Matter-Runtime `stateChanges(): BROADCAST <Cluster>` (matter-worker, nur lokal; Deploy macht der Koordinator).
