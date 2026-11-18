@@ -83,7 +83,7 @@ export class InstancesDeployment {
         this.connectors.push(connector);
         const watch = await connector.watch(
           (event) => { for (const b of fed) b.handle(event, connector); },
-          (err) => d.emit({ type: 'unhandled', element: source.id ?? undefined, message: `instance source: ${err.message}` }),
+          (err) => d.emit({ type: 'unhandled', element: source.id ?? undefined, message: `Instanzquelle: ${err.message}` }),
         );
         this.watches.push(watch);
       }
@@ -464,7 +464,7 @@ export class Activation implements Origin {
     } else {
       const v = msg.payload;
       if (!v || typeof v !== 'object' || Array.isArray(v)) {
-        throw new FlowFailure('call', `${op} takes ${target.parameters.join(', ')}: the value must be an object with these names`, what);
+        throw new FlowFailure('call', `${op} nimmt ${target.parameters.join(', ')}: der Wert muss ein Objekt mit diesen Namen sein`, what);
       }
       args = Object.fromEntries(target.parameters.filter((n) => n in (v as object)).map((n) => [n, (v as Record<string, unknown>)[n]]));
     }

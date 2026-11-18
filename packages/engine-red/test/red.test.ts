@@ -105,7 +105,7 @@ describe('Node-RED adapter of the engine', () => {
     red.source('inject', { on: true });
     await until('exception', () => events.some((e) => e.type === 'exception'));
     expect(red.calls).toEqual([]);
-    expect(events.find((e) => e.type === 'exception')?.message).toContain('only through a serializer');
+    expect(events.find((e) => e.type === 'exception')?.message).toContain('nur über einen Serialisierer');
   });
 
   it('STREAM: every answer to the call leaves; NONE: no answer is waited for', async () => {
@@ -142,7 +142,7 @@ describe('Node-RED adapter of the engine', () => {
     await engine.deploy(model(RED), 'r');
     red.source('inject', 1);
     await until('unhandled', () => events.some((e) => e.type === 'unhandled' && e.element === 'change'));
-    expect(events.find((e) => e.type === 'unhandled')?.message).toContain('without call id');
+    expect(events.find((e) => e.type === 'unhandled')?.message).toContain('ohne Aufruf-ID');
   });
 
   it('without a Node-RED adapter a model with Node-RED nodes is refused', async () => {
@@ -191,7 +191,7 @@ describe('validation at the border to Node-RED', () => {
   });
 
   it('reports a wire from an output the node does not have', () => {
-    expect(errors(RED.replace('sourcePort="1"', 'sourcePort="2"'))).toEqual([expect.objectContaining({ element: 'w3', message: 'Node-RED change has 2 output(s), not output "2"' })]);
+    expect(errors(RED.replace('sourcePort="1"', 'sourcePort="2"'))).toEqual([expect.objectContaining({ element: 'w3', message: 'Node-RED change hat 2 Ausgang/Ausgänge, keinen Ausgang „2“' })]);
   });
 
   it('rejects a deploy with these errors', async () => {

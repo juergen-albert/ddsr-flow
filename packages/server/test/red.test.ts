@@ -132,9 +132,9 @@ describe('Node-RED nodes in engine models', () => {
       .replace('<flowElements xsi:type="flow:SequenceFlow" id="w2"', '<flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="log" targetRef="i2"/><flowElements xsi:type="flow:SequenceFlow" id="w2"');
     const problems = (await (await put('red-bad', xmi)).json()).problems as Array<{ element: string; message: string; severity: string }>;
     expect(problems.filter((p) => p.severity === 'error').map((p) => [p.element, p.message])).toEqual(expect.arrayContaining([
-      ['task', 'Node-RED does not know the node type "no-such-node" (install its module)'],
-      ['c', expect.stringContaining('"catch" is not supported in engine models')],
-      ['i2', '"inject" has no input: it is a source, no wire goes into it'],
+      ['task', 'Node-RED kennt den Knotentyp „no-such-node“ nicht (sein Modul installieren)'],
+      ['c', expect.stringContaining('„catch“ geht nicht in Engine-Modellen')],
+      ['i2', '„inject“ hat keinen Eingang: eine Quelle, kein Draht führt hinein'],
     ]));
     expect((await deploy('red-bad')).status).toBe(422);
   });

@@ -54,7 +54,7 @@ describe('references into the catalog', () => {
     const presence = choices(doc, task, ref('contract')).find((c) => refName(c)!.contract === 'flow.test.Presence')!;
     setCatalogRef(task, ref('contract'), presence);
     expect(task.eGet(ref('operation'))).toBeFalsy();
-    expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'operation is missing' }));
+    expect(doc.problems()).toContainEqual(expect.objectContaining({ element: 'set-off', message: 'Operation fehlt (operation)' }));
   });
 });
 

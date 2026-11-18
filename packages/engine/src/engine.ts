@@ -141,7 +141,7 @@ export class Engine {
    */
   trigger(deployment: string, elementId: string): Promise<string> {
     const d = this.deployments.get(deployment);
-    if (!d) return Promise.reject(new TriggerError('not-deployed', `${deployment} is not deployed in the engine`));
+    if (!d) return Promise.reject(new TriggerError('not-deployed', `${deployment} ist in der Engine nicht deployt`));
     return d.trigger(elementId);
   }
 
@@ -454,10 +454,10 @@ class Deployment implements CoreHost {
     if (!m) {
       const known = [this.definitions as unknown as EObject, ...this.definitions.eAllContents()].some((o) => (o as { id?: string }).id === elementId);
       throw known
-        ? new TriggerError('not-manual', `${elementId} is not a manual start`)
-        : new TriggerError('no-element', `${this.name} has no element ${elementId}`);
+        ? new TriggerError('not-manual', `${elementId} ist kein Start von Hand`)
+        : new TriggerError('no-element', `${this.name} hat kein Element ${elementId}`);
     }
-    if (this.signal.aborted) throw new TriggerError('not-deployed', `${this.name} is not deployed in the engine`);
+    if (this.signal.aborted) throw new TriggerError('not-deployed', `${this.name} ist in der Engine nicht deployt`);
     const value = await m.value();
     const token = `${this.name}/${elementId}#${++this.triggered}`;
     this.emit({ type: 'triggered', element: elementId, name: m.node.name ?? undefined, value, token });
@@ -555,7 +555,7 @@ class Deployment implements CoreHost {
   private async arrive(flow: SequenceFlow, token: CoreToken): Promise<void> {
     const node = flow.targetRef as unknown as EObject;
     const runtime = this.runtimeOf.get(node);
-    if (!runtime?.arrive) throw new FlowFailure('script', `${kind(node)} takes no token in the engine`, { element: flow.targetRef?.id ?? undefined });
+    if (!runtime?.arrive) throw new FlowFailure('script', `${kind(node)} nimmt in der Engine keinen Token`, { element: flow.targetRef?.id ?? undefined });
     await runtime.arrive(node, flow, token);
   }
 

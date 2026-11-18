@@ -83,11 +83,11 @@ eine einfache Transformation.
 | `IntermediateThrowEvent`/`EndEvent` + `ddsr:DdsrBroadcastEventDefinition` | – | `ddsr-broadcast` |
 | `BoundaryEvent` + `ErrorEventDefinition` an Service-Task | – | `catch` (nach Fehlercode) |
 | `red:RedTask` (`type`, `properties`, `outputs`; Engine: `delivery` ONCE/STREAM/NONE, `timeout`) | – | beliebiger Knoten (Engine: Stück im eingebetteten Node-RED, `red-adapter.md`) |
-| `flow:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
-| `flow:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
-| `flow:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
-| `flow:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
-| `flow:SerializeTask` (`format` JSON/XMI) · `flow:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
+| `inst:InstanceSource` / `ddsr:DdsrInstanceSource` | – | – (Engine: Instanz-Ereignisse aus Katalog + Registry) |
+| `inst:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
+| `ops:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
+| `ops:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
+| `codecs:SerializeTask` (`format` JSON/XMI) · `codecs:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
 Grundsätze aus Spike und Entwurf 1, die bleiben:
@@ -148,17 +148,17 @@ aus (Kandidat für ein Ticket).
 Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht von Node-RED
 (`engine-results.md`).
 
-- `flow:InstanceSource` (abstrakt, `FlowNode`): ein Ausgang mit Instanz-Ereignissen
+- `inst:InstanceSource` (abstrakt, `FlowNode`): ein Ausgang mit Instanz-Ereignissen
   (hinzugekommen, geändert, entfernt). `classifier` = Klasse der Instanzen.
   `ddsr:DdsrInstanceSource` fügt `pollInterval` hinzu (Instanz = Implementierung); den Broker nennt
   das Bindungsmodell (`.flowbind`).
-- `flow:InstanceBox` (**Entwurf 2**, 17.11.: eine Komponente, `Activity`, **kein** Container):
+- `inst:InstanceBox` (**Entwurf 2**, 17.11.: eine Komponente, `Activity`, **kein** Container):
   `classifier`, `selector` (`FormalExpression`: OCL, JavaScript oder Glob
   `http://eclipse.org/fennec/flow/glob`; leer = alle; er allein legt fest, welche Instanzen zur
   Box gehören), `callTimeout` (ISO-8601, Vorgabe 10 s), `inputs` und `outputs` (die gewählten
-  Anschlüsse, je ein `flow:InstancePort`). `Activity` statt `FlowNode`, damit der
+  Anschlüsse, je ein `inst:InstancePort`). `Activity` statt `FlowNode`, damit der
   Exception-Ausgang ein BPMN-`BoundaryEvent` bleibt (`attachedToRef: Activity`).
-- `flow:InstancePort`: `operation` (Katalogverweis auf `services:ServiceOperation`, Pflicht) und
+- `inst:InstancePort`: `operation` (Katalogverweis auf `services:ServiceOperation`, Pflicht) und
   `feature` (später: Attribut des Ergebnisses). Ob ein Ausgang Ergebnisse oder gepushte Werte
   liefert, folgt aus der Lieferart der Operation (`VALUE`/`PROMISE` bzw. `BROADCAST`/`STREAM`).
 - Drähte liegen **neben** der Box im Prozess (wie an `DdsrInstance`): Quelle → Box ohne
@@ -170,7 +170,7 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
   sie), ist Sache der Engine und nicht modelliert (`engine-results.md`, Entwurf 2).
 
 ```xml
-<flowElements xsi:type="flow:InstanceBox" id="box" name="VirtualPlug" callTimeout="PT5S">
+<flowElements xsi:type="inst:InstanceBox" id="box" name="VirtualPlug" callTimeout="PT5S">
   <classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.VirtualPlug"/>
   <selector body="name.startsWith('vplug')"/>
   <inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setOn"/></inputs>
@@ -185,10 +185,10 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
 
 ## Log-Knoten (Engine, 2026-11-17)
 
-`flow:LogTask` (ein `Task`) zeigt, was an einer Stelle des Flows vorbeikommt (wie der
+`ops:LogTask` (ein `Task`) zeigt, was an einer Stelle des Flows vorbeikommt (wie der
 Debug-Knoten in Node-RED, aber durchlässig):
 
-- `level`: `flow:LogLevel` `DEBUG`, `INFO` (Vorgabe), `WARN`, `ERROR`.
+- `level`: `ops:LogLevel` `DEBUG`, `INFO` (Vorgabe), `WARN`, `ERROR`.
 - `message` (optional, `FormalExpression`): OCL (`self` = Wert; `msg`, `instance`) oder
   JavaScript (`msg`, `payload`, `instance`). Leer = der Wert selbst (als JSON, gekürzt).
 - Der Knoten reicht das Token **immer unverändert** weiter; ohne ausgehenden Draht ist er ein
@@ -200,14 +200,14 @@ Debug-Knoten in Node-RED, aber durchlässig):
 - Nur die Engine führt ihn aus; die Node-RED-Transformation kennt ihn (noch) nicht.
 
 ```xml
-<flowElements xsi:type="flow:LogTask" id="log" name="Log" level="WARN">
+<flowElements xsi:type="ops:LogTask" id="log" name="Log" level="WARN">
   <message language="http://ecma-international.org/ecma-262" body="'plug ' + instance.name + ' is ' + payload"/>
 </flowElements>
 ```
 
 ## Filter (Engine, 2026-11-17)
 
-`flow:FilterTask` (ein `Task`, Entscheidung Markus 17.11.): **ein Eingang, ein Ausgang, eine
+`ops:FilterTask` (ein `Task`, Entscheidung Markus 17.11.): **ein Eingang, ein Ausgang, eine
 Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
 
 - `condition` (`FormalExpression`, Pflicht): OCL (Vorgabe, nicht geschrieben; `self` = der Wert)
@@ -225,7 +225,7 @@ Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
   Standard-Draht „sonst“; ein Klick auf die Beschriftung wählt den Draht.
 
 ```xml
-<flowElements xsi:type="flow:FilterTask" id="filter-1" name="an?">
+<flowElements xsi:type="ops:FilterTask" id="filter-1" name="an?">
   <condition body="self.onOff = true"/>
 </flowElements>
 ```
@@ -235,17 +235,17 @@ Bedingung**. Er ersetzt die Weiche mit nur einem Ausgang (Befund 3).
 Entscheidung 5 (`models-and-instances.md` Abschnitt 7): strenge Typen, keine impliziten Casts.
 Zwei sichtbare `Task`s, **Extension to BPMN**, nur die Engine führt sie aus (`codecs.md`):
 
-- `flow:SerializeTask`: `format` (`flow:CodecFormat` `JSON` Vorgabe, `XMI`). Ausgang `string`.
-- `flow:CastTask`: Zieltyp `type` (boolean, string, int, long, double) **oder** `classifier`
+- `codecs:SerializeTask`: `format` (`codecs:CodecFormat` `JSON` Vorgabe, `XMI`). Ausgang `string`.
+- `codecs:CastTask`: Zieltyp `type` (boolean, string, int, long, double) **oder** `classifier`
   (Klasse, `href="nsURI#//Name"`, wie beim manuellen Start); `format` für Klassen (`AUTO`
   Vorgabe: XMI bei `<`, sonst JSON). Eingang: untypisiert (Node-RED) oder `string`. Ausgang: Zieltyp.
 - Fehlgeschlagener Cast: Fehler Art `cast` an den Exception-Ausgang der Box, aus der das Token
   zuletzt kam; ohne Box Ereignis `cast-failed`, das Token endet.
 
 ```xml
-<flowElements xsi:type="flow:SerializeTask" id="ser" name="Serialisieren" format="JSON"/>
-<flowElements xsi:type="flow:CastTask" id="cast" name="Cast" type="boolean"/>
-<flowElements xsi:type="flow:CastTask" id="cast2" format="JSON"><classifier href="http://x.org/plug#//OnOff"/></flowElements>
+<flowElements xsi:type="codecs:SerializeTask" id="ser" name="Serialisieren" format="JSON"/>
+<flowElements xsi:type="codecs:CastTask" id="cast" name="Cast" type="boolean"/>
+<flowElements xsi:type="codecs:CastTask" id="cast2" format="JSON"><classifier href="http://x.org/plug#//OnOff"/></flowElements>
 ```
 
 ## Manueller Start „Auslösen“ (Engine, 2026-11-17)
@@ -283,13 +283,13 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
 
 | Element | Attribut | Bedeutung |
 |---|---|---|
-| `flow:InstanceBox` | `concurrency : Concurrency = SERIAL` | Aufrufe je Instanz: ein Postfach je Eingang und Instanz |
-| `flow:InstancePort` | `concurrency : Concurrency = INHERIT` | nur Eingänge: eigene Regel, INHERIT = wie die Box |
+| `inst:InstanceBox` | `concurrency : Concurrency = SERIAL` | Aufrufe je Instanz: ein Postfach je Eingang und Instanz |
+| `inst:InstancePort` | `concurrency : Concurrency = INHERIT` | nur Eingänge: eigene Regel, INHERIT = wie die Box |
 | `flow:IntermediateCatchEvent` | `timerMode : TimerMode = DELAY` | neuer Token desselben Schlüssels: DELAY (jeder für sich), RESTART (Entprellen), KEEP_FIRST (neue verwerfen) |
 | `flow:ParallelGateway` | `timeout : EString` (ISO-8601) | nur Join: Frist ab dem ersten Token eines Schlüssels; danach Fehler Art `timeout` |
 | `flow:ParallelGateway` | `joinMode : JoinMode = BARRIER` | nur Join: BARRIER (ein Token je Eingang) oder LATEST (neuester Wert je Eingang, combine latest) |
 | `flow:EventBasedGateway` | (BPMN, gab es) | wird jetzt ausgeführt: das erste der folgenden Ereignisse (Timer, Signal) gewinnt, je Token |
-| `flow:AggregateTask` (neu, `Task`) | `key : FormalExpression [0..1]`, `size : EInt = 0`, `timeout : EString` | Sammeln: ein Fenster je Schlüssel (leer: Instanz), fertig bei `size` Werten oder nach `timeout`; Ausgabe: Liste |
+| `ops:AggregateTask` (neu, `Task`) | `key : FormalExpression [0..1]`, `size : EInt = 0`, `timeout : EString` | Sammeln: ein Fenster je Schlüssel (leer: Instanz), fertig bei `size` Werten oder nach `timeout`; Ausgabe: Liste |
 | `flow:CatchEvent` | `throttle` (gab es) | wird jetzt von der Engine ausgeführt, je Schlüssel |
 
 - `Concurrency` = `INHERIT | SERIAL | PARALLEL | LATEST | DROP_WHILE_BUSY` (INHERIT an der Box = SERIAL).
@@ -302,7 +302,7 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
   je Instanz** statt parallel.
 
 ```xml
-<flowElements xsi:type="flow:InstanceBox" id="box" concurrency="LATEST">…
+<flowElements xsi:type="inst:InstanceBox" id="box" concurrency="LATEST">…
   <inputs concurrency="PARALLEL"><operation href="ddsr://contracts#matter.OnOff@1.0.0/getState"/></inputs>
 </flowElements>
 <flowElements xsi:type="flow:IntermediateCatchEvent" id="wait-1" timerMode="KEEP_FIRST">
@@ -312,7 +312,7 @@ Entscheidungen Markus vom 18.11. (`wires-and-messaging.md` §7). Ein Block in `f
 <flowElements xsi:type="flow:ParallelGateway" id="join" timeout="PT2S"/>
 <flowElements xsi:type="flow:ParallelGateway" id="latest" joinMode="LATEST"/>
 <flowElements xsi:type="flow:EventBasedGateway" id="race"/>
-<flowElements xsi:type="flow:AggregateTask" id="collect" size="10" timeout="PT5S">
+<flowElements xsi:type="ops:AggregateTask" id="collect" size="10" timeout="PT5S">
   <key language="http://ecma-international.org/ecma-262" body="payload.room"/>
 </flowElements>
 ```
