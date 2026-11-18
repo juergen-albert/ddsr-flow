@@ -79,16 +79,33 @@ function localFiles(paths: string[]): string[] {
   return out;
 }
 
+/** The files read before, by path: read again only when the time of the last change or the size differs. */
+const fileCache = new Map<string, { mtimeMs: number; size: number; file: LocalFile }>();
+
+/** Forgets the files read before (tests). */
+export function clearModelFileCache(): void {
+  fileCache.clear();
+}
+
 /** The local Ecore files (files or directories) with the nsURIs they define and use. */
 function readLocal(paths: string[], log: (message: string) => void): LocalFile[] {
   const files: LocalFile[] = [];
   for (const path of localFiles(paths)) {
     try {
+      const stat = statSync(path);
+      const cached = fileCache.get(path);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+        files.push(cached.file);
+        continue;
+      }
       const text = readFileSync(path, 'utf8');
       const defines = [...text.matchAll(NS_URI)].map((m) => m[1]);
       const uses = [...new Set([...text.matchAll(HREF)].map((m) => m[1]))].filter((u) => !defines.includes(u));
-      files.push({ path, text, defines, uses });
+      const file = { path, text, defines, uses };
+      fileCache.set(path, { mtimeMs: stat.mtimeMs, size: stat.size, file });
+      files.push(file);
     } catch (err) {
+      fileCache.delete(path);
       log(`payload model ${path}: ${(err as Error).message}`);
     }
   }
@@ -97,7 +114,8 @@ function readLocal(paths: string[], log: (message: string) => void): LocalFile[]
 
 /**
  * The packages of the local Ecore files (default: DDSR_FLOW_MODELS), also the subpackages: the
- * nsURI and the file that defines it. The files are read again on each call (no cache).
+ * nsURI and the file that defines it. A file is read again only when it changed (path, time of the
+ * last change and size; the server asks on each request of the editor).
  */
 export function localModels(paths: string[] = modelPathsFromEnv()): Array<{ nsURI: string; path: string }> {
   return readLocal(paths, () => undefined).flatMap((f) => f.defines.map((nsURI) => ({ nsURI, path: f.path })));

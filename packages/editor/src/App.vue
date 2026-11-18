@@ -32,7 +32,7 @@ import { RED_DEFS, type RedNodeDef } from './red';
 import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
-import { loadPayloadModels } from './models';
+import { loadPayloadModels, payloadMisses } from './models';
 import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
 import { loadEditorBundles, WORKSPACE_BUNDLES } from './bundle-loader';
 import { OBJECT_EDITOR } from './sdk';
@@ -136,6 +136,8 @@ async function loadCatalog(refresh = false) {
   catalogKey = brokerKey.value;
   if (!b?.url) { catalog.value = undefined; contracts.value = undefined; contractsError.value = 'Das Modell hat keinen Broker.'; return; }
   contractsError.value = '';
+  // "load catalog" by hand: ask the server again for the packages it did not have
+  if (refresh) payloadMisses.clear();
   const forDoc = doc.value!;
   void api.catalogXmi(b.url, b.callBase || undefined, refresh).then(async (x) => {
     if (doc.value !== forDoc) return;

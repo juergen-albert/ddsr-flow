@@ -54,22 +54,46 @@ export function missingNsURIs(text: string): string[] {
 }
 
 /**
+ * The packages the server does not have (it answered 404), with the time of the answer. They are
+ * not asked again for a time (default 10 minutes), or until clear() (the button "load catalog").
+ */
+export class PayloadMisses {
+  private readonly at = new Map<string, number>();
+  constructor(readonly ttlMs = 10 * 60_000, private readonly now: () => number = Date.now) {}
+  has(nsUri: string): boolean {
+    const t = this.at.get(nsUri);
+    if (t === undefined) return false;
+    if (this.now() - t < this.ttlMs) return true;
+    this.at.delete(nsUri);
+    return false;
+  }
+  add(nsUri: string): void { this.at.set(nsUri, this.now()); }
+  clear(): void { this.at.clear(); }
+}
+
+/** The misses of this editor session. */
+export const payloadMisses = new PayloadMisses();
+
+/**
  * Payload models (DDSR #256): the packages of the classes the catalog names by nsURI (the return
  * type of an operation: https://…/clusters#//occupancysensing/OccupancySensingCluster). The editor
  * does not have them; the server has them (GET /api/models/content: its local Ecore files, else the
  * broker). Loads each package the documents refer to and that is not registered, the packages it
  * refers to first, and registers it with its subpackages; then type references resolve
  * (types.ts classifierOf). A package that no one has stays unknown (free names, type any). Returns
- * the nsURIs registered now.
+ * the nsURIs registered now. A package the server did not have is not asked again for a time (misses).
  */
-export async function loadPayloadModels(documents: string[], fetchEcore: (nsUri: string) => Promise<string | undefined>): Promise<string[]> {
+export async function loadPayloadModels(
+  documents: string[], fetchEcore: (nsUri: string) => Promise<string | undefined>, misses: PayloadMisses = payloadMisses,
+): Promise<string[]> {
   const registered: string[] = [];
   const asked = new Set<string>();
   const load = async (ns: string): Promise<void> => {
-    if (asked.has(ns) || EPackageRegistry.INSTANCE.getEPackage(ns)) return;
+    if (asked.has(ns) || EPackageRegistry.INSTANCE.getEPackage(ns) || misses.has(ns)) return;
     asked.add(ns);
     let text: string | undefined;
     try { text = await fetchEcore(ns); } catch { return; }
+    if (text === undefined) misses.add(ns);
     if (text === undefined || EPackageRegistry.INSTANCE.getEPackage(ns)) return;
     for (const dep of missingNsURIs(text)) await load(dep);
     try {
