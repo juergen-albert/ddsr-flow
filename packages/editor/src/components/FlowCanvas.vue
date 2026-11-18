@@ -98,10 +98,12 @@ const edges = computed(() => {
       const room = back ? Infinity : tx - sx;
       // the condition of a wire after a gateway, or "sonst" on its default: always shown (clicking it selects the wire)
       const condition = conditionLabel(f);
-      // the condition near the end of the wire (wires out of one gateway part there), the pill in the middle
-      const at = back ? { x: (sx + tx) / 2, y: low + 10 } : wirePoint(sx, sy, tx, ty, 0.72);
+      // the condition in the middle of the wire, below its pill (placeLabels below moves it off other pills and labels)
+      const pill = !!type && room > pillWidth(type) + 16;
+      const mid = back ? { x: (sx + tx) / 2, y: low - 6 } : wirePoint(sx, sy, tx, ty, 0.5);
+      const at = { x: mid.x, y: mid.y + (pill ? 14 : 0) };
       out.push({
-        type, pill: !!type && room > pillWidth(type) + 16, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
+        type, pill, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d,
         label: condition, otherwise: isDefault(f), mx: (sx + tx) / 2, my: back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
       });
