@@ -13,13 +13,13 @@ import { contribution as codecs } from '@ddsr-flow/engine-codecs/contribution';
 import { contribution as ocl } from '@ddsr-flow/engine-lang-ocl/contribution';
 import { contribution as javascript } from '@ddsr-flow/engine-lang-js/contribution';
 import { contribution as signals } from '@ddsr-flow/engine-signals/contribution';
-import { ddsrValidationBundle } from '@ddsr-flow/engine-ddsr/validation';
-import { redBundle } from '@ddsr-flow/engine-red';
+import { contribution as ddsr } from '@ddsr-flow/engine-ddsr/contribution';
+import { contribution as red } from '@ddsr-flow/engine-red/contribution';
 
-/** The editor contributions of the engine bundles (step 2: loaded with the bundles). */
-export const contributions: readonly EditorContribution[] = [instances, operators, codecs, ocl, javascript, signals];
+/** The editor contributions of the bundles of the server (step 2: loaded with the bundles). */
+export const contributions: readonly EditorContribution[] = [instances, operators, codecs, ocl, javascript, signals, ddsr, red];
 
-export const editorRegistry = registryWith(...contributions.flatMap((c) => (c.validation ? [c.validation] : [])), ddsrValidationBundle, redBundle);
+export const editorRegistry = registryWith(...contributions.flatMap((c) => (c.validation ? [c.validation] : [])));
 
 /** validate() of the engine with the registry of the editor. */
 export function validateForEngine(defs: Definitions, options: Omit<ValidateOptions, 'registry'> = {}) {

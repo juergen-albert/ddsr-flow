@@ -3,3 +3,4 @@
 // broker comes from the binding model (brokerOf).
 export { DdsrConnector, deliveryOf, instanceOf, ddsrConnector, ddsrSourceConnector, ddsrBundle, type DdsrConnectorOptions } from './ddsr.js';
 export { DDSR_NS, brokerOf, defaultBindings, validateDdsrSource, ddsrSourceValidation, ddsrValidationBundle, type BindingResolver } from './validation.js';
+export { contribution } from './contribution.js';
