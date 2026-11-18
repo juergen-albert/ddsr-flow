@@ -253,3 +253,8 @@ Typen der Ports (`types.ts`) noch im Kern; Live-Chips nur per Typprüfung, nicht
 voller Lauf grün, zwei Läufe mit 1–2 Ausfällen in `server.test.ts` („deploys a second model…“, Flur-Modell
 teilt die Fake-Steckdose) und `engine-ddsr/test/live.test.ts` – beide einzeln grün, beide gegen den geteilten
 lokalen Stack. Offen: diese zwei Tests unter Last stabil machen. Browser: `matter-steckdose` sieht aus wie vorher.
+
+**18.11. Entscheidungen Markus:** (1) Bundle `ddsr` hängt von `instances` ab. (2) Log-Stufen-Farben am
+Log-Blatt beheben (Aussehen ändert sich). (3) Bündelung weiter: generierte Modellklassen **und**
+Verbindungsregeln/Anschlusstypen in die Bundles. (5) Signale über DDSR bleiben optional. (6) Kein Push, lokal.
+(4) Nachrichten-Ereignis an der Ereignis-Weiche: noch offen, Rückfrage.
