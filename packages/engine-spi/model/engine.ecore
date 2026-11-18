@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="engine" nsURI="http://eclipse.org/fennec/flow/engine/1.0" nsPrefix="engine">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Service provider interface (SPI) of the flow engine, language-neutral. Interfaces (interface=true) are the services an engine bundle provides or the engine core gives to a bundle; classes are the data that crosses the interfaces; the EngineEvent classes are the trace model of the conformance suite. TS: TSM bundles (packages/engine-*); Java: OSGi DS services (Fennec). Text: docs/engine-spi.md."/>
+  </eAnnotations>
+
+  <!-- ===== data types ===== -->
+  <eClassifiers xsi:type="ecore:EDataType" name="JsonValue" instanceClassName="java.lang.Object">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A plain JSON value (null, boolean, number, string, array, object). Values that run along wires are JSON; an EObject is passed as EMF JSON."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EDataType" name="CancelSignal" instanceClassName="java.lang.Object">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Tells a running call to stop (TS: AbortSignal; Java: a cancellation token or a Promise that is cancelled)."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EDataType" name="Callback" instanceClassName="java.lang.Runnable">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A function without arguments (a timer callback)."/>
+    </eAnnotations>
+  </eClassifiers>
+
+  <!-- ===== enums ===== -->
+  <eClassifiers xsi:type="ecore:EEnum" name="Delivery">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="How a call target answers: ONCE one result or one failure; STREAM many values with backpressure (credit); BROADCAST a shared stream without backpressure; NONE sent, no answer."/>
+    </eAnnotations>
+    <eLiterals name="ONCE"/>
+    <eLiterals name="STREAM" value="1"/>
+    <eLiterals name="BROADCAST" value="2"/>
+    <eLiterals name="NONE" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="InstanceEventKind">
+    <eLiterals name="ADDED" literal="added"/>
+    <eLiterals name="CHANGED" value="1" literal="changed"/>
+    <eLiterals name="REMOVED" value="2" literal="removed"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="FailureKind">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What went wrong at run time, as the exception output of a box receives it (ErrorEventDefinition.errorCode matches the literal)."/>
+    </eAnnotations>
+    <eLiterals name="CALL" literal="call"/>
+    <eLiterals name="TIMEOUT" value="1" literal="timeout"/>
+    <eLiterals name="DECLARED" value="2" literal="declared"/>
+    <eLiterals name="STREAM" value="3" literal="stream"/>
+    <eLiterals name="SCRIPT" value="4" literal="script"/>
+    <eLiterals name="SELECTOR" value="5" literal="selector"/>
+    <eLiterals name="CAST" value="6" literal="cast"/>
+    <eLiterals name="SERIALIZE" value="7" literal="serialize"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="TokenEndReason">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Why a token ended: at an end or a node without outgoing wires (end), a filter (filtered), its origin instance went or undeploy (aborted), an unhandled failure (error), a failed cast outside a box (cast-failed), a newer token of the same key (replaced), a busy input or a throttle (dropped), it went on in the token of a join (joined)."/>
+    </eAnnotations>
+    <eLiterals name="END" literal="end"/>
+    <eLiterals name="FILTERED" value="1" literal="filtered"/>
+    <eLiterals name="ABORTED" value="2" literal="aborted"/>
+    <eLiterals name="ERROR" value="3" literal="error"/>
+    <eLiterals name="CAST_FAILED" value="4" literal="cast-failed"/>
+    <eLiterals name="REPLACED" value="5" literal="replaced"/>
+    <eLiterals name="DROPPED" value="6" literal="dropped"/>
+    <eLiterals name="JOINED" value="7" literal="joined"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="LogLevel">
+    <eLiterals name="DEBUG" literal="debug"/>
+    <eLiterals name="INFO" value="1" literal="info"/>
+    <eLiterals name="WARN" value="2" literal="warn"/>
+    <eLiterals name="ERROR" value="3" literal="error"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="Severity">
+    <eLiterals name="ERROR" literal="error"/>
+    <eLiterals name="WARNING" value="1" literal="warning"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="ExpressionRole">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Where an expression stands: VALUE (script, log message, manual value: any result), CONDITION (gateway flow, filter: true passes), SELECTOR (instance box: true selects the instance; self = the instance data)."/>
+    </eAnnotations>
+    <eLiterals name="VALUE"/>
+    <eLiterals name="CONDITION" value="1"/>
+    <eLiterals name="SELECTOR" value="2"/>
+  </eClassifiers>
+
+  <!-- ===== data crossing the interfaces ===== -->
+  <eClassifiers xsi:type="ecore:EClass" name="Instance">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One instance of a class as an instance source delivers it."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="id" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="data" eType="#//JsonValue"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="type" eType="#//InstanceEventKind"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="instance" lowerBound="1" eType="#//Instance" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CallTarget">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What an operation of an instance offers: its delivery and its parameter names in order."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="delivery" eType="#//Delivery"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="parameters" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Failure">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A failure at run time (TS: FlowFailure). Its JSON form is the value of the exception output."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="kind" eType="#//FailureKind"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="element" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="exception" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="exceptionType" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Problem">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A problem that the validation found; element is the id of the model element (or &lt;Kind&gt;)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="severity" eType="#//Severity"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="element" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalMessage">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A thrown signal (flow:Signal by name): the payload of the throwing token and, when that token ran for an instance, its id (correlation)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="payload" eType="#//JsonValue"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="instance" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="deployment" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="element" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+
+  <!-- ===== interfaces of the engine core (the engine gives them to a bundle) ===== -->
+  <eClassifiers xsi:type="ecore:EClass" name="Token" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What runs along the wires: an id, the message (payload, instance), and a cancel signal that aborts when an origin instance goes or the model is undeployed. A handler does not build tokens; it gets them from the engine and passes them on."/>
+    </eAnnotations>
+    <eOperations name="id" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="payload" eType="#//JsonValue"/>
+    <eOperations name="instanceId" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="signal" eType="#//CancelSignal"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Clock" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The time of the engine: timers, timeouts and the time of events. Real (wall clock) or virtual (tests, conformance)."/>
+    </eAnnotations>
+    <eOperations name="now" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong"/>
+    <eOperations name="setTimer" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EJavaObject">
+      <eParameters name="callback" eType="#//Callback"/>
+      <eParameters name="ms" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong"/>
+    </eOperations>
+    <eOperations name="clearTimer">
+      <eParameters name="handle" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EJavaObject"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Closable" abstract="true" interface="true">
+    <eOperations name="close"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ValidationContext" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What a handler or a validation rule gets to check one element: report problems, see the wires of a node, check an expression against the registered languages."/>
+    </eAnnotations>
+    <eOperations name="error">
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="warning">
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="incoming" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eParameters name="node" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    </eOperations>
+    <eOperations name="outgoing" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eParameters name="node" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    </eOperations>
+    <eOperations name="expression">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Checks a flow:FormalExpression: present, not empty, its language registered for the role (else an error)."/>
+      </eAnnotations>
+      <eParameters name="owner" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="expression" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="what" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="role" eType="#//ExpressionRole"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DeploymentContext" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What the engine core gives to the runtime of a handler in one deployment: routing (fire, end, fail), events, time, compiled expressions, services of other bundles."/>
+    </eAnnotations>
+    <eOperations name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="definitions" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    <eOperations name="signal" eType="#//CancelSignal">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Aborts on undeploy."/>
+      </eAnnotations>
+    </eOperations>
+    <eOperations name="clock" eType="#//Clock"/>
+    <eOperations name="callTimeoutMs" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong"/>
+    <eOperations name="emit">
+      <eParameters name="event" eType="#//EngineEvent"/>
+    </eOperations>
+    <eOperations name="outgoing" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eParameters name="node" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    </eOperations>
+    <eOperations name="fire">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sends the token along each flow (a copy each), without waiting; the token may carry a new payload."/>
+      </eAnnotations>
+      <eParameters name="flows" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="token" eType="#//Token"/>
+      <eParameters name="payload" eType="#//JsonValue"/>
+    </eOperations>
+    <eOperations name="end">
+      <eParameters name="token" eType="#//Token"/>
+      <eParameters name="reason" eType="#//TokenEndReason"/>
+      <eParameters name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="fail">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The failure goes to the exception output of the box the token came out of last; without one it is unhandled and the token ends (error)."/>
+      </eAnnotations>
+      <eParameters name="token" eType="#//Token"/>
+      <eParameters name="failure" eType="#//Failure"/>
+    </eOperations>
+    <eOperations name="outside" eType="#//Token">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A new token from outside (no origin), for elements that start tokens themselves (sources, signal starts)."/>
+      </eAnnotations>
+      <eParameters name="payload" eType="#//JsonValue"/>
+    </eOperations>
+    <eOperations name="compile" eType="#//CompiledExpression">
+      <eParameters name="expression" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="role" eType="#//ExpressionRole"/>
+    </eOperations>
+    <eOperations name="service" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EJavaObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A service by id (TSM service registry, OSGi service registry), e.g. flow.red.adapter."/>
+      </eAnnotations>
+      <eParameters name="id" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ConnectorContext" abstract="true" interface="true">
+    <eOperations name="definitions" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    <eOperations name="binding" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The binding of an element (.flowbind, e.g. the broker of an instance source); null when there is none."/>
+      </eAnnotations>
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+    </eOperations>
+    <eOperations name="clock" eType="#//Clock"/>
+  </eClassifiers>
+
+  <!-- ===== services a bundle provides ===== -->
+  <eClassifiers xsi:type="ecore:EClass" name="ElementHandler" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.ElementHandler. Executes the elements of one EClass (key nsURI#Name). An element whose class (or a supertype) has no handler is a validation error. validate checks one element; compile runs once per deployment for all elements of the class and gives their runtime."/>
+    </eAnnotations>
+    <eOperations name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="validate">
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="context" eType="#//ValidationContext"/>
+    </eOperations>
+    <eOperations name="compile" eType="#//ElementRuntime">
+      <eParameters name="elements" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="context" eType="#//DeploymentContext"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ElementRuntime" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The elements of one class in one deployment. start after all runtimes are compiled; arrive for each token on an incoming flow; stop on undeploy."/>
+    </eAnnotations>
+    <eOperations name="start"/>
+    <eOperations name="arrive">
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="flow" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="token" eType="#//Token"/>
+    </eOperations>
+    <eOperations name="stop"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceSourceConnector" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.InstanceSourceConnector. Opens the connection of an instance source of one EClass (subclass of flow:InstanceSource)."/>
+    </eAnnotations>
+    <eOperations name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="validate">
+      <eParameters name="source" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="context" eType="#//ValidationContext"/>
+    </eOperations>
+    <eOperations name="create" eType="#//Connector">
+      <eParameters name="source" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="context" eType="#//ConnectorContext"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Connector" abstract="true" interface="true" eSuperTypes="#//Closable">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One instance source at run time: its instances and the calls into them."/>
+    </eAnnotations>
+    <eOperations name="watch" eType="#//Closable">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Delivers the current instances as added, then every change, to the listener."/>
+      </eAnnotations>
+      <eParameters name="listener" eType="#//InstanceListener"/>
+    </eOperations>
+    <eOperations name="target" eType="#//CallTarget">
+      <eParameters name="instance" eType="#//Instance"/>
+      <eParameters name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="once" eType="#//JsonValue">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A call with delivery ONCE: one result, or a failure. The engine adds the timeout."/>
+      </eAnnotations>
+      <eParameters name="instance" eType="#//Instance"/>
+      <eParameters name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="args" eType="#//JsonValue"/>
+      <eParameters name="signal" eType="#//CancelSignal"/>
+    </eOperations>
+    <eOperations name="stream" eType="#//StreamSubscription">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A call with delivery STREAM or BROADCAST: values go to the sink until the end or the cancel signal."/>
+      </eAnnotations>
+      <eParameters name="instance" eType="#//Instance"/>
+      <eParameters name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="args" eType="#//JsonValue"/>
+      <eParameters name="sink" eType="#//StreamSink"/>
+      <eParameters name="signal" eType="#//CancelSignal"/>
+    </eOperations>
+    <eOperations name="send">
+      <eParameters name="instance" eType="#//Instance"/>
+      <eParameters name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="args" eType="#//JsonValue"/>
+      <eParameters name="signal" eType="#//CancelSignal"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceListener" abstract="true" interface="true">
+    <eOperations name="event">
+      <eParameters name="event" eType="#//InstanceEvent"/>
+    </eOperations>
+    <eOperations name="error">
+      <eParameters name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="StreamSink" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Receives the values of a stream. value: one value (STREAM: send it only with credit, see StreamSubscription.request); end: the stream ended (reason completed, or a reason of the source); error: the stream failed (reason failed or declared:&lt;code&gt;)."/>
+    </eAnnotations>
+    <eOperations name="value">
+      <eParameters name="value" eType="#//JsonValue"/>
+    </eOperations>
+    <eOperations name="end">
+      <eParameters name="reason" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="error">
+      <eParameters name="failure" eType="#//Failure"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="StreamSubscription" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The engine side of an open stream (Reactive Streams: Subscription). request(n): the engine accepted values and gives n new credits (STREAM; BROADCAST ignores it). cancel: the engine stops the stream (TS: the cancel signal aborts). TS mapping: the promise that StreamSink.value returns resolves = request(1)."/>
+    </eAnnotations>
+    <eOperations name="request">
+      <eParameters name="n" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    </eOperations>
+    <eOperations name="cancel"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ExpressionLanguage" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.ExpressionLanguage, keyed by the language URI of flow:FormalExpression.language (OCL http://www.omg.org/spec/OCL, JavaScript http://ecma-international.org/ecma-262; to come: QVT, Python). A language that is not registered is a validation error."/>
+    </eAnnotations>
+    <eOperations name="uri" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="label" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="supports" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eParameters name="role" eType="#//ExpressionRole"/>
+    </eOperations>
+    <eOperations name="check" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional syntax check at validation time: the error text, or null."/>
+      </eAnnotations>
+      <eParameters name="body" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="role" eType="#//ExpressionRole"/>
+    </eOperations>
+    <eOperations name="compile" eType="#//CompiledExpression">
+      <eParameters name="body" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="role" eType="#//ExpressionRole"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CompiledExpression" abstract="true" interface="true">
+    <eOperations name="evaluate" eType="#//JsonValue">
+      <eParameters name="context" eType="#//EvaluationContext"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="EvaluationContext">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The variables of an expression: payload (OCL self; SELECTOR: the instance data), previous (the value before, pushed values), instance and instanceId (the instance the token came out of last), now (clock time)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="payload" eType="#//JsonValue"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="previous" eType="#//JsonValue"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="instance" eType="#//JsonValue"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="instanceId" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="now" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Codec" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.Codec, keyed by format (JSON, XMI; flow:CodecFormat). encode: a value (an object of a known class, or JSON) as text (SerializeTask). decode: text as a value of the class classKey (nsURI#//Name; CastTask). detects: true when the codec reads this text (format AUTO)."/>
+    </eAnnotations>
+    <eOperations name="format" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="encode" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eParameters name="value" eType="#//JsonValue"/>
+      <eParameters name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="decode" eType="#//JsonValue">
+      <eParameters name="text" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="detects" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eParameters name="text" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ValidationRule" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.ValidationRule: an extra check for the elements of an EClass (and its subclasses), after the check of the handler. eClass * = every element."/>
+    </eAnnotations>
+    <eOperations name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eOperations name="validate">
+      <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
+      <eParameters name="context" eType="#//ValidationContext"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalTransport" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Service flow.engine.SignalTransport: carries signals between deployments. LOCAL (in one engine) is built in; DDSR messaging between engines is a later bundle."/>
+    </eAnnotations>
+    <eOperations name="publish">
+      <eParameters name="signal" eType="#//SignalMessage"/>
+    </eOperations>
+    <eOperations name="subscribe" eType="#//Closable">
+      <eParameters name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="listener" eType="#//SignalListener"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalListener" abstract="true" interface="true">
+    <eOperations name="signal">
+      <eParameters name="signal" eType="#//SignalMessage"/>
+    </eOperations>
+  </eClassifiers>
+
+  <!-- ===== trace model: engine events ===== -->
+  <eClassifiers xsi:type="ecore:EClass" name="Trace">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A sequence of engine events (expected.trace of a conformance case, or the record of a run)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="events" upperBound="-1" eType="#//EngineEvent" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="EngineEvent" abstract="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Something the engine did. at: clock time (ms); element, box, instance, operation, token: ids. TS: the type string of an event is the class name in kebab case (TokenMoved = token-moved)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="at" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="deployment" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="element" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="box" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="instance" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="token" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="value" eType="#//JsonValue"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Deployed" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Undeployed" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceAdded" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceChanged" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="InstanceRemoved" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="ActivationStarted" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="ActivationEnded" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Call" eSuperTypes="#//EngineEvent">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A call into an instance (value: the arguments)."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Result" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="StreamOpened" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Value" eSuperTypes="#//EngineEvent">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One value of a stream."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="StreamEnded" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="reason" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="completed, failed, cancelled or declared:&lt;code&gt;."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TimerStarted" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="TimerFired" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Dropped" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="reason" eType="#//TokenEndReason"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Joined" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Exception" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Unhandled" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Log" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" eType="#//LogLevel"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="truncated" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Filtered" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Triggered" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CastFailed" eSuperTypes="#//EngineEvent"/>
+  <eClassifiers xsi:type="ecore:EClass" name="TokenMoved" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="from" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="flow" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TokenEnded" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="reason" eType="#//TokenEndReason"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalThrown" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SignalCaught" eSuperTypes="#//EngineEvent">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+</ecore:EPackage>

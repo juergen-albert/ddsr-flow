@@ -3,15 +3,9 @@
 // clock moves only when a test advances it, so a test of 5 s timers runs in milliseconds and
 // gives the same trace each time.
 
-export type TimerHandle = unknown;
+import type { Clock, TimerHandle } from '@ddsr-flow/engine-spi';
 
-export interface Clock {
-  /** Milliseconds since the epoch (virtual: since the start of the clock). */
-  now(): number;
-  /** Calls fn once after ms. */
-  setTimer(fn: () => void, ms: number): TimerHandle;
-  clearTimer(handle: TimerHandle): void;
-}
+export type { Clock, TimerHandle };
 
 export const realClock: Clock = {
   now: () => Date.now(),

@@ -1,0 +1,30 @@
+{
+  "name": "@ddsr-flow/engine-spi",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Service provider interface of the flow engine as Ecore (engine.ecore, nsURI http://eclipse.org/fennec/flow/engine/1.0): handler, connector, codec, expression language, validation rule, clock, signal transport, and the trace model (engine events); generated with emfts-codegen",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./model/*": "./model/*"
+  },
+  "scripts": {
+    "generate": "emfts-codegen generate -m model/engine.ecore -c model/engine.genconfig.xmi -o src",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@ddsr-flow/model": "workspace:*",
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@emfts/codegen": "0.0.2-next.14",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

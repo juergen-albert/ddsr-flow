@@ -82,19 +82,8 @@ export function cycleOf(iso: string | undefined | null): { ms: number; repeat?: 
   return { ms, repeat: m[1] ? Number(m[1]) : undefined };
 }
 
-/** The message a token carries through an activation. */
-export interface Msg {
-  payload: unknown;
-  /** The value before, for pushed values that know it. */
-  previous?: unknown;
-  /** The instance the token came out of last (its data); absent for a token from outside. */
-  instance?: Record<string, unknown>;
-  /** The id of that instance. */
-  instanceId?: string;
-  [key: string]: unknown;
-}
-
-export type Evaluate = (msg: Msg) => Promise<unknown>;
+export type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
+import type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
 
 let ocl: Promise<typeof import('@ddsr-flow/ocl')> | undefined;
 const loadOcl = () => (ocl ??= import('@ddsr-flow/ocl'));
