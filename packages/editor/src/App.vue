@@ -30,6 +30,8 @@ import LogPanel from './components/LogPanel.vue';
 import TriggerPanel from './components/TriggerPanel.vue';
 import { classChoices, isManualStart } from './trigger';
 import CodecPanel from './components/CodecPanel.vue';
+import SignalPanel from './components/SignalPanel.vue';
+import { isSignalEvent } from './signal';
 import { insertCodec, isCodec, neededCodec } from './codec';
 import { inputType } from './types';
 import { EngineLog } from './engine-log';
@@ -549,6 +551,7 @@ watch(() => {
           <TriggerPanel v-if="isManualStart(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes"
                         :running="engineRunning" :reason="triggerReason" @trigger="trigger(selected as unknown as FlowNode)" />
           <CodecPanel v-if="isCodec(selected)" :node="selected as unknown as FlowNode" :rev="rev" :classes="classes" />
+          <SignalPanel v-if="isSignalEvent(selected)" :node="selected as unknown as FlowNode" :doc="doc" :rev="rev" />
           <BindingPanel :obj="selected" :doc="doc" :rev="rev" />
           <SourcePanel v-if="isSource(selected)" :key="'src' + (selected as any).id" :node="selected as unknown as FlowNode" :rev="rev" :api="api" :activity="activity" />
           <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />

@@ -175,6 +175,7 @@ function subtitle(n: FlowNode): string {
       case 'DdsrReplyEventDefinition': return x.exception ? `Fehler ${x.exception}` : 'Antwort';
       case 'DdsrBroadcastEventDefinition': return `Broadcast ${opOf(x.operation) ?? ''}`;
       case 'ErrorEventDefinition': return `Fehler ${x.errorCode ?? ''}`;
+      case 'SignalEventDefinition': return `${k === 'StartEvent' || k === 'IntermediateCatchEvent' ? '⚑ empfangen' : '⚑ senden'} ${x.signalRef?.name ?? '?'}`;
       case 'ManualEventDefinition': return `${x.timeCycle ? '⟳ ' : ''}${triggerText(d as unknown as ManualEventDefinition)}`;
       default: return kind(d);
     }

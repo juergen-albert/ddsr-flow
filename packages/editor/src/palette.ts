@@ -18,6 +18,7 @@ import { classNameOf } from './instance.js';
 import { connect, placeAt, SOURCE_W } from './ops.js';
 import { newManualStart } from './trigger.js';
 import { newCast, newSerialize } from './codec.js';
+import { newSignalStart, newSignalThrow, newSignalWait } from './signal.js';
 
 const f = FlowFactory.eINSTANCE;
 const d = DdsrFactory.eINSTANCE;
@@ -131,6 +132,9 @@ export function basicItems(): PaletteItem[] {
       },
     },
     { key: 'end', group: 'Ereignisse', label: 'Ende', create: (doc) => withId(doc, f.createEndEvent(), 'end', 'Ende') },
+    { key: 'signal-throw', group: 'Ereignisse', label: 'Signal senden', hint: 'an andere Flows der Engine, mit dem Wert', create: (doc) => newSignalThrow(doc) },
+    { key: 'signal-start', group: 'Ereignisse', label: 'Signal empfangen', hint: 'Start je Signal', create: (doc) => newSignalStart(doc) },
+    { key: 'signal-wait', group: 'Ereignisse', label: 'Auf Signal warten', hint: 'je Instanz', create: (doc) => newSignalWait(doc) },
     { key: 'gateway', group: 'Ablauf', label: 'Weiche', hint: 'exklusiv', create: (doc) => withId(doc, f.createExclusiveGateway(), 'gateway', '?') },
     {
       // one way in: copies; several ways in: waits for one token on each, per instance
