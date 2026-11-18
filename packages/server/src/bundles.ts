@@ -11,6 +11,11 @@
 //
 // Without TSM (mode "plain", or TSM not installed) the same bundles register directly into the
 // engine registry, with the same service ids.
+//
+// The editor asks which bundles there are (GET /api/bundles: id, version, the module of its editor
+// part) and loads their editor parts (palette, inspector, validation). A server may run without
+// some bundles (option without, env FLOW_BUNDLES_WITHOUT=operators,lang-js): the editor then has
+// no entries or panels of theirs and shows their elements as unknown.
 import { SERVICE, serviceKey, type EngineBundle } from '@ddsr-flow/engine-spi';
 import type { EngineRegistry } from '@ddsr-flow/engine';
 import { instancesBundle } from '@ddsr-flow/engine-instances';
@@ -37,6 +42,29 @@ export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
 /** The manifest of a TSM module (tsm.json): id, version, entry (URL of its module). */
 export interface BundleManifest { id: string; version: string; entry: string; name?: string; provides?: Array<{ id: string }> }
 
+/** A bundle as the editor sees it (GET /api/bundles). */
+export interface BundleInfo {
+  id: string;
+  version: string;
+  name?: string;
+  /** The module of its editor part (package export "./editor"), when it has one. */
+  editor?: string;
+}
+
+/** The bundles of the server without the given ones (package name, or its last part: operators, lang-js). */
+export function serverBundles(without: readonly string[] = []): typeof SERVER_BUNDLES {
+  const out = new Set(without.map((w) => w.trim()).filter(Boolean).map((w) => (w.startsWith('@') ? w : `@ddsr-flow/engine-${w}`)));
+  return SERVER_BUNDLES.filter((b) => !out.has(b.pkg));
+}
+
+/** Id, version and editor part of a bundle (its tsm.json; the export "./editor" of its package). */
+export async function bundleInfo(pkg: string): Promise<BundleInfo> {
+  const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
+  let editor: string | undefined;
+  try { import.meta.resolve(`${pkg}/editor`); editor = `${pkg}/editor`; } catch { editor = undefined; }
+  return { id: manifest.id, version: manifest.version, name: manifest.name, editor };
+}
+
 /** A service of the engine came or went (a bundle started or stopped). */
 export interface BundleChange { type: 'registered' | 'unregistered'; serviceId: string; key: string }
 
@@ -45,6 +73,8 @@ export interface LoadedBundles {
   mode: 'tsm' | 'plain';
   /** The ids of the loaded bundles (TSM modules). */
   bundles: string[];
+  /** The loaded bundles as the editor sees them (GET /api/bundles); with TSM only the active ones. */
+  info(): Promise<BundleInfo[]>;
   /** Why TSM was not used, when it was asked for. */
   reason?: string;
   /** A service by id (the TSM service registry; plain: the given ones). */
@@ -65,36 +95,38 @@ const KEYED = new Set<string>([SERVICE.handler, SERVICE.connector, SERVICE.langu
 const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] ${m}`), error: (m: string) => console.error(`[tsm] ${m}`) };
 
 /** Loads the bundles into the engine registry: with TSM (default) or plain. */
-export async function loadBundles(registry: EngineRegistry, options: { mode?: 'tsm' | 'plain'; red: RedAdapter }): Promise<LoadedBundles> {
+export async function loadBundles(registry: EngineRegistry, options: { mode?: 'tsm' | 'plain'; red: RedAdapter; without?: readonly string[] }): Promise<LoadedBundles> {
+  const bundles = serverBundles(options.without);
   if (options.mode !== 'plain') {
     try {
-      return await loadWithTsm(registry, options.red);
+      return await loadWithTsm(registry, options.red, bundles);
     } catch (err) {
       const reason = `TSM: ${(err as Error)?.message ?? err}`;
-      return { ...plain(registry, options.red), reason };
+      return { ...plain(registry, options.red, bundles), reason };
     }
   }
-  return plain(registry, options.red);
+  return plain(registry, options.red, bundles);
 }
 
-function plain(registry: EngineRegistry, red: RedAdapter): LoadedBundles {
-  for (const b of SERVER_BUNDLES) b.bundle.register(registry);
+function plain(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): LoadedBundles {
+  for (const b of bundles) b.bundle.register(registry);
   const without = () => Promise.reject(new Error('bundles start and stop only with TSM'));
   return {
-    mode: 'plain', bundles: SERVER_BUNDLES.map((b) => b.bundle.id),
+    mode: 'plain', bundles: bundles.map((b) => b.bundle.id),
+    info: () => Promise.all(bundles.map((b) => bundleInfo(b.pkg))),
     service: (id) => (id === RED_ADAPTER ? red : undefined),
     stop: without, start: without, onChange: () => {},
     close: async () => {},
   };
 }
 
-async function loadWithTsm(registry: EngineRegistry, red: RedAdapter): Promise<LoadedBundles> {
+async function loadWithTsm(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Promise<LoadedBundles> {
   const { ModuleLoader } = await import('@eclipse-daanse/tsm');
   const loader = new ModuleLoader({ logger: quiet, continueOnError: false });
   const services = loader.getServiceRegistry();
   services.register(RED_ADAPTER, red, { providedBy: 'ddsr-flow-server' });
   const manifests: BundleManifest[] = [];
-  for (const { pkg } of SERVER_BUNDLES) {
+  for (const { pkg } of bundles) {
     const manifest = (await import(`${pkg}/tsm.json`, { with: { type: 'json' } })).default as BundleManifest;
     manifests.push({ ...manifest, entry: import.meta.resolve(`${pkg}/tsm`) });
   }
@@ -145,6 +177,16 @@ async function loadWithTsm(registry: EngineRegistry, red: RedAdapter): Promise<L
   const known = new Map(manifests.map((m) => [m.id, m]));
   return {
     mode: 'tsm', bundles: manifests.map((m) => m.id),
+    // the active modules; a workspace bundle has its editor part, a bundle started later (a manifest) has none
+    async info() {
+      const pkgs = new Set(bundles.map((b) => b.pkg));
+      const out: BundleInfo[] = [];
+      for (const m of known.values()) {
+        if (!loader.getModule(m.id)) continue;
+        out.push(pkgs.has(m.id) ? await bundleInfo(m.id) : { id: m.id, version: m.version, name: m.name });
+      }
+      return out;
+    },
     service: (id) => services.get(id as never),
     stop: (id) => loader.unloadModule(id),
     async start(bundle, container) {

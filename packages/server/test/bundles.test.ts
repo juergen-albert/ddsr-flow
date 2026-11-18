@@ -112,6 +112,10 @@ describe('bundles that start or stop later (TSM service events)', () => {
     const logs = async () => ((await (await api('/api/engine')).json()).events as Array<{ type: string; message?: string }>).filter((e) => e.type === 'log').map((e) => e.message);
     try {
       expect(server.bundles?.mode).toBe('tsm');
+      // GET /api/bundles: what the editor loads (id, version, its editor part)
+      const listed = async () => ((await (await api('/api/bundles')).json()) as { mode: string; bundles: Array<{ id: string; version: string; editor?: string }> });
+      const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      expect(await listed()).toEqual({ mode: 'tsm', bundles: all.map((id) => ({ id, version: '0.0.0', name: expect.any(String), editor: `${id}/editor` })) });
       await api('/api/flows/send', { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: MODEL });
       // without the bundle the model is not valid and is not started
       const refused = await (await api('/api/flows/send/deploy', { method: 'POST' })).json();
@@ -119,6 +123,8 @@ describe('bundles that start or stop later (TSM service events)', () => {
 
       await server.bundles!.start(FAKE, fakeModule());
       await server.bundlesFollowed();
+      // a bundle started later is listed, without an editor part
+      expect((await listed()).bundles.at(-1)).toEqual({ id: 'fake-send', version: FAKE.version, name: FAKE.name });
       expect((await api('/api/flows/send/deploy', { method: 'POST' })).status).toBe(200);
       expect(await flows()).toEqual([{ name: 'send', deployed: true, engine: true, running: true }]);
       await api('/api/engine/send/trigger/go', { method: 'POST' });
@@ -144,4 +150,26 @@ describe('bundles that start or stop later (TSM service events)', () => {
       rmSync(dataDir, { recursive: true, force: true });
     }
   }, 30000);
+
+  it('without some bundles (TSM): they are not loaded, not listed, and their handlers are not there', async () => {
+    const registry = coreRegistry();
+    const loaded = await loadBundles(registry, { red, without: ['operators', '@ddsr-flow/engine-codecs'] });
+    try {
+      expect(loaded.mode).toBe('tsm');
+      const ids = ['instances', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      expect((await loaded.info()).map((b) => [b.id, b.editor])).toEqual(ids.map((id) => [id, `${id}/editor`]));
+      expect(registry.handlers.has('http://eclipse.org/fennec/flow/operators/1.0#FilterTask')).toBe(false);
+      expect(registry.handlers.has('http://eclipse.org/fennec/flow/codecs/1.0#CastTask')).toBe(false);
+      // a bundle that stops leaves the list
+      await loaded.stop('@ddsr-flow/engine-signals');
+      expect((await loaded.info()).map((b) => b.id)).not.toContain('@ddsr-flow/engine-signals');
+    } finally {
+      await loaded.close();
+    }
+  });
+
+  it('plain: the same list, and without one bundle', async () => {
+    const loaded = await loadBundles(coreRegistry(), { mode: 'plain', red, without: ['@ddsr-flow/engine-red', 'lang-js'] });
+    expect((await loaded.info()).map((b) => b.id)).toEqual(['instances', 'operators', 'codecs', 'lang-ocl', 'signals', 'ddsr'].map((x) => `@ddsr-flow/engine-${x}`));
+  });
 });

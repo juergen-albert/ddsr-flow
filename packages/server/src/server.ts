@@ -69,6 +69,8 @@ export interface ServerOptions {
   editorDir?: string | false;
   /** How the engine bundles (DDSR, Node-RED) are loaded: tsm (default; env FLOW_BUNDLES) or plain. */
   bundles?: 'tsm' | 'plain';
+  /** Bundles the server does not load (package name or its last part; env FLOW_BUNDLES_WITHOUT, comma-separated). */
+  without?: string[];
 }
 
 /** The editor build shipped with the workspace, if it was built. */
@@ -308,7 +310,8 @@ export class FlowServer {
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
-    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red });
+    const without = this.options.without ?? process.env.FLOW_BUNDLES_WITHOUT?.split(',') ?? [];
+    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     this.bundles.onChange(() => this.bundlesChanged());
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
@@ -508,6 +511,12 @@ export class FlowServer {
     };
 
     app.get('/api/health', (_req, res) => { res.json({ ok: true }); });
+    // the engine bundles the server has: the editor loads their editor parts (palette, inspector, validation)
+    app.get('/api/bundles', async (_req, res) => {
+      try {
+        res.json({ mode: this.bundles?.mode ?? 'plain', bundles: (await this.bundles?.info()) ?? [] });
+      } catch (err) { res.status(500).json({ error: (err as Error).message }); }
+    });
     app.get('/api/flows', (_req, res) => {
       const names = readdirSync(this.flowsDir).filter((f) => f.endsWith('.xmi')).map((f) => f.slice(0, -4)).sort();
       // a deployed engine model also says whether it runs now (and why not, while it is tried again)
