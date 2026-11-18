@@ -1,0 +1,16 @@
+{
+  "id": "@ddsr-flow/engine-codecs",
+  "name": "Flow engine: codecs",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/codecs/1.0#SerializeTask, #CastTask; codecs JSON, XMI",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    },
+    {
+      "id": "flow.engine.Codec"
+    }
+  ]
+}

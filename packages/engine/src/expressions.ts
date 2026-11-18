@@ -1,8 +1,7 @@
 // Helpers for expressions and values of the flow model. The languages themselves are services
-// (SPI ExpressionLanguage, languages.ts and bundles); compileValue and compileSelector use the
-// built-in ones (OCL, JavaScript, glob).
+// of bundles (SPI ExpressionLanguage: engine-lang-ocl, engine-lang-js, glob in engine-instances).
 import type { EObject } from '@emfts/core';
-import { GLOB, JAVASCRIPT, LITERAL, OCL, globLanguage, javascriptLanguage, oclLanguage } from './languages.js';
+import { GLOB, JAVASCRIPT, LITERAL, OCL } from './languages.js';
 
 export { OCL, JAVASCRIPT, GLOB, LITERAL, QVT, PYTHON } from './languages.js';
 
@@ -80,20 +79,3 @@ export function cycleOf(iso: string | undefined | null): { ms: number; repeat?: 
 }
 
 export type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
-import type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
-
-const builtin = { ocl: oclLanguage, js: javascriptLanguage, glob: globLanguage } as const;
-
-/** A condition or script value in a built-in language (OCL, JavaScript). */
-export async function compileValue(language: Language, body: string): Promise<Evaluate> {
-  if (language !== 'ocl' && language !== 'js') throw new Error(`expression language ${language} is not supported here`);
-  return builtin[language].compile(body, 'VALUE');
-}
-
-/** A selector over an instance in a built-in language: true selects it. Empty body: every instance. */
-export async function compileSelector(language: Language, body: string | undefined | null): Promise<(id: string, data: Record<string, unknown>) => Promise<boolean>> {
-  if (!body?.trim()) return async () => true;
-  if (language !== 'ocl' && language !== 'js' && language !== 'glob') throw new Error(`selector language ${language} is not supported`);
-  const fn = await builtin[language].compile(body, 'SELECTOR');
-  return async (id, data) => (await fn({ payload: data, instanceId: id })) === true;
-}

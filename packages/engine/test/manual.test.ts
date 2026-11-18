@@ -44,7 +44,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 
 function start(fake: FakeConnector) {
   const events: EngineEvent[] = [];
-  engine = new Engine({ connector: () => fake, onEvent: (e) => events.push(e), types: oracle });
+  engine = new Engine({ registry: testRegistry, connector: () => fake, onEvent: (e) => events.push(e), types: oracle });
   return { engine, events, of: (type: EngineEvent['type']) => events.filter((e) => e.type === type) };
 }
 

@@ -12,7 +12,7 @@ import { containerOf, flowsOf, kind } from './document.js';
 import { classNameOf, hasPorts, instanceRows, isBox, isSource, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
 import { manualDef } from './trigger.js';
-import { castTargetOf, keyName } from '@ddsr-flow/engine/codecs';
+import { castTargetOf, keyName } from '@ddsr-flow/engine-codecs';
 
 /** A boundary event attached to a box (its exception output); here, not from boxes.ts, to keep the imports one-way. */
 const isBoxException = (n: FlowNode): boolean => kind(n as unknown as EObject) === 'BoundaryEvent' && isBox((n as unknown as { attachedToRef?: FlowNode }).attachedToRef)

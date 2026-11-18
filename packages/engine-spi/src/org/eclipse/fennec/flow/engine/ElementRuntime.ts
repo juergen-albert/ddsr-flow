@@ -15,6 +15,7 @@ import type { Token } from './Token.js';
 export interface ElementRuntime extends EObject {
 
   start(): void;
+  started(): void;
   arrive(element: EObject, flow: EObject, token: Token): void;
   stop(): void;
 }

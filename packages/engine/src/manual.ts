@@ -5,7 +5,7 @@
 // (validate: a literal must parse, the wires go only to fitting inputs) and again for each value
 // of an OCL or JavaScript expression (no implicit casts).
 import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model';
-import { compileValue, cycleOf, languageOf, parseLiteral, typeProblem, type Evaluate } from './expressions.js';
+import { cycleOf, languageOf, parseLiteral, typeProblem, type Evaluate } from './expressions.js';
 import { declaredType } from './manual-check.js';
 import type { EngineRegistry } from './registry.js';
 
@@ -40,7 +40,8 @@ export class ManualStart {
       evaluate = async () => parsed.value;
     } else {
       const language = registry?.language(v?.language);
-      evaluate = language ? await language.compile(v?.body ?? '', 'VALUE') : await compileValue(languageOf(v?.language), v?.body ?? '');
+      if (!language) throw new Error(`${node.id}: value: expression language ${v?.language || 'OCL'} is not registered in the engine`);
+      evaluate = await language.compile(v?.body ?? '', 'VALUE');
     }
     return new ManualStart(node, type, evaluate, cycleOf(def.timeCycle));
   }

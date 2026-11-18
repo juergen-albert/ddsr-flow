@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine, type EngineEvent } from '../src/index.js';
 import { FakeConnector, fixture, model, until, wait } from './fake.js';
+import { testRegistry } from './fake.js';
 
 const BOX = fixture('virtual-plug-box.xmi');
 
@@ -11,7 +12,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 
 function start(fake: FakeConnector, streamWindow?: number) {
   const events: EngineEvent[] = [];
-  engine = new Engine({ connector: () => fake, onEvent: (e) => events.push(e), streamWindow });
+  engine = new Engine({ registry: testRegistry, connector: () => fake, onEvent: (e) => events.push(e), streamWindow });
   const of = (type: EngineEvent['type']) => events.filter((e) => e.type === type);
   return { engine, events, of };
 }

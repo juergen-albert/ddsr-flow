@@ -7,9 +7,8 @@ import {
   SERVICE, classKeyOf, type Codec, type ElementHandler, type EngineBundle, type ExpressionLanguage, type InstanceSourceConnector,
   type ServiceSink, type SignalTransport, type ValidationRule,
 } from '@ddsr-flow/engine-spi';
-import { BUILTIN_LANGUAGES, OCL } from './languages.js';
+import { OCL } from './languages.js';
 import { CORE_HANDLERS } from './core-handlers.js';
-import { BUILTIN_CODECS } from './codecs.js';
 
 /** The classes to look up for an EClass: itself first, then its supertypes, nearest first. */
 function lineage(c: EClass): EClass[] {
@@ -111,12 +110,13 @@ export class EngineRegistry implements ServiceSink {
 
 let core: EngineRegistry | undefined;
 
-/** A new registry with the services of the core: the flow elements, OCL, JavaScript, glob, JSON and XMI. */
+/**
+ * A new registry with the services of the core: the BPMN basics of flow.ecore (events, timers,
+ * gateways, script task). Languages, codecs, instances, operators and signals come as bundles.
+ */
 export function coreRegistry(): EngineRegistry {
   if (!core) {
     core = new EngineRegistry();
-    for (const l of BUILTIN_LANGUAGES) core.register(SERVICE.language, l);
-    for (const c of BUILTIN_CODECS) core.register(SERVICE.codec, c);
     for (const h of CORE_HANDLERS) core.register(SERVICE.handler, h);
   }
   return core.copy();

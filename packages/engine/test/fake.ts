@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import { loadXmi, type Definitions } from '@ddsr-flow/model';
 import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '../src/index.js';
 import { SERVICE, registryWith } from '../src/index.js';
+import { ENGINE_BUNDLES } from './bundles.js';
 
 /**
- * The registry of the engine tests: the core and a stand-in for the DDSR bundle (the class of the
- * instance sources has a connector; the tests give their fakes through EngineOptions.connector).
+ * The registry of the engine tests: the core, the bundles of the engine (instances, operators,
+ * codecs, OCL, JavaScript, signals) and a stand-in for the DDSR bundle (the class of the instance
+ * sources has a connector; the tests give their fakes through EngineOptions.connector).
  */
-export const testRegistry = registryWith({
+export const testRegistry = registryWith(...ENGINE_BUNDLES, {
   id: 'test-ddsr', version: '0',
   register(sink) {
     sink.register(SERVICE.connector, {

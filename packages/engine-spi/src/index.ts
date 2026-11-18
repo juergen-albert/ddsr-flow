@@ -4,3 +4,4 @@ export * from './types.js';
 export * from './spi.js';
 export * from './trace.js';
 export * as model from './org/eclipse/fennec/flow/engine/index.js';
+export * from './contribution.js';

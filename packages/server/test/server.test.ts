@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { saveXmi } from '@ddsr-flow/model';
+import { hasLegacyNamespaces, migrateFlow, saveXmi } from '@ddsr-flow/model';
 import { FlowServer } from '../src/index.js';
 
 const golden = (f: string) => readFileSync(new URL(`../../m2t/test/golden/${f}`, import.meta.url), 'utf8');
@@ -54,17 +54,43 @@ const putDiagram = (name: string, flowdi: string) => api(`/api/flows/${name}/dia
 /** An old model (before .flowdi), stored in the data directory before the server starts: migrated at the start. */
 const OLD = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
 
+/**
+ * A flow of the format before the split of flow.ecore (2026-11-18): .xmi, .flowdi and .flowbind
+ * already separate, but flow:InstanceBox and flow:FilterTask (also in the hrefs of the .flowdi).
+ */
+const beforeSplit = (() => {
+  const texts = migrateFlow(OLD, 'before-split')!;
+  const back = (t: string) => t.replace(/ xmlns:(inst|ops)="[^"]*"/g, '').replace(/xsi:type="(inst|ops):/g, 'xsi:type="flow:');
+  return { xmi: back(texts.xmi), flowdi: back(texts.flowdi), flowbind: back(texts.flowbind) };
+})();
+
 beforeAll(async () => {
   mkdirSync(join(dataDir, 'flows'), { recursive: true });
   writeFileSync(join(dataDir, 'flows', 'old-format.xmi'), OLD);
+  for (const [ext, text] of Object.entries(beforeSplit)) writeFileSync(join(dataDir, 'flows', `before-split.${ext}`), text);
   base = `http://127.0.0.1:${(await server.start()).port}`;
 }, 30000);
 afterAll(async () => { await server.stop(); rmSync(dataDir, { recursive: true, force: true }); globalThis.fetch = realFetch; });
 
 describe('flow server', () => {
+  it('moved the classes of a flow from before the split of flow.ecore into their packages at the start (all three documents)', async () => {
+    expect(beforeSplit.xmi).toContain('xsi:type="flow:InstanceBox"');
+    expect(beforeSplit.flowdi).toContain('xsi:type="flow:InstanceBox"');
+    const flows = join(dataDir, 'flows');
+    for (const ext of ['xmi', 'flowdi', 'flowbind']) expect(hasLegacyNamespaces(readFileSync(join(flows, `before-split.${ext}`), 'utf8')), ext).toBe(false);
+    const xmi = readFileSync(join(flows, 'before-split.xmi'), 'utf8');
+    expect(xmi).toContain('xsi:type="inst:InstanceBox"');
+    expect(xmi).toContain('xsi:type="ops:FilterTask"');
+    expect(readFileSync(join(flows, 'before-split.flowdi'), 'utf8')).toMatch(/<element xsi:type="inst:InstanceBox" href="before-split\.xmi#/);
+    expect((await api('/api/flows/before-split')).status).toBe(200);
+    expect((await api('/api/flows/before-split', { method: 'DELETE' })).status).toBe(200);
+  });
+
   it('moved the positions of an old model into its display model at the start', async () => {
     const flows = join(dataDir, 'flows');
     expect(readFileSync(join(flows, 'old-format.xmi'), 'utf8')).not.toMatch(/\s[xy]="/);
+    // and its classes into the packages of the split (flow:InstanceBox -> inst:InstanceBox)
+    expect(hasLegacyNamespaces(readFileSync(join(flows, 'old-format.xmi'), 'utf8'))).toBe(false);
     expect(existsSync(join(flows, 'old-format.flowdi'))).toBe(true);
     const xmi = await (await api('/api/flows/old-format')).text();
     expect(xmi).not.toMatch(/\s[xy]="/);

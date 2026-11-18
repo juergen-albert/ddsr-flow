@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-lang-js",
+  "name": "Flow engine: JavaScript",
+  "version": "0.0.0",
+  "description": "Expression language http://ecma-international.org/ecma-262",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ExpressionLanguage"
+    }
+  ]
+}

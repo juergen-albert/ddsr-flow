@@ -6,6 +6,7 @@ import {
   type ElementHandler, type EngineBundle, type EngineEvent, type ExpressionLanguage,
 } from '../src/index.js';
 import { model, until } from './fake.js';
+import { ENGINE_BUNDLES, standardRegistry } from './bundles.js';
 import { MOVED_CLASSIFIERS, SPLIT_PACKAGES } from '@ddsr-flow/model';
 
 const xmi = (body: string, extraNs = '') => `<?xml version="1.0" encoding="UTF-8"?>
@@ -25,21 +26,36 @@ const script = (language: string, script = '1 + 1') => xmi(`
     <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="s" targetRef="log"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="log" targetRef="end"/>`);
 
-const errors = (x: string, registry = coreRegistry()) => validate(model(x), { registry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
+const errors = (x: string, registry = standardRegistry()) => validate(model(x), { registry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
 
 let engine: Engine | undefined;
 afterEach(async () => { await engine?.close(); engine = undefined; });
 
 describe('core registry', () => {
-  it('has a handler for each flow element the engine runs, the languages OCL, JavaScript, glob and the codecs JSON, XMI', () => {
+  it('has a handler for each BPMN basic of flow.ecore; languages, codecs and the other classes come as bundles', () => {
     const r = coreRegistry();
-    for (const n of ['InstanceBox', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'AggregateTask', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent']) {
+    const core = ['StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'ExclusiveGateway', 'ScriptTask', 'BoundaryEvent'];
+    expect([...r.handlers.keys()].sort()).toEqual(core.map((n) => `${FLOW_NS}#${n}`).sort());
+    expect(r.languages.size).toBe(0);
+    expect(r.codecs.size).toBe(0);
+    expect(r.transports).toHaveLength(0);
+    expect(r.connectors.size).toBe(0);
+    expect(r.handlers.has('http://eclipse.org/fennec/flow/red/1.0#RedTask')).toBe(false);
+  });
+
+  it('with the bundles of the engine: a handler for each class the engine runs, the languages OCL, JavaScript, glob, the codecs JSON, XMI, LOCAL', () => {
+    const r = standardRegistry();
+    for (const n of ['InstanceBox', 'InstanceSource', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'AggregateTask', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent', 'SignalEventDefinition']) {
       const ns = MOVED_CLASSIFIERS[n] ? SPLIT_PACKAGES[MOVED_CLASSIFIERS[n]].nsURI : FLOW_NS;
       expect(r.handlers.has(`${ns}#${n}`), n).toBe(true);
     }
-    expect([...r.languages.keys()]).toEqual(['http://www.omg.org/spec/OCL', 'http://ecma-international.org/ecma-262', 'http://eclipse.org/fennec/flow/glob']);
+    expect([...r.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
     expect([...r.codecs.keys()]).toEqual(['JSON', 'XMI']);
-    // no bundles: no DDSR, no Node-RED
+    expect(r.transports).toHaveLength(1);
+    expect(ENGINE_BUNDLES.map((b) => b.id)).toEqual([
+      '@ddsr-flow/engine-instances', '@ddsr-flow/engine-operators', '@ddsr-flow/engine-codecs', '@ddsr-flow/engine-lang-ocl', '@ddsr-flow/engine-lang-js', '@ddsr-flow/engine-signals',
+    ]);
+    // no DDSR, no Node-RED
     expect(r.connectors.size).toBe(0);
     expect(r.handlers.has('http://eclipse.org/fennec/flow/red/1.0#RedTask')).toBe(false);
   });
@@ -58,7 +74,7 @@ describe('missing handler, missing language', () => {
     <flowElements xsi:type="red:RedTask" id="r" type="change"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="r"/>`);
     expect(errors(red)).toEqual(['r: RedTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)']);
-    engine = new Engine();
+    engine = new Engine({ registry: standardRegistry() });
     await expect(engine.deploy(model(red), 'r')).rejects.toBeInstanceOf(EngineValidationError);
     expect(engine.names()).toEqual([]);
   });
@@ -81,7 +97,7 @@ describe('bundles', () => {
       compile: async (body) => { seen.push(body); return async () => 42; },
     };
     const bundle: EngineBundle = { id: 'test-python', version: '0', register: (sink) => sink.register(SERVICE.language, python) };
-    const registry = registryWith(bundle);
+    const registry = registryWith(...ENGINE_BUNDLES, bundle);
     expect(errors(script(PYTHON, 'answer()'), registry)).toEqual([]);
     const events: EngineEvent[] = [];
     engine = new Engine({ registry, onEvent: (e) => events.push(e) });
@@ -119,7 +135,7 @@ describe('bundles', () => {
     <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="send" targetRef="log"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="log" targetRef="end"/>`);
     expect(errors(send)[0]).toMatch(/^send: SendTask führt die Engine nicht aus: kein Handler/);
-    const registry = registryWith(bundle);
+    const registry = registryWith(...ENGINE_BUNDLES, bundle);
     const problems = validate(model(send), { registry });
     expect(problems.filter((p) => p.severity === 'error')).toEqual([]);
     expect(problems.map((p) => p.message)).toEqual(['a send task without a name', 'rule saw end']);

@@ -1,15 +1,20 @@
 export * from './types.js';
 export { Engine, EngineValidationError, usesEngine, ENGINE_ONLY, defaultBindings, type EngineOptions, type BoxStatus, type DeploymentStatus } from './engine.js';
-export { validate, oracleFromCatalog, manualOf, declaredType, classifierName, missingHandler, UNTYPED, PRIMITIVE_TYPE_NAMES, type TypeOracle, type OperationTypes, type ValidateOptions } from './validate.js';
+export {
+  validate, oracleFromCatalog, manualOf, declaredType, classifierName, missingHandler, UNTYPED, ANY, PRIMITIVE_TYPE_NAMES,
+  type TypeOracle, type OperationTypes, type ValidateOptions,
+} from './validate.js';
 export { EngineRegistry, coreRegistry, registryWith } from './registry.js';
-export { CORE_HANDLERS, FLOW_NS, PASS_THROUGH, signalNameOf, type CoreHost } from './core-handlers.js';
-export { BUILTIN_LANGUAGES, oclLanguage, javascriptLanguage, globLanguage, QVT, PYTHON } from './languages.js';
-export { LocalSignalTransport } from './signals.js';
+export { CORE_HANDLERS, CORE_DEFINITIONS, FLOW_NS, PASS_THROUGH, bound, perElement, definitionsOf, timerOf, bundleDefinitionsOf } from './core-handlers.js';
+export {
+  Flight, type ActivityHandler, type ClassResolver, type CodecLookup, type ConnectorOverride, type CoreHost, type CoreToken, type CoreValidationContext,
+  type EventDefinitionHandler, type EventDefinitionRuntime, type FailurePlace, type HostEvent, type Origin,
+} from './host.js';
+export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
+export { OCL, JAVASCRIPT, GLOB, LITERAL, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';
 export { TriggerError, type TriggerFailure } from './manual.js';
-export { Cancelled, isCancelled, once, sleep } from './calls.js';
-export { OCL, JAVASCRIPT, GLOB, LITERAL, PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, compileSelector, compileValue, cycleOf, durationMs, type Msg } from './expressions.js';
-export { jsonCodec, xmiCodec, BUILTIN_CODECS, type CodecLookup } from './codecs.js';
-export { serialize, cast, checkObject, classKey, keyName, isEObject, toEmfJson, registryClasses, castTargetOf, formatOf, runCodec, targetName, type ClassResolver, type CastTarget, type CodecFormat } from './codecs.js';
+export { Cancelled, isCancelled, once, sleep, asFailure } from './calls.js';
+export { PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, cycleOf, durationMs, kind, isA, type Msg } from './expressions.js';
 export { applyLive, emptyLive, mergeState, LIVE_EVENTS_MAX, LIVE_PATH_MAX, LIVE_GONE_MAX, type LiveState, type LiveToken, type LiveInstance, type LiveEntry, type LiveField, type LiveStep, type ElementCounts } from './live.js';
 export { realClock, VirtualClock, type Clock, type TimerHandle } from './clock.js';

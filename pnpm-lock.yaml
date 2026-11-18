@@ -49,12 +49,30 @@ importers:
       '@ddsr-flow/engine':
         specifier: workspace:*
         version: link:../engine
+      '@ddsr-flow/engine-codecs':
+        specifier: workspace:*
+        version: link:../engine-codecs
       '@ddsr-flow/engine-ddsr':
         specifier: workspace:*
         version: link:../engine-ddsr
+      '@ddsr-flow/engine-instances':
+        specifier: workspace:*
+        version: link:../engine-instances
+      '@ddsr-flow/engine-lang-js':
+        specifier: workspace:*
+        version: link:../engine-lang-js
+      '@ddsr-flow/engine-lang-ocl':
+        specifier: workspace:*
+        version: link:../engine-lang-ocl
+      '@ddsr-flow/engine-operators':
+        specifier: workspace:*
+        version: link:../engine-operators
       '@ddsr-flow/engine-red':
         specifier: workspace:*
         version: link:../engine-red
+      '@ddsr-flow/engine-signals':
+        specifier: workspace:*
+        version: link:../engine-signals
       '@ddsr-flow/m2t':
         specifier: workspace:*
         version: link:../m2t
@@ -113,9 +131,31 @@ importers:
       '@ddsr-flow/model':
         specifier: workspace:*
         version: link:../flow-model
-      '@ddsr-flow/ocl':
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-codecs:
+    dependencies:
+      '@ddsr-flow/engine':
         specifier: workspace:*
-        version: link:../ocl
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
       '@emfts/core':
         specifier: 0.3.0-next.6
         version: 0.3.0-next.6(sax@1.6.1)
@@ -161,6 +201,112 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
 
+  packages/engine-instances:
+    dependencies:
+      '@ddsr-flow/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-lang-js:
+    dependencies:
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-lang-ocl:
+    dependencies:
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@ddsr-flow/ocl':
+        specifier: workspace:*
+        version: link:../ocl
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-operators:
+    dependencies:
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
   packages/engine-red:
     dependencies:
       '@ddsr-flow/engine':
@@ -179,6 +325,31 @@ importers:
       '@ddsr-flow/catalog':
         specifier: workspace:*
         version: link:../catalog
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-signals:
+    dependencies:
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
       '@types/node':
         specifier: 22.15.3
         version: 22.15.3
@@ -332,12 +503,30 @@ importers:
       '@ddsr-flow/engine':
         specifier: workspace:*
         version: link:../engine
+      '@ddsr-flow/engine-codecs':
+        specifier: workspace:*
+        version: link:../engine-codecs
       '@ddsr-flow/engine-ddsr':
         specifier: workspace:*
         version: link:../engine-ddsr
+      '@ddsr-flow/engine-instances':
+        specifier: workspace:*
+        version: link:../engine-instances
+      '@ddsr-flow/engine-lang-js':
+        specifier: workspace:*
+        version: link:../engine-lang-js
+      '@ddsr-flow/engine-lang-ocl':
+        specifier: workspace:*
+        version: link:../engine-lang-ocl
+      '@ddsr-flow/engine-operators':
+        specifier: workspace:*
+        version: link:../engine-operators
       '@ddsr-flow/engine-red':
         specifier: workspace:*
         version: link:../engine-red
+      '@ddsr-flow/engine-signals':
+        specifier: workspace:*
+        version: link:../engine-signals
       '@ddsr-flow/engine-spi':
         specifier: workspace:*
         version: link:../engine-spi

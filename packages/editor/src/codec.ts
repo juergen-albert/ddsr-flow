@@ -3,7 +3,7 @@
 // "Cast nötig" / "Serialisierer nötig"; the editor offers to insert the node between the ends.
 import type { EObject } from '@emfts/core';
 import { CodecFormat, CodecsFactory, type CastTask, type FlowNode, type SerializeTask } from '@ddsr-flow/model';
-import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine/codecs';
+import { castTargetOf, formatOf, keyName } from '@ddsr-flow/engine-codecs';
 import { PRIMITIVE_TYPES } from '@ddsr-flow/engine/expressions';
 import { containerOf, kind, type FlowDocument } from './document.js';
 import { connect, placeAt, remove, type Ports } from './ops.js';

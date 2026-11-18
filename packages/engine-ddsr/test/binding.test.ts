@@ -6,6 +6,7 @@ import { bindingResolver, createBroker, loadFlow, migrateFlow, type Definitions,
 import { Engine, EngineValidationError, registryWith, validate } from '@ddsr-flow/engine';
 import { brokerOf, ddsrBundle } from '../src/index.js';
 import { FakeConnector, fixture } from '../../engine/test/fake.js';
+import { ENGINE_BUNDLES } from '../../engine/test/bundles.js';
 
 const BOX = fixture('virtual-plug-box.xmi').replace('timeDuration="PT1S"', 'timeDuration="PT0.05S"');
 const source = (defs: Definitions) => [...(defs as unknown as EObject).eAllContents()].find((o) => o.eClass().getName() === 'DdsrInstanceSource')! as unknown as InstanceSource;
@@ -19,7 +20,7 @@ describe('engine and binding model', () => {
     expect(texts.xmi).not.toMatch(/broker/i);
     const files = loadFlow(texts.xmi, undefined, { name: 'box', flowbind: texts.flowbind });
     const seen: unknown[] = [];
-    engine = new Engine({ connector: (s, _d, bindings) => { seen.push(bindings(s as unknown as EObject)); return new FakeConnector(); } });
+    engine = new Engine({ registry: registryWith(...ENGINE_BUNDLES, ddsrBundle), connector: (s, _d, bindings) => { seen.push(bindings(s as unknown as EObject)); return new FakeConnector(); } });
     await engine.deploy(files.defs as unknown as Definitions, 'box', bindingResolver(files.binding));
     expect(seen).toHaveLength(1);
     expect((seen[0] as { url?: string }).url).toBe('http://localhost:18887/ddsr/rest');
@@ -38,8 +39,8 @@ describe('engine and binding model', () => {
   it('refuses an instance source without a broker in the binding', async () => {
     const texts = migrateFlow(BOX, 'box')!;
     const alone = loadFlow(texts.xmi, undefined, { name: 'box' }).defs as unknown as Definitions;
-    expect(validate(alone, { registry: registryWith(ddsrBundle) }).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('broker is missing (binding model .flowbind)');
-    engine = new Engine({ registry: registryWith(ddsrBundle), connector: () => new FakeConnector() });
+    expect(validate(alone, { registry: registryWith(...ENGINE_BUNDLES, ddsrBundle) }).filter((p) => p.severity === 'error').map((p) => p.message)).toContain('broker is missing (binding model .flowbind)');
+    engine = new Engine({ registry: registryWith(...ENGINE_BUNDLES, ddsrBundle), connector: () => new FakeConnector() });
     await expect(engine.deploy(alone, 'box')).rejects.toBeInstanceOf(EngineValidationError);
     expect(() => brokerOf(source(alone))).toThrow(/no broker/);
   });

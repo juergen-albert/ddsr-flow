@@ -1,6 +1,6 @@
 // Serializer and cast (models-and-instances.md section 7, decision 5: strict types, no implicit
 // casts). Into the untyped world (Node-RED) an object goes only through a visible serializer
-// (flow:SerializeTask), back only through a visible cast with a target type (flow:CastTask).
+// (codecs:SerializeTask), back only through a visible cast with a target type (codecs:CastTask).
 //
 // Codecs: EMF JSON (emfjson, JSONSave/JSONLoad of @emfts/core: "eClass": "nsURI#//Name") and XMI
 // (XMIResource of @emfts/core). Values in the engine are plain JSON (DDSR results, instance data)
@@ -10,13 +10,11 @@ import {
   type EObject, type EPackage, type EStructuralFeature,
 } from '@emfts/core';
 import type { Codec, CodecOptions } from '@ddsr-flow/engine-spi';
-import { PRIMITIVE_TYPES } from './expressions.js';
-import { FlowFailure } from './types.js';
+import { FlowFailure, PRIMITIVE_TYPES, type ClassResolver, type CodecLookup } from '@ddsr-flow/engine';
+
+export type { ClassResolver, CodecLookup } from '@ddsr-flow/engine';
 
 export type CodecFormat = 'JSON' | 'XMI' | 'AUTO';
-
-/** Finds the EClass of a class key (nsURI#//Name); undefined: its package is not known here. */
-export type ClassResolver = (key: string) => EClass | undefined;
 
 /** Classes of the registered packages (EPackageRegistry.INSTANCE): the default resolver. */
 export const registryClasses: ClassResolver = (key) => {
@@ -132,9 +130,6 @@ export const xmiCodec: Codec = {
 export const BUILTIN_CODECS: readonly Codec[] = [jsonCodec, xmiCodec];
 
 const builtinCodecs = new Map(BUILTIN_CODECS.map((c) => [c.format, c]));
-
-/** The codecs a serializer or cast may use, by format (default: JSON and XMI). */
-export type CodecLookup = ReadonlyMap<string, Codec>;
 
 /**
  * The text of a value (SerializeTask): JSON (EMF JSON for an EObject, a plain object as it is, a

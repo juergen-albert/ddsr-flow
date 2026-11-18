@@ -1,4 +1,5 @@
-// The engine bundles of the server (docs/engine-spi.md, "Bündel"): DDSR and Node-RED. They are
+// The engine bundles of the server (docs/engine-spi.md, "Bündel"): instances, operators, codecs,
+// OCL, JavaScript, signals, DDSR and Node-RED (the core alone runs only the BPMN basics). They are
 // loaded with TSM (@eclipse-daanse/tsm, ModuleLoader in Node): each bundle is a TSM module (its
 // manifest tsm.json, its entry dist/tsm.js by file URL) that publishes its services in the TSM
 // service registry under the SPI ids (flow.engine.*). The server copies them into the engine
@@ -12,11 +13,23 @@
 // engine registry, with the same service ids.
 import { SERVICE, serviceKey, type EngineBundle } from '@ddsr-flow/engine-spi';
 import type { EngineRegistry } from '@ddsr-flow/engine';
+import { instancesBundle } from '@ddsr-flow/engine-instances';
+import { operatorsBundle } from '@ddsr-flow/engine-operators';
+import { codecsBundle } from '@ddsr-flow/engine-codecs';
+import { oclBundle } from '@ddsr-flow/engine-lang-ocl';
+import { javascriptBundle } from '@ddsr-flow/engine-lang-js';
+import { signalsBundle } from '@ddsr-flow/engine-signals';
 import { ddsrBundle } from '@ddsr-flow/engine-ddsr';
 import { RED_ADAPTER, redBundle, type RedAdapter } from '@ddsr-flow/engine-red';
 
 /** The bundles of the server: package name (for its tsm.json and its TSM entry) and the bundle. */
 export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
+  { pkg: '@ddsr-flow/engine-instances', bundle: instancesBundle },
+  { pkg: '@ddsr-flow/engine-operators', bundle: operatorsBundle },
+  { pkg: '@ddsr-flow/engine-codecs', bundle: codecsBundle },
+  { pkg: '@ddsr-flow/engine-lang-ocl', bundle: oclBundle },
+  { pkg: '@ddsr-flow/engine-lang-js', bundle: javascriptBundle },
+  { pkg: '@ddsr-flow/engine-signals', bundle: signalsBundle },
   { pkg: '@ddsr-flow/engine-ddsr', bundle: ddsrBundle },
   { pkg: '@ddsr-flow/engine-red', bundle: redBundle },
 ];

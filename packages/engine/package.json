@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engine core of the model world (SPI @ddsr-flow/engine-spi): tokens, routing, instance boxes with one activation per selected instance, mailboxes, timers, joins, signals between flows, validation; handler registry by EClass, expression languages (OCL, JavaScript built in), codecs (JSON, XMI). DDSR and Node-RED come as bundles (@ddsr-flow/engine-ddsr, @ddsr-flow/engine-red)",
+  "description": "Engine core of the model world (SPI @ddsr-flow/engine-spi): tokens, routing, waits and throttles, joins, the event-based gateway, start events, exception outputs, mailboxes, Clock, the registry and the validation framework; the BPMN basics of flow.ecore. Everything else comes as bundles: engine-instances, engine-operators, engine-codecs, engine-lang-ocl, engine-lang-js, engine-signals, engine-ddsr, engine-red",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -24,10 +24,6 @@
       "types": "./dist/live.d.ts",
       "import": "./dist/live.js"
     },
-    "./codecs": {
-      "types": "./dist/codecs.d.ts",
-      "import": "./dist/codecs.js"
-    },
     "./calls": {
       "types": "./dist/calls.d.ts",
       "import": "./dist/calls.js"
@@ -44,7 +40,6 @@
     "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/engine-spi": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
-    "@ddsr-flow/ocl": "workspace:*",
     "@emfts/core": "0.3.0-next.6"
   },
   "devDependencies": {

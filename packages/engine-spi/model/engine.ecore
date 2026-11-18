@@ -297,9 +297,10 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ElementRuntime" abstract="true" interface="true">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="The elements of one class in one deployment. start after all runtimes are compiled; arrive for each token on an incoming flow; stop on undeploy."/>
+      <details key="documentation" value="The elements of one class in one deployment. start after all runtimes are compiled; started after all runtimes started and the catches are ready, before the start events fire (instance sources begin to deliver here); arrive for each token on an incoming flow; stop on undeploy."/>
     </eAnnotations>
     <eOperations name="start"/>
+    <eOperations name="started"/>
     <eOperations name="arrive">
       <eParameters name="element" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
       <eParameters name="flow" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject"/>
@@ -309,7 +310,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="InstanceSourceConnector" abstract="true" interface="true">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Service flow.engine.InstanceSourceConnector. Opens the connection of an instance source of one EClass (subclass of flow:InstanceSource)."/>
+      <details key="documentation" value="Service flow.engine.InstanceSourceConnector. Opens the connection of an instance source of one EClass (subclass of inst:InstanceSource, instances.ecore)."/>
     </eAnnotations>
     <eOperations name="classKey" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eOperations name="validate">

@@ -10,7 +10,10 @@
 //   engine accepted the value: one new credit); cancel is the AbortSignal of the stream call;
 // - a token is a plain object; a handler reads id, msg and signal and passes it on;
 // - ElementHandler.outputType gets the incoming type as a function (computed only when asked);
-//   the Ecore form gets it as a value. outputType and inputProblem are optional (Ecore: null).
+//   the Ecore form gets it as a value. outputType and inputProblem are optional (Ecore: null), and
+//   get the ValidationContext (its types: the catalog) as a last argument;
+// - ValidationContext.types and typeOf, ElementRuntime.started: TS only (the TS engine checks the
+//   strict types with the catalog; started is the moment the instance sources begin).
 import type { EObject } from '@emfts/core';
 import type { Definitions, FlowNode, FormalExpression, SequenceFlow } from '@ddsr-flow/model';
 import type { Clock, Closable, Connector, EngineEvent, FlowFailure, TokenEndReason } from './types.js';
@@ -81,6 +84,25 @@ export interface ValidationContext {
   language(uri: string | null | undefined): ExpressionLanguage | undefined;
   /** The binding of an element (.flowbind: e.g. the broker of an instance source); undefined: none. */
   bindings?(element: EObject): EObject | undefined;
+  /** TS only: the types of the operations of the classes (catalog); undefined: no type checks. */
+  readonly types?: TypeOracle;
+  /** TS only: the type of the values on a flow (strict types of wires); with types only. */
+  typeOf?(flow: SequenceFlow): string;
+}
+
+/** Types of the operations of a class, as far as they are known (TS only, from the catalog). */
+export interface OperationTypes {
+  parameters: Array<{ name: string; type: string }>;
+  /** The type of one result or of one stream value; 'void' when there is none. */
+  returns: string;
+  delivery: string;
+  exceptions: string[];
+}
+
+/** The types of the classes of a model source (TS only; the catalog: oracleFromCatalog of the engine). */
+export interface TypeOracle {
+  /** undefined: the contract is unknown (no check). */
+  contract(name: string): { operation(name: string): OperationTypes | undefined } | undefined;
 }
 
 /** What the engine core gives to the runtime of a handler in one deployment. */
@@ -122,6 +144,11 @@ export interface DeploymentContext {
 export interface ElementRuntime {
   /** After all runtimes of the deployment are compiled, before the instance sources start. */
   start?(): Promise<void> | void;
+  /**
+   * After all runtimes started and the catches of the deployment are ready, before the start
+   * events fire: instance sources begin to deliver here (their first instances activate the boxes).
+   */
+  started?(): Promise<void> | void;
   /** A token arrives on an incoming flow. A throw is a failure of the token (kind script, or the FlowFailure). */
   arrive?(element: EObject, flow: SequenceFlow, token: Token): Promise<void> | void;
   /** On undeploy. */
@@ -139,9 +166,9 @@ export interface ElementHandler {
    * Strict types of wires: the type of the values on a flow out of the element. inputType gives
    * the type that comes in (one type, or any). undefined: any.
    */
-  outputType?(element: EObject, flow: SequenceFlow, inputType: () => string): string | undefined;
+  outputType?(element: EObject, flow: SequenceFlow, inputType: () => string, context?: ValidationContext): string | undefined;
   /** Strict types of wires: why a value of type comes not into the element on flow, or undefined. */
-  inputProblem?(element: EObject, flow: SequenceFlow, type: string): string | undefined;
+  inputProblem?(element: EObject, flow: SequenceFlow, type: string, context?: ValidationContext): string | undefined;
 }
 
 /** What the connector of an instance source gets. */

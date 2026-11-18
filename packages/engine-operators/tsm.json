@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-operators",
+  "name": "Flow engine: operators",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/operators/1.0#LogTask, #FilterTask, #AggregateTask",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    }
+  ]
+}

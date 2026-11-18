@@ -1,0 +1,16 @@
+{
+  "id": "@ddsr-flow/engine-signals",
+  "name": "Flow engine: signals",
+  "version": "0.0.0",
+  "description": "Handler of http://eclipse.org/fennec/flow/1.0#SignalEventDefinition; signal transport LOCAL",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    },
+    {
+      "id": "flow.engine.SignalTransport"
+    }
+  ]
+}

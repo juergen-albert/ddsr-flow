@@ -6,6 +6,7 @@
 // value=<JSON>. Token ids and texts (message) are left out: they are not part of the semantics.
 import { Engine, VirtualClock, type EngineEvent, type EngineOptions } from '../src/index.js';
 import { FakeConnector, model } from './fake.js';
+import { testRegistry } from './fake.js';
 
 export interface ScriptStep {
   /** Virtual time of the step (ms after the deploy). */
@@ -46,7 +47,7 @@ export async function runScenario(s: Scenario): Promise<{ trace: string[]; sourc
   source.now = () => clock.now();
   s.setup?.(source, clock);
   const events: EngineEvent[] = [];
-  const engine = new Engine({ ...s.options, clock, connector: () => source, onEvent: (e) => events.push(e) });
+  const engine = new Engine({ registry: testRegistry, ...s.options, clock, connector: () => source, onEvent: (e) => events.push(e) });
   try {
     await engine.deploy(model(s.xmi), 'case');
     for (const step of [...(s.steps ?? [])].sort((a, b) => a.at - b.at)) {

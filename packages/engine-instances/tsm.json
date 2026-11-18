@@ -1,0 +1,19 @@
+{
+  "id": "@ddsr-flow/engine-instances",
+  "name": "Flow engine: instances",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/instances/1.0#InstanceBox and #InstanceSource, the rule of the ports, the language glob",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    },
+    {
+      "id": "flow.engine.ValidationRule"
+    },
+    {
+      "id": "flow.engine.ExpressionLanguage"
+    }
+  ]
+}

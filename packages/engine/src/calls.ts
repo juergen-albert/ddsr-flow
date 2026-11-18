@@ -10,7 +10,8 @@ export class Cancelled extends Error {
   }
 }
 
-export const isCancelled = (err: unknown): boolean => err instanceof Cancelled;
+/** True for a Cancelled (also of another copy of this module: by name). */
+export const isCancelled = (err: unknown): boolean => err instanceof Cancelled || (err as Error | undefined)?.name === 'Cancelled';
 
 /** Waits ms on the clock; rejects with Cancelled when the signal aborts first (the timer is cleared). */
 export function sleep(ms: number, signal: AbortSignal, clock: Clock = realClock): Promise<void> {

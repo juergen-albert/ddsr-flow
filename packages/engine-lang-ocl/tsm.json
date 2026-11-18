@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-lang-ocl",
+  "name": "Flow engine: OCL",
+  "version": "0.0.0",
+  "description": "Expression language http://www.omg.org/spec/OCL",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ExpressionLanguage"
+    }
+  ]
+}

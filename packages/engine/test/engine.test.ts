@@ -27,7 +27,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 
 function start(fake: FakeConnector) {
   const events: EngineEvent[] = [];
-  engine = new Engine({ connector: () => fake, onEvent: (e) => events.push(e), types: oracle });
+  engine = new Engine({ registry: testRegistry, connector: () => fake, onEvent: (e) => events.push(e), types: oracle });
   const of = (type: EngineEvent['type'], instance?: string) => events.filter((e) => e.type === type && (!instance || e.instance === instance));
   return { engine, events, of };
 }
@@ -65,7 +65,7 @@ describe('model', () => {
       'flow.test.VirtualPlug hat keine Operation explode',
       'SendTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/1.0#SendTask registriert (fehlt ein Bundle?)',
     ]));
-    await expect(new Engine({ connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
+    await expect(new Engine({ registry: testRegistry, connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
   });
 });
 
@@ -222,7 +222,7 @@ describe('engine with a fake source', () => {
     one.add('vplug:a');
     two.add('vplug:a');
     let n = 0;
-    engine = new Engine({ connector: () => (n++ === 0 ? one : two) });
+    engine = new Engine({ registry: testRegistry, connector: () => (n++ === 0 ? one : two) });
     await engine.deploy(model(fast()), 'one');
     await engine.deploy(model(fast()), 'two');
     expect(engine.names()).toEqual(['one', 'two']);

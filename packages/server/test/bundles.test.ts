@@ -15,13 +15,25 @@ const RED_TASK = 'http://eclipse.org/fennec/flow/red/1.0#RedTask';
 const DDSR_SOURCE = 'http://eclipse.org/fennec/flow/ddsr/1.0#DdsrInstanceSource';
 
 describe('engine bundles', () => {
-  it('loads DDSR and Node-RED as TSM modules: their services reach the engine registry; the RedAdapter is a TSM service', async () => {
+  it('loads the bundles of the engine, DDSR and Node-RED as TSM modules: their services reach the engine registry; the RedAdapter is a TSM service', async () => {
     const registry = coreRegistry();
     const loaded = await loadBundles(registry, { red });
     try {
       expect(loaded.reason).toBeUndefined();
       expect(loaded.mode).toBe('tsm');
-      expect(loaded.bundles).toEqual(['@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red']);
+      expect(loaded.bundles).toEqual([
+        '@ddsr-flow/engine-instances', '@ddsr-flow/engine-operators', '@ddsr-flow/engine-codecs', '@ddsr-flow/engine-lang-ocl', '@ddsr-flow/engine-lang-js',
+        '@ddsr-flow/engine-signals', '@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red',
+      ]);
+      for (const key of [
+        'http://eclipse.org/fennec/flow/instances/1.0#InstanceBox', 'http://eclipse.org/fennec/flow/instances/1.0#InstanceSource',
+        'http://eclipse.org/fennec/flow/operators/1.0#LogTask', 'http://eclipse.org/fennec/flow/operators/1.0#FilterTask',
+        'http://eclipse.org/fennec/flow/operators/1.0#AggregateTask', 'http://eclipse.org/fennec/flow/codecs/1.0#SerializeTask',
+        'http://eclipse.org/fennec/flow/codecs/1.0#CastTask', 'http://eclipse.org/fennec/flow/1.0#SignalEventDefinition',
+      ]) expect(registry.handlers.get(key)?.classKey, key).toBe(key);
+      expect([...registry.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
+      expect([...registry.codecs.keys()].sort()).toEqual(['JSON', 'XMI']);
+      expect(registry.transports).toHaveLength(1);
       expect(registry.handlers.get(RED_TASK)?.classKey).toBe(RED_TASK);
       expect(registry.connectors.get(DDSR_SOURCE)?.classKey).toBe(DDSR_SOURCE);
       expect(loaded.service(RED_ADAPTER)).toBe(red);

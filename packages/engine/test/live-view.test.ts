@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine, applyLive, emptyLive, type EngineEvent } from '../src/index.js';
 import { FakeConnector, fixture, model, until, wait } from './fake.js';
+import { testRegistry } from './fake.js';
 
 const BOX = fixture('virtual-plug-box.xmi');
 const timed = (s: string) => BOX.replace('timeDuration="PT1S"', `timeDuration="${s}"`);
@@ -12,7 +13,7 @@ afterEach(async () => { await engine?.close(); engine = undefined; });
 function start(fake: FakeConnector) {
   const events: EngineEvent[] = [];
   const live = emptyLive('vp');
-  engine = new Engine({ connector: () => fake, onEvent: (e) => { events.push(e); applyLive(live, e); } });
+  engine = new Engine({ registry: testRegistry, connector: () => fake, onEvent: (e) => { events.push(e); applyLive(live, e); } });
   const of = (type: EngineEvent['type']) => events.filter((e) => e.type === type);
   return { engine, events, of, live };
 }
