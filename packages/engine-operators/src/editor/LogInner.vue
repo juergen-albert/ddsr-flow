@@ -12,7 +12,7 @@ const level = computed(() => { void props.rev; return String((props.node as unkn
 
 <template>
   <g>
-    <g class="log-icon" transform="translate(9,12)" @mousedown.stop="canvas.nodeDown(node, $event)">
+    <g class="log-icon" :class="'lvl-' + level" transform="translate(9,12)" @mousedown.stop="canvas.nodeDown(node, $event)">
       <rect width="16" height="21" rx="2" /><path d="M 4 6 H 12 M 4 10.5 H 12 M 4 15 H 9" />
     </g>
     <text class="name" x="32" y="20" @mousedown.stop="canvas.nodeDown(node, $event)">{{ (node.name || node.id || '').slice(0, 8) }}</text>
@@ -23,8 +23,20 @@ const level = computed(() => { void props.rev; return String((props.node as unkn
 <style scoped>
 .log-icon rect { fill: var(--node); stroke: var(--muted); stroke-width: 1.3; cursor: grab; }
 .log-icon path { stroke: var(--muted); stroke-width: 1.3; fill: none; }
-/* font and colour come from .sub of the canvas (as before the move; the classes lvl-<level> carry no style yet) */
 .level { text-transform: uppercase; }
+</style>
+
+<style>
+/* the level in its colour (as in the log panel). Not scoped and under .flow-canvas .node: else the
+   rule .flow-canvas .sub of the canvas (font, colour muted) wins over .level and .lvl-<level> */
+.flow-canvas .node .sub.level { font-weight: 600; }
+.flow-canvas .node .sub.level.lvl-debug { fill: var(--muted); }
+.flow-canvas .node .sub.level.lvl-info { fill: var(--accent); }
+.flow-canvas .node .sub.level.lvl-warn { fill: var(--warning); }
+.flow-canvas .node .sub.level.lvl-error { fill: var(--error); }
+.flow-canvas .node .log-icon.lvl-info rect, .flow-canvas .node .log-icon.lvl-info path { stroke: var(--accent); }
+.flow-canvas .node .log-icon.lvl-warn rect, .flow-canvas .node .log-icon.lvl-warn path { stroke: var(--warning); }
+.flow-canvas .node .log-icon.lvl-error rect, .flow-canvas .node .log-icon.lvl-error path { stroke: var(--error); }
 </style>
 
 <style>
