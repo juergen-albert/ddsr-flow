@@ -331,3 +331,11 @@ SDK-Helfer im Kern (ohne generierte Klassen).
 über REST/SSE in `packages/messaging`, Nutzlast ohne Modell generisch als JSON; mit `DDSR_FLOW_MODELS` voll).
 461 Tests. Lese-Flow `melder-pi` (Datenordner des Servers, nur Log, schaltet nichts) deployt: `matter:1/2`, `matter:6/2`
 aktiv, Werte kommen als push (`stateChanges`) mit `occupancy.occupied`, `online`. Echte Bewegung noch nicht gesehen.
+
+**18.11. Entscheidung Markus: Get-/Set-Knoten statt Attribut-Ausgänge.** Ein Attribut ist kein Ereignis; Attribut-
+Ausgänge am Rand der Box haben keinen klaren Auslöser. Neu im Bündel `operators`: **Get** (typisierter Pfad über
+Features, z. B. `occupancy` ▸ `occupied`; Ausgang hat den Typ des letzten Features; fehlender Wert: verwerfen
+oder Ausnahme-Ausgang, Standard verwerfen) und **Set im Wert** (Kopie mit geänderter Eigenschaft). `sourceFeature`
+an der Box bleibt im Modell (alte Flows), der Editor bietet es nicht mehr an. Set an einer Instanz = Aufruf einer
+Setter-Operation (gibt es schon); eigene Instanzen mit eigenem Zustand: späteres Thema. **Wertform vereinheitlichen:**
+Enums überall als Literal-Name (`getState` lieferte Zahl, `stateChanges` Namen). Worker: getset-worker, shape-worker.
