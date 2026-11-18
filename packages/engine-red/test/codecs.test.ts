@@ -247,15 +247,15 @@ describe('validation through serializer and cast', () => {
 
   it('Node-RED → Cast(boolean) → setOn is accepted; a cast to another type is a type mismatch', () => {
     expect(errors(viaCast('type="boolean"'))).toEqual([]);
-    expect(errors(viaCast('type="int"'))).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('type mismatch: int does not fit setOn') })]);
+    expect(errors(viaCast('type="int"'))).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('Typen passen nicht: int passt nicht zu setOn') })]);
   });
 
   it('a cast needs one primitive type or a class, and takes only untyped values or text', () => {
-    expect(errors(viaCast(''))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('a cast needs a target type') }));
-    expect(errors(viaCast('type="bool"'))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('"bool" is not a primitive type') }));
+    expect(errors(viaCast(''))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('Ein Cast braucht einen Zieltyp') }));
+    expect(errors(viaCast('type="bool"'))).toContainEqual(expect.objectContaining({ element: 'cast', message: expect.stringContaining('„bool“ ist kein einfacher Typ') }));
     // the boolean of changes straight into a cast: no casts between typed values
     const typed = viaCast('type="boolean"').replace('<flowElements xsi:type="flow:SequenceFlow" id="c1" sourceRef="off" targetRef="cast"/>', '<flowElements xsi:type="flow:SequenceFlow" id="c1" sourceRef="is-on" targetRef="cast"/>');
-    expect(errors(typed)).toContainEqual(expect.objectContaining({ element: 'c1', message: 'a cast takes untyped values (Node-RED) or text, not boolean: no casts between typed values' }));
+    expect(errors(typed)).toContainEqual(expect.objectContaining({ element: 'c1', message: 'Ein Cast nimmt untypisierte Werte (Node-RED) oder Text, nicht boolean: keine Casts zwischen typisierten Werten' }));
   });
 
   it('an object goes into Node-RED through Serialize (string); XMI of a primitive is refused', () => {
@@ -265,7 +265,7 @@ describe('validation through serializer and cast', () => {
       .replace('<conditionExpression body="self = true"/>', '');
     expect(errors(viaSerialize('JSON'))).toEqual([]);
     expect(errors(viaSerialize('XMI'))).toEqual([]);
-    expect(errors(viaSerialize('XMI', 'changes'))).toContainEqual(expect.objectContaining({ element: 'b1', message: 'XMI takes an object, not boolean (use JSON)' }));
+    expect(errors(viaSerialize('XMI', 'changes'))).toContainEqual(expect.objectContaining({ element: 'b1', message: 'XMI nimmt ein Objekt, nicht boolean (JSON nehmen)' }));
     // the direct wire is still refused with the hint
     const direct = BOX.replaceAll('VirtualPlug/changes"', 'VirtualPlug/state"')
       .replace('<flowElements xsi:type="flow:ExclusiveGateway" id="is-on" name="an?" x="720" y="80"/>', '<flowElements xsi:type="red:RedTask" id="is-on" type="debug"/>')
