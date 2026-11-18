@@ -11,6 +11,7 @@ import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-re
 import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 import { isManualStart } from '../trigger';
 import RedTaskForm from './RedTaskForm.vue';
+import ExpressionField from './ExpressionField.vue';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -19,6 +20,8 @@ const emit = defineEmits<{ remove: [] }>();
 // sourceElement/sourceFeature/targetElement: where a wire attaches to an instance, set by drawing it (shown by the inspector as text)
 const SKIP = new Set(['flowElements', 'rootElements', 'sourceElement', 'sourceFeature', 'targetElement']);
 const cls = computed(() => props.obj.eClass());
+// a condition or other expression: a choice of the language and a text field instead of the URI
+const isExpression = computed(() => cls.value.getName() === 'FormalExpression');
 const form = computed(() => deriveForm(cls.value));
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 // an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
@@ -28,7 +31,9 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
   && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))
   && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))
   // a cast: its class is chosen in CodecPanel
-  && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')));
+  && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')
+  // a condition: language and text only (ExpressionField)
+  && !(isExpression.value && r.getName() === 'evaluatesToType')));
 const crossRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && !catalogTypeOf(r)));
 /** References into contracts and operations (catalog or own contract): chosen from the catalog. */
 const catalogRefs = computed(() => refs.value.filter((r) => !r.isContainment() && !r.isMany() && catalogTypeOf(r)));
@@ -105,7 +110,8 @@ const title = (o: EObject) => o.eClass().getName();
 
 <template>
   <div class="object-editor" :class="'depth-' + (depth ?? 0)">
-    <FormViewComposer :key="cls.getName() ?? ''" :component="form" :model="obj" />
+    <ExpressionField v-if="isExpression" :expr="obj as any" :rev="rev" />
+    <FormViewComposer v-else :key="cls.getName() ?? ''" :component="form" :model="obj" />
     <RedTaskForm v-if="isRed" :owner="obj as any" :doc="doc" :rev="rev" />
 
     <div v-for="a in manyAttributes" :key="a.getName() ?? ''" class="field">

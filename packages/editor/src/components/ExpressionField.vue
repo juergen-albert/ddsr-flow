@@ -1,0 +1,49 @@
+<script setup lang="ts">
+// A condition (filter, wire after a gateway, …): the language as a choice (OCL / JavaScript, not
+// the URI) and the text in a monospace field. Writes only what the user changes.
+import { computed } from 'vue';
+import type { FormalExpression } from '@ddsr-flow/model';
+import {
+  CONDITION_LANGUAGES, CONDITION_PLACEHOLDER, conditionLanguage, otherLanguageLabel, setConditionLanguage, type ConditionLanguage,
+} from '../expression';
+
+const props = defineProps<{ expr: FormalExpression; rev: number }>();
+const language = computed(() => { void props.rev; return conditionLanguage(props.expr); });
+const offered = computed(() => CONDITION_LANGUAGES.some((l) => l.value === language.value));
+const body = computed(() => { void props.rev; return props.expr.body ?? ''; });
+
+function onLanguage(v: string) {
+  if (v === 'ocl' || v === 'js') setConditionLanguage(props.expr, v);
+}
+function onBody(v: string) {
+  if (v !== (props.expr.body ?? '')) props.expr.body = v;
+}
+</script>
+
+<template>
+  <div class="expression-field">
+    <label class="row">
+      <small>Sprache</small>
+      <select :value="language" @change="onLanguage(($event.target as HTMLSelectElement).value)">
+        <option v-for="l in CONDITION_LANGUAGES" :key="l.value" :value="l.value">{{ l.label }}</option>
+        <option v-if="!offered" :value="language" disabled>{{ otherLanguageLabel(language) }}</option>
+      </select>
+    </label>
+    <label class="col">
+      <small>Ausdruck <span class="muted">{{ language === 'js' ? '(msg, payload, instance)' : '(self = Wert; msg, previous, instance)' }}</span></small>
+      <textarea class="body" rows="3" spellcheck="false" :value="body"
+                :placeholder="CONDITION_PLACEHOLDER[language as ConditionLanguage] ?? ''"
+                @change="onBody(($event.target as HTMLTextAreaElement).value)" />
+    </label>
+  </div>
+</template>
+
+<style scoped>
+.expression-field { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.col { display: flex; flex-direction: column; gap: 2px; }
+small { font-size: 12px; color: var(--muted); }
+.muted { color: var(--muted); font-size: 11px; }
+select { font: inherit; padding: 2px 4px; }
+.body { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px; resize: vertical; }
+</style>
