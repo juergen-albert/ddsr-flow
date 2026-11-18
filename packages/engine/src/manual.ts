@@ -6,7 +6,8 @@
 // of an OCL or JavaScript expression (no implicit casts).
 import type { FlowNode, ManualEventDefinition } from '@ddsr-flow/model';
 import { compileValue, cycleOf, languageOf, parseLiteral, typeProblem, type Evaluate } from './expressions.js';
-import { declaredType } from './validate.js';
+import { declaredType } from './manual-check.js';
+import type { EngineRegistry } from './registry.js';
 
 export type TriggerFailure =
   /** the model is not deployed in the engine */
@@ -29,7 +30,7 @@ export class TriggerError extends Error {
 export class ManualStart {
   private constructor(readonly node: FlowNode, readonly type: string, private readonly evaluate: Evaluate, readonly cycle?: { ms: number; repeat?: number }) {}
 
-  static async compile(node: FlowNode, def: ManualEventDefinition): Promise<ManualStart> {
+  static async compile(node: FlowNode, def: ManualEventDefinition, registry?: EngineRegistry): Promise<ManualStart> {
     const type = declaredType(def) ?? 'any';
     const v = def.value;
     let evaluate: Evaluate;
@@ -38,7 +39,8 @@ export class ManualStart {
       if ('error' in parsed) throw new Error(`${node.id}: value: ${parsed.error}`);
       evaluate = async () => parsed.value;
     } else {
-      evaluate = await compileValue(languageOf(v?.language), v?.body ?? '');
+      const language = registry?.language(v?.language);
+      evaluate = language ? await language.compile(v?.body ?? '', 'VALUE') : await compileValue(languageOf(v?.language), v?.body ?? '');
     }
     return new ManualStart(node, type, evaluate, cycleOf(def.timeCycle));
   }

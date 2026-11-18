@@ -77,6 +77,8 @@ export interface ValidationContext {
   expression(owner: EObject, expression: FormalExpression | null | undefined, what: string, role: ExpressionRole): void;
   /** The registered expression language of a URI (empty: OCL), or undefined. */
   language(uri: string | null | undefined): ExpressionLanguage | undefined;
+  /** The binding of an element (.flowbind: e.g. the broker of an instance source); undefined: none. */
+  bindings?(element: EObject): EObject | undefined;
 }
 
 /** What the engine core gives to the runtime of a handler in one deployment. */
@@ -209,4 +211,29 @@ export interface EngineBundle {
   readonly id: string;
   readonly version: string;
   register(sink: ServiceSink): void;
+}
+
+/** The part of a TSM (or OSGi-like) service registry that a bundle needs to publish its services. */
+export interface BundleServiceRegistry {
+  register(id: string, service: unknown, options?: { providedBy?: string; properties?: Record<string, unknown> }): unknown;
+}
+
+/** The key of a service in its registry: classKey, uri or format. */
+export function serviceKey(service: unknown): string {
+  const s = service as { classKey?: string; uri?: string; format?: string };
+  return s.classKey ?? s.uri ?? s.format ?? '';
+}
+
+/**
+ * Publishes the services of a bundle in a TSM service registry (the activate of its TSM module).
+ * Each service gets its own provider name (TSM identifies a registration by its provider) and
+ * the properties bundle and key, so a filter can pick one: (key=nsURI#Name).
+ */
+export function activateBundle(bundle: EngineBundle, services: BundleServiceRegistry): void {
+  bundle.register({
+    register(id, service) {
+      const key = serviceKey(service);
+      services.register(id, service, { providedBy: `${bundle.id}|${id}|${key}`, properties: { bundle: bundle.id, key } });
+    },
+  });
 }

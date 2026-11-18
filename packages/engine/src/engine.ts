@@ -13,26 +13,39 @@
 // timers, streams and open calls stop, without a failure. Failures (rejected calls, timeouts,
 // declared exceptions, script errors) go to the exception output of a box: its error boundary
 // events. A failure outside a box goes to the box the token came out of last.
+//
+// What an element does is its handler's (SPI ElementHandler, registered by EClass in the
+// registry: core-handlers.ts and bundles); the core keeps tokens, routing, boxes and their
+// mailboxes, timers, joins, signals and the validation framework (docs/engine-spi.md).
 import type { EObject } from '@emfts/core';
 import type {
-  BoundaryEvent, Broker, Definitions, DdsrInstanceSource, ErrorEventDefinition, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode,
-  FormalExpression, InstanceBox, InstanceSource, IntermediateCatchEvent, LogTask, ParallelGateway, RedTask, ScriptTask, SequenceFlow,
-  TimerEventDefinition,
+  BoundaryEvent, Definitions, ErrorEventDefinition, FlowElementsContainer, FlowNode, FormalExpression, InstanceBox, InstanceSource,
+  IntermediateCatchEvent, LogTask, ParallelGateway, SequenceFlow,
 } from '@ddsr-flow/model';
 import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
 import { refName } from '@ddsr-flow/catalog';
+import type { ConnectorContext, ElementHandler, ElementRuntime, ExpressionRole, SignalMessage, SignalTransport } from '@ddsr-flow/engine-spi';
 import { Cancelled, asFailure, isCancelled, once, sleep } from './calls.js';
 import { realClock, type Clock } from './clock.js';
-import { DdsrConnector } from './ddsr.js';
-import { compileSelector, compileValue, cycleOf, durationMs, isA, kind, languageOf, type Evaluate, type Msg } from './expressions.js';
+import { cycleOf, durationMs, isA, kind, type Evaluate, type Msg } from './expressions.js';
 import { FlowFailure, type Closable, type Connector, type EngineEvent, type Instance, type InstanceEvent, type LogLevelName, type Problem, type StreamEndReason, type TokenEndReason } from './types.js';
-import { manualOf, validate, type TypeOracle } from './validate.js';
+import { missingHandler, validate, type TypeOracle } from './validate.js';
+import { manualOf } from './manual-check.js';
 import { ManualStart, TriggerError } from './manual.js';
-import { RedRuntime, deliveryOfTask, redTasksOf, type RedAdapter } from './red.js';
-import { runCodec, type ClassResolver } from './codecs.js';
+import type { ClassResolver, CodecLookup } from './codecs.js';
+import { coreRegistry, type EngineRegistry } from './registry.js';
+import { signalDefOf, signalNameOf, timerOf, type CoreHost } from './core-handlers.js';
+import { LocalSignalTransport } from './signals.js';
+import { cut, text } from './values.js';
 
 export interface EngineOptions {
-  /** The connector of an instance source; default: DDSR sources through FlowClient. */
+  /** The handlers, connectors, languages, codecs and rules (default: the core registry, without bundles). */
+  registry?: EngineRegistry;
+  /** Services of other bundles by id (TSM service registry), e.g. flow.red.adapter. */
+  services?: (id: string) => unknown;
+  /** Carries signals between deployments (default: LOCAL, in this engine). */
+  signals?: SignalTransport;
+  /** The connector of an instance source instead of the registered one (tests: fakes). */
   connector?: (source: InstanceSource, definitions: Definitions, bindings: BindingResolver) => Connector;
   /** Everything the engine does (activations, calls, timers, exceptions). */
   onEvent?: (event: EngineEvent) => void;
@@ -40,8 +53,6 @@ export interface EngineOptions {
   callTimeoutMs?: number;
   /** Type information for the validation of wires (strict types). */
   types?: TypeOracle;
-  /** Runs the Node-RED nodes (RedTask) of engine models; without it such models are refused. */
-  red?: RedAdapter;
   /** The classes a cast or serializer checks against (nsURI#//Name); default: the registered packages. */
   classes?: ClassResolver;
   /**
@@ -64,7 +75,7 @@ export interface BoxStatus { id: string; name?: string; classifier?: string; act
 export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /** Elements that only the engine executes. */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition'];
 
 /** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
 export function usesEngine(definitions: EObject): boolean {
@@ -72,52 +83,29 @@ export function usesEngine(definitions: EObject): boolean {
   return false;
 }
 
-/**
- * The broker of a DDSR instance source, from the binding (.flowbind; the flow model names none).
- * The one place that reads it: the DDSR bundle owns it.
- */
-export function brokerOf(source: InstanceSource, bindings: BindingResolver = defaultBindings): Broker {
-  const b = bindings(source as unknown as EObject) as unknown as Broker | undefined;
-  if (!b || (b as unknown as EObject).eClass().getName() !== 'Broker') throw new Error(`instance source ${(source as { id?: string }).id ?? ''} has no broker in the binding model`);
-  return b;
-}
-
-/** Default resolver: the binding model in the resource set of the element. */
+/** Default resolver of bindings: the binding model (.flowbind) in the resource set of the element. */
 export const defaultBindings: BindingResolver = (element) => bindingOf(element) as unknown as EObject | undefined;
-
-/** The connector of a DDSR instance source: one FlowClient per source, closed on undeploy. */
-export function ddsrConnector(source: InstanceSource, _definitions?: Definitions, bindings: BindingResolver = defaultBindings): Connector {
-  if (kind(source) !== 'DdsrInstanceSource') throw new Error(`no connector for ${kind(source)}`);
-  const s = source as unknown as DdsrInstanceSource;
-  const b = brokerOf(source, bindings);
-  const events = String(b.events ?? 'NONE');
-  return new DdsrConnector({
-    url: b.url, callBase: b.callBase || undefined,
-    transport: String(b.transport ?? 'REST') === 'MESSAGING' ? 'MESSAGING' : 'REST',
-    events: events === 'MQTT' ? 'mqtt' : events === 'SSE' ? 'sse' : 'none',
-    mqttUrl: b.mqttUrl || undefined,
-    originLabel: 'ddsr-flow-engine',
-  }, { contract: refName(s.classifier)?.contract ?? '', pollMs: durationMs(s.pollInterval) });
-}
 
 export class Engine {
   private readonly deployments = new Map<string, Deployment>();
   private queue: Promise<unknown> = Promise.resolve();
+  readonly registry: EngineRegistry;
+  /** Signals between the deployments of this engine (and further, with another transport). */
+  readonly signals: SignalTransport;
 
-  constructor(readonly options: EngineOptions = {}) {}
+  constructor(readonly options: EngineOptions = {}) {
+    this.registry = options.registry ?? coreRegistry();
+    this.signals = options.signals ?? new LocalSignalTransport();
+  }
 
-  /**
-   * Validates and starts a model; a deployed model of the same name is replaced. Returns the warnings.
-   * bindings: the binding of an element (broker of an instance source; .flowbind). Default: the
-   * binding model in the resource set of the model (loadFlow).
-   */
+  /** Validates and starts a model; a deployed model of the same name is replaced. Returns the warnings. */
   deploy(definitions: Definitions, name?: string, bindings: BindingResolver = defaultBindings): Promise<Problem[]> {
     const n = name ?? definitions.name ?? definitions.id ?? 'flow';
     return this.serial(async () => {
-      const problems = validate(definitions, { types: this.options.types, bindings });
+      const problems = validate(definitions, { types: this.options.types, registry: this.registry, bindings, anyConnector: !!this.options.connector });
       if (problems.some((p) => p.severity === 'error')) throw new EngineValidationError(problems);
       await this.stop(n);
-      const d = new Deployment(n, definitions, this.options, bindings);
+      const d = new Deployment(n, definitions, this.options, this.registry, this.signals, bindings);
       this.deployments.set(n, d);
       try {
         await d.start();
@@ -197,6 +185,8 @@ interface Token {
   signal: AbortSignal;
   /** The stream whose value started the token (backpressure); its forks count too. */
   flight?: Flight;
+  /** A token from outside that a signal started: the instance a box input calls (the instance of the thrower). */
+  correlation?: string;
 }
 
 /**
@@ -239,15 +229,19 @@ function signalOf(origins: Origin[], deployment: AbortSignal): AbortSignal {
 }
 
 /** One deployed model. */
-class Deployment {
+class Deployment implements CoreHost {
   private readonly controller = new AbortController();
   private readonly boxes = new Map<InstanceBox, BoxRuntime>();
   private readonly watches: Closable[] = [];
   private readonly connectors: Connector[] = [];
-  private readonly values = new Map<EObject, Evaluate>();
-  private readonly timers = new Map<EObject, number>();
-  private readonly outgoing = new Map<FlowNode, SequenceFlow[]>();
-  private readonly incoming = new Map<FlowNode, SequenceFlow[]>();
+  /** The runtimes of the handlers, and the runtime of each element. */
+  private readonly runtimes: ElementRuntime[] = [];
+  private readonly runtimeOf = new Map<EObject, ElementRuntime>();
+  /** Signal subscriptions (catch events), and the tokens that wait for a signal per catch event. */
+  private readonly subscriptions: Closable[] = [];
+  private readonly signalWaits = new Map<EObject, Set<{ token: Token; take(m: SignalMessage): void }>>();
+  private readonly outgoing_ = new Map<FlowNode, SequenceFlow[]>();
+  private readonly incoming_ = new Map<FlowNode, SequenceFlow[]>();
   /** Waits with a timer mode other than DELAY, and throttles: per node and key. */
   private readonly waiting = new Map<EObject, Map<string, Waiting>>();
   private readonly throttled = new Map<EObject, Map<string, number>>();
@@ -262,16 +256,24 @@ class Deployment {
   readonly callTimeoutMs: number;
   readonly streamWindow: number;
   readonly clock: Clock;
-  /** The Node-RED nodes of the model (red.ts). */
-  private red?: RedRuntime<Token>;
-
-  constructor(readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions, readonly bindings: BindingResolver = defaultBindings) {
+  constructor(
+    readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions, readonly registry: EngineRegistry,
+    readonly signals: SignalTransport, readonly bindings: BindingResolver = defaultBindings,
+  ) {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
     this.streamWindow = Math.max(1, options.streamWindow ?? 16);
     this.clock = options.clock ?? realClock;
   }
 
   get signal() { return this.controller.signal; }
+
+  get classes(): ClassResolver | undefined { return this.options.classes; }
+
+  get codecs(): CodecLookup { return this.registry.codecs; }
+
+  service<T>(id: string): T | undefined {
+    return this.options.services?.(id) as T | undefined;
+  }
 
   emit(event: Omit<EngineEvent, 'at' | 'deployment'>): void {
     try {
@@ -309,41 +311,37 @@ class Deployment {
 
   /** The flows out of a node (for a box: out of all its outputs). */
   outgoingOf(n: FlowNode): SequenceFlow[] {
-    return this.outgoing.get(n) ?? [];
+    return this.outgoing_.get(n) ?? [];
   }
 
   async start(): Promise<void> {
     const processes = this.definitions.rootElements.toArray().filter((r) => kind(r) === 'Process') as unknown as FlowElementsContainer[];
     const starts: FlowNode[] = [];
+    const signalStarts: FlowNode[] = [];
+    const byHandler = new Map<ElementHandler, EObject[]>();
 
-    // Compile what runs per token, once.
     for (const c of processes) {
       for (const e of c.flowElements) {
         if (kind(e) === 'SequenceFlow') {
           const f = e as SequenceFlow;
-          if (!this.outgoing.has(f.sourceRef)) this.outgoing.set(f.sourceRef, []);
-          this.outgoing.get(f.sourceRef)!.push(f);
-          if (!this.incoming.has(f.targetRef)) this.incoming.set(f.targetRef, []);
-          this.incoming.get(f.targetRef)!.push(f);
-          if (f.conditionExpression) this.values.set(f, await this.compile(f.conditionExpression));
-        } else if (kind(e) === 'ScriptTask') {
-          const s = e as ScriptTask;
-          this.values.set(s, await compileValue(languageOf(s.scriptFormat), s.script));
-        } else if (kind(e) === 'LogTask') {
-          const m = (e as LogTask).message;
-          if (m?.body?.trim()) this.values.set(e, await this.compile(m));
-        } else if (kind(e) === 'FilterTask') {
-          const c = (e as FilterTask).condition;
-          if (c) this.values.set(e, await this.compile(c));
-        } else if (kind(e) === 'IntermediateCatchEvent') {
-          this.timers.set(e, durationMs(timerOf(e)?.timeDuration) ?? 0);
-        } else if (manualOf(e)) {
+          if (!this.outgoing_.has(f.sourceRef)) this.outgoing_.set(f.sourceRef, []);
+          this.outgoing_.get(f.sourceRef)!.push(f);
+          if (!this.incoming_.has(f.targetRef)) this.incoming_.set(f.targetRef, []);
+          this.incoming_.get(f.targetRef)!.push(f);
+          continue;
+        }
+        if (!isA(e, 'FlowNode') || isA(e, 'InstanceSource')) continue;
+        const handler = this.registry.handlerFor(e);
+        if (!handler) throw new Error(missingHandler(e));
+        if (!byHandler.has(handler)) byHandler.set(handler, []);
+        byHandler.get(handler)!.push(e);
+        if (manualOf(e)) {
           // by hand only; with timeCycle also repeatedly (startEvent)
-          const m = await ManualStart.compile(e as FlowNode, manualOf(e)!);
+          const m = await ManualStart.compile(e as FlowNode, manualOf(e)!, this.registry);
           this.manual.set(e.id!, m);
           if (m.cycle) starts.push(e as FlowNode);
         } else if (kind(e) === 'StartEvent') {
-          starts.push(e as FlowNode);
+          (signalDefOf(e) ? signalStarts : starts).push(e as FlowNode);
         }
       }
     }
@@ -351,24 +349,38 @@ class Deployment {
       for (const e of c.flowElements) {
         if (kind(e) !== 'InstanceBox') continue;
         const box = e as InstanceBox;
-        const selector = await compileSelector(languageOf(box.selector?.language), box.selector?.body);
-        this.boxes.set(box, new BoxRuntime(this, box, selector, c));
+        this.boxes.set(box, new BoxRuntime(this, box, await this.selectorOf(box), c));
       }
     }
-    // The Node-RED pieces first: values of the boxes may go into them at once. Their sources
-    // (inject once, mqtt in) start tokens from outside as soon as Node-RED runs them.
-    const flows = [...this.outgoing.values()].flat();
-    this.red = new RedRuntime<Token>(this, redTasksOf(this.definitions), this.options.red,
-      (t) => flows.filter((f) => f.targetRef === (t as unknown as FlowNode)).length);
-    this.red.onStreamFailure = (failure, token) => this.fail(failure, token);
-    await this.red.start();
+    // Compile what runs per token, once per handler; then start the runtimes (Node-RED pieces:
+    // values of the boxes may go into them at once, their sources start tokens from outside).
+    for (const [handler, elements] of byHandler) {
+      const runtime = await handler.compile?.(elements, this);
+      if (!runtime) continue;
+      this.runtimes.push(runtime);
+      for (const e of elements) this.runtimeOf.set(e, runtime);
+    }
+    for (const r of this.runtimes) await r.start?.();
+    // Signal catches: start events (a new token per signal) and intermediate catch events (waiting tokens).
+    for (const s of signalStarts) {
+      this.subscriptions.push(this.signals.subscribe(signalNameOf(s)!, (m) => this.signalStart(s, m)));
+    }
+    for (const c of processes) {
+      for (const e of c.flowElements) {
+        if (kind(e) !== 'IntermediateCatchEvent' || !signalDefOf(e)) continue;
+        this.subscriptions.push(this.signals.subscribe(signalNameOf(e)!, (m) => this.signalCaught(e, m)));
+      }
+    }
     // Start the sources: their initial instances activate the boxes.
+    const context: ConnectorContext = { definitions: this.definitions, clock: this.clock, bindings: this.bindings };
     for (const c of processes) {
       for (const e of c.flowElements) {
         if (!isA(e, 'InstanceSource')) continue;
         const source = e as InstanceSource;
         const fed = this.outgoingOf(source).map((f) => this.boxes.get(f.targetRef as InstanceBox)).filter((b): b is BoxRuntime => !!b);
-        const connector = (this.options.connector ?? ddsrConnector)(source, this.definitions, this.bindings);
+        const factory = this.registry.connectorFor(e);
+        if (!this.options.connector && !factory) throw new Error(`${kind(e)}: no connector for ${e.eClass().getName()} is registered`);
+        const connector = this.options.connector ? this.options.connector(source, this.definitions, this.bindings) : factory!.create(e, context);
         this.connectors.push(connector);
         const watch = await connector.watch(
           (event) => { for (const b of fed) b.handle(event, connector); },
@@ -381,6 +393,68 @@ class Deployment {
     // Start events last: a value from outside reaches the instances that are there at the start.
     await Promise.all([...this.boxes.values()].map((b) => b.idle()));
     for (const s of starts) void this.startEvent(s);
+  }
+
+  /** The selector of a box: true selects an instance; none or empty: every instance. */
+  private async selectorOf(box: InstanceBox): Promise<(id: string, data: Record<string, unknown>) => Promise<boolean>> {
+    if (!box.selector?.body?.trim()) return async () => true;
+    const fn = await this.compile(box.selector, 'SELECTOR');
+    return async (id, data) => (await fn({ payload: data, instanceId: id })) === true;
+  }
+
+  /** A signal start event: each signal of its name starts a token from outside with the payload of the signal. */
+  private signalStart(s: FlowNode, m: SignalMessage): void {
+    if (this.signal.aborted) return;
+    const token = this.outside(m.payload, { correlation: m.instance, at: s.id ?? undefined });
+    if (m.instance) Object.assign(token.msg, { instanceId: m.instance, instance: m.instanceData });
+    this.emit({ type: 'signal-caught', element: s.id ?? undefined, name: m.name, instance: m.instance, value: cut(m.payload).value, token: token.id, message: `from ${m.deployment}` });
+    this.fire(this.outgoingOf(s), token);
+  }
+
+  /** A signal reaches an intermediate catch event: the waiting tokens of the same instance (or all, without one) go on. */
+  private signalCaught(node: EObject, m: SignalMessage): void {
+    for (const w of [...(this.signalWaits.get(node) ?? [])]) {
+      const key = keyOf(w.token);
+      if (m.instance && key && key !== m.instance) continue;
+      w.take(m);
+    }
+  }
+
+  /** A token waits at a signal catch until the signal comes (or its signal aborts). */
+  private waitSignal(node: IntermediateCatchEvent, token: Token): Promise<void> {
+    const e = node as unknown as EObject;
+    const waits = this.signalWaits.get(e) ?? new Set();
+    this.signalWaits.set(e, waits);
+    return new Promise<void>((resolve, reject) => {
+      const onAbort = () => { waits.delete(entry); reject(new Cancelled()); };
+      const entry = {
+        token,
+        take: (m: SignalMessage) => {
+          waits.delete(entry);
+          token.signal.removeEventListener('abort', onAbort);
+          this.emit({
+            type: 'signal-caught', element: node.id ?? undefined, name: m.name, box: this.boxOf(token), instance: token.msg.instanceId,
+            value: cut(m.payload).value, token: token.id, message: `from ${m.deployment}`,
+          });
+          this.fire(this.outgoingOf(node as unknown as FlowNode), token, { value: m.payload });
+          resolve();
+        },
+      };
+      if (token.signal.aborted) return reject(new Cancelled());
+      waits.add(entry);
+      token.signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /** Throws the signal of a throw event with the payload of the token (and its instance: correlation). */
+  throwSignal(node: FlowNode, token: Token): void {
+    const name = signalNameOf(node as unknown as EObject);
+    if (!name) return;
+    const m: SignalMessage = {
+      name, payload: token.msg.payload, instance: token.msg.instanceId, instanceData: token.msg.instance, deployment: this.name, element: node.id ?? undefined,
+    };
+    this.emit({ type: 'signal-thrown', element: node.id ?? undefined, name, box: this.boxOf(token), instance: m.instance, value: cut(m.payload).value, token: token.id });
+    this.signals.publish(m);
   }
 
   /** A start event at process level: once at the deploy, once after timeDuration, or every timeCycle. */
@@ -435,13 +509,14 @@ class Deployment {
     return token;
   }
 
-  /** A token from outside (no origin): a start event, a Node-RED source. */
-  outside(msg: Msg): Token {
-    return { id: this.nextToken(), msg, origins: [], signal: this.signal };
+  /** A token from outside (no origin): a start event, a Node-RED source, a signal start. */
+  outside(payload: unknown, options: { correlation?: string; id?: string; at?: string } = {}): Token {
+    return { id: options.id ?? this.nextToken(), at: options.at, msg: { payload }, origins: [], signal: this.signal, correlation: options.correlation };
   }
 
   async stop(): Promise<void> {
-    await this.red?.stop().catch(() => undefined);
+    for (const s of this.subscriptions.splice(0)) await Promise.resolve(s.close()).catch(() => undefined);
+    for (const r of this.runtimes) await Promise.resolve(r.stop?.()).catch(() => undefined);
     for (const w of this.watches) await Promise.resolve(w.close()).catch(() => undefined);
     for (const b of this.boxes.values()) b.endAll('undeployed');
     this.controller.abort();
@@ -453,13 +528,50 @@ class Deployment {
     return { name: this.name, boxes: [...this.boxes.values()].map((b) => b.status()) };
   }
 
-  private async compile(e: FormalExpression): Promise<Evaluate> {
-    return compileValue(languageOf(e.language), e.body);
+  /** Compiles an expression with the registered language of its URI (none: OCL). */
+  async compile(e: FormalExpression | null | undefined, role: ExpressionRole): Promise<Evaluate> {
+    const language = this.registry.language(e?.language);
+    if (!language) throw new Error(`expression language ${e?.language} is not registered in the engine`);
+    return language.compile(e?.body ?? '', role);
   }
 
-  /** Sends the token along each flow (a copy of its message each), without waiting. */
-  fire(flows: SequenceFlow[] | undefined, token: Token): void {
-    this.fireEach((flows ?? []).map((f): [SequenceFlow, Token] => [f, token]));
+  outgoing(n: FlowNode | EObject): SequenceFlow[] {
+    return this.outgoingOf(n as FlowNode);
+  }
+
+  incoming(n: FlowNode | EObject): SequenceFlow[] {
+    return this.incoming_.get(n as FlowNode) ?? [];
+  }
+
+  /**
+   * Sends the token along each flow (a copy of its message each, with payload when given), without
+   * waiting. No flow: the token ends where it is.
+   */
+  fire(flows: SequenceFlow[] | undefined, token: Token, payload?: { value: unknown }): void {
+    const t = payload ? { ...token, msg: { ...token.msg, payload: payload.value } } : token;
+    if (!flows?.length) return this.ended(t, 'end');
+    this.fireEach(flows.map((f): [SequenceFlow, Token] => [f, t]));
+  }
+
+  end(token: Token, reason: TokenEndReason, message?: string): void {
+    this.ended(token, reason, message);
+  }
+
+  drop(token: Token, reason: 'dropped' | 'replaced', element?: string, operation?: string): void {
+    this.dropped(token, reason, element, operation);
+  }
+
+  fail(token: Token, failure: FlowFailure): void {
+    this.raise(failure, token);
+  }
+
+  /** The id of the box the token came out of last. */
+  boxOf(token: Token): string | undefined {
+    return token.origins.at(-1)?.box.node.id ?? undefined;
+  }
+
+  boxInput(node: InstanceBox, flow: SequenceFlow, token: Token): void {
+    this.boxes.get(node)?.input(flow, token);
   }
 
   /**
@@ -475,12 +587,6 @@ class Deployment {
     }
   }
 
-  /** fire(), and the token ends where it is when there is no flow. */
-  private fireOrEnd(flows: SequenceFlow[] | undefined, token: Token): void {
-    if (flows?.length) this.fire(flows, token);
-    else this.ended(token, 'end');
-  }
-
   private async enter(flow: SequenceFlow, token: Token): Promise<void> {
     if (token.signal.aborted) return this.ended(token, 'aborted');
     this.moved(flow, token);
@@ -488,70 +594,16 @@ class Deployment {
       await this.arrive(flow, token);
     } catch (err) {
       if (isCancelled(err) || token.signal.aborted) return this.ended(token, 'aborted');
-      this.fail(err instanceof FlowFailure ? err : new FlowFailure('script', (err as Error)?.message ?? String(err), { element: flow.targetRef?.id, cause: err }), token);
+      this.raise(err instanceof FlowFailure ? err : new FlowFailure('script', (err as Error)?.message ?? String(err), { element: flow.targetRef?.id, cause: err }), token);
     }
   }
 
+  /** The token arrives at the target of the flow: the runtime of its handler takes it. */
   private async arrive(flow: SequenceFlow, token: Token): Promise<void> {
-    const node = flow.targetRef;
-    const { msg } = token;
-    const at = token.origins.at(-1);
-    switch (kind(node)) {
-      case 'InstanceBox':
-        return this.boxes.get(node as unknown as InstanceBox)?.input(flow, token);
-      case 'ExclusiveGateway': {
-        const g = node as ExclusiveGateway;
-        for (const f of this.outgoingOf(node)) {
-          if (f === g.default) continue;
-          const test = this.values.get(f);
-          if (test && (await this.evaluate(test, msg, f.id)) === true) return this.fire([f], token);
-        }
-        if (g.default) this.fire([g.default], token);
-        else this.ended(token, 'end', 'no condition was true');
-        return;
-      }
-      case 'FilterTask': {
-        // true: the token passes on unchanged; else it ends, with an event (never silent)
-        if ((await this.evaluate(this.values.get(node)!, msg, node.id)) === true) return this.fireOrEnd(this.outgoingOf(node), token);
-        this.emit({ type: 'filtered', box: at?.box.node.id, instance: msg.instanceId, element: node.id, name: node.name ?? undefined, value: cut(msg.payload).value, token: token.id });
-        return this.ended(token, 'filtered');
-      }
-      case 'IntermediateCatchEvent':
-        return this.wait(node as unknown as IntermediateCatchEvent, token);
-      case 'ParallelGateway':
-        return this.parallel(node as unknown as ParallelGateway, flow, token);
-      case 'ScriptTask': {
-        const payload = await this.evaluate(this.values.get(node)!, msg, node.id);
-        if (token.signal.aborted) throw new Cancelled();
-        return this.fireOrEnd(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
-      }
-      case 'LogTask':
-        await this.log(node as unknown as LogTask, token);
-        return this.fireOrEnd(this.outgoingOf(node), token);
-      case 'RedTask':
-        await this.red!.call(node as unknown as RedTask, token);
-        // NONE: sent, no answer: the token ends here
-        if (deliveryOfTask(node as unknown as RedTask) === 'NONE') this.ended(token, 'end');
-        return;
-      case 'SerializeTask':
-      case 'CastTask': {
-        // codecs.ts; a failure goes to the box the token came out of last (enter -> fail)
-        let payload: unknown;
-        try {
-          payload = runCodec(node as unknown as EObject, msg.payload, this.options.classes);
-        } catch (err) {
-          if (!(err instanceof FlowFailure) || err.kind !== 'cast' || at) throw err;
-          // no box: the token ends, never silent
-          this.emit({ type: 'cast-failed', element: node.id, instance: msg.instanceId, message: err.message, value: err.toJSON(), token: token.id });
-          return this.ended(token, 'cast-failed', err.message);
-        }
-        return this.fireOrEnd(this.outgoingOf(node), { ...token, msg: { ...msg, payload } });
-      }
-      case 'EndEvent':
-        return this.ended(token, 'end');
-      default:
-        throw new FlowFailure('script', `${kind(node)} is not executed by the engine`, { element: node.id });
-    }
+    const node = flow.targetRef as unknown as EObject;
+    const runtime = this.runtimeOf.get(node);
+    if (!runtime?.arrive) throw new FlowFailure('script', `${kind(node)} takes no token in the engine`, { element: flow.targetRef?.id ?? undefined });
+    await runtime.arrive(node, flow, token);
   }
 
   /** A token is not taken (never silent): an event dropped and the end of the token. */
@@ -570,7 +622,8 @@ class Deployment {
    *   wait and the waiting one ends (replaced); KEEP_FIRST: the waiting token stays, a new one is dropped.
    * Without a timer the node only throttles.
    */
-  private async wait(node: IntermediateCatchEvent, token: Token): Promise<void> {
+  async wait(node: IntermediateCatchEvent, token: Token): Promise<void> {
+    if (signalDefOf(node as unknown as EObject)) return this.waitSignal(node, token);
     const key = keyOf(token);
     const at = token.origins.at(-1)?.box.node.id ?? undefined;
     const id = node.id ?? undefined;
@@ -581,8 +634,8 @@ class Deployment {
       if (last !== undefined && now - last < period) return this.dropped(token, 'dropped', id);
       mapOf(this.throttled, node).set(key, now);
     }
-    if (!timerOf(node)) return this.fireOrEnd(this.outgoingOf(node), token);
-    const ms = this.timers.get(node) ?? 0;
+    if (!timerOf(node)) return this.fire(this.outgoingOf(node), token);
+    const ms = durationMs(timerOf(node as unknown as EObject)?.timeDuration) ?? 0;
     const mode = String(node.timerMode ?? 'DELAY');
     let signal = token.signal;
     let entry: Waiting | undefined;
@@ -608,7 +661,7 @@ class Deployment {
       if (entry && this.waiting.get(node)?.get(key) === entry) this.waiting.get(node)!.delete(key);
     }
     this.emit({ type: 'timer-fired', box: at, instance: token.msg.instanceId, element: id, token: token.id });
-    return this.fireOrEnd(this.outgoingOf(node), token);
+    return this.fire(this.outgoingOf(node), token);
   }
 
   /**
@@ -617,9 +670,9 @@ class Deployment {
    * list of their values (in the order of the incoming flows); the others end (joined). With a
    * timeout the barrier fails when it is not complete in time (kind timeout).
    */
-  private parallel(node: ParallelGateway, flow: SequenceFlow, token: Token): void {
-    const ins = this.incoming.get(node as unknown as FlowNode) ?? [];
-    if (ins.length <= 1) return this.fireOrEnd(this.outgoingOf(node as unknown as FlowNode), token);
+  parallel(node: ParallelGateway, flow: SequenceFlow, token: Token): void {
+    const ins = this.incoming_.get(node as unknown as FlowNode) ?? [];
+    if (ins.length <= 1) return this.fire(this.outgoingOf(node as unknown as FlowNode), token);
     const key = keyOf(token);
     const barriers = mapOf(this.barriers, node);
     let b = barriers.get(key);
@@ -652,7 +705,7 @@ class Deployment {
         for (const t of parts) if (t !== last) this.ended(t, 'joined');
         if (barrier.timer !== undefined) this.clock.clearTimer(barrier.timer);
         barrier.timer = undefined;
-        this.fireOrEnd(this.outgoingOf(node as unknown as FlowNode), { ...last, msg: { ...last.msg, payload: values } });
+        this.fire(this.outgoingOf(node as unknown as FlowNode), { ...last, msg: { ...last.msg, payload: values } });
       }
       const left = [...barrier.queues.values()].some((q) => q.length);
       if (!left) {
@@ -674,7 +727,7 @@ class Deployment {
     const [first, ...others] = tokens;
     for (const t of others) this.ended(t, 'error', 'join timeout');
     if (first) {
-      this.fail(new FlowFailure('timeout', `join ${node.id ?? ''}: not one token on each input within ${ms} ms`, { element: node.id ?? undefined }), first);
+      this.raise(new FlowFailure('timeout', `join ${node.id ?? ''}: not one token on each input within ${ms} ms`, { element: node.id ?? undefined }), first);
     }
   }
 
@@ -683,11 +736,10 @@ class Deployment {
    * it came out of last), the value (cut when its JSON is too large) and the message. A message
    * that fails is logged as its error text: a log node never stops a token.
    */
-  private async log(node: LogTask, token: Token): Promise<void> {
+  async log(node: LogTask, token: Token, fn: Evaluate | undefined): Promise<void> {
     const { msg } = token;
     const at = token.origins.at(-1);
     const level = String(node.level ?? 'INFO').toLowerCase() as LogLevelName;
-    const fn = this.values.get(node as unknown as EObject);
     let message: string;
     try {
       message = fn ? text(await fn(msg)) : text(msg.payload);
@@ -701,11 +753,12 @@ class Deployment {
     });
   }
 
-  private async evaluate(fn: Evaluate, msg: Msg, element: string | undefined): Promise<unknown> {
+  /** Evaluates a compiled expression for a token; a throw is a FlowFailure of kind script. */
+  async evaluate(fn: Evaluate, token: Token, element: EObject): Promise<unknown> {
     try {
-      return await fn(msg);
+      return await fn(token.msg);
     } catch (err) {
-      throw new FlowFailure('script', (err as Error)?.message ?? String(err), { element, cause: err });
+      throw new FlowFailure('script', (err as Error)?.message ?? String(err), { element: (element as { id?: string }).id ?? undefined, cause: err });
     }
   }
 
@@ -714,7 +767,7 @@ class Deployment {
    * call failed, else the box the token came out of last; without one it is reported as unhandled.
    * The token of the exception output keeps the origins (it runs for the same instances).
    */
-  fail(failure: FlowFailure, token: Token, where?: { box: BoxRuntime; activation?: Activation }): void {
+  raise(failure: FlowFailure, token: Token, where?: { box: BoxRuntime; activation?: Activation }): void {
     const origin = where ?? token.origins.at(-1);
     const box = origin?.box;
     const instanceId = origin?.activation?.instance.id ?? token.msg.instanceId;
@@ -734,32 +787,6 @@ class Deployment {
     if (sends.length) this.fireEach(sends);
     else this.ended(token, 'error', failure.message);
   }
-}
-
-/** The largest JSON text of a logged value; larger values are logged as their cut JSON text. */
-export const LOG_VALUE_MAX = 4096;
-const MESSAGE_MAX = 500;
-
-function json(v: unknown): string {
-  try {
-    return JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? String(x) : x)) ?? 'undefined';
-  } catch {
-    return String(v);
-  }
-}
-
-function cut(v: unknown): { value: unknown; truncated?: boolean } {
-  if (v === undefined) return { value: undefined };
-  const t = json(v);
-  if (t.length <= LOG_VALUE_MAX) {
-    try { return { value: JSON.parse(t) }; } catch { return { value: t }; }
-  }
-  return { value: `${t.slice(0, LOG_VALUE_MAX)}…`, truncated: true };
-}
-
-function text(v: unknown): string {
-  const t = typeof v === 'string' ? v : json(v);
-  return t.length > MESSAGE_MAX ? `${t.slice(0, MESSAGE_MAX)}…` : t;
 }
 
 /** A token that waits with a timer mode other than DELAY. */
@@ -787,11 +814,6 @@ function mapOf<V>(maps: Map<EObject, Map<string, V>>, node: unknown): Map<string
 function streamEndOf(err: Error): StreamEndReason {
   const m = /(declared:[^\s]+)\s*$/.exec(err?.message ?? '');
   return m ? (m[1] as StreamEndReason) : 'failed';
-}
-
-function timerOf(e: EObject): TimerEventDefinition | undefined {
-  const defs = (e as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
-  return defs.find((d) => kind(d) === 'TimerEventDefinition') as TimerEventDefinition | undefined;
 }
 
 /** An instance box of a deployment: selector, activations, ports. */
@@ -859,6 +881,13 @@ class BoxRuntime {
    */
   input(flow: SequenceFlow, token: Token): void {
     const own = token.origins.find((o) => o.box === this);
+    if (!own && token.correlation !== undefined) {
+      // a token that a signal of an instance started: it calls that instance only (correlation)
+      const a = this.activations.get(token.correlation);
+      if (!a) return this.deployment.ended(token, 'end', `instance ${token.correlation} is not selected`);
+      void a.call(flow, token);
+      return;
+    }
     const targets = own ? (own.activation.signal.aborted ? [] : [own.activation]) : [...this.activations.values()];
     if (!targets.length) return this.deployment.ended(token, own ? 'aborted' : 'end', own ? undefined : 'no instance selected');
     // one token per instance: the first keeps the id, the others are forks
@@ -895,7 +924,7 @@ class BoxRuntime {
     try {
       selected = await this.selector(instance.id, instance.data);
     } catch (err) {
-      d.fail(new FlowFailure('selector', `selector: ${(err as Error)?.message ?? err}`, { element: this.node.id, cause: err }),
+      d.raise(new FlowFailure('selector', `selector: ${(err as Error)?.message ?? err}`, { element: this.node.id, cause: err }),
         { id: d.nextToken(), msg: { payload: instance.data, instance: instance.data, instanceId: instance.id }, origins: [], signal: d.signal }, { box: this });
     }
     if (d.signal.aborted) return;
@@ -964,7 +993,7 @@ class Activation {
       if (this.signal.aborted || (target.delivery !== 'STREAM' && target.delivery !== 'BROADCAST')) return;
       await this.openStream(op, {}, token, target.delivery);
     } catch (err) {
-      if (!this.signal.aborted) this.d.fail(new FlowFailure('stream', (err as Error)?.message ?? String(err), { operation: op, cause: err }), token, this.own);
+      if (!this.signal.aborted) this.d.raise(new FlowFailure('stream', (err as Error)?.message ?? String(err), { operation: op, cause: err }), token, this.own);
     }
   }
 
@@ -1008,7 +1037,7 @@ class Activation {
         },
         error: (err) => {
           if (token.signal.aborted || !ended(streamEndOf(err), err.message)) return;
-          this.d.fail(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
+          this.d.raise(new FlowFailure('stream', err.message, { operation: op, cause: err }), token, this.own);
         },
       }, token.signal);
     } catch (err) {
@@ -1096,7 +1125,7 @@ class Activation {
     } catch (err) {
       if (overtaken()) return;
       if (isCancelled(err) || token.signal.aborted) return this.d.ended(token, 'aborted');
-      this.d.fail(err instanceof FlowFailure ? err : asFailure(err, { element: flow.id, operation: opName(flow.targetElement) }), token, this.own);
+      this.d.raise(err instanceof FlowFailure ? err : asFailure(err, { element: flow.id, operation: opName(flow.targetElement) }), token, this.own);
     }
   }
 

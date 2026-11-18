@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { validate } from '../src/index.js';
 import { runScenario } from './conformance.js';
 import { fixture, model } from './fake.js';
+import { testRegistry } from './fake.js';
 
 const BOX = fixture('virtual-plug-box.xmi');
 const JOIN = fixture('join.xmi');
@@ -131,15 +132,15 @@ describe('wait: timer modes and throttle (per key)', () => {
   it('throttle: at most one token per period and key, the others are dropped', async () => {
     // the wait becomes a throttle only (no timer)
     const xmi = withWait('throttle="PT1S"').replace('<eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>', '');
-    expect(validate(model(xmi)).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(xmi), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const { source } = await runScenario({ xmi, setup: (s) => s.add('vplug:a'), steps: values(0, 300, 999, 1000, 1500, 2100), until: 3000 });
     expect(source.calls.map((c) => c.at)).toEqual([0, 1000, 2100]);
   });
 
   it('validation: a timer mode needs a timer; throttle must be a duration', () => {
     const noTimer = withWait('throttle="PT1S" timerMode="RESTART"').replace('<eventDefinitions xsi:type="flow:TimerEventDefinition" id="wait-timer" timeDuration="PT1S"/>', '');
-    expect(validate(model(noTimer)).map((p) => p.message)).toContain('a timer mode needs a timer');
-    expect(validate(model(withWait('throttle="soon"'))).map((p) => p.message)).toContain('throttle "soon" is not an ISO-8601 duration');
+    expect(validate(model(noTimer), { registry: testRegistry }).map((p) => p.message)).toContain('a timer mode needs a timer');
+    expect(validate(model(withWait('throttle="soon"')), { registry: testRegistry }).map((p) => p.message)).toContain('throttle "soon" is not an ISO-8601 duration');
   });
 });
 
@@ -212,9 +213,9 @@ describe('parallel gateway: fork and join (barrier per instance)', () => {
   });
 
   it('is valid for the engine; an event-based gateway is not executed yet', () => {
-    expect(validate(model(JOIN)).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(JOIN), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const ebg = JOIN.replace('xsi:type="flow:ParallelGateway" id="fork"', 'xsi:type="flow:EventBasedGateway" id="fork"');
-    expect(validate(model(ebg)).map((p) => p.message)).toContain('EventBasedGateway is not executed by the engine yet');
+    expect(validate(model(ebg), { registry: testRegistry }).map((p) => p.message)).toContain('EventBasedGateway is not executed by the engine: kein Handler für http://eclipse.org/fennec/flow/1.0#EventBasedGateway registriert (fehlt ein Bundle?)');
   });
 });
 
@@ -227,7 +228,7 @@ describe('timer on a box: a deadline for a call', () => {
     + '    <flowElements xsi:type="flow:EndEvent" id="logged"');
 
   it('a call that is not done in time leaves through the timer output and stops (no timeout failure)', async () => {
-    expect(validate(model(DEADLINE)).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(DEADLINE), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const { trace } = await runScenario({
       xmi: DEADLINE,
       setup: (s) => { s.add('vplug:a'); s.answer = () => new Promise(() => undefined); },

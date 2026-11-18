@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { saveXmi } from '@ddsr-flow/model';
 import { Engine, TriggerError, usesEngine, validate, parseLiteral, type EngineEvent, type TypeOracle } from '../src/index.js';
 import { FakeConnector, fixture, model, until, wait } from './fake.js';
+import { testRegistry } from './fake.js';
 
 const oracle: TypeOracle = {
   contract(name) {
@@ -36,7 +37,7 @@ function withTrigger(o: { type?: string; body?: string; language?: string; timeC
     <flowElements xsi:type="flow:SequenceFlow" id="w1"`);
 }
 
-const errors = (xmi: string) => validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
+const errors = (xmi: string) => validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
 
 let engine: Engine | undefined;
 afterEach(async () => { await engine?.close(); engine = undefined; });

@@ -2,6 +2,21 @@
 import { readFileSync } from 'node:fs';
 import { loadXmi, type Definitions } from '@ddsr-flow/model';
 import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '../src/index.js';
+import { SERVICE, registryWith } from '../src/index.js';
+
+/**
+ * The registry of the engine tests: the core and a stand-in for the DDSR bundle (the class of the
+ * instance sources has a connector; the tests give their fakes through EngineOptions.connector).
+ */
+export const testRegistry = registryWith({
+  id: 'test-ddsr', version: '0',
+  register(sink) {
+    sink.register(SERVICE.connector, {
+      classKey: 'http://eclipse.org/fennec/flow/ddsr/1.0#DdsrInstanceSource',
+      create: () => { throw new Error('tests give a fake connector'); },
+    });
+  },
+});
 
 export interface Call { at: number; id: string; operation: string; args: Record<string, unknown> }
 

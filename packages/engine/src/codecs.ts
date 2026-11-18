@@ -9,6 +9,7 @@ import {
   EClass, EResourceSetImpl, EPackageRegistry, EcoreUtil, JSONSave, URI, XMIResourceFactory,
   type EObject, type EPackage, type EStructuralFeature,
 } from '@emfts/core';
+import type { Codec, CodecOptions } from '@ddsr-flow/engine-spi';
 import { PRIMITIVE_TYPES } from './expressions.js';
 import { FlowFailure } from './types.js';
 
@@ -82,32 +83,70 @@ function fromXmi(text: string): EObject {
   return resource.getContents().get(0);
 }
 
-/**
- * The text of a value (SerializeTask): JSON (EMF JSON for an EObject, a plain object as it is, a
- * primitive value as its JSON text) or XMI (an EObject, or a plain object whose class is known:
- * its eClass, or classHint). Throws a FlowFailure of kind serialize.
- */
-export function serialize(value: unknown, format: CodecFormat, options: { classes?: ClassResolver; classHint?: string; element?: string } = {}): string {
-  const fail = (m: string) => new FlowFailure('serialize', m, { element: options.element });
-  if (value === undefined) throw fail('nothing to serialize (the value is undefined)');
-  if (format !== 'XMI') {
+/** EMF JSON for an EObject, a plain value as its JSON text; reads JSON. */
+export const jsonCodec: Codec = {
+  format: 'JSON',
+  encode(value: unknown, options: CodecOptions): string {
     if (isEObject(value)) return JSON.stringify(toEmfJson(value));
     try {
       const t = JSON.stringify(value, (_k, x) => (typeof x === 'bigint' ? String(x) : x));
       if (t === undefined) throw new Error(`${typeof value} has no JSON form`);
       return t;
     } catch (err) {
-      throw fail(`JSON: ${(err as Error).message}`);
+      throw new FlowFailure('serialize', `JSON: ${(err as Error).message}`, { element: options.element });
     }
-  }
-  if (isEObject(value)) return toXmi(value);
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw fail(`XMI takes an object, not ${shown(value)}; use JSON for primitive values and lists`);
-  const key = typeof (value as { eClass?: unknown }).eClass === 'string' ? String((value as { eClass: string }).eClass) : options.classHint;
-  const cls = key ? (options.classes ?? registryClasses)(key) : undefined;
-  if (!cls) throw fail(`XMI needs the class of the object${key ? `: package of ${key} is not known` : ' (no eClass, no known type)'}; use JSON`);
-  const problem = checkObject(value as Record<string, unknown>, cls, options.classes ?? registryClasses);
-  if (problem) throw fail(`XMI: ${problem}`);
-  return toXmi(build(value as Record<string, unknown>, cls, options.classes ?? registryClasses));
+  },
+  decode(text: string): unknown {
+    try { return JSON.parse(text); } catch { throw new Error(`${shown(text)} is not JSON`); }
+  },
+  detects: (text) => /^[[{"\d-]|^(true|false|null)$/.test(text.trim()),
+};
+
+/** XMI (XMIResource of @emfts/core): an EObject, or a plain object whose class is known. */
+export const xmiCodec: Codec = {
+  format: 'XMI',
+  encode(value: unknown, options: CodecOptions): string {
+    const fail = (m: string) => new FlowFailure('serialize', m, { element: options.element });
+    const classes = options.classes as ClassResolver;
+    if (isEObject(value)) return toXmi(value);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw fail(`XMI takes an object, not ${shown(value)}; use JSON for primitive values and lists`);
+    const key = typeof (value as { eClass?: unknown }).eClass === 'string' ? String((value as { eClass: string }).eClass) : options.classHint;
+    const cls = key ? classes(key) : undefined;
+    if (!cls) throw fail(`XMI needs the class of the object${key ? `: package of ${key} is not known` : ' (no eClass, no known type)'}; use JSON`);
+    const problem = checkObject(value as Record<string, unknown>, cls, classes);
+    if (problem) throw fail(`XMI: ${problem}`);
+    return toXmi(build(value as Record<string, unknown>, cls, classes));
+  },
+  decode(text: string, classKey: string, options: CodecOptions): unknown {
+    const cls = (options.classes as ClassResolver)(classKey);
+    if (!cls) throw new Error(`XMI needs the package of ${classKey}, it is not known here`);
+    let o: EObject;
+    try { o = fromXmi(text); } catch (err) { throw new Error(`not XMI: ${(err as Error).message}`); }
+    if (o.eClass() !== cls && !cls.isSuperTypeOf(o.eClass())) throw new Error(`the XMI holds a ${o.eClass().getName()}, not a ${keyName(classKey)}`);
+    return toEmfJson(o);
+  },
+  detects: (text) => text.trim().startsWith('<'),
+};
+
+/** The codecs every engine has (SPI Codec, by format). */
+export const BUILTIN_CODECS: readonly Codec[] = [jsonCodec, xmiCodec];
+
+const builtinCodecs = new Map(BUILTIN_CODECS.map((c) => [c.format, c]));
+
+/** The codecs a serializer or cast may use, by format (default: JSON and XMI). */
+export type CodecLookup = ReadonlyMap<string, Codec>;
+
+/**
+ * The text of a value (SerializeTask): JSON (EMF JSON for an EObject, a plain object as it is, a
+ * primitive value as its JSON text), XMI (an EObject, or a plain object whose class is known:
+ * its eClass, or classHint), or a format of a registered codec. Throws a FlowFailure of kind serialize.
+ */
+export function serialize(value: unknown, format: CodecFormat | string, options: { classes?: ClassResolver; classHint?: string; element?: string; codecs?: CodecLookup } = {}): string {
+  const fail = (m: string) => new FlowFailure('serialize', m, { element: options.element });
+  if (value === undefined) throw fail('nothing to serialize (the value is undefined)');
+  const codec = (options.codecs ?? builtinCodecs).get(format === 'AUTO' ? 'JSON' : format);
+  if (!codec) throw fail(`no codec for format ${format} is registered in the engine`);
+  return codec.encode(value, { classes: options.classes ?? registryClasses, classHint: options.classHint, element: options.element });
 }
 
 /** What a cast gives: a primitive type, or a class by its key. */
@@ -127,7 +166,7 @@ const INT_MAX = 2 ** 31 - 1;
  * A value of the target type (CastTask), or a FlowFailure of kind cast with the reason. Strict:
  * no rounding, no truthiness; a text is parsed by the type.
  */
-export function cast(value: unknown, target: CastTarget, format: CodecFormat = 'AUTO', options: { classes?: ClassResolver; element?: string } = {}): unknown {
+export function cast(value: unknown, target: CastTarget, format: CodecFormat | string = 'AUTO', options: { classes?: ClassResolver; element?: string; codecs?: CodecLookup } = {}): unknown {
   const name = targetName(target);
   const fail = (m: string) => new FlowFailure('cast', `cast to ${name}: ${m}`, { element: options.element, exceptionType: name });
   if (!name) throw fail('no target type');
@@ -165,15 +204,17 @@ export function cast(value: unknown, target: CastTarget, format: CodecFormat = '
   let obj: unknown = value;
   if (typeof value === 'string') {
     const text = value.trim();
-    const xmi = format === 'XMI' || (format === 'AUTO' && text.startsWith('<'));
-    if (xmi) {
-      if (!cls) throw fail(`XMI needs the package of ${target.classKey}, it is not known here`);
-      let o: EObject;
-      try { o = fromXmi(text); } catch (err) { throw fail(`not XMI: ${(err as Error).message}`); }
-      if (o.eClass() !== cls && !cls.isSuperTypeOf(o.eClass())) throw fail(`the XMI holds a ${o.eClass().getName()}, not a ${name}`);
-      return toEmfJson(o);
+    const codecs = options.codecs ?? builtinCodecs;
+    const codec = format === 'AUTO'
+      ? [...codecs.values()].find((c) => c.format !== 'JSON' && c.detects?.(text)) ?? codecs.get('JSON')
+      : codecs.get(format);
+    if (!codec) throw fail(`no codec for format ${format} is registered in the engine`);
+    try {
+      obj = codec.decode(text, target.classKey!, { classes, element: options.element });
+    } catch (err) {
+      throw fail((err as Error).message);
     }
-    try { obj = JSON.parse(text); } catch { throw fail(`${shown(value)} is not JSON`); }
+    if (codec.format !== 'JSON') return obj;
   } else if (isEObject(value)) {
     if (cls && value.eClass() !== cls && !cls.isSuperTypeOf(value.eClass())) throw fail(`a ${value.eClass().getName()} is not a ${name}`);
     return toEmfJson(value);
@@ -290,11 +331,11 @@ export function castTargetOf(node: EObject): CastTarget {
 }
 
 /** Runs a SerializeTask or a CastTask on a value: the new value, or a FlowFailure (serialize, cast). */
-export function runCodec(node: EObject, value: unknown, classes?: ClassResolver): unknown {
+export function runCodec(node: EObject, value: unknown, classes?: ClassResolver, codecs?: CodecLookup): unknown {
   const element = (node as unknown as { id?: string }).id;
   return node.eClass().getName() === 'CastTask'
-    ? cast(value, castTargetOf(node), formatOf(node), { classes, element })
-    : serialize(value, formatOf(node), { classes, element });
+    ? cast(value, castTargetOf(node), formatOf(node), { classes, element, codecs })
+    : serialize(value, formatOf(node), { classes, element, codecs });
 }
 
 export { keyOfClass };

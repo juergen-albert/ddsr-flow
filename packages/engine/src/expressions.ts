@@ -1,13 +1,10 @@
-// Expressions of the flow model at run time: OCL (@ddsr-flow/ocl), JavaScript, and glob
-// patterns (selectors only). Compiled once per deployment, evaluated per token.
+// Helpers for expressions and values of the flow model. The languages themselves are services
+// (SPI ExpressionLanguage, languages.ts and bundles); compileValue and compileSelector use the
+// built-in ones (OCL, JavaScript, glob).
 import type { EObject } from '@emfts/core';
-import { idMatcher } from '@ddsr-flow/catalog';
+import { GLOB, JAVASCRIPT, LITERAL, OCL, globLanguage, javascriptLanguage, oclLanguage } from './languages.js';
 
-export const OCL = 'http://www.omg.org/spec/OCL';
-export const JAVASCRIPT = 'http://ecma-international.org/ecma-262';
-export const GLOB = 'http://eclipse.org/fennec/flow/glob';
-/** A literal value (the value of a manual start): its text, read by the declared type. */
-export const LITERAL = 'http://eclipse.org/fennec/flow/literal';
+export { OCL, JAVASCRIPT, GLOB, LITERAL, QVT, PYTHON } from './languages.js';
 
 export type Language = 'ocl' | 'js' | 'glob' | 'literal' | 'unknown';
 
@@ -85,59 +82,18 @@ export function cycleOf(iso: string | undefined | null): { ms: number; repeat?: 
 export type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
 import type { Msg, Evaluate } from '@ddsr-flow/engine-spi';
 
-let ocl: Promise<typeof import('@ddsr-flow/ocl')> | undefined;
-const loadOcl = () => (ocl ??= import('@ddsr-flow/ocl'));
+const builtin = { ocl: oclLanguage, js: javascriptLanguage, glob: globLanguage } as const;
 
-/**
- * A condition or script value: OCL with self = msg.payload (variables msg, previous, instance,
- * now), or JavaScript with msg, payload and instance in scope. A JavaScript text that is not an
- * expression is a function body (as in Node-RED): it may change msg and return msg or a value.
- */
+/** A condition or script value in a built-in language (OCL, JavaScript). */
 export async function compileValue(language: Language, body: string): Promise<Evaluate> {
-  switch (language) {
-    case 'ocl': {
-      const { compileOcl } = await loadOcl();
-      const compiled = await compileOcl(body);
-      return async (msg) => compiled.evaluate(msg.payload, { msg, previous: msg.previous, instance: msg.instance });
-    }
-    case 'js': {
-      const fn = jsFunction(['msg', 'payload', 'instance'], body);
-      return async (msg) => {
-        const out = await fn(msg, msg.payload, msg.instance);
-        return out === undefined || out === msg ? msg.payload : out;
-      };
-    }
-    default:
-      throw new Error(`expression language ${language} is not supported here`);
-  }
+  if (language !== 'ocl' && language !== 'js') throw new Error(`expression language ${language} is not supported here`);
+  return builtin[language].compile(body, 'VALUE');
 }
 
-/** A selector over an instance: true selects it. Empty body: every instance. */
+/** A selector over an instance in a built-in language: true selects it. Empty body: every instance. */
 export async function compileSelector(language: Language, body: string | undefined | null): Promise<(id: string, data: Record<string, unknown>) => Promise<boolean>> {
   if (!body?.trim()) return async () => true;
-  switch (language) {
-    case 'glob': {
-      const matches = idMatcher(body);
-      return async (id) => matches(id);
-    }
-    case 'ocl': {
-      const { compileOcl } = await loadOcl();
-      const compiled = await compileOcl(body);
-      return async (_id, data) => compiled.evaluate(data) === true;
-    }
-    case 'js': {
-      const fn = jsFunction(['self', 'instance'], body);
-      return async (_id, data) => (await fn(data, data)) === true;
-    }
-    default:
-      throw new Error(`selector language ${language} is not supported`);
-  }
-}
-
-function jsFunction(params: string[], body: string): (...args: unknown[]) => unknown {
-  try {
-    return new Function(...params, `"use strict"; return (${body}\n);`) as (...args: unknown[]) => unknown;
-  } catch {
-    return new Function(...params, `"use strict";\n${body}`) as (...args: unknown[]) => unknown;
-  }
+  if (language !== 'ocl' && language !== 'js' && language !== 'glob') throw new Error(`selector language ${language} is not supported`);
+  const fn = await builtin[language].compile(body, 'SELECTOR');
+  return async (id, data) => (await fn({ payload: data, instanceId: id })) === true;
 }

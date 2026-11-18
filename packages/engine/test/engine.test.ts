@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { saveXmi, loadXmi } from '@ddsr-flow/model';
 import { Engine, EngineValidationError, usesEngine, validate, type EngineEvent, type TypeOracle } from '../src/index.js';
 import { FakeConnector, fixture, model, until, wait } from './fake.js';
+import { testRegistry } from './fake.js';
 
 const BOX = fixture('virtual-plug-box.xmi');
 /** The fixture with a short wait, so tests do not take seconds. */
@@ -42,14 +43,14 @@ describe('model', () => {
   });
 
   it('is valid for the engine, with strict types', () => {
-    expect(validate(model(BOX), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(BOX), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
   });
 
   it('reports a wire whose type does not fit (no implicit casts)', () => {
     // the boolean of changes, through the gateway and the wait, into a string parameter
     const xmi = BOX.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"')
       .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
-    const errors = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error');
+    const errors = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error');
     expect(errors).toEqual([expect.objectContaining({ element: 'b4', message: expect.stringContaining('boolean does not fit setLabel(label: string)') })]);
   });
 
@@ -58,11 +59,11 @@ describe('model', () => {
       '<classifier xsi:type="services:ServiceInterface" href="ddsr://contracts#flow.test.Presence"/>\n    </flowElements>\n    <flowElements xsi:type="flow:InstanceBox"')
       .replaceAll('VirtualPlug/setOn"', 'VirtualPlug/explode"')
       .replace('<flowElements xsi:type="flow:EndEvent" id="logged"', '<flowElements xsi:type="flow:SendTask" id="logged"');
-    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => p.message);
+    const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => p.message);
     expect(messages).toEqual(expect.arrayContaining([
       'instances of flow.test.Presence do not fit the box for flow.test.VirtualPlug',
       'flow.test.VirtualPlug has no operation explode',
-      'SendTask is not executed by the engine yet',
+      'SendTask is not executed by the engine: kein Handler für http://eclipse.org/fennec/flow/1.0#SendTask registriert (fehlt ein Bundle?)',
     ]));
     await expect(new Engine({ connector: () => new FakeConnector(), types: oracle }).deploy(model(xmi))).rejects.toBeInstanceOf(EngineValidationError);
   });
@@ -191,7 +192,7 @@ describe('engine with a fake source', () => {
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="s2" sourceRef="caught" targetRef="done"/>`)
       .replace('<flowElements xsi:type="flow:SequenceFlow" id="b3" sourceRef="wait" targetRef="off"/>', '');
-    expect(validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     await engine.deploy(model(xmi), 'vp');
     await until('stream', () => fake.openStreams('vplug:a', 'changes') === 1);
     fake.push('vplug:a', 'changes', true);
@@ -254,7 +255,7 @@ describe('routing at the inputs of a box (draft 2)', () => {
     const fake = new FakeConnector();
     for (const id of ['vplug:a', 'vplug:b', 'plug:c']) fake.add(id);
     const { engine, of } = start(fake);
-    expect(validate(model(withOutside()), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(withOutside()), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     await engine.deploy(model(withOutside()), 'vp');
     // the start event fires once after the initial instances: setOn(true) for a and b, not c
     await until('two calls on', () => fake.calls.length === 2);
@@ -274,7 +275,7 @@ describe('routing at the inputs of a box (draft 2)', () => {
     const xmi = withOutside(`<flowElements xsi:type="flow:StartEvent" id="go" name="every 0.1 s">
       <eventDefinitions xsi:type="flow:TimerEventDefinition" id="go-timer" timeCycle="R2/PT0.1S"/>
     </flowElements>`).replace(/<flowElements xsi:type="flow:SequenceFlow" id="o3"[\s\S]*?<\/flowElements>/, '');
-    expect(validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     await engine.deploy(model(xmi), 'vp');
     await until('first tick', () => fake.calls.length === 1);
     expect(fake.calls[0].id).toBe('vplug:a');
@@ -310,7 +311,7 @@ describe('routing at the inputs of a box (draft 2)', () => {
 
   it('refuses wires at ports the box has not chosen', () => {
     const xmi = BOX.replace(/<inputs>[\s\S]*?<\/inputs>/, '').replace(/<outputs>\s*<operation[^>]*changes"\/>\s*<\/outputs>/, '');
-    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
+    const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
     expect(messages).toEqual([
       'b1: changes is not an output of the box box (choose it with ⚙)',
       'b4: setOn is not an input of the box box (choose it with ⚙)',
@@ -335,10 +336,10 @@ describe('log node', () => {
     ].join('\n'));
 
   it('is valid; its output has the type of its input (pass through)', () => {
-    expect(validate(model(LOGGED), { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(LOGGED), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     // the boolean of changes, through the log, the gateway and the wait, into a string parameter
     const xmi = LOGGED.replace('sourceRef="off" targetRef="box"', 'sourceRef="wait" targetRef="box"').replaceAll('VirtualPlug/setOn"', 'VirtualPlug/setLabel"');
-    const messages = validate(model(xmi), { types: oracle }).filter((p) => p.severity === 'error').map((p) => p.message);
+    const messages = validate(model(xmi), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => p.message);
     expect(messages).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
   });
 
@@ -393,25 +394,25 @@ describe('filter', () => {
     expect(FILTERED).not.toContain('conditionExpression');
     const defs = model(FILTERED);
     expect(usesEngine(defs)).toBe(true);
-    expect(validate(defs, { types: oracle }).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(defs, { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     // boolean in, boolean out: into a string parameter it does not fit
     const xmi = FILTERED.replace('sourceRef="is-on" targetRef="wait"/>', 'sourceRef="is-on" targetRef="box"><targetElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></flowElements>')
       .replace('<inputs>', '<inputs><operation xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/setLabel"/></inputs><inputs>');
-    expect(validate(model(xmi), { types: oracle }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
+    expect(validate(model(xmi), { types: oracle, registry: testRegistry }).map((p) => p.message)).toEqual(expect.arrayContaining([expect.stringContaining('boolean does not fit setLabel(label: string)')]));
   });
 
   it('the example docs/examples/matter-plug-auto-off.xmi uses it and is valid (not deployed here)', () => {
     const xmi = readFileSync(new URL('../../../docs/examples/matter-plug-auto-off.xmi', import.meta.url), 'utf8');
     expect(xmi).toContain('flow:FilterTask');
     expect(xmi).not.toContain('ExclusiveGateway');
-    expect(validate(model(xmi)).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(validate(model(xmi), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
   });
 
   it('needs a condition and has one way out (else: the gateway)', () => {
     const none = FILTERED.replace('  <condition body="self = true"/>\n', '');
-    expect(validate(model(none)).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: condition is missing');
+    expect(validate(model(none), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: condition is missing');
     const two = FILTERED.replace('<flowElements xsi:type="flow:SequenceFlow" id="b3"', '<flowElements xsi:type="flow:SequenceFlow" id="b2b" sourceRef="is-on" targetRef="logged"/>\n<flowElements xsi:type="flow:SequenceFlow" id="b3"');
-    expect(validate(model(two)).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: a filter has one outgoing flow (for "else" use an exclusive gateway)');
+    expect(validate(model(two), { registry: testRegistry }).map((p) => `${p.element}: ${p.message}`)).toContain('is-on: a filter has one outgoing flow (for "else" use an exclusive gateway)');
   });
 
   it('passes the token when the condition is true; else the token ends with an event "filtered"', async () => {

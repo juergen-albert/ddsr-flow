@@ -5,45 +5,37 @@
 // Draft 2 of the instance box (2026-11-17): a box is a component without content. Everything the
 // engine runs is at process level; wires attach to the chosen ports of a box (inputs: calls,
 // outputs: results and pushed values), to its input "Instanzen" and to its exception output.
+//
+// What an element needs is checked by its handler (SPI ElementHandler.validate, registered by
+// EClass) and the validation rules of the registry; an element without a handler, an instance
+// source without a connector and an expression in a language that is not registered are errors.
 import type { EObject } from '@emfts/core';
-import type {
-  BoundaryEvent, Broker, DdsrInstanceSource, Definitions, ExclusiveGateway, FilterTask, FlowElementsContainer, FlowNode, FormalExpression,
-  InstanceBox, InstanceSource, LogTask, ManualEventDefinition, RedTask, ScriptTask, SequenceFlow, TimerEventDefinition,
-} from '@ddsr-flow/model';
+import type { Definitions, FlowElementsContainer, FlowNode, FormalExpression, InstanceBox, InstanceSource, SequenceFlow } from '@ddsr-flow/model';
 import { bindingOf, type BindingResolver } from '@ddsr-flow/model';
 import { refName, type CatalogModel } from '@ddsr-flow/catalog';
-import { cycleOf, durationMs, isA, isPrimitive, kind, languageOf, parseLiteral, PRIMITIVE_TYPES } from './expressions.js';
+import { classKeyOf, type ExpressionRole, type ValidationContext } from '@ddsr-flow/engine-spi';
+import { durationMs, isA, kind } from './expressions.js';
 import type { Problem } from './types.js';
-import { RED_PRIMITIVES, RED_UNTYPED } from './red.js';
 import { castTargetOf, formatOf, targetName } from './codecs.js';
+import { PASS_THROUGH, signalDefOf } from './core-handlers.js';
+import { coreRegistry, type EngineRegistry } from './registry.js';
+import { declaredType, manualOf } from './manual-check.js';
 
-// for the editor (it imports this module only): which Node-RED node types engine models can use
-export { RED_OWN, RED_UNSUPPORTED } from './red.js';
+export { manualOf, declaredType, classifierName } from './manual-check.js';
 
-/** The manual start definition of a start event (flow:ManualEventDefinition), if it has one. */
-export function manualOf(n: EObject | null | undefined): ManualEventDefinition | undefined {
-  if (!n || kind(n) !== 'StartEvent') return undefined;
-  const defs = (n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? [];
-  return defs.find((d) => kind(d) === 'ManualEventDefinition') as ManualEventDefinition | undefined;
-}
+/** The type of untyped values (what comes out of Node-RED): a typed input needs a cast. */
+export const UNTYPED = 'node-red';
 
-/** The name of a class reference: nsURI#//Name -> Name; a catalog contract -> its name. */
-export function classifierName(o: EObject | null | undefined): string | undefined {
-  if (!o) return undefined;
-  const p = o as unknown as { eIsProxy?(): boolean; eProxyURI?(): unknown; getName?(): string | null };
-  if (p.eIsProxy?.()) {
-    const uri = String(p.eProxyURI?.() ?? '');
-    if (uri.startsWith('ddsr:')) return refName(o)?.contract;
-    const fragment = uri.slice(uri.indexOf('#') + 1);
-    return fragment.split('/').filter(Boolean).pop() || undefined;
-  }
-  return p.getName?.() ?? refName(o)?.contract ?? undefined;
-}
+/** Type names of values that may go into an untyped piece as they are (all others need a serializer). */
+export const PRIMITIVE_TYPE_NAMES = new Set([
+  'string', 'boolean', 'int', 'long', 'short', 'byte', 'integer', 'double', 'float', 'decimal', 'number',
+  'EString', 'EBoolean', 'EInt', 'ELong', 'EDouble', 'EFloat', 'EShort', 'EByte',
+]);
 
-/** The declared type of a manual start: a primitive name (boolean, string, int, long, double) or the name of its class. */
-export function declaredType(d: ManualEventDefinition | undefined): string | undefined {
-  if (!d) return undefined;
-  return d.classifier ? classifierName(d.classifier) : d.type || undefined;
+/** German: why an element is not executed (no handler for its class). */
+export function missingHandler(o: EObject): string {
+  const c = o.eClass();
+  return `${c.getName()} is not executed by the engine: kein Handler für ${classKeyOf(c)} registriert (fehlt ein Bundle?)`;
 }
 
 /** Types of the operations of a class, as far as they are known. */
@@ -86,10 +78,9 @@ export function oracleFromCatalog(model: CatalogModel): TypeOracle {
 
 const ANY = 'any';
 // what comes out of Node-RED is untyped: only an untyped input takes it (a cast comes later)
-const fits = (out: string, input: string) => input === ANY || (out !== RED_UNTYPED && (out === ANY || out === input));
+const fits = (out: string, input: string) => input === ANY || (out !== UNTYPED && (out === ANY || out === input));
 
-/** What the engine executes at process level (besides instance sources). */
-const NODES = new Set(['InstanceBox', 'BoundaryEvent', 'StartEvent', 'ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'ScriptTask', 'EndEvent', 'LogTask', 'RedTask', 'FilterTask', 'SerializeTask', 'CastTask']);
+const ROLE_TEXT: Record<ExpressionRole, string> = { VALUE: 'als Wert', CONDITION: 'als Bedingung', SELECTOR: 'als Selektor' };
 
 const idOf = (o: EObject): string => (o as { id?: string }).id ?? `<${kind(o)}>`;
 const opName = (o: EObject | null | undefined) => refName(o ?? undefined)?.operation ?? '';
@@ -100,7 +91,19 @@ export function chosenPorts(b: InstanceBox, side: 'inputs' | 'outputs'): Set<str
   return new Set(b[side].toArray().map((p) => opName(p.operation)));
 }
 
-export function validate(defs: Definitions, options: { types?: TypeOracle; bindings?: BindingResolver } = {}): Problem[] {
+export interface ValidateOptions {
+  /** Type information for the strict types of wires. */
+  types?: TypeOracle;
+  /** Handlers, connectors, languages and rules (default: the core registry, without bundles). */
+  registry?: EngineRegistry;
+  /** The binding of an element (.flowbind); default: the binding model in the resource set of the element. */
+  bindings?: BindingResolver;
+  /** The engine has its own connector for every instance source (tests: fakes): no registered one needed. */
+  anyConnector?: boolean;
+}
+
+export function validate(defs: Definitions, options: ValidateOptions = {}): Problem[] {
+  const registry = options.registry ?? coreRegistry();
   const bindings: BindingResolver = options.bindings ?? ((e) => bindingOf(e) as unknown as EObject | undefined);
   const problems: Problem[] = [];
   const error = (o: EObject, message: string) => problems.push({ severity: 'error', element: idOf(o), message });
@@ -116,11 +119,14 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
     else seen.add(id);
   }
 
-  const expression = (owner: EObject, e: FormalExpression | undefined | null, what: string, allowGlob = false) => {
+  const expression = (owner: EObject, e: FormalExpression | undefined | null, what: string, role: ExpressionRole) => {
     if (!e) return error(owner, `${what} is missing`);
     if (!e.body?.trim()) return error(owner, `${what} has an empty body`);
-    const lang = languageOf(e.language);
-    if (lang === 'unknown' || lang === 'literal' || (lang === 'glob' && !allowGlob)) error(owner, `${what}: language "${e.language}" is not supported by the engine`);
+    const lang = registry.language(e.language);
+    if (!lang) return error(owner, `${what}: Ausdruckssprache „${e.language}“ ist in der Engine nicht registriert (fehlt ein Bundle?)`);
+    if (!lang.supports(role)) return error(owner, `${what}: ${lang.label} ist ${ROLE_TEXT[role]} nicht erlaubt`);
+    const bad = lang.check?.(e.body, role);
+    if (bad) error(owner, `${what}: ${bad}`);
   };
 
   const processes = defs.rootElements.toArray().filter((r) => kind(r) === 'Process') as unknown as FlowElementsContainer[];
@@ -133,177 +139,43 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
     const incoming = (n: FlowNode) => flows.filter((f) => f.targetRef === n);
     const outgoing = (n: FlowNode) => flows.filter((f) => f.sourceRef === n);
 
+    const ctx: ValidationContext = {
+      error, warning: warn, incoming: (n) => incoming(n as FlowNode), outgoing: (n) => outgoing(n as FlowNode), expression,
+      language: (uri) => registry.language(uri), bindings,
+    };
     for (const n of nodes) {
-      const k = kind(n);
       if (isA(n, 'InstanceSource')) {
-        source(n as unknown as InstanceSource, outgoing(n));
+        source(n as unknown as InstanceSource, outgoing(n), ctx);
         continue;
       }
-      if (!NODES.has(k)) {
-        error(n, `${k} is not executed by the engine yet`);
+      const handler = registry.handlerFor(n);
+      if (!handler) {
+        error(n, missingHandler(n));
         continue;
       }
-      const defsOf = isA(n, 'Event') ? (n as unknown as { eventDefinitions: { toArray(): EObject[] } }).eventDefinitions.toArray() : [];
-      switch (k) {
-        case 'InstanceBox': instanceBox(n as unknown as InstanceBox, incoming(n)); break;
-        case 'StartEvent': {
-          if (incoming(n).length) error(n, 'a start event has no incoming flow');
-          if (!defsOf.length) break; // once at the deploy
-          if (defsOf.some((d) => kind(d) === 'ManualEventDefinition')) {
-            if (defsOf.length !== 1) error(n, 'a manual start has no other event definitions');
-            manual(n, defsOf[0] as ManualEventDefinition);
-            break;
-          }
-          const t = defsOf[0] as TimerEventDefinition;
-          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'a start event of the engine has no definition (once at the deploy) or one timer');
-          else if (t.timeDate) error(n, 'the engine supports start timers with timeDuration or timeCycle only');
-          else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) error(n, `"${t.timeDuration}" is not an ISO-8601 duration`); }
-          else if (!cycleOf(t.timeCycle)) error(n, `"${t.timeCycle ?? ''}" is not a repeating interval R[n]/<duration>`);
-          break;
-        }
-        case 'EndEvent':
-          if (defsOf.length) error(n, 'an end event of the engine has no event definitions');
-          if (outgoing(n).length) error(n, 'an end event has no outgoing flow');
-          break;
-        case 'IntermediateCatchEvent': {
-          // a wait (one timer), a throttle (throttle, no definition), or both
-          const c = n as unknown as { throttle?: string | null; timerMode?: string | null };
-          const throttle = c.throttle?.trim();
-          if (throttle && durationMs(throttle) === undefined) error(n, `throttle "${throttle}" is not an ISO-8601 duration`);
-          if (!defsOf.length && throttle) {
-            if (String(c.timerMode ?? 'DELAY') !== 'DELAY') error(n, 'a timer mode needs a timer');
-            break;
-          }
-          const t = defsOf[0] as TimerEventDefinition | undefined;
-          if (defsOf.length !== 1 || kind(defsOf[0]) !== 'TimerEventDefinition') error(n, 'an intermediate catch event needs exactly one timer (or only a throttle)');
-          else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) error(n, 'the engine supports timers with timeDuration only');
-          else if (durationMs(t!.timeDuration) === undefined) error(n, `"${t!.timeDuration}" is not an ISO-8601 duration`);
-          break;
-        }
-        case 'ParallelGateway': {
-          const g = n as unknown as { timeout?: string | null };
-          if (!incoming(n).length) error(n, 'a parallel gateway needs an incoming flow');
-          if (g.timeout?.trim()) {
-            if (durationMs(g.timeout) === undefined) error(n, `timeout "${g.timeout}" is not an ISO-8601 duration`);
-            else if (incoming(n).length < 2) warn(n, 'the timeout counts only at a join (several incoming flows)');
-          }
-          break;
-        }
-        case 'ScriptTask': {
-          const s = n as unknown as ScriptTask;
-          if (!s.script?.trim()) error(n, 'the script is empty');
-          const lang = languageOf(s.scriptFormat);
-          if (lang !== 'ocl' && lang !== 'js') error(n, `script format "${s.scriptFormat}" is not supported by the engine (OCL, JavaScript)`);
-          break;
-        }
-        case 'LogTask': {
-          const l = n as unknown as LogTask;
-          if (l.level && !['DEBUG', 'INFO', 'WARN', 'ERROR'].includes(String(l.level))) error(n, `log level "${l.level}" is unknown (DEBUG, INFO, WARN, ERROR)`);
-          const lang = languageOf(l.message?.language);
-          if (l.message?.body?.trim() && lang !== 'ocl' && lang !== 'js') error(n, `message: language "${l.message.language}" is not supported by the engine (OCL, JavaScript)`);
-          break;
-        }
-        case 'FilterTask': {
-          // one way in, one way out: two ways out is the gateway
-          expression(n, (n as unknown as FilterTask).condition, 'condition');
-          if (outgoing(n).length > 1) error(n, 'a filter has one outgoing flow (for "else" use an exclusive gateway)');
-          break;
-        }
-        case 'RedTask': redTask(n as unknown as RedTask, incoming(n), outgoing(n)); break;
-        case 'SerializeTask': case 'CastTask': codecNode(n as unknown as EObject); break;
-        case 'ExclusiveGateway': {
-          const g = n as unknown as ExclusiveGateway;
-          const out = outgoing(n);
-          if (g.default && !out.includes(g.default)) error(n, 'default flow must be an outgoing flow of the gateway');
-          for (const f of out) if (f !== g.default && !f.conditionExpression) error(f, 'a flow after an exclusive gateway needs a condition or must be the default');
-          break;
-        }
-        case 'BoundaryEvent': {
-          const b = n as unknown as BoundaryEvent;
-          if (!b.attachedToRef || kind(b.attachedToRef) !== 'InstanceBox') error(n, 'the engine supports boundary events on instance boxes only (the exception output)');
-          if (defsOf.length === 1 && kind(defsOf[0]) === 'TimerEventDefinition') {
-            // a deadline for each call into the box
-            const t = defsOf[0] as TimerEventDefinition;
-            if (!t.timeDuration || t.timeDate || t.timeCycle) error(n, 'a timer on a box is a deadline: timeDuration only');
-            else if (durationMs(t.timeDuration) === undefined) error(n, `"${t.timeDuration}" is not an ISO-8601 duration`);
-          } else if (defsOf.length !== 1 || kind(defsOf[0]) !== 'ErrorEventDefinition') {
-            error(n, 'a boundary event of a box has one error definition (the exception output) or one timer (a deadline for a call)');
-          }
-          if (incoming(n).length) error(n, 'a boundary event has no incoming flow');
-          break;
-        }
-      }
+      if (kind(n) === 'InstanceBox') instanceBox(n as unknown as InstanceBox, incoming(n));
+      handler.validate?.(n, ctx);
+      for (const r of registry.rulesFor(n)) r.validate(n, ctx);
     }
 
     for (const f of flows) {
       if (!f.sourceRef || !f.targetRef) { error(f, 'sequence flow needs a source and a target'); continue; }
       if (!nodes.includes(f.sourceRef) || !nodes.includes(f.targetRef)) error(f, 'source and target must be in the same process as the flow');
-      if (f.conditionExpression) {
-        if (kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'a condition is allowed only after an exclusive gateway');
-        else expression(f, f.conditionExpression, 'condition');
-      }
+      // the gateway checks the condition itself
+      if (f.conditionExpression && kind(f.sourceRef) !== 'ExclusiveGateway') error(f, 'a condition is allowed only after an exclusive gateway');
       if (isA(f.targetRef, 'InstanceSource')) error(f, 'an instance source has no input');
       port(f);
     }
     types(flows.filter((f) => f.sourceRef && f.targetRef));
   }
 
-  /** A manual start: one declared type (primitive or class), a value of that type, an optional repeat. */
-  function manual(n: FlowNode, d: ManualEventDefinition) {
-    const at = n as unknown as EObject;
-    if (d.type && d.classifier) error(at, 'a manual start declares type or classifier, not both');
-    const type = declaredType(d);
-    if (!type) error(at, `a manual start needs a declared type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
-    else if (!d.classifier && !isPrimitive(type)) error(at, `type "${type}" is not a primitive type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
-    const v = d.value;
-    const lang = languageOf(v?.language);
-    if (!v) error(at, 'a manual start needs a value');
-    else if (lang === 'literal') {
-      const parsed = type ? parseLiteral(v.body ?? '', type) : undefined;
-      if (parsed && 'error' in parsed) error(at, `value: ${parsed.error}`);
-    } else if (lang !== 'ocl' && lang !== 'js') error(at, `value: language "${v.language}" is not supported by the engine (literal, OCL, JavaScript)`);
-    else if (!v.body?.trim()) error(at, 'value has an empty body');
-    if (d.timeCycle && !cycleOf(d.timeCycle)) error(at, `"${d.timeCycle}" is not a repeating interval R[n]/<duration>`);
-  }
-
-  /** A Node-RED node, run by the Node-RED adapter (red.ts); what Node-RED knows of it the server checks. */
-  function redTask(t: RedTask, incoming: SequenceFlow[], outgoing: SequenceFlow[]) {
-    const at = t as unknown as EObject;
-    if (!t.type?.trim()) error(at, 'the Node-RED node type is missing');
-    if (t.timeout && durationMs(t.timeout) === undefined) error(at, `"${t.timeout}" is not an ISO-8601 duration`);
-    const outputs = t.outputs ?? 1;
-    const delivery = String(t.delivery ?? 'ONCE');
-    for (const f of outgoing) {
-      const port = f.sourcePort ? Number(f.sourcePort) : 0;
-      if (!Number.isInteger(port) || port < 0 || port >= outputs) error(f, `Node-RED ${t.type} has ${outputs} output(s), not output "${f.sourcePort}"`);
-    }
-    if (delivery === 'NONE' && incoming.length && outgoing.length) warn(at, 'delivery NONE: the node gives no answer, its outputs carry nothing for a call');
-    if (!incoming.length && !outgoing.length) warn(at, 'the Node-RED node is not wired');
-  }
-
-  /** A serializer (format JSON or XMI) or a cast (one target type: a primitive or a class). */
-  function codecNode(n: EObject) {
-    const raw = (n as unknown as { format?: unknown }).format;
-    if (raw !== undefined && raw !== null && !['JSON', 'XMI', 'AUTO'].includes(String(raw))) error(n, `format "${raw}" is unknown (JSON, XMI, AUTO)`);
-    if (kind(n) !== 'CastTask') return;
-    const c = n as unknown as { type?: string | null; classifier?: EObject | null };
-    if (c.type && c.classifier) error(n, 'a cast has a primitive type or a class, not both');
-    const t = castTargetOf(n);
-    if (!targetName(t)) error(n, `a cast needs a target type (${PRIMITIVE_TYPES.join(', ')} or a class)`);
-    else if (t.type && !isPrimitive(t.type)) error(n, `"${t.type}" is not a primitive type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
-  }
-
-  function source(s: InstanceSource, out: SequenceFlow[]) {
+  function source(s: InstanceSource, out: SequenceFlow[], ctx: ValidationContext) {
     const at = s as unknown as EObject;
     if (!classOf(s.classifier)) error(at, 'classifier is missing (the class of the instances)');
-    if (kind(at) === 'DdsrInstanceSource') {
-      const d = s as unknown as DdsrInstanceSource;
-      const bound = bindings(at);
-      const b = bound?.eClass().getName() === 'Broker' ? (bound as unknown as Broker) : undefined;
-      if (!b) error(at, 'broker is missing (binding model .flowbind)');
-      if (d.pollInterval && durationMs(d.pollInterval) === undefined) error(at, `"${d.pollInterval}" is not an ISO-8601 duration`);
-      if (b && String(b.events ?? 'NONE') === 'NONE') warn(at, `broker ${b.id} has no registry events: the catalog is read every ${d.pollInterval || 'PT5S'}`);
-    }
+    const connector = registry.connectorFor(at);
+    if (!connector && !options.anyConnector) error(at, `${kind(at)}: kein Connector für ${classKeyOf(at.eClass())} registriert (fehlt ein Bundle?)`);
+    else connector?.validate?.(at, ctx);
+    for (const r of registry.rulesFor(at)) r.validate(at, ctx);
     if (!out.length) warn(at, 'the instance source feeds no instance box');
     for (const f of out) if (!isA(f.targetRef, 'InstanceBox') || f.targetElement) error(f, 'an instance source feeds the input "Instanzen" of an instance box only');
   }
@@ -312,7 +184,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
     const at = b as unknown as EObject;
     const cls = classOf(b.classifier);
     if (!cls) error(at, 'classifier is missing (the class of the instances)');
-    if (b.selector) expression(at, b.selector, 'selector', true);
+    if (b.selector) expression(at, b.selector, 'selector', 'SELECTOR');
     if (b.callTimeout && durationMs(b.callTimeout) === undefined) error(at, `"${b.callTimeout}" is not an ISO-8601 duration`);
     const sources = incoming.filter((f) => isA(f.sourceRef, 'InstanceSource'));
     if (!sources.length) error(at, 'the instance box gets no instances (wire an instance source to its input "Instanzen")');
@@ -405,8 +277,18 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
       } else if (manualOf(src)) {
         // strict: the output of a manual start has its declared type
         t = declaredType(manualOf(src)) ?? ANY;
-      } else if (kind(src) === 'RedTask') {
-        t = RED_UNTYPED;
+      } else if (signalDefOf(src) && kind(src) !== 'IntermediateThrowEvent') {
+        // a signal catch: the payload of the signal, of any type
+        t = ANY;
+      } else if (registry.handlerFor(src)?.outputType) {
+        if (visiting.has(src)) return ANY;
+        visiting.add(src);
+        const out = registry.handlerFor(src)!.outputType!(src, f, () => {
+          const ins = [...new Set(flows.filter((x) => x.targetRef === src).map((x) => typeOf(x, visiting)))];
+          return ins.length === 1 ? ins[0] : ANY;
+        });
+        visiting.delete(src);
+        t = out ?? ANY;
       } else if (kind(src) === 'SerializeTask') {
         t = 'string';
       } else if (kind(src) === 'CastTask') {
@@ -414,7 +296,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
       } else if (kind(src) === 'ParallelGateway' && flows.filter((x) => x.targetRef === src).length > 1) {
         // a join: the list of the values of its inputs
         t = ANY;
-      } else if (['ExclusiveGateway', 'ParallelGateway', 'IntermediateCatchEvent', 'LogTask', 'FilterTask'].includes(kind(src))) {
+      } else if (PASS_THROUGH.has(kind(src))) {
         // pass through: the type of the input
         if (visiting.has(src)) return ANY;
         visiting.add(src);
@@ -426,20 +308,20 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
       return t;
     };
     for (const f of flows) {
-      if (kind(f.targetRef) !== 'RedTask') continue;
-      // into Node-RED: a primitive value or a string; an object only through a serializer
-      const t = typeOf(f, new Set());
-      if (t === ANY || t === RED_UNTYPED || RED_PRIMITIVES.has(t)) continue;
-      error(f, `Serialisierer nötig: ${t} is not a primitive value; an object goes into Node-RED only through a serializer (insert "Serialisieren"), no implicit casts`);
+      // what the handler of the target takes (e.g. Node-RED: a primitive value; an object only through a serializer)
+      const check = registry.handlerFor(f.targetRef)?.inputProblem;
+      if (!check) continue;
+      const problem = check(f.targetRef, f, typeOf(f, new Set()));
+      if (problem) error(f, problem);
     }
     for (const f of flows) {
       const k = kind(f.targetRef);
       if (k !== 'CastTask' && k !== 'SerializeTask') continue;
       const t = typeOf(f, new Set());
       if (t === 'instances') error(f, `instance events do not go into a ${k === 'CastTask' ? 'cast' : 'serializer'}`);
-      else if (k === 'CastTask' && t !== ANY && t !== RED_UNTYPED && t !== 'string' && t !== 'EString') {
+      else if (k === 'CastTask' && t !== ANY && t !== UNTYPED && t !== 'string' && t !== 'EString') {
         error(f, `a cast takes untyped values (Node-RED) or text, not ${t}: no casts between typed values`);
-      } else if (k === 'SerializeTask' && formatOf(f.targetRef as unknown as EObject) === 'XMI' && (RED_PRIMITIVES.has(t) || t.endsWith('[]'))) {
+      } else if (k === 'SerializeTask' && formatOf(f.targetRef as unknown as EObject) === 'XMI' && (PRIMITIVE_TYPE_NAMES.has(t) || t.endsWith('[]'))) {
         error(f, `XMI takes an object, not ${t} (use JSON)`);
       }
     }
@@ -456,7 +338,7 @@ export function validate(defs: Definitions, options: { types?: TypeOracle; bindi
       } else if (o.parameters.length === 1) expected = o.parameters[0].type;
       else if (o.parameters.length > 1) expected = 'object';
       const actual = typeOf(f, new Set());
-      if (actual === RED_UNTYPED && expected !== ANY) {
+      if (actual === UNTYPED && expected !== ANY) {
         error(f, `Cast nötig: the output of Node-RED is untyped (beliebig), ${opName(f.targetElement)} takes ${expected}; insert a cast (Cast → ${expected})`);
       } else if (!fits(actual, expected)) {
         error(f, `type mismatch: ${actual} does not fit ${opName(f.targetElement)}(${parameter ?? o.parameters[0]?.name ?? ''}: ${expected}); no implicit casts (insert a script that converts)`);

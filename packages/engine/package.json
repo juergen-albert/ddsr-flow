@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engine of the model world (Node only): instance sources, instance boxes with one activation per selected instance, asynchronous calls with a delivery kind (ONCE, STREAM, NONE), timers, gateways, scripts (OCL, JavaScript), exception output; strict type check of wires",
+  "description": "Engine core of the model world (SPI @ddsr-flow/engine-spi): tokens, routing, instance boxes with one activation per selected instance, mailboxes, timers, joins, signals between flows, validation; handler registry by EClass, expression languages (OCL, JavaScript built in), codecs (JSON, XMI). DDSR and Node-RED come as bundles (@ddsr-flow/engine-ddsr, @ddsr-flow/engine-red)",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -27,6 +27,14 @@
     "./codecs": {
       "types": "./dist/codecs.d.ts",
       "import": "./dist/codecs.js"
+    },
+    "./calls": {
+      "types": "./dist/calls.d.ts",
+      "import": "./dist/calls.js"
+    },
+    "./registry": {
+      "types": "./dist/registry.d.ts",
+      "import": "./dist/registry.js"
     }
   },
   "scripts": {
@@ -35,7 +43,6 @@
   "dependencies": {
     "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/engine-spi": "workspace:*",
-    "@ddsr-flow/messaging": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
     "@ddsr-flow/ocl": "workspace:*",
     "@emfts/core": "0.3.0-next.6"
