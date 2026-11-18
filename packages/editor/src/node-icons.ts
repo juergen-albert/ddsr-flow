@@ -1,0 +1,67 @@
+// Which icon a kind of node has: in the palette (by the key of its entry) and in the head of the
+// node on the canvas (by its class and its event definitions). The same icon in both places.
+import type { EObject } from '@emfts/core';
+import type { FlowNode } from '@ddsr-flow/model/core';
+import type { IconName } from './icons.js';
+import { isA, kind } from './document.js';
+
+/** Icons of the palette entries (core and bundles), by the key of the entry. */
+const BY_KEY: Record<string, IconName> = {
+  start: 'play_circle', 'start-timer': 'schedule', trigger: 'touch_app', wait: 'hourglass_empty', debounce: 'av_timer', throttle: 'speed',
+  end: 'stop_circle', 'signal-throw': 'campaign', 'signal-start': 'sensors', 'signal-wait': 'hearing',
+  gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt',
+  script: 'code', get: 'download', set: 'edit', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
+  'instance-source': 'database', provide: 'call_received', reply: 'reply', broadcast: 'podcasts',
+};
+
+/** The icon of a palette entry; Node-RED node types (key red:<type>) share one. */
+export function paletteIcon(key: string): IconName | undefined {
+  if (key.startsWith('red:')) return 'hub';
+  return BY_KEY[key];
+}
+
+/** The icon of a palette group (the head of the group). */
+export function groupIcon(group: string): IconName | undefined {
+  if (group.startsWith('Node-RED')) return 'hub';
+  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received' } as Record<string, IconName>)[group];
+}
+
+const TASKS: Record<string, IconName> = {
+  ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub',
+};
+
+/**
+ * The icon in the head of a node on the canvas, or none (gateways have their diamond, filter and
+ * log draw their own inside, boxes and sources are drawn whole by their bundles).
+ */
+export function nodeIcon(n: FlowNode): IconName | undefined {
+  const o = n as unknown as EObject;
+  const k = kind(o);
+  if (TASKS[k]) return TASKS[k];
+  if (!isA(o, 'Event')) return undefined;
+  const defs = ((n as unknown as { eventDefinitions?: { toArray(): EObject[] } }).eventDefinitions?.toArray() ?? []).map(kind);
+  const has = (d: string) => defs.includes(d);
+  const x = n as unknown as { timerMode?: unknown; throttle?: string | null };
+  switch (k) {
+    case 'StartEvent':
+      if (has('DdsrOperationEventDefinition')) return 'call_received';
+      if (has('ManualEventDefinition')) return 'touch_app';
+      if (has('TimerEventDefinition')) return 'schedule';
+      if (has('SignalEventDefinition')) return 'sensors';
+      return 'play_circle';
+    case 'IntermediateCatchEvent':
+      if (has('SignalEventDefinition')) return 'hearing';
+      if (String(x.timerMode ?? 'DELAY') === 'RESTART') return 'av_timer';
+      if (x.throttle && !has('TimerEventDefinition')) return 'speed';
+      return 'hourglass_empty';
+    case 'IntermediateThrowEvent':
+      if (has('DdsrBroadcastEventDefinition')) return 'podcasts';
+      return 'campaign';
+    case 'EndEvent':
+      return has('DdsrReplyEventDefinition') ? 'reply' : 'stop_circle';
+    case 'BoundaryEvent':
+      return has('ErrorEventDefinition') ? 'bolt' : 'schedule';
+    default:
+      return undefined;
+  }
+}
