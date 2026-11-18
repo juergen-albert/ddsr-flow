@@ -54,6 +54,14 @@ Messaging, Zeit, Modelltrennung, SPI, Regeln): 8 Fragen an Markus offen; Umsetzu
 erst nach seiner Antwort. TSM gefunden: `~/dev2/EMFTs/tsm`. DDSR nutzt Gecko Messaging Zweig
 `osgitech`. Tests: **275 grün**.
 
+**18.11. (später):** Konzept-Schritte 1–6 umgesetzt (`wires-and-messaging.md` §7 Entscheidungen, §8 Stand):
+Strom-Ende + Gegendruck, `Clock` + Spurtests, `concurrency` je Box/Eingang (Vorgabe SERIAL),
+`timerMode` DELAY/RESTART/KEEP_FIRST, `throttle`, `ParallelGateway` Fork/Join, Frist per Timer-Boundary,
+BROADCAST eigene Lieferart; **Anzeigemodell `.flowdi`** getrennt (`x/y` raus aus `flow.ecore`, je Flow
+`<name>.xmi` + `<name>.flowdi`, Migration beim Serverstart). Sicherung der alten Dateien:
+`packages/server/data/flows-backup-2026-11-18`. Tests: **323 grün**.
+Regel bestätigt: nach einem Merge **auf `main`** bauen (nicht nur im Worktree), sonst läuft altes `dist`.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
