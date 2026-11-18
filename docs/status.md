@@ -258,3 +258,8 @@ lokalen Stack. Offen: diese zwei Tests unter Last stabil machen. Browser: `matte
 Log-Blatt beheben (Aussehen ändert sich). (3) Bündelung weiter: generierte Modellklassen **und**
 Verbindungsregeln/Anschlusstypen in die Bundles. (5) Signale über DDSR bleiben optional. (6) Kein Push, lokal.
 (4) Nachrichten-Ereignis an der Ereignis-Weiche: noch offen, Rückfrage.
+**18.11. Entscheidung Markus (4, Teil):** Nachricht kommt, bevor ein Token wartet: einstellbar, Standard wie
+BPMN verwerfen. Befund DDSR (origin/snapshot): ein Ereignis einer Instanz ist eine Operation mit
+`returnValue.delivery = BROADCAST` (ohne Argumente, abonniert statt gerufen, Overflow FAIL|DISCARD_OLDEST|BLOCK;
+Java `@Broadcast Flow.Publisher<T>`) oder STREAM; Broker-`ServiceEvent`s sind nur Lebenszyklus. Die Matter-Verträge
+auf dem Pi haben keine BROADCAST/STREAM-Operation (nur `getState`), daher Polling.
