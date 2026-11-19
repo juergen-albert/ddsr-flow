@@ -145,7 +145,7 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 ## 5. Offene Punkte (aus den Berichten gesammelt)
 
-- **Neu (19.11.): Datenbank als DDSR-Provider** – Entwurf `database-provider.md` (Weg 2: Java-Runtime `db-runtime`, eine Entity = ein Vertrag, Zeilen sind Werte; wartet auf Freigabe, 4 offene Fragen in §11).
+- **Neu (19.11.): Datenbank als DDSR-Provider** – Entwurf `database-provider.md` (Weg 2: Java-Runtime `db-runtime`, eine Entity = ein Vertrag, Zeilen sind Werte; freigegeben 19.11.: eigenes Repo, PostgreSQL/TimescaleDB, Knoten „Neu“ in ddsr-flow, ein DB-Nutzer).
 
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).

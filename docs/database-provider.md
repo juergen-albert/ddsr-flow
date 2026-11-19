@@ -1,6 +1,6 @@
 # Datenbank als DDSR-Provider (Weg 2) – Entwurf 1, 2026-11-19
 
-Wartet auf die Freigabe durch Markus. Nichts davon ist gebaut.
+Freigegeben von Markus am 19.11. mit den Entscheidungen in §11.
 
 ## 1. Ziel
 
@@ -156,9 +156,9 @@ Betrieb: ein Container `db-runtime` und ein Container `timescaledb` auf dem Pi. 
 | 3 | `changes` mit NOTIFY und POLL über MQTT | eine Box reagiert auf eine geänderte Zeile |
 | 4 | Pi-Betrieb (Freigabe), `rowsAsInstances` für Stammdaten, Entscheidung A/B | |
 
-## 11. Offene Fragen an Markus
+## 11. Entscheidungen (Markus, 19.11.)
 
-1. Variante A (eigenes Repo) oder gleich B (Data Atlas)?
-2. Zuerst nur PostgreSQL/TimescaleDB, oder auch H2 (eingebettet, ohne eigenen DB-Container)?
-3. Knoten „Neu“ (§9.1) in ddsr-flow bauen, unabhängig von der Datenbank?
-4. Sicherheit: Reicht für Phase 1 eine Datenbank-Benutzerin pro Runtime, oder sollen die DDSR-`security`-Angaben pro Operation schon greifen?
+1. Variante **A**: eigenes Repo `db-runtime`.
+2. Nur **PostgreSQL mit TimescaleDB**, kein H2.
+3. Knoten **„Neu“** (§9.1) wird in ddsr-flow gebaut, unabhängig von der Datenbank.
+4. Sicherheit in Phase 1: **eine Datenbank-Benutzerin bzw. ein Datenbank-Benutzer pro Runtime**, die DDSR-`security`-Angaben greifen noch nicht.
