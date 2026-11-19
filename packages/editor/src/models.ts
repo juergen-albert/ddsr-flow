@@ -42,7 +42,12 @@ export function registerPackages(pkg: EPackage): string[] {
   return out;
 }
 
-const NS_URI = /\bnsURI="([^"]+)"/g;
+/**
+ * The packages a document defines itself: an EPackage or a subpackage with its nsURI. Not every
+ * nsURI attribute: a contract pins the payload models it is typed with (ModelReference, DDSR #256)
+ * with an nsURI too, and those are the very packages to load.
+ */
+const NS_URI = /<(?:[A-Za-z_][\w.-]*:)?(?:EPackage|eSubpackages)\b[^>]*?\snsURI="([^"]+)"/g;
 /** A reference into another package: <nsURI>#//… in an href or a type attribute (eType, eSuperTypes). */
 const REF = /(?:^|[\s"])([a-z][a-z0-9+.-]*:[^"#\s]+)#\/\//gi;
 
