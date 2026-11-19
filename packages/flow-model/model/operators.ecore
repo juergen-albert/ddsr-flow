@@ -2,7 +2,7 @@
 <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="operators" nsURI="http://eclipse.org/fennec/flow/operators/1.0" nsPrefix="ops">
   <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-    <details key="documentation" value="Operators of a flow (extension to BPMN; own package since 2026-11-18): log, filter, aggregate, get, set. Engine bundle @ddsr-flow/engine-operators. Depends on flow."/>
+    <details key="documentation" value="Operators of a flow (extension to BPMN; own package since 2026-11-18): log, filter, aggregate, get, set, new. Engine bundle @ddsr-flow/engine-operators. Depends on flow."/>
   </eAnnotations>
   <eClassifiers xsi:type="ecore:EClass" name="LogTask" eSuperTypes="flow.ecore#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -76,6 +76,36 @@
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="onMissing" eType="#//MissingValue" defaultValueLiteral="DROP"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="NewTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Extension to BPMN (decision of Markus, 2026-11-19, database-provider.md section 9.1): makes a new object of a class for each token. One input, one output; the type of the output = the class. Each field sets one feature of the class from an expression over the value of the token. A feature without a field keeps its default value. A value that does not fit the type of its feature, or no value for a required feature: a failure of kind cast (the exception output of the box the token came out of last). The engine sends the object as a plain value (the names of the features; an enum value as its literal). Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The class of the new object: a class of a model source or of the DDSR catalog (href=&quot;nsURI#//Name&quot;). Required (validation). Typed EObject because the class is loaded at run time (as the classifier of a cast)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="fields" upperBound="-1" eType="#//FieldAssignment" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The fields: one for each feature that gets a value (at most one per feature). A required feature (lowerBound 1, no default value) must have a field."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="FieldAssignment">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One field of a new node: the feature of the class and the expression that gives its value."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="feature" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The EStructuralFeature (EAttribute or containment EReference) of the class (href=&quot;nsURI#//Class/feature&quot;). The engine uses its name when the package is not loaded. Typed EObject because the model of the class is loaded at run time."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="value" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The value: OCL (default language, self = the value of the token) or JavaScript (msg, payload, instance). Role VALUE."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="PathStep">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

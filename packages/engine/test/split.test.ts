@@ -56,7 +56,7 @@ describe('bundles of the engine', () => {
       `${SERVICE.handler} ${i}#InstanceBox`, `${SERVICE.handler} ${i}#InstanceSource`, `${SERVICE.rule} *`, `${SERVICE.language} http://eclipse.org/fennec/flow/glob`,
     ]);
     expect(seen.get('@ddsr-flow/engine-operators')).toEqual([`${SERVICE.handler} ${o}#LogTask`, `${SERVICE.handler} ${o}#FilterTask`, `${SERVICE.handler} ${o}#AggregateTask`,
-      `${SERVICE.handler} ${o}#GetTask`, `${SERVICE.handler} ${o}#SetTask`]);
+      `${SERVICE.handler} ${o}#GetTask`, `${SERVICE.handler} ${o}#SetTask`, `${SERVICE.handler} ${o}#NewTask`]);
     expect(seen.get('@ddsr-flow/engine-codecs')).toEqual([`${SERVICE.handler} ${c}#SerializeTask`, `${SERVICE.handler} ${c}#CastTask`, `${SERVICE.codec} JSON`, `${SERVICE.codec} XMI`]);
     expect(seen.get('@ddsr-flow/engine-lang-ocl')).toEqual([`${SERVICE.language} http://www.omg.org/spec/OCL`]);
     expect(seen.get('@ddsr-flow/engine-lang-js')).toEqual([`${SERVICE.language} http://ecma-international.org/ecma-262`]);

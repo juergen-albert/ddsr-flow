@@ -64,6 +64,12 @@ export class OperatorsPackage extends BasicEPackage {
     SET_TASK__VALUE: null as unknown as EAttribute | EReference,
     SET_TASK__EXPRESSION: null as unknown as EAttribute | EReference,
     SET_TASK__ON_MISSING: null as unknown as EAttribute | EReference,
+    NEW_TASK: null as unknown as EClass,
+    NEW_TASK__CLASSIFIER: null as unknown as EAttribute | EReference,
+    NEW_TASK__FIELDS: null as unknown as EAttribute | EReference,
+    FIELD_ASSIGNMENT: null as unknown as EClass,
+    FIELD_ASSIGNMENT__FEATURE: null as unknown as EAttribute | EReference,
+    FIELD_ASSIGNMENT__VALUE: null as unknown as EAttribute | EReference,
     PATH_STEP: null as unknown as EClass,
     PATH_STEP__NAME: null as unknown as EAttribute | EReference,
     PATH_STEP__FEATURE: null as unknown as EAttribute | EReference,
@@ -240,6 +246,60 @@ export class OperatorsPackage extends BasicEPackage {
     setTaskClass.getEStructuralFeatures().push(setTask_onMissing);
     OperatorsPackage.Literals.SET_TASK__ON_MISSING = setTask_onMissing;
 
+    // Create NewTask class
+    const newTaskClass = new BasicEClass();
+    newTaskClass.setName('NewTask');
+    newTaskClass.setAbstract(false);
+    newTaskClass.setInterface(false);
+    this.getEClassifiers().push(newTaskClass);
+    newTaskClass.setEPackage(this);
+    OperatorsPackage.Literals.NEW_TASK = newTaskClass;
+
+    // Create classifier feature
+    const newTask_classifier = new BasicEReference();
+    newTask_classifier.setContainment(false);
+    newTask_classifier.setName('classifier');
+    newTask_classifier.setLowerBound(0);
+    newTask_classifier.setUpperBound(1);
+    newTaskClass.getEStructuralFeatures().push(newTask_classifier);
+    OperatorsPackage.Literals.NEW_TASK__CLASSIFIER = newTask_classifier;
+
+    // Create fields feature
+    const newTask_fields = new BasicEReference();
+    newTask_fields.setContainment(true);
+    newTask_fields.setName('fields');
+    newTask_fields.setLowerBound(0);
+    newTask_fields.setUpperBound(-1);
+    newTaskClass.getEStructuralFeatures().push(newTask_fields);
+    OperatorsPackage.Literals.NEW_TASK__FIELDS = newTask_fields;
+
+    // Create FieldAssignment class
+    const fieldAssignmentClass = new BasicEClass();
+    fieldAssignmentClass.setName('FieldAssignment');
+    fieldAssignmentClass.setAbstract(false);
+    fieldAssignmentClass.setInterface(false);
+    this.getEClassifiers().push(fieldAssignmentClass);
+    fieldAssignmentClass.setEPackage(this);
+    OperatorsPackage.Literals.FIELD_ASSIGNMENT = fieldAssignmentClass;
+
+    // Create feature feature
+    const fieldAssignment_feature = new BasicEReference();
+    fieldAssignment_feature.setContainment(false);
+    fieldAssignment_feature.setName('feature');
+    fieldAssignment_feature.setLowerBound(1);
+    fieldAssignment_feature.setUpperBound(1);
+    fieldAssignmentClass.getEStructuralFeatures().push(fieldAssignment_feature);
+    OperatorsPackage.Literals.FIELD_ASSIGNMENT__FEATURE = fieldAssignment_feature;
+
+    // Create value feature
+    const fieldAssignment_value = new BasicEReference();
+    fieldAssignment_value.setContainment(true);
+    fieldAssignment_value.setName('value');
+    fieldAssignment_value.setLowerBound(0);
+    fieldAssignment_value.setUpperBound(1);
+    fieldAssignmentClass.getEStructuralFeatures().push(fieldAssignment_value);
+    OperatorsPackage.Literals.FIELD_ASSIGNMENT__VALUE = fieldAssignment_value;
+
     // Create PathStep class
     const pathStepClass = new BasicEClass();
     pathStepClass.setName('PathStep');
@@ -359,6 +419,7 @@ export class OperatorsPackage extends BasicEPackage {
     (OperatorsPackage.Literals.AGGREGATE_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
     (OperatorsPackage.Literals.GET_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
     (OperatorsPackage.Literals.SET_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
+    (OperatorsPackage.Literals.NEW_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -377,6 +438,10 @@ export class OperatorsPackage extends BasicEPackage {
     (OperatorsPackage.Literals.SET_TASK__VALUE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (OperatorsPackage.Literals.SET_TASK__EXPRESSION as BasicEReference).setEType(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FormalExpression')!);
     (OperatorsPackage.Literals.SET_TASK__ON_MISSING as BasicEAttribute).setEType(OperatorsPackage.Literals.MISSING_VALUE);
+    (OperatorsPackage.Literals.NEW_TASK__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (OperatorsPackage.Literals.NEW_TASK__FIELDS as BasicEReference).setEType(OperatorsPackage.Literals.FIELD_ASSIGNMENT);
+    (OperatorsPackage.Literals.FIELD_ASSIGNMENT__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
+    (OperatorsPackage.Literals.FIELD_ASSIGNMENT__VALUE as BasicEReference).setEType(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FormalExpression')!);
     (OperatorsPackage.Literals.PATH_STEP__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (OperatorsPackage.Literals.PATH_STEP__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
 

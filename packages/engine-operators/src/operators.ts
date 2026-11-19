@@ -1,7 +1,8 @@
 // Engine bundle operators (docs/engine-spi.md): the handlers of ops:LogTask, ops:FilterTask,
-// ops:AggregateTask, ops:GetTask and ops:SetTask (operators.ecore). Log and filter pass the token on
-// unchanged (their output has the type of their input); aggregate collects values to a list per
-// key; get reads the value at a path, set gives a copy with a new value at a path.
+// ops:AggregateTask, ops:GetTask, ops:SetTask and ops:NewTask (operators.ecore). Log and filter pass
+// the token on unchanged (their output has the type of their input); aggregate collects values to a
+// list per key; get reads the value at a path, set gives a copy with a new value at a path; new makes
+// an object of a class from expressions.
 import type { EObject } from '@emfts/core';
 import type { AggregateTask, FilterTask, FlowNode, FormalExpression, GetTask, LogTask, PathStep, SetTask } from '@ddsr-flow/model/core';
 import {
@@ -9,6 +10,10 @@ import {
   type LogLevelName, type Token, type ValidationContext,
 } from '@ddsr-flow/engine';
 import { getAt, literalType, pathNames, pathText, readLiteral, setAt } from './path.js';
+import {
+  classKeyName, classKeyOf, defaultsOf, fieldName, fieldsOf, fitValue, isRequired, newFailureText, resolveClass, settableFeatures, type ClassLookup,
+  type FeatureLike,
+} from './new.js';
 
 export const OPERATORS_NS = 'http://eclipse.org/fennec/flow/operators/1.0';
 const key = (name: string) => `${OPERATORS_NS}#${name}`;
@@ -214,10 +219,87 @@ export const setHandler: ElementHandler = {
   outputType: passThrough,
 };
 
+/** The class of a new node as a lookup of the engine sees it (engine option classes, else the registered packages). */
+const classesOf = (ctx: DeploymentContext): ClassLookup | undefined => (ctx as CoreHost).classes;
+
+/**
+ * New ("Neu"): for each token an object of the class; each field sets its feature from an
+ * expression over the value of the token, the other features keep their default. A value that does
+ * not fit its feature, or no value for a required feature: a failure of kind cast. A class that is
+ * not loaded: an object of the fields only, without checks.
+ */
+export const newHandler: ElementHandler = {
+  classKey: key('NewTask'),
+  validate(n, ctx) {
+    const ref = (n as unknown as { classifier?: EObject | null }).classifier;
+    const key = classKeyOf(ref);
+    if (!key) return ctx.error(n, 'New needs a class (the type of the new object)');
+    const cls = resolveClass(ref);
+    const className = cls?.getName() ?? classKeyName(key);
+    if (!cls) ctx.warning(n, `New: the package of ${key} is not loaded: the fields are not checked`);
+    else if (cls.isAbstract() || cls.isInterface?.()) ctx.error(n, `New: ${className} is abstract (choose a concrete class)`);
+    const features = cls ? new Map(settableFeatures(cls).map((f) => [f.getName() ?? '', f])) : undefined;
+    const seen = new Set<string>();
+    fieldsOf(n).forEach((a, i) => {
+      const name = fieldName(a);
+      if (!name) return ctx.error(n, `New: field ${i + 1} has no feature`);
+      if (seen.has(name)) ctx.error(n, `New: the feature ${name} has more than one field`);
+      seen.add(name);
+      if (features && !features.has(name)) ctx.error(n, `New: ${className} has no feature ${name} that a value can set`);
+      ctx.expression(n, a.value as never, `Field ${name}`, 'VALUE');
+    });
+    for (const [name, f] of features ?? []) {
+      if (isRequired(f) && !seen.has(name)) ctx.error(n, `New: the feature ${name} of ${className} is required and has no field`);
+    }
+  },
+  compile: (elements, ctx) => perElement(elements, ctx, async (e) => {
+    const ref = (e as unknown as { classifier?: EObject | null }).classifier;
+    const key = classKeyOf(ref) ?? '';
+    const cls = resolveClass(ref, classesOf(ctx));
+    const features = cls ? new Map(settableFeatures(cls).map((f) => [f.getName() ?? '', f])) : new Map<string, FeatureLike>();
+    const fields = await Promise.all(fieldsOf(e).map(async (a) => ({
+      name: fieldName(a), fn: await ctx.compile(a.value as never, 'VALUE'),
+    })));
+    return {
+      className: cls?.getName() ?? classKeyName(key),
+      defaults: cls ? defaultsOf(cls) : {},
+      required: [...features.values()].filter(isRequired).map((f) => f.getName() ?? ''),
+      features,
+      fields,
+    };
+  }, async (e, _flow, token, p) => {
+    const element = (e as unknown as FlowNode).id ?? undefined;
+    const fail = (field: string, problem: string) =>
+      ctx.fail(token, new FlowFailure('cast', newFailureText(p.className, field, problem), { element, exceptionType: p.className }));
+    const out: Record<string, unknown> = structuredClone(p.defaults);
+    const set = new Set<string>();
+    for (const field of p.fields) {
+      const v = await ctx.evaluate(field.fn, token, e);
+      const f = p.features.get(field.name);
+      if (!f) {
+        // the class is not loaded: the value as it is
+        if (v !== undefined) { out[field.name] = v; set.add(field.name); }
+        continue;
+      }
+      const r = fitValue(v, f);
+      if ('error' in r) return fail(field.name, r.error);
+      if ('value' in r) { out[field.name] = r.value; set.add(field.name); }
+    }
+    for (const name of p.required) {
+      if (!set.has(name) || out[name] === null) return fail(name, `the feature is required, the value is ${set.has(name) ? 'null' : 'missing'}`);
+    }
+    ctx.fire(ctx.outgoing(e), token, { value: out });
+  }),
+  outputType: (n) => {
+    const key = classKeyOf((n as unknown as { classifier?: EObject | null }).classifier);
+    return key ? classKeyName(key) : undefined;
+  },
+};
+
 export const operatorsBundle: EngineBundle = {
   id: '@ddsr-flow/engine-operators',
   version: '0.0.0',
   register(sink) {
-    for (const h of [logHandler, filterHandler, aggregateHandler, getHandler, setHandler]) sink.register(SERVICE.handler, h);
+    for (const h of [logHandler, filterHandler, aggregateHandler, getHandler, setHandler, newHandler]) sink.register(SERVICE.handler, h);
   },
 };

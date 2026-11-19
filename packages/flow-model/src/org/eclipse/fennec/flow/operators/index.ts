@@ -15,6 +15,8 @@ export type { FilterTask } from './FilterTask.js';
 export type { AggregateTask } from './AggregateTask.js';
 export type { GetTask } from './GetTask.js';
 export type { SetTask } from './SetTask.js';
+export type { NewTask } from './NewTask.js';
+export type { FieldAssignment } from './FieldAssignment.js';
 export type { PathStep } from './PathStep.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
@@ -23,6 +25,8 @@ export { FilterTaskImpl } from './FilterTaskImpl.js';
 export { AggregateTaskImpl } from './AggregateTaskImpl.js';
 export { GetTaskImpl } from './GetTaskImpl.js';
 export { SetTaskImpl } from './SetTaskImpl.js';
+export { NewTaskImpl } from './NewTaskImpl.js';
+export { FieldAssignmentImpl } from './FieldAssignmentImpl.js';
 export { PathStepImpl } from './PathStepImpl.js';
 
 // Enums

@@ -79,7 +79,7 @@ export type FailureKind =
   | 'script'
   /** the selector could not be evaluated */
   | 'selector'
-  /** a cast node refused the value (codecs.ts) */
+  /** a cast node refused the value (codecs.ts), or a new node got a value that does not fit its feature (operators new.ts) */
   | 'cast'
   /** a serializer could not turn the value into text (codecs.ts) */
   | 'serialize'

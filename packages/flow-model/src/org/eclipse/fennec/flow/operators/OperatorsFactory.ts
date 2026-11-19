@@ -18,6 +18,10 @@ import type { GetTask } from './GetTask.js';
 import { GetTaskImpl } from './GetTaskImpl.js';
 import type { SetTask } from './SetTask.js';
 import { SetTaskImpl } from './SetTaskImpl.js';
+import type { NewTask } from './NewTask.js';
+import { NewTaskImpl } from './NewTaskImpl.js';
+import type { FieldAssignment } from './FieldAssignment.js';
+import { FieldAssignmentImpl } from './FieldAssignmentImpl.js';
 import type { PathStep } from './PathStep.js';
 import { PathStepImpl } from './PathStepImpl.js';
 
@@ -77,6 +81,20 @@ export class OperatorsFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new NewTask instance
+   */
+  createNewTask(): NewTask {
+    return new NewTaskImpl();
+  }
+
+  /**
+   * Create a new FieldAssignment instance
+   */
+  createFieldAssignment(): FieldAssignment {
+    return new FieldAssignmentImpl();
+  }
+
+  /**
    * Create a new PathStep instance
    */
   createPathStep(): PathStep {
@@ -98,6 +116,10 @@ export class OperatorsFactory extends BasicEFactory {
         return this.createGetTask();
       case 'SetTask':
         return this.createSetTask();
+      case 'NewTask':
+        return this.createNewTask();
+      case 'FieldAssignment':
+        return this.createFieldAssignment();
       case 'PathStep':
         return this.createPathStep();
       default:
