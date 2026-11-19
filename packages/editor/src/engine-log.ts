@@ -97,7 +97,7 @@ export const LOG_MAX = 1000;
 /** Engine boxes of a deployment: by box id, the ids of the active instances. */
 export type Activity = Record<string, string[]>;
 
-interface StatusMessage { boot?: number; deployments: Array<{ name: string; boxes: Array<{ id: string; active: string[] }> }> }
+interface StatusMessage { boot?: number; deployments: Array<{ name: string; boxes: Array<{ id: string; active: string[]; known?: string[] }> }> }
 
 /**
  * The event stream of one deployment: log entries (newest last) and the activity of its boxes.
@@ -106,6 +106,8 @@ interface StatusMessage { boot?: number; deployments: Array<{ name: string; boxe
 export class EngineLog {
   readonly entries = shallowRef<LogEntry[]>([]);
   readonly activity = shallowRef<Activity | undefined>();
+  /** By box id: all instances of its class the box knows, selected or not. */
+  readonly known = shallowRef<Activity | undefined>();
   readonly connected = shallowRef(false);
   private source?: EventSource;
   /** The sequence number of the newest entry so far (also after clear()). */
@@ -138,6 +140,7 @@ export class EngineLog {
     if (m.boot !== this.boot) { this.boot = m.boot; this.last = 0; }
     const d = m.deployments.find((x) => x.name === this.deployment);
     this.activity.value = d ? Object.fromEntries(d.boxes.map((b) => [b.id, b.active])) : undefined;
+    this.known.value = d ? Object.fromEntries(d.boxes.map((b) => [b.id, b.known ?? b.active])) : undefined;
   }
 
   clear(): void {

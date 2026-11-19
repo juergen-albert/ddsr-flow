@@ -112,10 +112,15 @@ export function previewSelector(box: FlowNode, data: Record<string, unknown>): b
     } catch { return undefined; }
   }
   if (language !== OCL) return undefined;
-  const m = /^(?:self\.)?name\s*(?:\.\s*(startsWith|endsWith)\s*\(\s*'([^']*)'\s*\)|=\s*'([^']*)')$/.exec(body);
-  if (!m) return undefined;
-  if (m[3] !== undefined) return id === m[3];
-  return m[1] === 'startsWith' ? id.startsWith(m[2]) : id.endsWith(m[2]);
+  // simple terms on the name, joined with or (as selectInstance of the bundle OCL writes them)
+  const terms = body.split(/\s+or\s+/).map((t) => t.trim().replace(/^\((.*)\)$/, '$1').trim());
+  let any = false;
+  for (const t of terms) {
+    const m = /^(?:self\.)?name\s*(?:\.\s*(startsWith|endsWith)\s*\(\s*'([^']*)'\s*\)|=\s*'([^']*)')$/.exec(t);
+    if (!m) return undefined;
+    if (m[3] !== undefined ? id === m[3] : m[1] === 'startsWith' ? id.startsWith(m[2]) : id.endsWith(m[2])) any = true;
+  }
+  return any;
 }
 
 /** The error boundary event at a box (its exception output), if there is one. */

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Inspector part of an instance box: the selector (language and expression; empty = all
 // instances of the class), the chosen ports (⚙: class diagram) and, while the engine runs the
-// model, the active instances.
+// model, the instances of its class: each one can be added to the selector (the language of the
+// selector says how: selectInstance of its bundle).
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FlowNode, InstanceBox } from '@ddsr-flow/model/core';
-import { OCL, SELECTOR_LANGUAGES, chosen, setSelector } from '@ddsr-flow/editor/sdk';
+import { OCL, SELECTOR_LANGUAGES, chosen, languageOf, previewSelector, setSelector } from '@ddsr-flow/editor/sdk';
 import { shortClass } from '@ddsr-flow/editor/sdk';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '@ddsr-flow/editor/sdk';
@@ -12,7 +13,7 @@ import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '@ddsr-
 // an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; focus: number; doc?: FlowDocument }>();
+const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; known?: string[]; focus: number; doc?: FlowDocument }>();
 const emit = defineEmits<{ ports: []; select: [node: FlowNode] }>();
 /** The deadlines of the box (timer boundary events): each call into the box gets them. */
 const deadlines = computed(() => { void props.rev; return deadlinesOf(props.node); });
@@ -24,8 +25,9 @@ const inputs = computed(() => { void props.rev; return [...chosen(props.node, 'i
 const outputs = computed(() => { void props.rev; return [...chosen(props.node, 'outputs')]; });
 const input = ref<HTMLInputElement | null>(null);
 const box = computed(() => { void props.rev; return props.node as unknown as InstanceBox; });
-const body = computed(() => box.value.selector?.body ?? '');
-const language = computed(() => box.value.selector?.language || OCL);
+// the box object stays the same when its selector changes: read it again at every change (rev)
+const body = computed(() => { void props.rev; return box.value.selector?.body ?? ''; });
+const language = computed(() => { void props.rev; return box.value.selector?.language || OCL; });
 const lang = ref(language.value);
 watch(language, (l) => { lang.value = l; });
 
@@ -39,6 +41,29 @@ const PLACEHOLDER: Record<string, string> = {
   'http://ecma-international.org/ecma-262': "self.name.startsWith('vplug')",
   'http://eclipse.org/fennec/flow/glob': 'vplug:*',
 };
+
+/** The language of the selector can add an instance to it. */
+const select = computed(() => languageOf(lang.value)?.selectInstance);
+/**
+ * The instances of the class the running box knows, and whether the selector selects each one:
+ * the edited selector where the editor can evaluate it, else what the engine runs (active).
+ */
+const instances = computed(() => {
+  void props.rev;
+  const active = new Set(props.active ?? []);
+  return [...new Set([...(props.known ?? []), ...active])].sort().map((id) => {
+    const preview = previewSelector(props.node, { id, name: id, implementationId: id });
+    return { id, active: active.has(id), selected: preview ?? active.has(id) };
+  });
+});
+/** Adds the instance to the selector (empty selector: every instance; then only this one). */
+function addInstance(id: string) {
+  if (select.value) setSelector(props.node, select.value(body.value.trim() ? body.value : '', id), lang.value);
+}
+/** The selector selects only this instance. */
+function onlyInstance(id: string) {
+  if (select.value) setSelector(props.node, select.value('', id), lang.value);
+}
 // the badge on the canvas was clicked: focus the selector field
 watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); input.value?.select(); });
 </script>
@@ -67,9 +92,21 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
       <button v-if="doc" title="A deadline for each call into the box: if the call is not complete in time, the token continues through the output of the deadline (bottom edge)"
               @click="newDeadline">⏱ Add deadline</button>
     </div>
-    <p v-if="active" class="desc">
-      <b>{{ active.length }}</b> active<span v-if="active.length">: {{ active.join(', ') }}</span>
-    </p>
+    <div v-if="active" class="instances">
+      <small><b>{{ active.length }}</b> active of {{ instances.length }} known</small>
+      <div v-for="i in instances" :key="i.id" class="inst" :class="{ on: i.active }"
+           :title="i.active ? 'Active: the running box calls this instance' : 'Not active in the running box'">
+        <span class="dot" />
+        <code>{{ i.id }}</code>
+        <span v-if="i.selected && !i.active" class="muted" title="The edited selector selects it: deploy to activate it">selected (deploy)</span>
+        <span v-else-if="!i.selected && i.active" class="muted" title="The edited selector does not select it: deploy to end it">not selected (deploy)</span>
+        <span class="inst-actions">
+          <button v-if="select && !i.selected" :title="`Add ${i.id} to the selector`" @click="addInstance(i.id)">+ Add</button>
+          <button v-if="select && instances.length > 1" :title="`Select only ${i.id}`" @click="onlyInstance(i.id)">Only</button>
+        </span>
+      </div>
+      <p v-if="!select" class="desc muted">The language of the selector cannot take an instance; choose Glob, OCL or JavaScript.</p>
+    </div>
     <p v-else class="desc muted">Activations show when the engine runs the model (deploy).</p>
   </div>
 </template>
@@ -83,4 +120,12 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 .ports { margin: 6px 0; font-size: 12px; }
 .ports small { display: inline-block; min-width: 62px; color: var(--muted); }
 .ports button { margin-top: 4px; }
+.instances { margin: 6px 0; font-size: 12px; }
+.instances > small { color: var(--muted); }
+.inst { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.inst code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.inst .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.inst.on .dot { background: var(--start); }
+.inst-actions { margin-left: auto; display: flex; gap: 4px; flex: 0 0 auto; }
+.inst-actions button { padding: 0 6px; font-size: 11px; }
 </style>

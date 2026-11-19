@@ -215,7 +215,7 @@ describe('flow server', () => {
     // deployed with its binding model: the broker of the old XMI, now in plugs.flowbind
     expect(readFileSync(join(dataDir, 'flows', 'plugs.flowbind'), 'utf8')).toContain('url="http://engine-test.invalid/ddsr/rest"');
     const engine = await (await api('/api/engine')).json();
-    expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0 }] }]);
+    expect(engine.deployments).toEqual([{ name: 'plugs', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: [], instances: 0, known: [] }] }]);
     expect(engine.events.map((e: { type: string }) => e.type)).toContain('deployed');
     expect(deployedOnDisk()).toEqual(['plugs', 'toggle']);
     expect((await api('/api/flows/plugs/deploy', { method: 'DELETE' })).status).toBe(200);

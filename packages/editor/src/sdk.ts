@@ -5,7 +5,7 @@
 import type { Component, InjectionKey } from 'vue';
 
 export {
-  EDITOR_BUNDLE_SERVICE, languages, shapeOf, type CanvasContext, type ConnectContext, type ConnectRule, type EditorBundle, type OutHandle, type PanelDef,
+  EDITOR_BUNDLE_SERVICE, languageOf, languages, shapeOf, type CanvasContext, type ConnectContext, type ConnectRule, type EditorBundle, type OutHandle, type PanelDef,
   type Point, type PortEnd, type ShapeCanvas, type ShapeDef, type Size, type WireContribution,
 } from './editor-bundles';
 export { NODE_H, NODE_W, exceptionOutput, type Box, type Ports } from './ops';

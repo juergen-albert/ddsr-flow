@@ -10,7 +10,7 @@ import { shallowRef, type Component } from 'vue';
 import type { EClass, EObject, EPackage } from '@emfts/core';
 import { FlowBindPackage, FlowDiPackage, FlowPackage, type FlowNode } from '@ddsr-flow/model/core';
 import { SERVICES_NS, servicesPackage } from '@ddsr-flow/catalog';
-import type { EditorContribution, EngineRegistry, InspectorContribution } from '@ddsr-flow/engine';
+import type { EditorContribution, EngineRegistry, InspectorContribution, LanguageContribution } from '@ddsr-flow/engine';
 import { registryWith } from '@ddsr-flow/engine/registry';
 import type { FlowDocument } from './document';
 import type { Ports } from './ops';
@@ -283,8 +283,10 @@ export function newObject<T = EObject>(classKey: string): T {
   return c.getEPackage()!.getEFactoryInstance()!.create(c) as unknown as T;
 }
 
-/** The expression languages of the loaded bundles (URI and label). */
-export const languages = (): Array<{ uri: string; label: string }> => contributions().flatMap((c) => c.languages ?? []);
+/** The expression languages of the loaded bundles (URI, label, selectInstance). */
+export const languages = (): LanguageContribution[] => contributions().flatMap((c) => c.languages ?? []);
+/** The language with this URI, as a loaded bundle brings it. */
+export const languageOf = (uri: string): LanguageContribution | undefined => languages().find((l) => l.uri === uri);
 
 /** True when o's class is the class of key (nsURI#Name) or a subclass of it. */
 function isOfClass(o: EObject, classKey: string): boolean {

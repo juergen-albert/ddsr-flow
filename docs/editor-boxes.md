@@ -64,6 +64,22 @@ Umsetzung von `models-and-instances.md` Abschnitte 4–5 (Entwurf 2, Markus 17.1
 - Läuft das Modell in der Engine: an der Box „n aktiv“ (Abfrage `GET /api/engine` alle 1,5 s),
   Statuszeile „deployt: Engine“, Zustand „läuft (Engine)“.
 
+## Live-Instanz in den Selector (2026-11-19)
+
+Wunsch Markus: Eine Instanz, die die laufende Box zeigt, soll per Klick in den Selector kommen, statt dass man die ID tippt.
+
+- Engine: `BoxStatus.known` sind alle Instanzen der Klasse, die die Box kennt, ausgewählt oder nicht (`active` sind nur die ausgewählten). Der Server schickt es mit `event: status`, und der Editor hält es in `EngineLog.known`.
+- Sprache: Jede Selector-Sprache sagt selbst, wie eine ID dazukommt: `LanguageContribution.selectInstance(body, id)` im Editor-Beitrag ihres Bundles. Ein Sonderweg im Editor entfällt.
+  - Glob hängt die ID an die Komma-Liste an.
+  - OCL schreibt `name = 'id'` und verbindet mit `or`. Einen anderen Ausdruck setzt es in Klammern.
+  - JavaScript schreibt `self.name === "id"` und verbindet mit `||`.
+  - Eine Sprache ohne `selectInstance` kann keine Instanz aufnehmen.
+- Inspector der Box: Die Liste der bekannten Instanzen zeigt pro Zeile einen Punkt für „aktiv in der laufenden Box“.
+  - „+ Add“ nimmt die Instanz zum Selector dazu.
+  - „Only“ wählt nur diese eine Instanz aus.
+  - Wählt der bearbeitete Selector etwas anderes aus als die laufende Box, steht „selected (deploy)“ bzw. „not selected (deploy)“ daneben. Die Vorschau dafür ist `previewSelector`, OCL jetzt auch mit `or`-Ketten.
+- Das Modell bleibt unverändert: Der Selector ist weiter eine `FormalExpression`.
+
 ## Browser-Prüfung (17.11.)
 
 Eigener Server `:1893` (eigenes Datenverzeichnis), Vite `:5193`, zwei virtuelle Steckdosen

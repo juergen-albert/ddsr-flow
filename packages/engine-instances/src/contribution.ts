@@ -5,6 +5,12 @@ import type { EditorContribution } from '@ddsr-flow/engine';
 import { instancesBundle } from './instances.js';
 import { INSTANCES_NS } from './validation.js';
 
+/** Glob: the patterns are a comma list; the id is one more pattern (once). */
+export function globSelectInstance(body: string, id: string): string {
+  const list = body.split(',').map((p) => p.trim()).filter(Boolean);
+  return (list.includes(id) ? list : [...list, id]).join(', ');
+}
+
 export const contribution: EditorContribution = {
   bundle: instancesBundle.id,
   packages: [{ nsURI: INSTANCES_NS, prefix: 'inst', classes: ['InstanceSource', 'InstanceBox', 'InstancePort'] }],
@@ -15,6 +21,6 @@ export const contribution: EditorContribution = {
     // a timer boundary event on a box: its deadline
     { classKey: 'http://eclipse.org/fennec/flow/1.0#BoundaryEvent', panel: 'deadline' },
   ],
-  languages: [{ uri: 'http://eclipse.org/fennec/flow/glob', label: 'Glob' }],
+  languages: [{ uri: 'http://eclipse.org/fennec/flow/glob', label: 'Glob', selectInstance: globSelectInstance }],
   validation: instancesBundle,
 };

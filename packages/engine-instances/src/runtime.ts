@@ -168,7 +168,7 @@ export class BoxRuntime implements FailurePlace {
   status(): BoxStatus {
     return {
       id: this.node.id!, name: this.node.name ?? undefined, classifier: refName(this.node.classifier)?.contract,
-      active: [...this.activations.keys()].sort(), instances: this.seen.size,
+      active: [...this.activations.keys()].sort(), instances: this.seen.size, known: [...this.seen].sort(),
     };
   }
 

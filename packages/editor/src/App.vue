@@ -629,6 +629,7 @@ const triggerRed = computed(() => (engineRunning.value ? async (n: FlowNode) => 
 } : undefined));
 const engineLog = shallowRef<EngineLog | undefined>();
 const activity = computed(() => (deployed.value ? engineLog.value?.activity.value : undefined));
+const known = computed(() => (deployed.value ? engineLog.value?.known.value : undefined));
 /** The log panel at the bottom of the canvas. */
 const showLog = ref(false);
 watch([isEngineModel, storedName], ([engine, name]) => {
@@ -685,7 +686,7 @@ const selectedPanels = computed(() => {
 const panelProps = computed(() => {
   const o = selected.value as unknown as FlowNode;
   return {
-    node: o, obj: o, owner: o, doc: doc.value, rev: rev.value, api, activity: activity.value, active: activity.value?.[o?.id ?? ''],
+    node: o, obj: o, owner: o, doc: doc.value, rev: rev.value, api, activity: activity.value, active: activity.value?.[o?.id ?? ''], known: known.value?.[o?.id ?? ''],
     focus: selectorFocus.value, classes: classes.value, running: engineRunning.value, reason: triggerReason.value,
   };
 });

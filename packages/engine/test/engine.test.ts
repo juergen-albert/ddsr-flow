@@ -78,7 +78,8 @@ describe('engine with a fake source', () => {
     const { engine, of } = start(fake);
     await engine.deploy(model(fast()), 'vp');
     await until('two activations', () => of('activation-started').length === 2);
-    expect(engine.status()).toEqual([{ name: 'vp', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: ['vplug:a', 'vplug:b'], instances: 3 }] }]);
+    expect(engine.status()).toEqual([{ name: 'vp', boxes: [{ id: 'box', name: 'VirtualPlug', classifier: 'flow.test.VirtualPlug', active: ['vplug:a', 'vplug:b'], instances: 3, known: expect.any(Array) }] }]);
+    expect(engine.status()[0].boxes[0].known).toHaveLength(3);
     await until('streams', () => fake.openStreams('vplug:a', 'changes') === 1 && fake.openStreams('vplug:b', 'changes') === 1);
     expect(fake.openStreams('plug:c', 'changes')).toBe(0);
 

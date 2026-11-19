@@ -45,6 +45,18 @@ export interface InspectorContribution {
   panel: string;
 }
 
+/** An expression language in the editor. */
+export interface LanguageContribution {
+  uri: string;
+  label: string;
+  /**
+   * Selectors only: the selector text that selects what `body` selects and also the instance `id`
+   * (the editor adds a live instance of a box to its selector with it). Empty body: only `id`.
+   * A language without it cannot take an instance.
+   */
+  selectInstance?(body: string, id: string): string;
+}
+
 /** The editor part of a bundle. */
 export interface EditorContribution {
   /** Id of the bundle (its package name). */
@@ -54,7 +66,7 @@ export interface EditorContribution {
   palette: PaletteContribution[];
   inspector: InspectorContribution[];
   /** The expression languages it brings (URI, label), for the language choice of the editor. */
-  languages?: Array<{ uri: string; label: string }>;
+  languages?: LanguageContribution[];
   /** The services the editor validates with: registered into the registry of the editor. */
   validation?: EngineBundle;
 }

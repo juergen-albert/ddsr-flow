@@ -81,7 +81,8 @@ export interface CoreToken extends Token {
   correlation?: string;
 }
 
-export interface BoxStatus { id: string; name?: string; classifier?: string; active: string[]; instances: number }
+/** A box of a deployment: its active instances and all instances of its class it knows (selected or not). */
+export interface BoxStatus { id: string; name?: string; classifier?: string; active: string[]; instances: number; known: string[] }
 
 /** The connector of an instance source instead of the registered one (tests: fakes). */
 export type ConnectorOverride = (source: InstanceSource, definitions: Definitions, bindings: BindingResolver) => Connector;
