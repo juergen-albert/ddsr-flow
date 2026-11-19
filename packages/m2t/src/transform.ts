@@ -14,6 +14,7 @@ import { refName } from '@ddsr-flow/catalog';
 import { cycleSeconds, durationSeconds, isA, kind, languageOf, redId } from './util.js';
 import { validate, type Problem } from './validate.js';
 import { getNodes, setNodes, type GetLike, type SetLike } from './operators.js';
+import { newNodes, type NewLike } from './new.js';
 
 /** Where a node sits in the display model (.flowdi) next to the model; (0, 0) without one. */
 const at0 = (n: unknown) => positionOf(n as EObject) ?? { x: 0, y: 0 };
@@ -325,6 +326,8 @@ export function toFlows(defs: Definitions): RedNode[] {
         return single(getNodes(n as unknown as GetLike, base));
       case 'SetTask':
         return single(setNodes(n as unknown as SetLike, base));
+      case 'NewTask':
+        return single(newNodes(n as unknown as NewLike, base));
       case 'RedTask': {
         const t = n as RedTask;
         const outputs = t.outputs ?? 1;

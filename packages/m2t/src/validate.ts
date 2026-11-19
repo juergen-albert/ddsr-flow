@@ -13,6 +13,7 @@ import { brokerFor, brokersOf, providerTransport } from '@ddsr-flow/model/core';
 const brokerOf = (o: unknown) => brokerFor(o as EObject);
 import { cycleSeconds, durationSeconds, isA, kind, languageOf } from './util.js';
 import { setProblem, type SetLike } from './operators.js';
+import { newProblem, newWarning, type NewLike } from './new.js';
 
 export interface Problem {
   severity: 'error' | 'warning';
@@ -24,7 +25,7 @@ export interface Problem {
 /** Element kinds the transformation handles today; everything else is reported. */
 const SUPPORTED_NODES = new Set([
   'StartEvent', 'IntermediateCatchEvent', 'IntermediateThrowEvent', 'EndEvent', 'BoundaryEvent',
-  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'DdsrInstance', 'RedTask', 'SubProcess', 'Rule', 'GetTask', 'SetTask',
+  'ExclusiveGateway', 'ScriptTask', 'DdsrServiceTask', 'DdsrInstance', 'RedTask', 'SubProcess', 'Rule', 'GetTask', 'SetTask', 'NewTask',
 ]);
 const REGISTRY_TYPES = new Set(['REGISTERED', 'MODIFIED', 'MODIFIED_ENDMATCH', 'UNREGISTERING', 'RETIRED', 'UPGRADE_AVAILABLE']);
 const eventsOf = (b: Broker) => String(b.events ?? 'NONE');
@@ -197,6 +198,12 @@ export function validate(defs: Definitions): Problem[] {
       if (k === 'SetTask') {
         const problem = setProblem(n as unknown as SetLike);
         if (problem) error(n, problem);
+      }
+      if (k === 'NewTask') {
+        const problem = newProblem(n as unknown as NewLike);
+        if (problem) error(n, problem);
+        const warning = newWarning(n as unknown as NewLike);
+        if (warning) warn(n, warning);
       }
       if (k === 'ScriptTask' && languageOf((n as { scriptFormat?: string }).scriptFormat) === 'unknown') {
         error(n, `unknown script format "${(n as { scriptFormat?: string }).scriptFormat}"`);

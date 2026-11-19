@@ -24,10 +24,10 @@ interface StepLike { name?: string | null; feature?: EObject | null }
 export interface GetLike { path: { toArray(): StepLike[] }; onMissing?: string | null }
 export interface SetLike extends GetLike { value?: string | null; expression?: FormalExpression | null }
 
-type NodeOf = (suffix: string, type: string, outputs: number, extra: Record<string, unknown>, dx?: number) => { id: string; type: string; [k: string]: unknown };
+export type NodeOf = (suffix: string, type: string, outputs: number, extra: Record<string, unknown>, dx?: number) => { id: string; type: string; [k: string]: unknown };
 
 /** The name of a feature, also of an unresolved one (the last segment of its proxy URI). */
-function featureName(f: EObject | null | undefined): string {
+export function featureName(f: EObject | null | undefined): string {
   if (!f) return '';
   const named = (f as unknown as { getName?(): string | null }).getName?.();
   if (named) return named;
