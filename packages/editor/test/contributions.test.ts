@@ -34,7 +34,7 @@ const BEFORE: Array<[string, string, string]> = [
   ['end', 'Events', 'EndEvent'], ['signal-throw', 'Events', 'IntermediateThrowEvent'], ['signal-start', 'Events', 'StartEvent'],
   ['signal-wait', 'Events', 'IntermediateCatchEvent'], ['gateway', 'Flow', 'ExclusiveGateway'], ['event-gateway', 'Flow', 'EventBasedGateway'],
   ['aggregate', 'Flow', 'AggregateTask'], ['parallel', 'Flow', 'ParallelGateway'], ['filter', 'Flow', 'FilterTask'], ['script', 'Flow', 'ScriptTask'],
-  ['get', 'Flow', 'GetTask'], ['set', 'Flow', 'SetTask'], ['log', 'Flow', 'LogTask'], ['serialize', 'Flow', 'SerializeTask'], ['cast', 'Flow', 'CastTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
+  ['get', 'Flow', 'GetTask'], ['set', 'Flow', 'SetTask'], ['new', 'Flow', 'NewTask'], ['log', 'Flow', 'LogTask'], ['serialize', 'Flow', 'SerializeTask'], ['cast', 'Flow', 'CastTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
   ['rule', 'Flow', 'Rule'], ['provide', 'Provider', 'StartEvent'], ['reply', 'Provider', 'EndEvent'], ['broadcast', 'Provider', 'IntermediateThrowEvent'],
 ];
 
@@ -98,6 +98,7 @@ describe('editor parts of the bundles', () => {
     expect(keys).not.toContain('aggregate');
     expect(keys).not.toContain('get');
     expect(keys).not.toContain('set');
+    expect(keys).not.toContain('new');
     expect(keys).not.toContain('red:debug');
     expect(keys).toContain('serialize');
     expect(redItems(types)).toHaveLength(1); // the runtime still lists it: the palette leaves it out
@@ -119,6 +120,7 @@ describe('editor parts of the bundles', () => {
     expect(ids(item('parallel'))).toEqual(['operator']);
     expect(ids(item('get'))).toEqual(['path']);
     expect(ids(item('set'))).toEqual(['path']);
+    expect(ids(item('new'))).toEqual(['new']);
     expect(ids(item('trigger'))).toEqual(['trigger']);
     expect(ids(item('provide'))).toEqual([]);
     expect(ids(createRedTask(doc, 'debug', undefined))).toEqual(['red-task']);

@@ -28,7 +28,7 @@ export { addDeadline, deadlineDuration, deadlinesOf, durationText, isBoxDeadline
 export { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, codecText, isCast, isCodec, isSerialize, newCast, newSerialize, setCastChoice, setFormat } from './codec';
 export { isSignalEvent, newSignalStart, newSignalThrow, newSignalWait, setSignalName, signalName, signalRole } from './signal';
 export { RED_DEFS, createRedConfig, decode, formRows, isRedSource, setConfig, setProperty, type FormRow } from './red';
-export type { ClassChoice } from './trigger';
+export { classRef, type ClassChoice } from './trigger';
 export { cutText, filterCondition } from './wire-labels';
 
 /** The generic editor of an object (ObjectEditor.vue), provided by the editor for panels that show it. */

@@ -42,6 +42,7 @@ import filter_alt from '@material-symbols/svg-400/outlined/filter_alt.svg?raw';
 import code from '@material-symbols/svg-400/outlined/code.svg?raw';
 import download from '@material-symbols/svg-400/outlined/download.svg?raw';
 import edit from '@material-symbols/svg-400/outlined/edit.svg?raw';
+import add_box from '@material-symbols/svg-400/outlined/add_box.svg?raw';
 import list_alt from '@material-symbols/svg-400/outlined/list_alt.svg?raw';
 import data_object from '@material-symbols/svg-400/outlined/data_object.svg?raw';
 import transform from '@material-symbols/svg-400/outlined/transform.svg?raw';
@@ -109,6 +110,7 @@ const RAW = {
   code,
   download,
   edit,
+  add_box,
   list_alt,
   data_object,
   transform,

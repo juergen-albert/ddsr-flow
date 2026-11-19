@@ -9,7 +9,7 @@ Dateien (`packages/flow-model/model/`):
 |---|---|---|
 | `flow.ecore` | `http://eclipse.org/fennec/flow/1.0` | generischer Kern nach BPMN 2.0: Prozesse, Ereignisse, Gateways, Tasks (`ScriptTask`), Ausdrücke, Signale, **Regeln**. Kein DDSR, kein Node-RED. Das ist der Teil für Mark. |
 | `instances.ecore` | `…/flow/instances/1.0` (Präfix `inst`) | (2026-11-18) `InstanceSource` (abstrakt), `InstanceBox`, `InstancePort`, `Concurrency`; Bündel `engine-instances` |
-| `operators.ecore` | `…/flow/operators/1.0` (`ops`) | (2026-11-18) `LogTask`, `FilterTask`, `AggregateTask`, `LogLevel`, `GetTask`, `SetTask`, `PathStep`, `MissingValue`; Bündel `engine-operators` |
+| `operators.ecore` | `…/flow/operators/1.0` (`ops`) | (2026-11-18) `LogTask`, `FilterTask`, `AggregateTask`, `LogLevel`, `GetTask`, `SetTask`, `PathStep`, `MissingValue`, (2026-11-19) `NewTask`, `FieldAssignment`; Bündel `engine-operators` |
 | `codecs.ecore` | `…/flow/codecs/1.0` (`codecs`) | (2026-11-18) `SerializeTask`, `CastTask`, `CodecFormat`; Bündel `engine-codecs` |
 | `ddsr.ecore` | `…/flow/ddsr/1.0` | DDSR-Erweiterung (hängt von `instances` ab: `DdsrInstanceSource` erbt `inst:InstanceSource`): Selektor, Consumer-Task, Zustandsereignis, Anbieter-Seite; Verweise auf Verträge und Operationen des Katalogs |
 | `red.ecore` | `…/flow/red/1.0` | Node-RED-Erweiterung: beliebiger Knotentyp als Task, Config-Knoten |
@@ -32,7 +32,7 @@ flow ◀── instances ◀── ddsr        flow ◀── operators        f
 
 In den Beispielen dieses Dokuments heißen die verschobenen Klassen daher `inst:InstanceBox`,
 `inst:InstancePort`, `inst:InstanceSource`, `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`,
-`ops:LogLevel`, `ops:GetTask`, `ops:SetTask`, `ops:PathStep`, `ops:MissingValue`, `codecs:SerializeTask`, `codecs:CastTask`, `codecs:CodecFormat` (auch in den
+`ops:LogLevel`, `ops:GetTask`, `ops:SetTask`, `ops:PathStep`, `ops:MissingValue`, `ops:NewTask`, `ops:FieldAssignment`, `codecs:SerializeTask`, `codecs:CastTask`, `codecs:CodecFormat` (auch in den
 XML-Beispielen; ein altes Dokument mit `flow:` lädt weiter, siehe Migration).
 
 **Generierte Klassen je Bündel** (Entscheidung Markus, 2026-11-18, Schritt 4): das Paket
@@ -302,6 +302,49 @@ Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Tas
 </flowElements>
 <flowElements xsi:type="ops:SetTask" id="set-1" value="false">
   <path name="occupancy"/><path name="occupied"/>
+</flowElements>
+```
+
+## New (engine, 2026-11-19)
+
+Decision of Markus 19.11. (`database-provider.md` §9.1, §11.3): a node "New" in the bundle
+operators. It is model-driven: the class and the fields are in the model, the inspector form comes
+from the EClass.
+
+- `ops:NewTask`: one input, one output. `classifier` (`EObject`, `href="nsURI#//Name"`, as the class
+  of a cast; required by validation) and `fields` (`ops:FieldAssignment[*]`). The output type is the class.
+- `ops:FieldAssignment`: `feature` (`EObject`, the `EStructuralFeature` of the class,
+  `href="nsURI#//Class/feature"`) and `value` (`flow:FormalExpression`, role VALUE; OCL `self` = the
+  value of the token, or JavaScript `msg`, `payload`, `instance`).
+- Settable features: attributes and containment references that are changeable, not derived, not
+  transient. A feature without a field keeps its default value (the value of a new EObject of the
+  class). A required feature (lowerBound ≥ 1, no default value) without a field: validation error.
+  Also errors: no class, an abstract class, a field for a feature that the class does not have,
+  two fields for one feature. A class whose package is not loaded: a warning (no checks; the engine
+  makes an object of the fields only).
+- Engine (`packages/engine-operators/src/new.ts`): for each token, the plain value in the shape of
+  `toPlain` (the features in the order of the class, an enum value as its literal, also from its
+  number, a `Date` as ISO text). A value that does not fit its feature, or null/no value for a
+  required feature: a failure of kind **`cast`** (text `new Measurement: time: … is not a date (ISO
+  8601 text)`), to the exception output of the box the token came out of last (without a box: `unhandled`).
+- Node-RED (`packages/m2t/src/new.ts`): JavaScript fields: one `function` node. JSONata fields: a
+  `change` node `set msg.payload` ← the JSONata object `{ "time": (…), … }`, then a `function` node.
+  The `function` node puts the values on the defaults of the class and makes the checks of the
+  engine (same texts; a problem calls `node.error`). OCL fields and mixed languages: validation
+  error. Differences: the class must be loaded when M2T runs (else a warning, no defaults, no
+  checks); in the engine a JavaScript value `undefined` is the value of the token (rule of the
+  JavaScript bundle), in Node-RED `undefined` keeps the default.
+- Editor: palette "Flow" → "New" (icon `add_box`). The panel: the class (as for a cast), then one row
+  for each settable feature with its type, `*` for a required feature, the language and the expression.
+  An empty expression removes the field. Another class removes all fields.
+
+```xml
+<flowElements xsi:type="ops:NewTask" id="new-1" name="measurement">
+  <classifier xsi:type="ecore:EClass" href="urn:example:history:1.0#//Measurement"/>
+  <fields>
+    <feature xsi:type="ecore:EAttribute" href="urn:example:history:1.0#//Measurement/source"/>
+    <value body="'matter:1/2'"/>
+  </fields>
 </flowElements>
 ```
 

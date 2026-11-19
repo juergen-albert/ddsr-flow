@@ -277,7 +277,7 @@ nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemen
 |---|---|---|---|
 | `@ddsr-flow/engine` (Kern) | `flow` (BPMN) | Handler der BPMN-Grundlagen | – |
 | `@ddsr-flow/engine-instances` | `instances` (`inst`) | Handler `inst:InstanceBox`, `inst:InstanceSource`; Regel `*` (Ports nur an Boxen); Sprache Glob | Connector der konkreten Quelle (Bündel ddsr) |
-| `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `ops:GetTask`, `ops:SetTask` | Sprache der Ausdrücke |
+| `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `ops:GetTask`, `ops:SetTask`, `ops:NewTask` | Sprache der Ausdrücke |
 | `@ddsr-flow/engine-codecs` | `codecs` (`codecs`) | Handler `codecs:SerializeTask`, `codecs:CastTask`; Codecs JSON, XMI | – |
 | `@ddsr-flow/engine-lang-ocl` | – | Sprache OCL | `@ddsr-flow/ocl` |
 | `@ddsr-flow/engine-lang-js` | – | Sprache JavaScript | – |
