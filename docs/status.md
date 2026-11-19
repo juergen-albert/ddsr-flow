@@ -145,6 +145,8 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 ## 5. Offene Punkte (aus den Berichten gesammelt)
 
+- **Neu (19.11.): Datenbank als DDSR-Provider** – Entwurf `database-provider.md` (Weg 2: Java-Runtime `db-runtime`, eine Entity = ein Vertrag, Zeilen sind Werte; wartet auf Freigabe, 4 offene Fragen in §11).
+
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
 - **Neu (17.11.): Modelle und Instanzen trennen** – Konzept `models-and-instances.md` (Entwurf 1, wartet auf Freigabe durch Markus).
