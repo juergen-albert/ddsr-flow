@@ -236,6 +236,10 @@ export class Messaging {
           throw new Error(`${contract}.${operation} returns a ${delivery}, not a stream; call it instead`);
         }
         const messaging = className(t.flavor) === 'MessagingFlavor';
+        // Over messaging the client reads each value as a model object as it arrives: its payload
+        // model must be known before the first one (local files or GET /models of the broker), else
+        // the object cannot be created and the value is lost. The REST stream loads it per event.
+        if (messaging) await this.returnType(t.operation);
         const values = messaging
           ? (await this.call(t, args)) as AsyncIterable<unknown>
           : this.restStream(contract, t, args, delivery);
