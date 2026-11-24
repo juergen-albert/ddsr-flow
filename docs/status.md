@@ -119,6 +119,18 @@ Lesen ohne Modell. Live (nur lesend) geprüft an `matter:1/2`, `matter:6/2`, `ma
 und Atlas haben das Matter-Modell nicht; `FlowClient.observe` (Node-RED) fragt Matter weiter ab. Details:
 `wires-and-messaging.md` §9 „BROADCAST und STREAM über REST/SSE“.
 
+**24.11. (Koordinator): Matter-Geräte über eine Seite koppeln.** Freigabe Markus. Die Matter-Runtime
+auf dem Pi zeigt unter `http://192.168.60.106:8094/` eine Seite: Kopplungscode (11 Ziffern oder `MT:…`),
+optional WLAN, Fortschritt, Liste der Nodes, „Share“ für eine andere App. API `POST/GET /commission`.
+Die Runtime koppelt selbst (`peers.commission`), die Shell muss nicht laufen, die anderen Geräte bleiben
+online; neue Nodes werden sofort beobachtet und beim Broker angemeldet. Container jetzt mit `BLE_HCI=1`,
+`--cap-add NET_ADMIN --cap-add NET_RAW`; Thread-Datensatz aus dem Speicher der Shell. Nicht mit einem
+echten Gerät geprüft (keins zur Hand); lokal geprüft: Seite, Code-Prüfung (400), Lauf (202), zweiter
+Lauf (409). Achtung: matter.js liest jede Variable `MATTER_*` selbst (`MATTER_BLE_HCI` kollidiert mit
+`ble.hci.id`). Backups: `~/backup-2026-11-24-matter-commission-ui`, Image
+`matter-runtime:backup-2026-11-24-vor-commission-ui`, Container `matter-runtime-old-ui` (gestoppt).
+Editor: `option`-Farben im dunklen Theme (Image `ddsr-flow:2026-11-24-c`).
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
