@@ -391,5 +391,12 @@ per Menü braucht `navigator.clipboard` (localhost/HTTPS).
 - Gemessen: Start ca. 60 s, danach ca. 190 MB RAM. `--memory 300m` greift nicht (Kernel ohne Memory-Cgroup). Der Pi hat danach
   ca. 300 MB frei, Swap ca. 600 MB belegt.
 - Die API hat keine Anmeldung: jeder im VLAN 60 kann Flows deployen (auch JavaScript-Ausdrücke).
+- Payload-Modelle beim Broker (24.11., Freigabe Markus: das Pi-Netz ist abgeschlossen, die CSA-Lizenz spielt dort keine
+  Rolle): Shelly und Victron geben ihr Modell jetzt wie Zigbee mit `PUT /models` an den Broker und pinnen es in jedem
+  Vertrag (`/opt/{shelly,victron}-model`, Backup Pi `~/backup-2026-11-24-model-pins`, lokal `*.bak-20261124`). Der Broker
+  ergänzt den Pin auch in schon vorhandenen Verträgen. Der Server gibt das Modell des Brokers jetzt auch an einen Editor
+  auf einem anderen Rechner (13220ce); lokale Dateien weiter nur an den eigenen Rechner. **Offen: Matter.**
+  `clusters.ecore` hat 3 MB, der Broker nimmt bei `PUT /models` höchstens 1 MiB (`WireBody.MAX_BYTES`, fest).
+  Wege: je Cluster-Unterpaket ein Modell (größtes 178 KB), ein Model Atlas, oder die Grenze in emf.services anheben.
 - Laptop: Deploy-Markierungen liegen in `packages/server/data/deployed-moved-to-pi-2026-11-24/`; der Laptop-Server
   startet keine Flows mehr. Backup Pi `~/backup-2026-11-24-vor-flow-engine`, Laptop `~/dev2/backup/ddsr-flow-server-data-2026-11-24-vor-pi.tgz`.
