@@ -24,7 +24,7 @@ nicht mehr vorhanden; nur seine Commits und Dokumente sind übrig.
 | 5 Messaging (vorgezogen) | lokaler Stack `dev/docker-compose.yml`, `@ddsr-flow/messaging` (FlowClient, Push/Abfrage, Registry-Ereignisse), virtuelle Steckdose | `phase5-results.md` |
 | 4 Anbieter-Seite | Flow bietet Vertrag über MQTT an (eigener oder Katalog-Vertrag), deklarierte Exceptions | `phase4-results.md` |
 | 3 Editor | Vue-Editor, Composer-Formulare, SVG-Fläche, Palette aus Katalog und Node-RED, Live-Prüfung, Deploy | `phase3-results.md` |
-| 6 Pi-Betrieb | entfällt vorerst (Entscheidung 7: Node-RED läuft lokal) | – |
+| 6 Pi-Betrieb | seit 24.11. läuft der Server mit der Engine auf dem Pi (Container `ddsr-flow`, Port 1890), siehe §6 | – |
 
 **Nach Phase 3 (16.11. 17:37–20:23, noch ohne eigenen Bericht):**
 
@@ -379,3 +379,17 @@ Zwischenablage (auch zwischen Tabs), Mehrfachauswahl (Shift+Klick, Shift+Rahmen)
 Typo-Skala), Panels einklappbar und in der Breite verstellbar, dunkles Thema. „⚡ exception“, ein Text für fehlenden
 Pfad (Engine und Node-RED). Tests **530 grün** (2 Läufe). Offen: Box-/Quell-Formen ohne neues Kopf-Icon; Einfügen
 per Menü braucht `navigator.clipboard` (localhost/HTTPS).
+
+### Server auf dem Pi (seit 24.11.2026, Freigabe Markus)
+- Container `ddsr-flow` auf `192.168.60.106`, `--network host`, Port 1890 (Editor und API), Neustart `unless-stopped`.
+  Image `ddsr-flow:2026-11-24` aus `node:22-bookworm-slim` (für armv7 gibt es kein Node-24-Image; Node 22 ist geprüft).
+- Bauen: `pnpm --filter @ddsr-flow/server deploy --prod <dir>`, `data/ test/ src/` entfernen, nach `/opt/ddsr-flow/build/app`,
+  dort `docker build -t ddsr-flow:<datum> .` (Dockerfile in `/opt/ddsr-flow/build`). Reines JS: Node-RED nimmt ohne natives
+  `@node-rs/bcrypt` `bcryptjs`.
+- Daten `/opt/ddsr-flow/data`. Matter-Modelle nur lesend aus `/opt/matter-model/model` (`DDSR_FLOW_MODELS`); sie gehen nur an
+  Anfragen vom Pi selbst.
+- Gemessen: Start ca. 60 s, danach ca. 190 MB RAM. `--memory 300m` greift nicht (Kernel ohne Memory-Cgroup). Der Pi hat danach
+  ca. 300 MB frei, Swap ca. 600 MB belegt.
+- Die API hat keine Anmeldung: jeder im VLAN 60 kann Flows deployen (auch JavaScript-Ausdrücke).
+- Laptop: Deploy-Markierungen liegen in `packages/server/data/deployed-moved-to-pi-2026-11-24/`; der Laptop-Server
+  startet keine Flows mehr. Backup Pi `~/backup-2026-11-24-vor-flow-engine`, Laptop `~/dev2/backup/ddsr-flow-server-data-2026-11-24-vor-pi.tgz`.
