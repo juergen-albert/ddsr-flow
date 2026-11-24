@@ -65,3 +65,4 @@ describe('payload models for the editor', () => {
     expect(asked.every((u) => !u.includes(encodeURIComponent(CLUSTERS)))).toBe(true);
   });
 });
+

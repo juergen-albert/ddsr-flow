@@ -31,8 +31,9 @@
 //                                        DDSR_FLOW_MODELS, also subpackages); only for requests from this host
 //   GET    /api/models/content?nsUri=&url=  the Ecore (XMI) of a payload model: the local file that defines
 //                                        it, else GET <broker url>/models?nsURI= of the broker; 404 when none has it.
-//                                        Only for requests from this host (the models can have a licence that does
-//                                        not allow to give them on: they go to the editor on this host only)
+//                                        The local file only for requests from this host (the models can have a
+//                                        licence that does not allow to give them on); the broker's model for all
+//                                        (the broker gives it to everyone anyway; the server can run on another host)
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
 //   GET    /api/engine                   engine models: boxes with their active instances, and the latest engine events
@@ -838,11 +839,10 @@ export class FlowServer {
       res.json(localModels(this.options.modelPaths ?? modelPathsFromEnv()).map((m) => ({ nsUri: m.nsURI, file: basename(m.path) })));
     });
     app.get('/api/models/content', async (req, res) => {
-      if (!fromThisHost(req)) return res.status(403).json({ error: 'payload models only for this host' });
       const nsUri = String(req.query.nsUri ?? '');
       if (!nsUri) return res.status(400).json({ error: 'nsUri is needed' });
       res.set('cache-control', 'no-store');
-      const local = localModelText(nsUri, this.options.modelPaths ?? modelPathsFromEnv());
+      const local = fromThisHost(req) ? localModelText(nsUri, this.options.modelPaths ?? modelPathsFromEnv()) : undefined;
       if (local !== undefined) return res.type('application/xml').send(local);
       const url = String(req.query.url ?? '');
       if (/^https?:\/\//.test(url)) {
