@@ -130,6 +130,13 @@ Lauf (409). Achtung: matter.js liest jede Variable `MATTER_*` selbst (`MATTER_BL
 `ble.hci.id`). Backups: `~/backup-2026-11-24-matter-commission-ui`, Image
 `matter-runtime:backup-2026-11-24-vor-commission-ui`, Container `matter-runtime-old-ui` (gestoppt).
 Editor: `option`-Farben im dunklen Theme (Image `ddsr-flow:2026-11-24-c`).
+Nachtrag 24.11.: Markus hat damit die Nodes 7 und 8 (TIMMERFLOTTE) über BLE/Thread gekoppelt – die Seite
+ist damit mit echten Geräten geprüft. **DDSR-Tags bei der Anmeldung** (Freigabe Markus): je Node (und optional
+je Endpunkt) Tag-Pfade in `/opt/matter-shell/ddsr-tags.json`, auf der Seite einstellbar (auch beim Koppeln),
+API `GET/PUT /nodes/<node>/tags`; die Runtime gibt sie als `ServiceImplementation.tags` mit. Der Broker vergibt
+nur vorhandene, selbst vergebbare Tags sofort, sonst Anfrage (`GET /tags/requests`). Lokal gegen den
+Test-Broker geprüft (vergeben + Anfrage). Backup `~/backup-2026-11-24-matter-tags`, Image
+`matter-runtime:backup-2026-11-24-vor-tags`, Container `matter-runtime-old-tags`. Noch keine Tags gesetzt.
 
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
