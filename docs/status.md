@@ -398,5 +398,12 @@ per Menü braucht `navigator.clipboard` (localhost/HTTPS).
   auf einem anderen Rechner (13220ce); lokale Dateien weiter nur an den eigenen Rechner. **Offen: Matter.**
   `clusters.ecore` hat 3 MB, der Broker nimmt bei `PUT /models` höchstens 1 MiB (`WireBody.MAX_BYTES`, fest).
   Wege: je Cluster-Unterpaket ein Modell (größtes 178 KB), ein Model Atlas, oder die Grenze in emf.services anheben.
+  **Gelöst 24.11.:** emf.services PR #318 (`models.max.bytes` / `DDSR_MODELS_MAX_BYTES`, Sign-off vwfox
+  <markus.hochstein@software-hochstein.de>). Pi-Broker: altes Jar (18.11.) mit nur dem neuen `broker.rest` (EMF-Importbereiche
+  auf 2.44/2.41 zurückgesetzt), `DDSR_MODELS_MAX_BYTES=8388608` in `ddsr-broker.service.d/env.conf`. Ein voll neu aufgelöstes
+  Jar (EMF 2.46, neue m2x-OCL) lehnt den eigenen Tags-Dienst ab (`scopesNeedAPerCallScheme` in Modus none) – Fehler in
+  emf.services, nicht in #318; liegt als `broker-full-reresolve.jar` im Backup `~/backup-2026-11-24-broker-models-limit`.
+  Matter-Runtime gibt `types` und `clusters` an den Broker und pinnt beide (8 Verträge); Backup
+  `~/backup-2026-11-24-matter-model-pins`, Image-Tag `matter-runtime:backup-2026-11-24-vor-model-pins`.
 - Laptop: Deploy-Markierungen liegen in `packages/server/data/deployed-moved-to-pi-2026-11-24/`; der Laptop-Server
   startet keine Flows mehr. Backup Pi `~/backup-2026-11-24-vor-flow-engine`, Laptop `~/dev2/backup/ddsr-flow-server-data-2026-11-24-vor-pi.tgz`.
