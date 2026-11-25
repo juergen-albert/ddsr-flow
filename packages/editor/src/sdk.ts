@@ -36,5 +36,16 @@ export {
 export { cutText, filterCondition } from './wire-labels';
 export { chipsOf, implementationTargets, isUnder, targetId, type EffectiveTag, type TagChip, type TagTarget } from './tags';
 
+export { arrivingType, expressionInputType } from './types';
+export { INSTANCE_FIELDS, codeLanguage, variablesOf, type CodeContext, type CodeLanguage, type CodeRole, type Member as CodeMember } from './code/completion';
+
 /** The generic editor of an object (ObjectEditor.vue), provided by the editor for panels that show it. */
 export const OBJECT_EDITOR: InjectionKey<Component> = Symbol('object-editor');
+
+/**
+ * The expression field (CodeField.vue, CodeMirror: highlighting, completion from the model, lint),
+ * provided by the editor (loaded at the first use). Props: value, language (URI or ocl/js/glob/tag/
+ * literal), context (CodeContext: role, input type, variables, ids, tags), multiline, placeholder,
+ * disabled, label; event change(value) on blur and Enter; exposes focus() and select().
+ */
+export const CODE_FIELD: InjectionKey<Component> = Symbol('code-field');

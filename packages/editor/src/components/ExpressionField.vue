@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A condition (filter, wire after a gateway, …): the language as a choice (OCL / JavaScript, not
-// the URI) and the text in a monospace field. Writes only what the user changes.
+// the URI) and the text in the expression field (CodeField: completion from the type that arrives).
+// Writes only what the user changes.
 import { computed } from 'vue';
 import type { FormalExpression } from '@ddsr-flow/model/core';
 import {
@@ -8,6 +9,11 @@ import {
 } from '../expression';
 import { editorBundles, languages } from '../editor-bundles';
 import { JAVASCRIPT, OCL } from '@ddsr-flow/engine/expressions';
+import type { EObject } from '@emfts/core';
+import { expressionInputType } from '../types';
+import { kind } from '../document';
+import { CodeField } from '../code-field';
+import type { CodeContext } from '../code/completion';
 
 const props = defineProps<{ expr: FormalExpression; rev: number }>();
 const language = computed(() => { void props.rev; return conditionLanguage(props.expr); });
@@ -19,6 +25,13 @@ const choices = computed(() => {
 });
 const offered = computed(() => choices.value.some((l) => l.value === language.value));
 const body = computed(() => { void props.rev; return props.expr.body ?? ''; });
+
+/** What the expression sees: the type that arrives at its wire or node; a set or new node: a value, else a condition. */
+const context = computed<CodeContext>(() => {
+  void props.rev;
+  const owner = (props.expr as unknown as EObject).eContainer();
+  return { role: /^(SetTask|NewTask)$/.test(kind(owner ?? undefined)) ? 'value' : 'condition', input: expressionInputType(props.expr as unknown as EObject) };
+});
 
 function onLanguage(v: string) {
   if (v === 'ocl' || v === 'js') setConditionLanguage(props.expr, v);
@@ -37,12 +50,11 @@ function onBody(v: string) {
         <option v-if="!offered" :value="language" disabled>{{ otherLanguageLabel(language) }}</option>
       </select>
     </label>
-    <label class="col">
+    <div class="col">
       <small>Expression <span class="muted">{{ language === 'js' ? '(msg, payload, instance)' : '(self = value; msg, previous, instance)' }}</span></small>
-      <textarea class="body" rows="3" spellcheck="false" :value="body"
-                :placeholder="CONDITION_PLACEHOLDER[language as ConditionLanguage] ?? ''"
-                @change="onBody(($event.target as HTMLTextAreaElement).value)" />
-    </label>
+      <CodeField class="body" :value="body" :language="language" :context="context" multiline label="Expression"
+                 :placeholder="CONDITION_PLACEHOLDER[language as ConditionLanguage] ?? ''" @change="onBody" />
+    </div>
   </div>
 </template>
 
@@ -53,5 +65,5 @@ function onBody(v: string) {
 small { font-size: 12px; color: var(--muted); }
 .muted { color: var(--muted); font-size: 11px; }
 select { font: inherit; padding: 2px 4px; }
-.body { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px; resize: vertical; }
+.body :deep(.cm-content) { min-height: 3.6em; }
 </style>

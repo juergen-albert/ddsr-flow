@@ -3,10 +3,10 @@
 // timeout; add, rename, remove) and the transitions as a table (from, to, trigger, guard or
 // signal; in the order in which the engine tries them). A rename changes the transitions and the
 // wires of the state with it.
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import type { State, Transition } from '@ddsr-flow/model/states';
-import { languages, type FlowDocument } from '@ddsr-flow/editor/sdk';
+import { CODE_FIELD, arrivingType, languages, type CodeContext, type FlowDocument } from '@ddsr-flow/editor/sdk';
 import { TRIGGERS, checkMachine, transitionText } from '../model.js';
 import {
   addState, addTransition, guardOf, machineStates, machineTransitions, moveTransitionUp, removeState, removeTransition, renameState, setGuard, setInitial,
@@ -41,6 +41,9 @@ const langs = computed(() => {
 const TRIGGER_TEXT: Record<string, string> = { TOKEN: 'token', TIMEOUT: 'timeout', SIGNAL: 'signal' };
 
 const edit = (label: string, fn: () => void) => props.doc.change(label, fn);
+/** The expression field of the editor (CodeMirror): a guard sees the value of the token and msg.state. */
+const CodeField = inject(CODE_FIELD)!;
+const guardContext = computed<CodeContext>(() => { void props.rev; return { role: 'guard', input: arrivingType(props.node) }; });
 const value = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
 
 function rename(s: State, e: Event) {
@@ -108,8 +111,9 @@ function rename(s: State, e: Event) {
             <option v-for="l in langs" :key="l.uri" :value="l.uri">{{ l.label }}</option>
             <option v-if="!langs.some((l) => l.uri === guardOf(t).language)" :value="guardOf(t).language" disabled>{{ guardOf(t).language }}</option>
           </select>
-          <input class="mono" :value="guardOf(t).body" spellcheck="false" :placeholder="'guard (empty: always) – ' + transitionText({ from: t.from ?? '', to: t.to ?? '', trigger: String(t.trigger ?? 'TOKEN') as never, signal: t.signal ?? '' })"
-                 @change="edit('Guard', () => setGuard(t, value($event), guardOf(t).language))" />
+          <component :is="CodeField" class="code" :value="guardOf(t).body" :language="guardOf(t).language" :context="guardContext" label="Guard"
+                     :placeholder="'guard (empty: always) – ' + transitionText({ from: t.from ?? '', to: t.to ?? '', trigger: String(t.trigger ?? 'TOKEN') as never, signal: t.signal ?? '' })"
+                     @change="(v: string) => edit('Guard', () => setGuard(t, v, guardOf(t).language))" />
         </div>
       </div>
       <button class="add" :disabled="!states.length" @click="edit('Add transition', () => { addTransition(node); })">+ Transition</button>
@@ -137,7 +141,7 @@ function rename(s: State, e: Event) {
 .line { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .line select { min-width: 0; flex: 1; }
 .line.guard { padding-left: 18px; }
-.line.guard input { flex: 2; min-width: 0; }
+.line.guard input, .line.guard .code { flex: 2; min-width: 0; }
 .line.guard select { flex: none; }
 .num { width: 14px; text-align: right; font-size: var(--text-xs); }
 .arrow { color: var(--muted); }

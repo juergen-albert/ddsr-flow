@@ -13,7 +13,7 @@
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { dataTypeName, get } from '@ddsr-flow/catalog';
-import { containerOf, flowsOf, kind } from './document.js';
+import { containerOf, flowsOf, isA, kind } from './document.js';
 import { instanceRows, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
 import { registeredObject } from '@ddsr-flow/engine';
@@ -256,6 +256,38 @@ export function familyOf(t: WireType): TypeFamily {
   if (t.name === 'boolean' || t.name === 'string') return t.name;
   if (t.name === 'integer' || t.name === 'number') return 'number';
   return 'object';
+}
+
+const arriving = new Set<FlowNode>();
+
+/** The type that arrives at a node: the output type of the sources of its incoming wires, when they agree; else any. */
+export function arrivingType(n: FlowNode): WireType {
+  if (arriving.has(n)) return ANY;
+  arriving.add(n);
+  try {
+    const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
+    const types = (c ? flowsOf(c) : []).filter((f) => f.targetRef === n).map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature));
+    const known = types.filter((t) => t.kind !== 'any');
+    if (!known.length) return ANY;
+    return known.every((t) => sameType(t, known[0])) ? known[0] : ANY;
+  } finally {
+    arriving.delete(n);
+  }
+}
+
+/**
+ * What an expression sees as its value (OCL self, JavaScript payload): on a wire (a condition after
+ * a gateway) what its source gives; in a node (a filter, a set node, a script) what arrives at the node.
+ */
+export function expressionInputType(o: EObject | undefined): WireType {
+  for (let c: EObject | null | undefined = o; c; c = c.eContainer()) {
+    if (kind(c) === 'SequenceFlow') {
+      const f = c as unknown as SequenceFlow;
+      return f.sourceRef ? outputType(f.sourceRef, f.sourceElement, f.sourceFeature) : ANY;
+    }
+    if (isA(c, 'FlowNode')) return arrivingType(c as unknown as FlowNode);
+  }
+  return ANY;
 }
 
 export const FAMILY_LABEL: Record<TypeFamily, string> = {

@@ -30,6 +30,8 @@ const HIDDEN_IN: Record<string, Set<string>> = {
   // PathPanel (bundle operators): what happens when a value is missing, the literal of a set node and
   // the declared type of its new value (an empty path)
   GetTask: new Set(['onMissing']), SetTask: new Set(['onMissing', 'value', 'valueType']),
+  // ObjectEditor: the script in the expression field (CodeField)
+  ScriptTask: new Set(['script']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');

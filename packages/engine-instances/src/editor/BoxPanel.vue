@@ -3,7 +3,7 @@
 // instances of the class), the chosen ports (⚙: class diagram) and, while the engine runs the
 // model, the instances of its class: each one can be added to the selector (the language of the
 // selector says how: selectInstance of its bundle).
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, type FlowElementsContainer, type FlowNode, type InstanceBox } from '@ddsr-flow/model/core';
 import { OCL, SELECTOR_LANGUAGES, chosen, languageOf, previewSelector, setSelector } from '@ddsr-flow/editor/sdk';
@@ -12,6 +12,7 @@ import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '@ddsr-flow/editor/sdk';
 import type { Api, CatalogView, TagChip } from '@ddsr-flow/editor/sdk';
 import { chipsOf, classNameOf, containerOf, flowsOf, implementationTargets, isSource, isUnder, targetId } from '@ddsr-flow/editor/sdk';
+import { CODE_FIELD, type CodeContext } from '@ddsr-flow/editor/sdk';
 
 // an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
 defineOptions({ inheritAttrs: false });
@@ -26,7 +27,9 @@ function newDeadline() {
 }
 const inputs = computed(() => { void props.rev; return [...chosen(props.node, 'inputs')]; });
 const outputs = computed(() => { void props.rev; return [...chosen(props.node, 'outputs')]; });
-const input = ref<HTMLInputElement | null>(null);
+/** The expression field of the editor (CodeMirror). */
+const CodeField = inject(CODE_FIELD)!;
+const input = ref<{ focus(): void; select(): void } | null>(null);
 const box = computed(() => { void props.rev; return props.node as unknown as InstanceBox; });
 // the box object stays the same when its selector changes: read it again at every change (rev)
 const body = computed(() => { void props.rev; return box.value.selector?.body ?? ''; });
@@ -35,6 +38,12 @@ const lang = ref(language.value);
 watch(language, (l) => { lang.value = l; });
 
 function onBody(v: string) { setSelector(props.node, v, lang.value); }
+/** The selector sees the instance data (self); Glob completes the known instance ids, Tag the tag paths. */
+const codeContext: CodeContext = {
+  role: 'selector',
+  ids: () => [...(props.known ?? []), ...(props.active ?? [])],
+  tags: () => tagOptions.value.map((t) => t.path),
+};
 function onLanguage(v: string) {
   lang.value = v;
   if (body.value) setSelector(props.node, body.value, v);
@@ -131,16 +140,16 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 <template>
   <div class="contract-card box-panel">
     <div class="contract-card-head"><span>Instance box <b>{{ shortClass(node) ?? '?' }}</b></span></div>
-    <label class="field">
+    <div class="field">
       <small>Selector <span class="muted">(empty = all instances; <code>self</code> = instance, <code>name</code> = implementation ID)</span></small>
       <div class="sel-row">
         <select :value="lang" title="Language of the selector" @change="onLanguage(($event.target as HTMLSelectElement).value)">
           <option v-for="l in SELECTOR_LANGUAGES" :key="l.uri" :value="l.uri">{{ l.label }}</option>
         </select>
-        <input ref="input" class="selector-input" :value="body" :placeholder="PLACEHOLDER[lang] ?? ''" spellcheck="false"
-               @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
+        <component :is="CodeField" ref="input" class="selector-input" :value="body" :language="lang" :context="codeContext"
+                   :placeholder="PLACEHOLDER[lang] ?? ''" label="Selector" @change="onBody" />
       </div>
-    </label>
+    </div>
     <div v-if="isTag" class="tag-choice">
       <small>Tags of the instances <span class="muted">(click: add to or remove from the selector)</span>
         <button class="link" title="Read the catalog and the tags again" @click="loadTags">read again</button></small>
@@ -186,7 +195,7 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 .field { display: block; margin: 6px 0; }
 .sel-row { display: flex; gap: 4px; margin-top: 3px; }
 .sel-row select { flex: 0 0 auto; max-width: 40%; }
-.selector-input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.selector-input { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
 .ports { margin: 6px 0; font-size: 12px; }
 .ports small { display: inline-block; min-width: 62px; color: var(--muted); }

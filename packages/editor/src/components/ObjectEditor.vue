@@ -11,6 +11,9 @@ import { catalogTypeOf, choices, labelOfRef, setCatalogRef } from '../catalog-re
 import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 import { isManualStart } from '../trigger';
 import ExpressionField from './ExpressionField.vue';
+import { CodeField } from '../code-field';
+import { arrivingType } from '../types';
+import type { FlowNode } from '@ddsr-flow/model/core';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -22,6 +25,12 @@ const cls = computed(() => props.obj.eClass());
 // a condition or other expression: a choice of the language and a text field instead of the URI
 const isExpression = computed(() => cls.value.getName() === 'FormalExpression');
 const form = computed(() => deriveForm(cls.value));
+// a script node: the script in the expression field (its language: scriptFormat; JavaScript or OCL)
+const isScript = computed(() => cls.value.getName() === 'ScriptTask');
+const script = computed(() => { void props.rev; return String((props.obj as unknown as { script?: string }).script ?? ''); });
+const scriptFormat = computed(() => { void props.rev; return (props.obj as unknown as { scriptFormat?: string }).scriptFormat; });
+const scriptContext = computed(() => { void props.rev; return { role: 'script' as const, input: arrivingType(props.obj as unknown as FlowNode) }; });
+function setScript(v: string) { (props.obj as unknown as { script?: string }).script = v; }
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 // an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
 const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociations', 'dataOutputAssociations']);
@@ -117,6 +126,10 @@ const title = (o: EObject) => o.eClass().getName();
   <div class="object-editor" :class="'depth-' + (depth ?? 0)">
     <ExpressionField v-if="isExpression" :expr="obj as any" :rev="rev" />
     <FormViewComposer v-else :key="cls.getName() ?? ''" :component="form" :model="obj" />
+    <div v-if="isScript" class="field">
+      <label>script <small>({{ scriptFormat === 'http://ecma-international.org/ecma-262' ? 'JavaScript: msg, payload, instance' : 'OCL: self = value' }}; Mod-Enter or leave the field to apply)</small></label>
+      <CodeField :value="script" :language="scriptFormat" :context="scriptContext" multiline label="Script" @change="setScript" />
+    </div>
 
     <div v-for="a in manyAttributes" :key="a.getName() ?? ''" class="field">
       <label>{{ a.getName() }} <small>(one line for each value)</small></label>

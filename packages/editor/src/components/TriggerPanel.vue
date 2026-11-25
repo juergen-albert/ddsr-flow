@@ -8,6 +8,8 @@ import {
   LANGUAGE_LABEL, PRIMITIVE_TYPES, languageOf, manualDef, setTypeChoice, setValue, typeChoice, valueProblem,
   type ClassChoice, type ValueLanguage,
 } from '../trigger';
+import { CodeField } from '../code-field';
+import type { CodeContext } from '../code/completion';
 
 const props = defineProps<{ node: FlowNode; rev: number; classes: ClassChoice[]; running: boolean; reason?: string }>();
 const emit = defineEmits<{ trigger: [] }>();
@@ -26,6 +28,8 @@ function onLanguage(v: ValueLanguage) { setValue(def.value, body.value, v); }
 function onRepeat(v: string) { def.value.timeCycle = v.trim() || undefined; }
 const PLACEHOLDER: Record<ValueLanguage, string> = { literal: 'true', ocl: 'now().hour >= 22', js: 'new Date().getHours() >= 22' };
 const LANGS: ValueLanguage[] = ['literal', 'ocl', 'js'];
+/** No token arrives at a manual start: OCL has now, no self. */
+const CONTEXT: CodeContext = { role: 'trigger' };
 </script>
 
 <template>
@@ -46,7 +50,7 @@ const LANGS: ValueLanguage[] = ['literal', 'ocl', 'js'];
         </optgroup>
       </select>
     </label>
-    <label class="field">
+    <div class="field">
       <small>Value</small>
       <div class="row">
         <select :value="lang" title="Value or expression" @change="onLanguage(($event.target as HTMLSelectElement).value as ValueLanguage)">
@@ -56,12 +60,11 @@ const LANGS: ValueLanguage[] = ['literal', 'ocl', 'js'];
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
-        <input v-else class="value" :value="body" :placeholder="PLACEHOLDER[lang]" spellcheck="false"
-               @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
+        <CodeField v-else class="value" :value="body" :language="lang" :context="CONTEXT" :placeholder="PLACEHOLDER[lang]" label="Value" @change="onBody" />
       </div>
       <small v-if="problem" class="bad">{{ problem }}</small>
       <small v-else-if="lang !== 'literal'" class="muted">evaluated at each trigger; the result must be of the type {{ type }}</small>
-    </label>
+    </div>
     <label class="field">
       <small>Repeat <span class="muted">(empty = only manual; for example R/PT10S, R3/PT1M)</span></small>
       <input :value="def.timeCycle ?? ''" placeholder="R/PT10S" spellcheck="false"

@@ -4,9 +4,9 @@
 // from the EClass, new.ts newRows): the name, the type, a mark for a required feature, and the
 // expression that gives the value (OCL: self = the value of the token; JavaScript: msg, payload,
 // instance). An empty expression: the feature keeps its default value.
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
-import { languages, type ClassChoice } from '@ddsr-flow/editor/sdk';
+import { CODE_FIELD, arrivingType, languages, type ClassChoice, type CodeContext } from '@ddsr-flow/editor/sdk';
 import { newClass, newClassChoice, newClassName, newRows, setNewClass, setNewField, setNewFieldLanguage, type NewRow } from './new.js';
 
 // an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
@@ -30,6 +30,10 @@ const langs = computed(() => {
   return [...list].sort((a, b) => (a.uri === OCL ? -1 : b.uri === OCL ? 1 : 0));
 });
 const langLabel = (uri: string) => langs.value.find((l) => l.uri === uri)?.label ?? uri;
+
+/** The expression field of the editor (CodeMirror): an expression sees the value of the token. */
+const CodeField = inject(CODE_FIELD)!;
+const codeContext = computed<CodeContext>(() => { void props.rev; return { role: 'value', input: arrivingType(props.node) }; });
 
 function onBody(row: NewRow, body: string, language: string) { setNewField(props.node, row, body, language); }
 function onLanguage(row: NewRow, language: string) { if (row.field) setNewFieldLanguage(props.node, row, language); }
@@ -61,8 +65,9 @@ function onLanguage(row: NewRow, language: string) { if (row.field) setNewFieldL
             <option v-for="l in langs" :key="l.uri" :value="l.uri">{{ l.label }}</option>
             <option v-if="!langs.some((l) => l.uri === row.language)" :value="row.language" disabled>{{ langLabel(row.language) }}</option>
           </select>
-          <input :value="row.body" spellcheck="false" :placeholder="row.field ? '' : (row.required ? 'Expression (required)' : 'Expression (empty: default)')"
-                 @change="onBody(row, ($event.target as HTMLInputElement).value, row.field ? row.language : OCL)" />
+          <component :is="CodeField" class="code" :value="row.body" :language="row.field ? row.language : OCL" :context="codeContext" :label="row.name"
+                     :placeholder="row.field ? '' : (row.required ? 'Expression (required)' : 'Expression (empty: default)')"
+                     @change="(v: string) => onBody(row, v, row.field ? row.language : OCL)" />
         </div>
       </div>
     </div>
@@ -79,7 +84,7 @@ function onLanguage(row: NewRow, language: string) { if (row.field) setNewFieldL
 .row { margin-top: 6px; }
 .head { display: flex; align-items: baseline; gap: 4px; }
 .value { display: flex; gap: 4px; margin-top: 2px; }
-.value input { flex: 1; min-width: 0; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.value .code { flex: 1; min-width: 0; }
 .value select { flex: none; }
 .type { white-space: nowrap; }
 .required { color: var(--error); font-weight: bold; }

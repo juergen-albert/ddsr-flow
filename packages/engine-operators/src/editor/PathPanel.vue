@@ -5,11 +5,12 @@
 // expression instead is in the form below: expression). A set node with an empty path replaces the
 // whole value: then the panel shows the type of the new value (a primitive or a class, as the
 // trigger) and the value (a literal, OCL or JavaScript).
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowNode, SetTask } from '@ddsr-flow/model/core';
 import { MissingValue } from '@ddsr-flow/model/operators';
 import { LANGUAGE_LABEL, PRIMITIVE_TYPES, VALUE_LANGUAGES, typeText, type ClassChoice, type ValueLanguage } from '@ddsr-flow/editor/sdk';
+import { CODE_FIELD, type CodeContext } from '@ddsr-flow/editor/sdk';
 import { featureName, readLiteral } from '../path.js';
 import {
   choicesAt, getOutputType, hasReplaceType, isGet, isReplace, pathInputType, removeStep, replaceBody, replaceChoice, replaceLanguage, replaceOutputType,
@@ -38,6 +39,9 @@ const classList = computed(() => props.classes ?? []);
 /** The chosen class, also when it is not among the loaded sources. */
 const unknownClass = computed(() => typeChoice.value.startsWith('class:') && !classList.value.some((c) => `class:${c.key}` === typeChoice.value));
 const PLACEHOLDER: Record<ValueLanguage, string> = { literal: 'Value', ocl: 'not self', js: '!payload' };
+/** The expression field of the editor (CodeMirror): the new value sees the value of the token. */
+const CodeField = inject(CODE_FIELD)!;
+const codeContext = computed<CodeContext>(() => ({ role: 'value', input: input.value }));
 
 interface Row { index: number; name: string; feature?: EObject; choices?: EObject[]; type: string }
 /** One row per step and one empty row at the end (the next step), unless the value there has no features. */
@@ -123,7 +127,7 @@ function setLiteral(v: string) { set.value.value = v; }
           </optgroup>
         </select>
       </label>
-      <label class="field">
+      <div class="field">
         <small>New value</small>
         <div class="row">
           <select :value="lang" title="Value or expression" @change="setReplaceLanguage(node, ($event.target as HTMLSelectElement).value as ValueLanguage)">
@@ -134,10 +138,10 @@ function setLiteral(v: string) { set.value.value = v; }
             <option value="true">true</option>
             <option value="false">false</option>
           </select>
-          <input v-else class="value" :value="body" :placeholder="PLACEHOLDER[lang]" spellcheck="false"
-                 @change="setReplaceBody(node, ($event.target as HTMLInputElement).value)" @keydown.enter="setReplaceBody(node, ($event.target as HTMLInputElement).value)" />
+          <component :is="CodeField" v-else class="value" :value="body" :language="lang" :context="codeContext" :placeholder="PLACEHOLDER[lang]"
+                     label="New value" @change="(v: string) => setReplaceBody(node, v)" />
         </div>
-      </label>
+      </div>
       <p v-if="problem" class="desc problem">{{ problem }}</p>
       <p v-else-if="lang !== 'literal'" class="desc muted">Evaluated for each token (OCL: self = the value; JavaScript: payload, msg, instance).
         The result must be of the type {{ typeName }}; else the token fails (kind cast).</p>

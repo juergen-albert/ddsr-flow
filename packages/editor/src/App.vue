@@ -37,7 +37,8 @@ import { mergeTypes } from './state-form';
 import { loadPayloadModels, payloadMisses } from './models';
 import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
 import { loadEditorBundles, WORKSPACE_BUNDLES } from './bundle-loader';
-import { OBJECT_EDITOR } from './sdk';
+import { CODE_FIELD, OBJECT_EDITOR } from './sdk';
+import { CodeField, TAG_PATHS, tagPaths } from './code-field';
 import Icon from './components/Icon.vue';
 import ContextMenu, { type MenuItem } from './components/ContextMenu.vue';
 import { allNodes, copyNodes, fragmentText, parseFragment, pasteFragment, type Fragment } from './clipboard';
@@ -76,6 +77,9 @@ const redDefs = computed(() => new Map(nodeTypes.value.filter((t) => t.fields).m
 provide(RED_DEFS, redDefs);
 // panels of the bundles that show the generic form of an object (the binding panel: its broker)
 provide(OBJECT_EDITOR, ObjectEditor);
+// the expression field (CodeMirror) for the panels of the bundles; Tag selectors complete the paths of the tag tree
+provide(CODE_FIELD, CodeField);
+provide(TAG_PATHS, () => tagPaths(tagStore.tree.value));
 const serverProblems = ref<Problem[]>([]);
 const status = ref('');
 const busy = ref(false);
