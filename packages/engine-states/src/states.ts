@@ -1,11 +1,17 @@
 // Engine bundle states (docs/states.md): the handler of states:StateMachineTask (states.ecore).
 //
 // A state machine keeps one current state for each instance (msg.instanceId; a token without an
-// instance uses one shared state, key ''). The engine tries the transitions of the current state in
-// the order of the model; the first whose trigger fits and whose guard is true happens:
-// - TOKEN: a token arrives. The token goes on out of the output of the target state (the wires
-//   whose sourcePort is the name of the state). No transition: the token ends with an event
-//   filtered (never silent).
+// instance uses one shared state, key ''). It has two inputs (the targetPort of the wire; empty:
+// transition):
+// - transition: the engine tries the transitions of the current state (see below).
+// - event: the token goes on out of the output of the current state. The state does not change,
+//   the timeout does not start again, there is no event state-changed. The last token and payload
+//   of the instance (for timeout and signal tokens) stay as they are.
+// The engine tries the transitions of the current state in the order of the model; the first whose
+// trigger fits and whose guard is true happens:
+// - TOKEN: a token arrives at the input transition. The token goes on out of the output of the
+//   target state (the wires whose sourcePort is the name of the state). No transition: the token
+//   ends with an event filtered (never silent).
 // - TIMEOUT: the timeout of the current state is over (from the time the instance entered it).
 // - SIGNAL: a signal with the name of the transition (bundle signals). A signal of an instance is
 //   for that instance; a signal without an instance is for each instance that the machine knows.
@@ -15,32 +21,36 @@
 // msg.instanceId and msg.instance of the instance.
 //
 // The payload out of a state: { state, from, trigger, instanceId, value } (value: the payload of
-// the token or of the signal; at a timeout the last payload of the instance, or null).
+// the token or of the signal; at a timeout the last payload of the instance, or null). For a token
+// at the input event: trigger "event", from = state = the current state.
 //
 // Each change of a state is an event state-changed (live view). The current states are saved
 // through the service flow.states.store (debounced, and at the stop of the deployment) and are
 // loaded at the next deploy of the same deployment: a state that is not in the model any more
 // falls back to the initial state; a timeout continues with the time that is left.
 import type { EObject } from '@emfts/core';
-import type { FlowNode } from '@ddsr-flow/model/core';
+import type { FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import {
   SERVICE, cut, durationMs, type Closable, type CoreHost, type DeploymentContext, type ElementHandler, type ElementRuntime, type EngineBundle,
   type Evaluate, type Msg, type SignalMessage, type Token,
 } from '@ddsr-flow/engine';
-import { STATE_MACHINE_KEY, checkMachine, initialOf, statesOf, transitionText, transitionsOf, type TransitionDef } from './model.js';
+import { STATE_MACHINE_KEY, checkMachine, initialOf, inputOf, statesOf, transitionText, transitionsOf, type TransitionDef } from './model.js';
 import { STATE_STORE, type StateStore, type StoredStates } from './store.js';
 
 /** The time between a change of a state and the save of the states (ms of the engine clock). */
 export const SAVE_DELAY_MS = 1000;
 
-/** What started a transition (the payload field trigger). restored, initial: only in the event state-changed. */
-export type StateTrigger = 'token' | 'timeout' | 'signal';
+/**
+ * What started a transition (the payload field trigger); event: a token at the input event (no
+ * transition). restored, initial: only in the event state-changed.
+ */
+export type StateTrigger = 'token' | 'timeout' | 'signal' | 'event';
 
 /** The payload of a token out of the output of a state. */
 export interface StatePayload {
-  /** The new state (the output the token leaves through). */
+  /** The new state (the output the token leaves through); for an event the current state. */
   state: string;
-  /** The state before. */
+  /** The state before; for an event the current state. */
   from: string;
   trigger: StateTrigger;
   /** The instance; absent for the shared state. */
@@ -160,13 +170,18 @@ class StatesRuntime implements ElementRuntime {
     }
   }
 
-  /** A token arrives: the first TOKEN transition of the current state whose guard is true. */
-  arrive(e: EObject, _flow: unknown, token: Token): Promise<void> {
+  /**
+   * A token arrives. At the input transition: the first TOKEN transition of the current state whose
+   * guard is true. At the input event: out of the output of the current state, no transition.
+   */
+  arrive(e: EObject, flow: SequenceFlow, token: Token): Promise<void> {
     const m = this.machines.get(e)!;
     const key = token.msg.instanceId ?? '';
+    const event = inputOf(flow ?? {}) === 'event';
     return this.run(m, key, async () => {
       if (this.stopped || token.signal.aborted) return this.ctx.end(token, 'aborted');
       const cur = this.currentOf(m, key, token);
+      if (event) return this.pass(m, key, cur, token);
       cur.last = { payload: token.msg.payload, instance: token.msg.instance };
       cur.token = token;
       const t = await this.first(m, cur, 'TOKEN', token.msg, token);
@@ -274,6 +289,17 @@ class StatesRuntime implements ElementRuntime {
     ctx.fire(flows, out, { value: payload });
   }
 
+  /**
+   * A token at the input event: it leaves through the output of the current state. No change of
+   * the state, of its timer, of the last token or of the store; no event state-changed.
+   */
+  private pass(m: Machine, key: string, cur: Current, token: Token): void {
+    const value = token.msg.payload;
+    const payload: StatePayload = { state: cur.state, from: cur.state, trigger: 'event', ...(key ? { instanceId: key } : {}), value: value === undefined ? null : value };
+    const flows = this.ctx.outgoing(m.node).filter((f) => (f.sourcePort ?? '').trim() === cur.state);
+    this.ctx.fire(flows, token, { value: payload });
+  }
+
   /** Starts the timer of the current state (ms: the time that is left). */
   private arm(m: Machine, key: string, cur: Current, ms: number): void {
     const epoch = cur.epoch;
@@ -337,7 +363,7 @@ class StatesRuntime implements ElementRuntime {
 export const stateMachineHandler: ElementHandler = {
   classKey: STATE_MACHINE_KEY,
   validate(n, ctx) {
-    checkMachine(n, ctx.outgoing(n), { error: (text) => ctx.error(n, text), warning: (text) => ctx.warning(n, text) });
+    checkMachine(n, ctx.outgoing(n), { error: (text) => ctx.error(n, text), warning: (text) => ctx.warning(n, text) }, ctx.incoming(n));
     for (const t of transitionsOf(n)) {
       if (t.guard) ctx.expression(n, t.guard, `Guard of transition ${t.index + 1} (${transitionText(t)})`, 'CONDITION');
     }

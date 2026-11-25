@@ -1,18 +1,21 @@
 // The state machine in the editor: the new element of the palette, the edits of the panel (states,
-// transitions, guards) and the shape on the canvas (one row and one output per state). Pure (no
-// Vue): the panel, the shape and the tests use it.
+// transitions, guards) and the shape on the canvas (two inputs, transition and event, on the left;
+// one row and one output per state). Pure (no Vue): the panel, the shape and the tests use it.
 import type { EObject } from '@emfts/core';
 import { FlowFactory, type FlowNode, type SequenceFlow } from '@ddsr-flow/model/core';
 import { StatesFactory, type State, type StateMachineTask, type Transition } from '@ddsr-flow/model/states';
 import { NODE_H, containerOf, flowsOf, type FlowDocument, type OutHandle, type Point, type PortEnd, type ShapeDef, type Size } from '@ddsr-flow/editor/sdk';
-import { isStateMachine, statesOf, type TriggerKind } from '../model.js';
+import { MACHINE_INPUTS, isStateMachine, statesOf, type MachineInput, type TriggerKind } from '../model.js';
 
 const OCL = 'http://www.omg.org/spec/OCL';
 
-/** The width of the shape, the height of its head and of one state row. */
+/** The width of the shape, the height of its head, of one input row and of one state row. */
 export const SM_W = 210;
 export const SM_HEAD = 36;
+export const SM_IN_ROW = 16;
 export const SM_ROW = 20;
+/** The top of the state rows: below the head and the two input rows. */
+export const SM_TOP = SM_HEAD + 2 + MACHINE_INPUTS.length * SM_IN_ROW + 4;
 
 const asMachine = (n: FlowNode | EObject) => n as unknown as StateMachineTask;
 type List<T> = { toArray(): T[]; add(x: T): void; remove(x: T): void; move(to: number, from: number): unknown };
@@ -157,22 +160,45 @@ export function setGuard(t: Transition, body: string, language: string): void {
   if ((t.guard.language || OCL) !== language) t.guard.language = language === OCL ? (undefined as never) : language;
 }
 
-/** The size of the shape: the head and one row per state. */
+/** The size of the shape: the head, the input rows and one row per state. */
 export function machineSize(n: FlowNode): Size {
-  return { w: SM_W, h: Math.max(NODE_H, SM_HEAD + Math.max(1, statesOf(n).length) * SM_ROW + 6) };
+  return { w: SM_W, h: Math.max(NODE_H, SM_TOP + Math.max(1, statesOf(n).length) * SM_ROW + 6) };
 }
 
 /** The middle of the row of state i (relative). */
-export const rowY = (i: number): number => SM_HEAD + i * SM_ROW + SM_ROW / 2;
+export const rowY = (i: number): number => SM_TOP + i * SM_ROW + SM_ROW / 2;
+
+/** The middle of the row of input i (relative). */
+export const inputY = (i: number): number => SM_HEAD + 2 + i * SM_IN_ROW + SM_IN_ROW / 2;
+
+/** An input handle of the shape (left border). */
+export interface MachineInputHandle { port: MachineInput; y: number; title: string }
+
+const INPUT_TITLES: Record<MachineInput, string> = {
+  transition: 'Input transition: the token makes the first TOKEN transition of the current state whose guard is true (none: filtered); it leaves through the output of the target state',
+  event: 'Input event: the token leaves through the output of the current state; the state does not change, the timeout does not start again',
+};
+
+/** The two input handles (transition, event), on the left border. */
+export function machineInputs(): MachineInputHandle[] {
+  return MACHINE_INPUTS.map((port, i) => ({ port, y: inputY(i), title: `${INPUT_TITLES[port]} – drop a wire here` }));
+}
 
 /** One output handle per state, at its row. */
 export function machineHandles(n: FlowNode): OutHandle[] {
   return statesOf(n).map((s, i) => ({ y: rowY(i), port: s.name, title: `State ${s.name}: a token leaves here when the machine enters ${s.name} – drag to connect` }));
 }
 
-/** A wire leaves at the row of its state (sourcePort). */
+/**
+ * A wire leaves at the row of its state (sourcePort) and arrives at its input (targetPort; empty:
+ * transition; an unknown input: the middle of the left side).
+ */
 export function machinePort(n: FlowNode, end: PortEnd, size: Size): Point | undefined {
-  if (end.side !== 'out' || !end.sourcePort) return undefined;
+  if (end.side === 'in') {
+    const i = MACHINE_INPUTS.indexOf(((end.targetPort ?? '').trim() || 'transition') as MachineInput);
+    return i < 0 ? undefined : { x: 0, y: inputY(i) };
+  }
+  if (!end.sourcePort) return undefined;
   const i = statesOf(n).findIndex((s) => s.name === end.sourcePort);
   return i < 0 ? undefined : { x: size.w, y: rowY(i) };
 }

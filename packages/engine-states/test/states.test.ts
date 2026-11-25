@@ -302,6 +302,132 @@ describe('state machine: end to end, the outputs drive the plug', () => {
   });
 });
 
+/**
+ * The motion light with a second stream "power" of the plugs into the input event (wire e1); the
+ * output nachlauf goes to a log too.
+ */
+const eventDoc = (port = ' targetPort="event"') => doc(MACHINE(), `${log('run')}
+    ${flow('f4', 'sm', 'run', ' sourcePort="nachlauf"')}
+    ${flow('e1', 'box', 'sm', port, REF('power', 'source'))}`).replace(`<outputs>${OP('changes')}</outputs>`, `<outputs>${OP('changes')}</outputs><outputs>${OP('power')}</outputs>`);
+
+/** A fake source with the stream power. */
+function powerSource(): FakeConnector {
+  const source = new FakeConnector();
+  source.targets.power = { delivery: 'STREAM', parameters: [] };
+  return source;
+}
+
+describe('state machine: the input event', () => {
+  it('is valid for the engine; a wire to an input that a state machine does not have is an error', () => {
+    expect(errors(eventDoc())).toEqual([]);
+    expect(errors(eventDoc(' targetPort="transition"'))).toEqual([]);
+    expect(errors(eventDoc(' targetPort="reset"'))).toEqual(['The wire e1 goes to the input "reset", which a state machine does not have (inputs: transition, event)']);
+  });
+
+  it('a token at the input event leaves through the output of the current state; the state does not change', async () => {
+    const { clock, source, trace, events } = await deploy(eventDoc(), { source: powerSource() });
+    source.add('vplug:a');
+    await clock.advanceTo(0);
+    source.push('vplug:a', 'changes', occupied(true));
+    await clock.advanceTo(100);
+    source.push('vplug:a', 'power', { watt: 5 });
+    await clock.advanceTo(200);
+    source.push('vplug:a', 'power', { watt: 7 });
+    await clock.advanceTo(300);
+    expect(trace()).toEqual([
+      '0 vplug:a →aus (initial)',
+      '0 vplug:a aus→an (token)',
+      '0 vplug:a log on {"state":"an","from":"aus","trigger":"token","instanceId":"vplug:a","value":{"occupancy":{"occupied":true}}}',
+      // no state-changed: the state stays an
+      '100 vplug:a log on {"state":"an","from":"an","trigger":"event","instanceId":"vplug:a","value":{"watt":5}}',
+      '200 vplug:a log on {"state":"an","from":"an","trigger":"event","instanceId":"vplug:a","value":{"watt":7}}',
+    ]);
+    expect(events.filter((e) => e.type === 'filtered')).toEqual([]);
+  });
+
+  it('an event does not start the timeout again: nachlauf (PT30S), events at 10 s and 20 s, the timeout at 30 s', async () => {
+    const { clock, source, trace } = await deploy(eventDoc(), { source: powerSource() });
+    source.add('vplug:a');
+    await clock.advanceTo(0);
+    source.push('vplug:a', 'changes', occupied(true));
+    source.push('vplug:a', 'changes', occupied(false));
+    await clock.advanceTo(10_000);
+    source.push('vplug:a', 'power', 1);
+    await clock.advanceTo(20_000);
+    source.push('vplug:a', 'power', 2);
+    await clock.advanceTo(60_000);
+    expect(trace().filter((l) => !l.includes('log on') && !l.includes('(initial)'))).toEqual([
+      '0 vplug:a aus→an (token)',
+      '0 vplug:a an→nachlauf (token)',
+      '0 vplug:a log run {"state":"nachlauf","from":"an","trigger":"token","instanceId":"vplug:a","value":{"occupancy":{"occupied":false}}}',
+      '10000 vplug:a log run {"state":"nachlauf","from":"nachlauf","trigger":"event","instanceId":"vplug:a","value":1}',
+      '20000 vplug:a log run {"state":"nachlauf","from":"nachlauf","trigger":"event","instanceId":"vplug:a","value":2}',
+      // 30 s after the machine entered nachlauf; the timeout token carries the last payload of the input transition
+      '30000 vplug:a nachlauf→aus (timeout)',
+      '30000 vplug:a log off {"state":"aus","from":"nachlauf","trigger":"timeout","instanceId":"vplug:a","value":{"occupancy":{"occupied":false}}}',
+    ]);
+  });
+
+  it('an instance that the machine does not know starts in the initial state; the event leaves through its output', async () => {
+    const { clock, source, trace } = await deploy(eventDoc(), { source: powerSource() });
+    source.add('vplug:b');
+    await clock.advanceTo(0);
+    source.push('vplug:b', 'power', 3);
+    await clock.advanceTo(100);
+    expect(trace()).toEqual([
+      '0 vplug:b →aus (initial)',
+      '0 vplug:b log off {"state":"aus","from":"aus","trigger":"event","instanceId":"vplug:b","value":3}',
+    ]);
+  });
+
+  it('no wire at the output of the current state: the token ends there, silent (as after a transition)', async () => {
+    const { clock, source, trace, events } = await deploy(eventDoc().replace(flow('f4', 'sm', 'run', ' sourcePort="nachlauf"'), ''), { source: powerSource() });
+    source.add('vplug:a');
+    await clock.advanceTo(0);
+    source.push('vplug:a', 'changes', occupied(true));
+    source.push('vplug:a', 'changes', occupied(false));
+    await clock.advanceTo(100);
+    source.push('vplug:a', 'power', 1);
+    await clock.advanceTo(200);
+    expect(trace().filter((l) => l.startsWith('100'))).toEqual([]);
+    expect(events.filter((e) => e.type === 'filtered' || e.type === 'unhandled')).toEqual([]);
+  });
+
+  it('a wire without targetPort (a model from before the input event) and targetPort="transition" both go to the input transition', async () => {
+    for (const port of ['', ' targetPort="transition"']) {
+      const xmi = eventDoc().replace(flow('f1', 'box', 'sm', '', REF('changes', 'source')), flow('f1', 'box', 'sm', port, REF('changes', 'source')));
+      const { clock, source, trace } = await deploy(xmi, { source: powerSource() });
+      source.add('vplug:a');
+      await clock.advanceTo(0);
+      source.push('vplug:a', 'changes', occupied(true));
+      await clock.advanceTo(100);
+      expect(trace()).toEqual([
+        '0 vplug:a →aus (initial)',
+        '0 vplug:a aus→an (token)',
+        '0 vplug:a log on {"state":"an","from":"aus","trigger":"token","instanceId":"vplug:a","value":{"occupancy":{"occupied":true}}}',
+      ]);
+    }
+  });
+
+  it('events do not change the stored states (no save)', async () => {
+    const store = new MemoryStateStore();
+    const { clock, source, engine } = await deploy(eventDoc(), { store, source: powerSource() });
+    source.add('vplug:a');
+    await clock.advanceTo(0);
+    source.push('vplug:a', 'changes', occupied(true));
+    await clock.advanceTo(SAVE_DELAY_MS * 2);
+    expect(store.saves).toBe(1);
+    for (let i = 0; i < 5; i++) {
+      source.push('vplug:a', 'power', i);
+      await clock.advanceTo(SAVE_DELAY_MS * (3 + i));
+    }
+    expect(store.saves).toBe(1);
+    await engine.close();
+    expect(store.saves).toBe(1);
+    expect(store.data.get('light')).toEqual({ sm: { 'vplug:a': { state: 'an', since: 0 } } });
+  });
+});
+
 describe('state machine: validation', () => {
   it('exactly one initial state, unique names, transitions to states that exist, timeouts', () => {
     const states = (s: string) => doc(MACHINE('', s));

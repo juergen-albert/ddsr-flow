@@ -113,7 +113,7 @@ export function insertCodec(doc: FlowDocument, from: FlowNode, to: FlowNode, por
   placeAt(n, at.x, at.y);
   const first = connect(doc, from, n, { sourceElement: ports.sourceElement, sourceFeature: ports.sourceFeature, exception: ports.exception, sourcePort: ports.sourcePort });
   if (typeof first === 'string') { remove(n as unknown as EObject); return first; }
-  const second = connect(doc, n, to, { targetElement: ports.targetElement });
+  const second = connect(doc, n, to, { targetElement: ports.targetElement, targetPort: ports.targetPort });
   if (typeof second === 'string') {
     remove(n as unknown as EObject); // with its wire and its shape
     return second;

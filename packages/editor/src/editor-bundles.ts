@@ -49,6 +49,8 @@ export interface PortEnd {
   key?: string;
   /** An output of a node with several outputs (Node-RED: '0' = the first). */
   sourcePort?: string;
+  /** A named input of a node with several inputs (side in; a state machine: transition, event). */
+  targetPort?: string;
   /** From the exception output of the node. */
   exception?: boolean;
 }

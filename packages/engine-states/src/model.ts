@@ -10,6 +10,21 @@ export const STATE_MACHINE_KEY = `${STATES_NS}#StateMachineTask`;
 export type TriggerKind = 'TOKEN' | 'TIMEOUT' | 'SIGNAL';
 export const TRIGGERS: readonly TriggerKind[] = ['TOKEN', 'TIMEOUT', 'SIGNAL'];
 
+/**
+ * The inputs of a state machine (the targetPort of a wire into it). transition: a token is
+ * checked against the TOKEN transitions of the current state. event: a token leaves through the
+ * output of the current state, without a transition. A wire without a targetPort goes to
+ * transition (models from before the input event).
+ */
+export type MachineInput = 'transition' | 'event';
+export const MACHINE_INPUTS: readonly MachineInput[] = ['transition', 'event'];
+
+/** The input a wire goes to (empty targetPort: transition), or undefined when the port is not an input of a state machine. */
+export function inputOf(f: { targetPort?: string | null }): MachineInput | undefined {
+  const port = (f.targetPort ?? '').trim() || 'transition';
+  return (MACHINE_INPUTS as readonly string[]).includes(port) ? (port as MachineInput) : undefined;
+}
+
 /** One state as plain data. */
 export interface StateDef { name: string; initial: boolean; timeout: string }
 
@@ -66,10 +81,10 @@ export function transitionText(t: Pick<TransitionDef, 'from' | 'to' | 'trigger' 
 export interface Report { error(message: string): void; warning(message: string): void }
 
 /**
- * Checks the states, the transitions and the wires out of a state machine (not the guards: the
- * handler checks them with the languages of the engine).
+ * Checks the states, the transitions, the wires out of a state machine and the wires into it (not
+ * the guards: the handler checks them with the languages of the engine).
  */
-export function checkMachine(n: EObject, outgoing: SequenceFlow[], report: Report): void {
+export function checkMachine(n: EObject, outgoing: SequenceFlow[], report: Report, incoming: SequenceFlow[] = []): void {
   const states = statesOf(n);
   const names = new Set<string>();
   if (!states.length) report.error('A state machine needs at least one state');
@@ -102,5 +117,8 @@ export function checkMachine(n: EObject, outgoing: SequenceFlow[], report: Repor
     const port = (f.sourcePort ?? '').trim();
     if (!port) report.error(`The wire ${f.id ?? ''} does not start at the output of a state`);
     else if (!names.has(port)) report.error(`The wire ${f.id ?? ''} starts at the output of the state "${port}", which does not exist`);
+  }
+  for (const f of incoming) {
+    if (!inputOf(f)) report.error(`The wire ${f.id ?? ''} goes to the input "${(f.targetPort ?? '').trim()}", which a state machine does not have (inputs: ${MACHINE_INPUTS.join(', ')})`);
   }
 }
