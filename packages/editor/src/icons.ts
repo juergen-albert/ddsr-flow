@@ -72,6 +72,7 @@ import sell from '@material-symbols/svg-400/outlined/sell.svg?raw';
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import done_all from '@material-symbols/svg-400/outlined/done_all.svg?raw';
 import check from '@material-symbols/svg-400/outlined/check.svg?raw';
+import account_tree from '@material-symbols/svg-400/outlined/account_tree.svg?raw';
 
 const RAW = {
   note_add,
@@ -144,6 +145,7 @@ const RAW = {
   refresh,
   done_all,
   check,
+  account_tree,
 };
 
 export type IconName = keyof typeof RAW;
