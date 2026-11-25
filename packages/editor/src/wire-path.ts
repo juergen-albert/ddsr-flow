@@ -22,7 +22,7 @@ export function wireEnds(source: FlowNode, target: FlowNode, ports: Ports & { so
   const s = boxOf(source);
   const t = boxOf(target);
   const so = sourcePoint(source, ports);
-  const to = endPoint(target, { side: 'in', key: ports.targetElement ? portKey(ports.targetElement) : undefined });
+  const to = endPoint(target, { side: 'in', key: ports.targetElement ? portKey(ports.targetElement) : undefined, targetPort: ports.targetPort ?? undefined });
   return { sx: so.x, sy: so.y, tx: to?.x ?? t.x, ty: to?.y ?? t.y + t.h / 2, s, t };
 }
 

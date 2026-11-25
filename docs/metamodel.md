@@ -111,7 +111,7 @@ Grundsätze aus Spike und Entwurf 1, die bleiben:
 - **Eine DDSR-Operation = ein Task** (BPMN: `ServiceTask.operationRef`). Kein `msg.operation`.
 - Parameter über `dataInputAssociations` (Ziel = Parametername, `FormalExpression`).
 - `language`-URIs: OCL `http://www.omg.org/spec/OCL` (Vorgabe), JavaScript, JSONata (optional).
-- `SequenceFlow.sourcePort` als einzige Erweiterung für Node-RED-Knoten mit mehreren Ausgängen.
+- `SequenceFlow.sourcePort` für Node-RED-Knoten mit mehreren Ausgängen (und Zustandsautomat: Name des Zustands); `SequenceFlow.targetPort` für Knoten mit benannten Eingängen (Zustandsautomat: `transition`, `event`; leer: Standard-Eingang).
 
 ## Instanzen
 

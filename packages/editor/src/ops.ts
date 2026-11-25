@@ -106,6 +106,8 @@ export interface Ports {
   sourceElement?: EObject; sourceFeature?: EObject; targetElement?: EObject; /** From the exception output of a box. */ exception?: boolean;
   /** From an output of a Node-RED node with several outputs: its index ('0' = the first). */
   sourcePort?: string;
+  /** To a named input of a node with several inputs (a state machine: transition, event). Empty: the default input. */
+  targetPort?: string;
 }
 
 /** The exception output of a box: its error boundary event, created when there is none. */
@@ -169,7 +171,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const atOutputs = stage('outputs');
   if (atOutputs) return atOutputs;
   if (handlesOf(from).length === 0) return 'this node has no output';
-  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0')
+  if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0') && (f.targetPort || '') === (ports.targetPort || '')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'this connection exists already';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();
   s.id = doc.newId('flow');
@@ -179,6 +181,7 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   if (ports.sourceFeature) s.sourceFeature = ports.sourceFeature;
   if (ports.targetElement) s.targetElement = ports.targetElement;
   if (ports.sourcePort && ports.sourcePort !== '0') s.sourcePort = ports.sourcePort;
+  if (ports.targetPort) s.targetPort = ports.targetPort;
   c.flowElements.add(s);
   return s;
 }

@@ -26,6 +26,7 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
   static readonly SOURCE_FEATURE: number = 7;
   static readonly TARGET_ELEMENT: number = 8;
   static readonly CONDITION_EXPRESSION: number = 9;
+  static readonly TARGET_PORT: number = 10;
 
   // Private fields
   private _sourceRef?: FlowNode;
@@ -35,6 +36,7 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
   private _sourceFeature?: EObject;
   private _targetElement?: EObject;
   private _conditionExpression?: FormalExpression;
+  private _targetPort?: string;
 
   /**
    * Returns the EClass of this object
@@ -222,6 +224,30 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
     }
   }
 
+  get targetPort(): string {
+    return this._targetPort!;
+  }
+
+  set targetPort(value: string) {
+    const oldValue = this._targetPort;
+    this._targetPort = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SequenceFlowImpl.TARGET_PORT),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SequenceFlowImpl.TARGET_PORT,
+        merge: () => false
+      });
+    }
+  }
+
   /**
    * Remove a value from its previous container before it is contained here,
    * like Java EMF's eInverseRemove on the old container (#61)
@@ -268,6 +294,8 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         return this.targetElement;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         return this.conditionExpression;
+      case SequenceFlowImpl.TARGET_PORT:
+        return this.targetPort;
       default:
         return super.eGet(feature);
     }
@@ -307,6 +335,10 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         this.conditionExpression = newValue as FormalExpression;
         super.eSet(feature, newValue);
         break;
+      case SequenceFlowImpl.TARGET_PORT:
+        this.targetPort = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -332,6 +364,8 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
         return this._targetElement !== undefined;
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         return this._conditionExpression !== undefined;
+      case SequenceFlowImpl.TARGET_PORT:
+        return this._targetPort !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -364,6 +398,9 @@ export class SequenceFlowImpl extends FlowElementImpl implements SequenceFlow {
       case SequenceFlowImpl.CONDITION_EXPRESSION:
         if (this._conditionExpression) (this._conditionExpression as any).eSetContainer?.(null, null);
         this._conditionExpression = undefined;
+        return;
+      case SequenceFlowImpl.TARGET_PORT:
+        this._targetPort = undefined;
         return;
       default:
         super.eUnset(feature);

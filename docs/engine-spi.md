@@ -343,7 +343,7 @@ Weiche, Aufgabe, Rahmen der Regel). Ein `ShapeDef` hat:
 | `live` | Vue-Komponente in der Live-Ebene (über allen Formen) |
 | `layer` | Reihenfolge der `body`-Formen (kleiner: unten) |
 | `size(node)` | Größe (sonst die einer Aufgabe) |
-| `port(node, end, size)` | wo ein Draht ansetzt (`end`: `side` in/out, `key` = Port-Schlüssel `op:…`, `sourcePort`, `exception`); sonst Mitte der Seite |
+| `port(node, end, size)` | wo ein Draht ansetzt (`end`: `side` in/out, `key` = Port-Schlüssel `op:…`, `sourcePort`, `targetPort`, `exception`); sonst Mitte der Seite |
 | `outputs(node, size)` | Ausgangs-Griffe der Grundform (leer: kein Ausgang) |
 | `attached(node, host, size)` | ein Knoten am Knoten dieser Form, den die Form selbst zeichnet (Randereignisse): sein Punkt am Wirt |
 | `fill(node, ctx)`, `inject(node)` | Füllfarbe der Grundform; ▶ einer Quelle, die die Laufzeit auslöst |

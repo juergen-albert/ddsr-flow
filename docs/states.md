@@ -17,20 +17,41 @@ Ausgänge: **ein Ausgang je Zustand**. Ein Draht aus dem Automaten trägt `sourc
 Zustands (wie die Ausgänge eines Node-RED-Knotens). Umbenennen im Inspektor zieht Übergänge und Drähte
 mit.
 
+Eingänge: **zwei**, am linken Rand unter dem Kopf. Ein Draht in den Automaten trägt
+`targetPort` (neues Attribut `flow:SequenceFlow.targetPort`, Gegenstück zu `sourcePort`):
+
+| `targetPort` | Eingang | Wirkung |
+|---|---|---|
+| `transition` oder leer | transition | Übergang prüfen (wie bisher der einzige Eingang) |
+| `event` | event | Token geht aus dem Ausgang des **aktuellen** Zustands, ohne Übergang |
+| anderer Wert | – | Fehler der Prüfung |
+
+Ein Draht ohne `targetPort` geht an `transition`: Modelle von vor dem Eingang `event` laufen unverändert.
+Im Editor: Draht auf den Griff „transition“ oder „event“ ziehen (Loslassen auf dem Körper des Knotens =
+`transition`).
+
 ## Verhalten
 
 - **Je Instanz ein Zustand** (Schlüssel `msg.instanceId`; ein Token ohne Instanz: ein gemeinsamer
   Zustand, Schlüssel `''`). Eine neue Instanz beginnt im Anfangszustand (Ereignis `state-changed`,
   `value: initial`).
-- **Token kommt an:** der erste `TOKEN`-Übergang des aktuellen Zustands, dessen Guard `true` ergibt.
+- **Token kommt am Eingang `transition` an:** der erste `TOKEN`-Übergang des aktuellen Zustands, dessen Guard `true` ergibt.
   Im Guard: der Wert (OCL `self`, JavaScript `payload`), `msg.instanceId`, `msg.state` (aktueller
   Zustand). Ein Fehler im Guard ist ein Fehler des Tokens (Exception-Ausgang der Box, sonst `unhandled`).
 - **Kein Übergang passt:** das Token endet mit Ereignis `filtered` („no transition from state …“),
   wie beim Filter. Kein eigener Ausgang „unverändert“ (Entscheidung dieses Schritts: weniger Ports,
   dasselbe Verhalten wie Filter; wer „unverändert“ braucht, nimmt einen Selbst-Übergang).
+- **Token kommt am Eingang `event` an:** es geht aus dem Ausgang des aktuellen Zustands der Instanz
+  hinaus. Kein Zustandswechsel, kein Ereignis `state-changed`, kein Neustart des Timeouts, kein
+  Speichern; letzter Wert und letztes Token der Instanz (für Timeout und Signal) bleiben unverändert.
+  Kennt der Automat die Instanz noch nicht, beginnt sie im Anfangszustand (`state-changed`, `value:
+  initial`) und das Token geht aus dem Ausgang des Anfangszustands. Ohne Draht am aktuellen Zustand:
+  kein Token (endet still, kein `filtered`). Kein eigenes Live-Ereignis (die Bewegung des Tokens zeigt
+  die Live-Ansicht wie sonst).
 - **Timeout:** beim Eintritt in einen Zustand mit `timeout` startet ein Timer (Uhr der Engine). Läuft er
   ab, gilt der erste `TIMEOUT`-Übergang dieses Zustands mit wahrem Guard (Guard sieht den letzten Wert
-  der Instanz). Jeder Übergang (auch in denselben Zustand) startet den Timer neu.
+  der Instanz). Jeder Übergang (auch in denselben Zustand) startet den Timer neu, ein Token am Eingang
+  `event` nicht.
 - **Signal:** ein `SIGNAL`-Übergang wartet auf das Signal mit seinem Namen (Transport des Bündels
   signals, LOCAL). Signal mit Instanz: nur diese Instanz; ohne Instanz: jede Instanz, die der Automat
   kennt. Ohne Bündel signals startet ein Modell mit Signal-Übergängen nicht.
@@ -44,7 +65,13 @@ mit.
   { "state": "an", "from": "aus", "trigger": "token", "instanceId": "matter:1/2", "value": { "occupancy": { "occupied": true } } }
   ```
 
-  `trigger`: `token`, `timeout`, `signal`; `instanceId` fehlt beim gemeinsamen Zustand; `value`: der
+  Am Eingang `event`: `trigger` = `event`, `from` = `state` = aktueller Zustand, `value` = Wert des Tokens:
+
+  ```json
+  { "state": "an", "from": "an", "trigger": "event", "instanceId": "matter:1/2", "value": { "watt": 5 } }
+  ```
+
+  `trigger`: `token`, `timeout`, `signal`, `event`; `instanceId` fehlt beim gemeinsamen Zustand; `value`: der
   Wert des Tokens bzw. des Signals, beim Timeout der letzte Wert der Instanz (nach einem Neustart
   `null`). Ein Box-Eingang mit einem Parameter bekommt diesen Wert; für `setOn(on)` also davor ein
   Skript `true`/`false` (siehe Beispiel).
@@ -83,8 +110,9 @@ kennt. Der gemeinsame Zustand heißt „all“.
 Mindestens ein Zustand; genau ein Anfangszustand; Namen nicht leer und eindeutig; Timeout eine
 gültige Dauer > 0; `from`/`to` existieren; `TIMEOUT` nur aus einem Zustand mit Timeout; `SIGNAL` braucht
 einen Namen; Guards: Sprache registriert und Syntax (über `ValidationContext.expression`); jeder Draht
-aus dem Automaten beginnt am Ausgang eines bestehenden Zustands. Warnung: Timeout ohne
-Timeout-Übergang. Im Editor: Draht nur aus einem Zustandsausgang.
+aus dem Automaten beginnt am Ausgang eines bestehenden Zustands; jeder Draht in den Automaten endet an
+`transition` (oder ohne `targetPort`) oder `event`. Warnung: Timeout ohne Timeout-Übergang. Im Editor:
+Draht nur aus einem Zustandsausgang und nur an einen der beiden Eingänge.
 
 ## Beispiel: Bewegungslicht je Melder
 

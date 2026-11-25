@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Inspector part of a state machine (states:StateMachineTask): the states (name, initial state,
+// Inspector part of a state machine (states:StateMachineTask): the two inputs (one line each), the states (name, initial state,
 // timeout; add, rename, remove) and the transitions as a table (from, to, trigger, guard or
 // signal; in the order in which the engine tries them). A rename changes the transitions and the
 // wires of the state with it.
@@ -52,6 +52,12 @@ function rename(s: State, e: Event) {
 <template>
   <div class="contract-card sm-panel">
     <div class="contract-card-head"><span>State machine <b>{{ states.length }} state{{ states.length === 1 ? '' : 's' }}</b></span></div>
+
+    <div class="field">
+      <small>Inputs <span class="muted">(left edge)</span></small>
+      <p class="input-line"><b class="mono">transition</b> – the token makes the first token transition of the current state and leaves through the output of the target state.</p>
+      <p class="input-line"><b class="mono">event</b> – the token leaves through the output of the current state; no state change, the timeout does not start again.</p>
+    </div>
 
     <div class="field">
       <small>States <span class="muted">(● initial state; timeout: ISO 8601, e.g. PT30S)</span></small>
@@ -110,11 +116,11 @@ function rename(s: State, e: Event) {
     </div>
 
     <p v-for="p in problems" :key="p" class="desc problem">{{ p }}</p>
-    <p class="desc muted">One current state for each instance (a token without an instance: one shared state). A token that comes makes the first
+    <p class="desc muted">One current state for each instance (a token without an instance: one shared state). A token at the input transition makes the first
       <b>token</b> transition of the current state whose guard is true (OCL: self = the value; JavaScript: payload, msg.instanceId, msg.state);
       no transition: the token ends (event "filtered"). A <b>timeout</b> transition happens when the timeout of its state is over, a
       <b>signal</b> transition when the signal comes. A transition sends a token out of the output of its target state with the value
-      { state, from, trigger, instanceId, value }. The states stay over a new deploy and a restart of the server.</p>
+      { state, from, trigger, instanceId, value }; a token at the input event has trigger "event" and from = state. The states stay over a new deploy and a restart of the server.</p>
   </div>
 </template>
 
@@ -135,6 +141,7 @@ function rename(s: State, e: Event) {
 .line.guard select { flex: none; }
 .num { width: 14px; text-align: right; font-size: var(--text-xs); }
 .arrow { color: var(--muted); }
+.input-line { margin: 2px 0; font-size: var(--text-sm); }
 .add { margin-top: var(--space-1); }
 .muted { color: var(--muted); }
 .problem { color: var(--error); }
