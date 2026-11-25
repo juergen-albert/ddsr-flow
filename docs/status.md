@@ -180,6 +180,16 @@ Anfangszustand; Löschen des Modells löscht die Datei). Neues Ereignis `state-c
 Live-Ansicht: Instanz-Chips je Zustandszeile. Inspektor: Zustände und Übergänge als Tabelle. Doku `states.md`.
 Geprüft mit Tests (virtuelle Zeit, Fake-Quelle, Server-Neustart); nicht im Browser angesehen, nicht am Pi.
 
+**25.11. (Koordinator): Deployment des Flow-Servers auf dem Pi umgestellt.** Freigabe Markus. Der Container
+`ddsr-flow` läuft jetzt mit dem Image `ddsr-flow-runtime:1` (nur Node, `/opt/ddsr-flow/runtime/Dockerfile`); die App ist
+`/opt/ddsr-flow/app`, schreibgeschützt nach `/app` eingebunden (sonst gleiche Volumes und Variablen, dazu
+`DDSR_FLOW_TZ=Europe/Berlin`). Update: `dev/deploy-pi.sh` (Bündel bauen, inhaltlich in `~/.cache/ddsr-flow-deploy/app`
+abgleichen, als Hardlink-Kopie `app-next` auf den Pi, nur Änderungen per rsync, `app` → `app-prev`, Neustart, warten);
+zurück: `dev/deploy-pi.sh --rollback`. Ohne Image-Bau; die Dauer bestimmt jetzt der Start des Servers (ca. 2 min auf dem
+Pi). Der erste Lauf nach dem Füllen des Cache überträgt noch einmal alles. Alte Container `ddsr-flow-old-a` … `-old-e`
+(gestoppt) und die Images `ddsr-flow:*` sind der Rückweg zur alten Art. Auf dem Pi seit 12:26 auch Uhrzeit-Timer
+und Zustandsmaschine (Merge `34b7c9d`).
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
