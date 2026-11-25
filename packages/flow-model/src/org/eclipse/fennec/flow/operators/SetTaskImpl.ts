@@ -6,7 +6,7 @@
  */
 
 import { createContainmentEList } from '@emfts/core';
-import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference, EObject } from '@emfts/core';
 import type { Task } from '../index.js';
 import type { PathStep } from './PathStep.js';
 import type { FormalExpression } from '../index.js';
@@ -25,12 +25,16 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
   static readonly VALUE: number = 6;
   static readonly EXPRESSION: number = 7;
   static readonly ON_MISSING: number = 8;
+  static readonly VALUE_TYPE: number = 9;
+  static readonly VALUE_CLASSIFIER: number = 10;
 
   // Private fields
   private _path!: EList<PathStep>;
   private _value?: string;
   private _expression?: FormalExpression;
   private _onMissing: MissingValue = MissingValue.DROP;
+  private _valueType?: string;
+  private _valueClassifier?: EObject;
 
   /**
    * Returns the EClass of this object
@@ -129,6 +133,54 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
     }
   }
 
+  get valueType(): string {
+    return this._valueType!;
+  }
+
+  set valueType(value: string) {
+    const oldValue = this._valueType;
+    this._valueType = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SetTaskImpl.VALUE_TYPE),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SetTaskImpl.VALUE_TYPE,
+        merge: () => false
+      });
+    }
+  }
+
+  get valueClassifier(): EObject {
+    return this._valueClassifier!;
+  }
+
+  set valueClassifier(value: EObject) {
+    const oldValue = this._valueClassifier;
+    this._valueClassifier = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(SetTaskImpl.VALUE_CLASSIFIER),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => SetTaskImpl.VALUE_CLASSIFIER,
+        merge: () => false
+      });
+    }
+  }
+
   /**
    * Remove a value from its previous container before it is contained here,
    * like Java EMF's eInverseRemove on the old container (#61)
@@ -169,6 +221,10 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
         return this.expression;
       case SetTaskImpl.ON_MISSING:
         return this.onMissing;
+      case SetTaskImpl.VALUE_TYPE:
+        return this.valueType;
+      case SetTaskImpl.VALUE_CLASSIFIER:
+        return this.valueClassifier;
       default:
         return super.eGet(feature);
     }
@@ -197,6 +253,14 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
         this.onMissing = newValue as MissingValue;
         super.eSet(feature, newValue);
         break;
+      case SetTaskImpl.VALUE_TYPE:
+        this.valueType = newValue as string;
+        super.eSet(feature, newValue);
+        break;
+      case SetTaskImpl.VALUE_CLASSIFIER:
+        this.valueClassifier = newValue as EObject;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -216,6 +280,10 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
         return this._expression !== undefined;
       case SetTaskImpl.ON_MISSING:
         return this._onMissing !== MissingValue.DROP;
+      case SetTaskImpl.VALUE_TYPE:
+        return this._valueType !== undefined;
+      case SetTaskImpl.VALUE_CLASSIFIER:
+        return this._valueClassifier !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -239,6 +307,12 @@ export class SetTaskImpl extends TaskImpl implements SetTask {
         return;
       case SetTaskImpl.ON_MISSING:
         this._onMissing = MissingValue.DROP;
+        return;
+      case SetTaskImpl.VALUE_TYPE:
+        this._valueType = undefined;
+        return;
+      case SetTaskImpl.VALUE_CLASSIFIER:
+        this._valueClassifier = undefined;
         return;
       default:
         super.eUnset(feature);

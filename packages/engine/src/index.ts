@@ -1,8 +1,8 @@
 export * from './types.js';
-export { Engine, EngineValidationError, usesEngine, ENGINE_ONLY, defaultBindings, type EngineOptions, type BoxStatus, type DeploymentStatus } from './engine.js';
+export { Engine, EngineValidationError, usesEngine, isReplaceSet, ENGINE_ONLY, defaultBindings, type EngineOptions, type BoxStatus, type DeploymentStatus } from './engine.js';
 export {
   validate, oracleFromCatalog, manualOf, declaredType, classifierName, missingHandler, UNTYPED, ANY, PRIMITIVE_TYPE_NAMES,
-  type TypeOracle, type OperationTypes, type ValidateOptions,
+  type TypeOracle, type OperationTypes, type ValidateOptions, type DeclaredTypeLike,
 } from './validate.js';
 export { EngineRegistry, coreRegistry, registryWith } from './registry.js';
 export { CORE_HANDLERS, CORE_DEFINITIONS, FLOW_NS, PASS_THROUGH, bound, perElement, definitionsOf, timerOf, bundleDefinitionsOf } from './core-handlers.js';

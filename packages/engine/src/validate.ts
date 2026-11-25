@@ -21,7 +21,7 @@ import { coreRegistry, type EngineRegistry } from './registry.js';
 import { declaredType, manualOf } from './manual-check.js';
 import type { CoreValidationContext, EventDefinitionHandler } from './host.js';
 
-export { manualOf, declaredType, classifierName } from './manual-check.js';
+export { manualOf, declaredType, classifierName, type DeclaredTypeLike } from './manual-check.js';
 export { missingHandler } from './missing.js';
 import { missingHandler } from './missing.js';
 export type { OperationTypes, TypeOracle } from '@ddsr-flow/engine-spi';

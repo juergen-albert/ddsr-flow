@@ -133,7 +133,8 @@ export function literalRule(text: string, step: StepLike | undefined): { to: str
 
 /** Why a set cannot be a Node-RED flow (undefined: it can). */
 export function setProblem(s: SetLike): string | undefined {
-  if (!s.path.toArray().length) return 'a set node needs a path';
+  // an empty path replaces the whole value with a value of a declared type: such a model runs in the engine (usesEngine)
+  if (!s.path.toArray().length) return 'a set node with an empty path (replace the whole value) runs only in the engine';
   const body = s.expression?.body?.trim();
   if (body) {
     const lang = languageOf(s.expression!.language);

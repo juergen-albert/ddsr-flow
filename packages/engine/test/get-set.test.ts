@@ -109,14 +109,14 @@ describe('set ("Set"): a copy of the value with a new value at a path', () => {
     expect(trace).toEqual(['0 log box=box inst=vplug:a el=out op=changes value={"level":5}']);
   });
 
-  it('a missing value before the last step: DROP or EXCEPTION; set needs a path', async () => {
+  it('a missing value before the last step: DROP or EXCEPTION; an empty path needs a declared type (set-replace.test.ts)', async () => {
     const { trace } = await run(doc(set(['occupancy', 'occupied'], 'value="true"')), [{ name: 'x' }], ['log', 'filtered']);
     expect(trace).toEqual(['0 filtered box=box inst=vplug:a el=node value={"name":"x"}']);
     const ex = await run(doc(set(['occupancy', 'occupied'], 'value="true" onMissing="EXCEPTION"')), [{ name: 'x' }], ['exception']);
     expect(ex.trace).toHaveLength(1);
     expect(ex.trace[0]).toContain('"kind":"path"');
     const problems = validate(model(doc(set([], 'value="1"'))), { registry: testRegistry }).map((p) => p.message);
-    expect(problems).toContain('Set needs a path (the property that gets the new value)');
+    expect(problems).toContainEqual(expect.stringContaining('Set with an empty path replaces the whole value: it needs the type of the new value'));
   });
 
   it('setAt copies the objects on the path only; lists on the path: each element', () => {

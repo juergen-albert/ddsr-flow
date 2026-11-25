@@ -20,5 +20,7 @@ export interface SetTask extends Task {
   value?: string;
   expression?: FormalExpression;
   onMissing?: MissingValue;
+  valueType?: string;
+  valueClassifier?: EObject;
 
 }

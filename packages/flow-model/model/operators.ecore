@@ -58,11 +58,11 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="SetTask" eSuperTypes="flow.ecore#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="Extension to BPMN (decision of Markus, 2026-11-18): the token goes on with a copy of its value in which the feature at the path has a new value (the value of the token is not changed). One input, one output; the type of the output = the type of the input. The new value: expression when it is set, else the literal value. A missing value before the last step of the path (null or not there): onMissing. Executed by the engine."/>
+      <details key="documentation" value="Extension to BPMN (decision of Markus, 2026-11-18): the token goes on with a copy of its value in which the feature at the path has a new value (the value of the token is not changed). One input, one output; the type of the output = the type of the input. An empty path (2026-11-25): the new value replaces the whole value; then it has a declared type (valueType or valueClassifier), and the type of the output is that type. The new value: expression when it is set, else the literal value. A missing value before the last step of the path (null or not there): onMissing. Executed by the engine."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="path" upperBound="-1" eType="#//PathStep" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The steps of the path, from the value of the token; the last step is the feature that gets the new value. Must not be empty."/>
+        <details key="documentation" value="The steps of the path, from the value of the token; the last step is the feature that gets the new value. Empty (2026-11-25): the new value replaces the whole value (valueType or valueClassifier gives its type)."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="value" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
@@ -76,6 +76,16 @@
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="onMissing" eType="#//MissingValue" defaultValueLiteral="DROP"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="valueType" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="(2026-11-25) Only for an empty path (replace the whole value): the declared type of the new value when it is primitive: boolean, string, int, long or double (as ManualEventDefinition.type). Not set when valueClassifier is set. The literal is read by this type; the value of an expression must have it (else a failure of kind cast); the type of the output is this type. With a path, the type comes from the feature of the last step and this attribute is not used."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="valueClassifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="(2026-11-25) Only for an empty path: the declared type of the new value when it is an object: a class of a model source (href=&quot;nsURI#//Name&quot;, as ManualEventDefinition.classifier). Not set when valueType is set. Typed EObject because the class is loaded at run time."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="NewTask" eSuperTypes="flow.ecore#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

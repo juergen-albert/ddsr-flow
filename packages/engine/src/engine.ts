@@ -85,15 +85,22 @@ export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterT
 
 /**
  * True when the model has elements that only the engine executes (instance sources, instance
- * boxes, log nodes), or a timer at times of the clock (cron, timeDate, a repeat with a start date).
+ * boxes, log nodes), a timer at times of the clock (cron, timeDate, a repeat with a start date), or
+ * a set node with an empty path.
  */
 export function usesEngine(definitions: EObject): boolean {
   for (const o of [definitions, ...definitions.eAllContents()]) {
     if (ENGINE_ONLY.some((k) => isA(o, k))) return true;
     if (kind(o) === 'TimerEventDefinition' && isClockTimer(o as never)) return true;
+    // a set node with an empty path (replace the whole value, a declared type): Node-RED (m2t) has no such node
+    if (isReplaceSet(o)) return true;
   }
   return false;
 }
+
+/** A set node (ops:SetTask) with an empty path: the new value replaces the whole value (2026-11-25). */
+export const isReplaceSet = (o: EObject): boolean =>
+  kind(o) === 'SetTask' && !((o as unknown as { path?: { toArray?(): unknown[] } }).path?.toArray?.() ?? []).length;
 
 /** Default resolver of bindings: the binding model (.flowbind) in the resource set of the element. */
 export const defaultBindings: BindingResolver = (element) => bindingOf(element) as unknown as EObject | undefined;

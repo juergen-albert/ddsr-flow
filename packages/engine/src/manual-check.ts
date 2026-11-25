@@ -26,8 +26,14 @@ export function classifierName(o: EObject | null | undefined): string | undefine
   return p.getName?.() ?? refName(o)?.contract ?? undefined;
 }
 
-/** The declared type of a manual start: a primitive name (boolean, string, int, long, double) or the name of its class. */
-export function declaredType(d: ManualEventDefinition | undefined): string | undefined {
+/** A declared type as the model keeps it: a primitive name (type) or a class reference (classifier). */
+export interface DeclaredTypeLike { type?: string | null; classifier?: EObject | null }
+
+/**
+ * The declared type of a manual start (or of an other element with the same encoding, for example
+ * a set node with an empty path): a primitive name (boolean, string, int, long, double) or the name of its class.
+ */
+export function declaredType(d: DeclaredTypeLike | ManualEventDefinition | undefined): string | undefined {
   if (!d) return undefined;
   return d.classifier ? classifierName(d.classifier) : d.type || undefined;
 }

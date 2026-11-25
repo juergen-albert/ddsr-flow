@@ -1,15 +1,17 @@
 // Engine bundle operators (docs/engine-spi.md): the handlers of ops:LogTask, ops:FilterTask,
 // ops:AggregateTask, ops:GetTask, ops:SetTask and ops:NewTask (operators.ecore). Log and filter pass
 // the token on unchanged (their output has the type of their input); aggregate collects values to a
-// list per key; get reads the value at a path, set gives a copy with a new value at a path; new makes
+// list per key; get reads the value at a path, set gives a copy with a new value at a path (an empty
+// path: a new value of a declared type replaces the whole value); new makes
 // an object of a class from expressions.
 import type { EObject } from '@emfts/core';
 import type { AggregateTask, FilterTask, FlowNode, FormalExpression, GetTask, LogTask, PathStep, SetTask } from '@ddsr-flow/model/core';
 import {
-  FlowFailure, SERVICE, cut, durationMs, perElement, text, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate,
+  FlowFailure, PRIMITIVE_TYPES, SERVICE, cut, durationMs, isPrimitive, perElement, text, typeProblem, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate,
   type LogLevelName, type Token, type ValidationContext,
 } from '@ddsr-flow/engine';
 import { getAt, literalType, pathNames, pathText, readLiteral, setAt } from './path.js';
+import { readReplaceLiteral, replaceType, type ReplaceLike } from './replace.js';
 import {
   classKeyName, classKeyOf, defaultsOf, fieldName, fieldsOf, fitValue, isRequired, newFailureText, resolveClass, settableFeatures, type ClassLookup,
   type FeatureLike,
@@ -192,14 +194,35 @@ export const getHandler: ElementHandler = {
   outputType: () => undefined,
 };
 
-/** Set ("Setzen"): the token goes on with a copy of its value, the property at the path set. */
+/**
+ * A replace (a set node with an empty path): one declared type (primitive or class) and a new value
+ * of that type: a literal read by the type, or an expression (OCL, JavaScript).
+ */
+function validateReplace(n: EObject, s: SetTask, ctx: ValidationContext): void {
+  const r = s as unknown as ReplaceLike;
+  if (r.valueType && r.valueClassifier) ctx.error(n, 'Set: the new value has a type or a class, not both');
+  const type = replaceType(r);
+  if (!type) ctx.error(n, `Set with an empty path replaces the whole value: it needs the type of the new value (${PRIMITIVE_TYPES.join(', ')} or a class)`);
+  else if (!r.valueClassifier && !isPrimitive(type)) ctx.error(n, `Set: type "${type}" is not a simple type (${PRIMITIVE_TYPES.join(', ')}); a class is a classifier reference`);
+  if (s.expression?.body?.trim()) return ctx.expression(n, s.expression, 'Value', 'VALUE');
+  if (!type) return;
+  const literal = readReplaceLiteral(s.value ?? '', type);
+  if ('error' in literal) ctx.error(n, `Set: value ${literal.error}`);
+}
+
+/**
+ * Set ("Setzen"): the token goes on with a copy of its value, the property at the path set. An
+ * empty path replaces the whole value with a value of the declared type; a value of another type
+ * (a literal that the type cannot read, the result of an expression) is a failure of kind cast.
+ * The token keeps its instance (msg.instanceId, msg.instance): the next box input calls the same instance.
+ */
 export const setHandler: ElementHandler = {
   classKey: key('SetTask'),
   validate(n, ctx) {
     validatePath(n, ctx, 'Set');
     const s = n as unknown as SetTask;
     const steps = stepsOf(n);
-    if (!steps.length) ctx.error(n, 'Set needs a path (the property that gets the new value)');
+    if (!steps.length) return validateReplace(n, s, ctx);
     if (s.expression?.body?.trim()) return ctx.expression(n, s.expression, 'Value', 'VALUE');
     const literal = readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature));
     if ('error' in literal) ctx.error(n, `Set: value ${literal.error}`);
@@ -208,15 +231,29 @@ export const setHandler: ElementHandler = {
     const s = e as unknown as SetTask;
     const steps = stepsOf(e);
     const fn = s.expression?.body?.trim() ? await ctx.compile(s.expression, 'VALUE') : undefined;
-    const literal = fn ? undefined : readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature));
-    return { names: pathNames(steps), fn, literal: literal && 'value' in literal ? literal.value : undefined };
+    // an empty path: the declared type of the new value (no type: untyped, as before)
+    const type = steps.length ? undefined : replaceType(s as unknown as ReplaceLike);
+    const literal = fn ? undefined : steps.length ? readLiteral(s.value ?? '', literalType(steps.at(-1)?.feature)) : readReplaceLiteral(s.value ?? '', type);
+    return {
+      names: pathNames(steps), fn, type,
+      literal: literal && 'value' in literal ? literal.value : undefined,
+      literalError: literal && 'error' in literal ? literal.error : undefined,
+    };
   }, async (e, _flow, token, p) => {
+    const element = (e as unknown as FlowNode).id ?? undefined;
+    const castFailure = (problem: string) => ctx.fail(token, new FlowFailure('cast', `set: ${problem}`, { element, exceptionType: p.type }));
+    if (p.literalError) return castFailure(`value ${p.literalError}`);
     const next = p.fn ? await ctx.evaluate(p.fn, token, e) : structuredClone(p.literal);
+    if (p.fn && p.type) {
+      const problem = typeProblem(next, p.type);
+      if (problem) return castFailure(problem);
+    }
     const r = setAt(token.msg.payload, p.names, next);
     if ('missing' in r) return missing(ctx, e, token, pathText(stepsOf(e)), r.missing);
     ctx.fire(ctx.outgoing(e), token, { value: r.value });
   }),
-  outputType: passThrough,
+  // a path: a copy of the input; an empty path: the declared type (not set: the type of the input)
+  outputType: (n, _f, input) => (stepsOf(n).length ? input() : replaceType(n as unknown as ReplaceLike) ?? input()),
 };
 
 /** The class of a new node as a lookup of the engine sees it (engine option classes, else the registered packages). */

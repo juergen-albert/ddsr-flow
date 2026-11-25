@@ -110,7 +110,7 @@ describe('get and set in Node-RED', () => {
     expect(set5.func).toContain('RED.util.setMessageProperty(msg, "payload.label", value, true);');
   });
 
-  it('a set needs a path; an OCL value is not possible in Node-RED', () => {
+  it('a set with an empty path runs only in the engine; an OCL value is not possible in Node-RED', () => {
     const defs = getSet();
     const p = defs.rootElements.get(0) as unknown as FlowElementsContainer;
     const set = p.flowElements.toArray().find((e) => (e as { id?: string }).id === 'node-3') as unknown as SetTask;
@@ -118,7 +118,7 @@ describe('get and set in Node-RED', () => {
     expect(validate(defs).map((x) => x.message)).toContain('the value of a set node in Node-RED is a literal, a JSONata or a JavaScript expression, not OCL');
     set.expression = undefined;
     set.path.clear();
-    expect(validate(defs).map((x) => x.message)).toContain('a set node needs a path');
+    expect(validate(defs).map((x) => x.message)).toContain('a set node with an empty path (replace the whole value) runs only in the engine');
   });
 
   it('paths and literals', () => {

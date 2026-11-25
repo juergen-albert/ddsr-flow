@@ -64,6 +64,8 @@ export class OperatorsPackage extends BasicEPackage {
     SET_TASK__VALUE: null as unknown as EAttribute | EReference,
     SET_TASK__EXPRESSION: null as unknown as EAttribute | EReference,
     SET_TASK__ON_MISSING: null as unknown as EAttribute | EReference,
+    SET_TASK__VALUE_TYPE: null as unknown as EAttribute | EReference,
+    SET_TASK__VALUE_CLASSIFIER: null as unknown as EAttribute | EReference,
     NEW_TASK: null as unknown as EClass,
     NEW_TASK__CLASSIFIER: null as unknown as EAttribute | EReference,
     NEW_TASK__FIELDS: null as unknown as EAttribute | EReference,
@@ -245,6 +247,23 @@ export class OperatorsPackage extends BasicEPackage {
     setTask_onMissing.setDefaultValueLiteral("DROP");
     setTaskClass.getEStructuralFeatures().push(setTask_onMissing);
     OperatorsPackage.Literals.SET_TASK__ON_MISSING = setTask_onMissing;
+
+    // Create valueType feature
+    const setTask_valueType = new BasicEAttribute();
+    setTask_valueType.setName('valueType');
+    setTask_valueType.setLowerBound(0);
+    setTask_valueType.setUpperBound(1);
+    setTaskClass.getEStructuralFeatures().push(setTask_valueType);
+    OperatorsPackage.Literals.SET_TASK__VALUE_TYPE = setTask_valueType;
+
+    // Create valueClassifier feature
+    const setTask_valueClassifier = new BasicEReference();
+    setTask_valueClassifier.setContainment(false);
+    setTask_valueClassifier.setName('valueClassifier');
+    setTask_valueClassifier.setLowerBound(0);
+    setTask_valueClassifier.setUpperBound(1);
+    setTaskClass.getEStructuralFeatures().push(setTask_valueClassifier);
+    OperatorsPackage.Literals.SET_TASK__VALUE_CLASSIFIER = setTask_valueClassifier;
 
     // Create NewTask class
     const newTaskClass = new BasicEClass();
@@ -438,6 +457,8 @@ export class OperatorsPackage extends BasicEPackage {
     (OperatorsPackage.Literals.SET_TASK__VALUE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (OperatorsPackage.Literals.SET_TASK__EXPRESSION as BasicEReference).setEType(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FormalExpression')!);
     (OperatorsPackage.Literals.SET_TASK__ON_MISSING as BasicEAttribute).setEType(OperatorsPackage.Literals.MISSING_VALUE);
+    (OperatorsPackage.Literals.SET_TASK__VALUE_TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (OperatorsPackage.Literals.SET_TASK__VALUE_CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (OperatorsPackage.Literals.NEW_TASK__CLASSIFIER as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (OperatorsPackage.Literals.NEW_TASK__FIELDS as BasicEReference).setEType(OperatorsPackage.Literals.FIELD_ASSIGNMENT);
     (OperatorsPackage.Literals.FIELD_ASSIGNMENT__FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
