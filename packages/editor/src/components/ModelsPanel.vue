@@ -197,6 +197,9 @@ function removeUpload(e: PackageEntry) {
         <button class="icon-button" title="Read the tags again from the broker" aria-label="Read the tags again" :disabled="tags.loading.value" @click="reloadTags">
           <Icon name="refresh" />
         </button>
+        <button class="icon-button" title="Tag administration: tree and requests" aria-label="Tag administration" :disabled="!brokerUrl || tags.noService.value" @click="emit('tagAdmin')">
+          <Icon name="sell" />
+        </button>
       </div>
       <p v-if="tagStatus" class="muted">{{ tagStatus }}</p>
       <p v-if="tags?.error.value" class="err">{{ tags.error.value }}</p>

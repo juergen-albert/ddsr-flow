@@ -65,6 +65,45 @@ erhöht `rev`. Dann lösen die Typverweise auf (`classifierOf`, `registeredObjec
 als Schritte an (`occupancy ▸ occupied: boolean`), die Ausgabe ist typisiert. Hat der Server kein
 Modell, bleibt es wie vorher: freie Namen, Typ „beliebig“.
 
+**DDSR-Tags in der Ansicht „Modelle“ (2026-11-25).** Der Tag-Dienst des Brokers (Vertrag `Tags`,
+`<broker>/tags`, emf.services `docs/TAGS.md`) kommt über den Server (`packages/server/src/tags.ts`), der die
+XMI-Antworten als JSON gibt:
+
+| Route | Broker | Antwort |
+|---|---|---|
+| `GET /api/tags/tree?url=` | `GET /tags/tree` | `{ tags: [{ id, path, name?, description?, selfAssignable, formerPaths?, children }] }` |
+| `GET /api/tags/of?url=&kind=&key=` | `GET /tags/of` | `{ target, tags: [{ path, origin }] }` (ohne `origin` im XMI: `SOURCE`) |
+| `POST /api/tags/of?url=` `{ targets, refresh? }` | je Ziel `GET /tags/of` (höchstens 4 gleichzeitig) | `{ results: [{ kind, key, tags } \| { kind, key, error }] }` |
+| `GET /api/tags/find?url=&path=…&mode=&kind=` | `GET /tags/find` | `{ kind, keys }` |
+| `GET /api/tags/requests?url=` | `GET /tags/requests` | `{ requests: [{ path, requestedBy?, requestedAt?, target }] }` |
+| `PUT /api/tags/tag?url=&parent=&id=&name=&description=&selfAssignable=` | `PUT /tags/tag` | `{ path }` |
+| `DELETE /api/tags/tag?url=&path=` | `DELETE /tags/tag` | `{ ok }` |
+| `PUT`/`DELETE /api/tags/assignment?url=&path=&kind=&key=` | zuweisen / Zuweisung entfernen | `{ ok }` |
+| `PUT`/`DELETE /api/tags/request?url=&path=&kind=&key=` | Anfrage annehmen / verwerfen | `{ ok }` |
+
+Ein Broker ohne Tag-Dienst: 404 `{ error, noService: true }`; eine Ablehnung des Brokers (409 `InvalidTag` …) kommt
+mit ihrem Status zurück. Baum und Tags je Ziel hält der Server 30 s je Broker; `refresh` und jede Änderung über den
+Server lesen neu. Alle Routen gelten für alle Rechner, wie Speichern, Deploy und `POST /api/invoke`: der Editor läuft
+auf dem Laptop, der Server auf dem Pi (anders als `/api/models`, das nur wegen der Lizenz auf Loopback beschränkt ist).
+Ein `Authorization`-Kopf der Anfrage geht an den Broker weiter.
+
+Im Editor (Ansicht „Modelle“, Abschnitt „DDSR catalog“, `ModelsPanel.vue`, `tags.ts`, `tag-store.ts`):
+
+- **Liste „Tags at the broker“**: alle Tags des Brokers (Baum), je Tag die Zahl der Implementierungen, die ihn
+  oder einen Tag darunter tragen; ein Klick filtert (noch ein Klick hebt den Filter auf).
+- **Tag-Filter** (Auswahlliste): nur Implementierungen, die den Tag oder einen Tag darunter tragen, und die
+  Verträge, die sie bedienen oder die den Tag selbst tragen.
+- **Chips** an Verträgen und Implementierungen; der Tooltip nennt die Herkunft (ADMIN, SOURCE, RULE). Die Tags
+  einer Implementierung sind die Vereinigung über ihre Ziele `<provider>/<vertrag>`.
+- Neuer Unterabschnitt **„Implementations“**: `+` weist einen Tag zu (allen Zielen der Implementierung), `×` an
+  einem ADMIN-Chip nimmt die Zuweisung zurück (SOURCE/RULE kann man hier nicht entfernen).
+- **Last am Broker**: der Editor liest Baum und Tags aller gelisteten Ziele in zwei Anfragen an den Server, nur wenn
+  die Ansicht offen ist und der Katalog neu ist, oder mit dem Knopf „Read the tags again“ (dann `refresh`).
+- **Tag-Verwaltung** (Knopf mit Etikett, Overlay über der Fläche, `TagsAdmin.vue`, Esc schließt): Baum mit
+  „Root tag“, Kind anlegen (id, Name, self-assignable), Namen ändern, self-assignable umschalten, entfernen (mit
+  Rückfrage; Teilbaum und Zuweisungen gehen mit); offene Anfragen mit Accept / Discard und „Accept all“. Jede
+  Änderung geht sofort an den Broker; danach liest der Editor Baum, Tags und Anfragen neu.
+
 ## 4. Instanzquellen
 
 Eine Instanzquelle ist ein Knoten mit **einem Ausgang vom Typ „Instanzen von X“**. Er meldet

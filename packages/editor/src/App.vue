@@ -21,6 +21,7 @@ import FlowCanvas from './components/FlowCanvas.vue';
 import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
 import ModelsPanel from './components/ModelsPanel.vue';
+import TagsAdmin from './components/TagsAdmin.vue';
 import { TagStore } from './tag-store';
 import ObjectEditor from './components/ObjectEditor.vue';
 import LogPanel from './components/LogPanel.vue';
@@ -47,6 +48,8 @@ import { usePanels } from './panels';
 const api = new Api();
 /** The tags of the broker (Models view, Tags overlay). */
 const tagStore = new TagStore(api);
+/** The tag administration over the canvas. */
+const tagAdmin = ref(false);
 const flows = ref<StoredFlow[]>([]);
 const doc = shallowRef<FlowDocument | undefined>();
 /** The name the model is stored under on the server (not the id of its definitions). */
@@ -540,7 +543,7 @@ function onKey(e: KeyboardEvent) {
     case 'save': e.preventDefault(); void save(); return;
     case 'escape':
       menu.value = undefined;
-      overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined;
+      overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false;
       return;
     // copy, cut and paste come as the browser's events (onCopy, onPaste); a paste without one: the tab's copy
     case 'copy': case 'cut': return;
@@ -769,8 +772,8 @@ watch(() => {
           <button class="icon-button collapse" title="Close the panel" aria-label="Close the left panel" @click="left.open = false"><Icon name="left_panel_close" /></button>
         </nav>
         <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
-                     :tags="tagStore" :active="leftTab === 'models'"
-                     @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
+                     :tags="tagStore" :active="leftTab === 'models'" @tag-admin="overlay = undefined; classOverlay = undefined; tagAdmin = true"
+                     @contract="classOverlay = undefined; tagAdmin = false; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
         <PalettePanel v-show="leftTab === 'blocks'" :items="items" @info="showContractNamed" />
         <div class="splitter right-edge" title="Drag to resize" @mousedown.prevent="startResize('left', $event)" />
       </template>
@@ -813,6 +816,15 @@ watch(() => {
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[portsView.key]" :ports="portsView.ports"
                       @refresh="loadCatalog(true)" @port="onPort" />
+      </div>
+      <!-- the tag administration of the broker: tree and requests (Esc closes it) -->
+      <div v-if="tagAdmin" class="overlay">
+        <div class="overlay-head">
+          <b><Icon name="sell" /> Tags <small v-if="tagStore.url.value">{{ tagStore.url.value.replace(/^https?:\/\//, '') }}</small></b>
+          <span class="overlay-hint">Changes go to the broker at once</span>
+          <button @click="tagAdmin = false"><Icon name="close" />Close (Esc)</button>
+        </div>
+        <TagsAdmin :tags="tagStore" />
       </div>
       <div v-if="classOverlay" class="overlay">
         <div class="overlay-head">

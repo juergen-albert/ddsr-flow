@@ -151,6 +151,13 @@ Tag-TTL (60 s), denn eine Änderung nur der Tags gibt kein Registry-Ereignis (Na
 Auf dem Pi seit 25.11. 10:43 (Image `ddsr-flow:2026-11-25`, alter Container `ddsr-flow-old-c`). Am selben Tag
 hat der Koordinator auf Wunsch von Markus alle 72 offenen Tag-Anfragen der Matter-Runtime beim Broker angenommen
 (`plug`, `klima`, `movmt`, `switch`, Räume, `10`, `12`, `8542` …; Backup `~/backup-2026-11-25-broker-tags`).
+**25.11. (tag-editor): Tags im Editor.** Ansicht „Modelle“: Liste aller Tags des Brokers (mit Zahl der
+Implementierungen, Klick filtert), Tag-Filter (ein Tag wählt auch die Tags darunter), Chips mit Herkunft an Verträgen
+und Implementierungen, neuer Unterabschnitt „Implementations“ mit Zuweisen/Entfernen (ADMIN). Overlay
+„Tags“: Baum anlegen/umbenennen/self-assignable/entfernen, offene Anfragen annehmen/verwerfen/alle annehmen. Server:
+`/api/tags/*` (JSON aus dem XMI, 30 s Cache je Broker, viele Ziele in einer Anfrage), Änderungen für alle Rechner wie
+Speichern/Deploy. Siehe `models-and-instances.md` §3. Geprüft mit Fakes und einem Fake-Broker (Pi-Katalog-Fixture,
+flacher Baum wie am Pi), nicht am Pi und nicht im Browser angesehen.
 Payload-Modelle: Der Broker hält `PUT /models` nur im Speicher; nach seinem Neustart am 24.11. fehlten Zigbee,
 Shelly und Victron (Engine: `Factory not found … zigbee:ActionEvent`, Log `undefined`). Behoben durch Neustart
 der drei Runtimes (sie geben ihr Modell beim Start ab). Offen: dauerhafte Lösung (Broker speichert die Modelle,
