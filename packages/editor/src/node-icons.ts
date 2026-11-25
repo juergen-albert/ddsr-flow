@@ -4,10 +4,12 @@ import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import type { IconName } from './icons.js';
 import { isA, kind } from './document.js';
+import { isClockTimer } from '@ddsr-flow/engine/schedule';
+import { timerDefOf } from './timer.js';
 
 /** Icons of the palette entries (core and bundles), by the key of the entry. */
 const BY_KEY: Record<string, IconName> = {
-  start: 'play_circle', 'start-timer': 'schedule', trigger: 'touch_app', wait: 'hourglass_empty', debounce: 'av_timer', throttle: 'speed',
+  start: 'play_circle', 'start-timer': 'schedule', 'start-clock': 'alarm', 'wait-until': 'alarm', trigger: 'touch_app', wait: 'hourglass_empty', debounce: 'av_timer', throttle: 'speed',
   end: 'stop_circle', 'signal-throw': 'campaign', 'signal-start': 'sensors', 'signal-wait': 'hearing',
   gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt',
   script: 'code', get: 'download', set: 'edit', new: 'add_box', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
@@ -46,12 +48,13 @@ export function nodeIcon(n: FlowNode): IconName | undefined {
     case 'StartEvent':
       if (has('DdsrOperationEventDefinition')) return 'call_received';
       if (has('ManualEventDefinition')) return 'touch_app';
-      if (has('TimerEventDefinition')) return 'schedule';
+      if (has('TimerEventDefinition')) return isClockTimer(timerDefOf(n)!) ? 'alarm' : 'schedule';
       if (has('SignalEventDefinition')) return 'sensors';
       return 'play_circle';
     case 'IntermediateCatchEvent':
       if (has('SignalEventDefinition')) return 'hearing';
       if (String(x.timerMode ?? 'DELAY') === 'RESTART') return 'av_timer';
+      if (has('TimerEventDefinition') && isClockTimer(timerDefOf(n)!)) return 'alarm';
       if (x.throttle && !has('TimerEventDefinition')) return 'speed';
       return 'hourglass_empty';
     case 'IntermediateThrowEvent':

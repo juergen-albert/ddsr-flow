@@ -93,12 +93,32 @@ export function coreItems(): PaletteItem[] {
         return s;
       },
     },
+    {
+      // a start at times of day: a cron in timeCycle (inspector: time and weekdays)
+      key: 'start-clock', group: 'Events', order: 25, label: 'Start (time of day)', hint: 'every day 22:00', create: (doc) => {
+        const s = withId(doc, f.createStartEvent(), 'start', 'daily 22:00');
+        const t = defId(doc, f.createTimerEventDefinition(), 'timer');
+        t.timeCycle = '0 22 * * *';
+        s.eventDefinitions.add(t);
+        return s;
+      },
+    },
     { key: 'trigger', group: 'Events', order: 30, label: 'Trigger', hint: 'manual (▶), value true : boolean', create: (doc) => newManualStart((p) => doc.newId(p)) },
     {
       key: 'wait', group: 'Events', order: 40, label: 'Wait', hint: 'timer', create: (doc) => {
         const s = withId(doc, f.createIntermediateCatchEvent(), 'wait', '1 s');
         const t = defId(doc, f.createTimerEventDefinition(), 'timer');
         t.timeDuration = 'PT1S';
+        s.eventDefinitions.add(t);
+        return s;
+      },
+    },
+    {
+      // a wait until a time of day: the next time of the cron (or timeDate)
+      key: 'wait-until', group: 'Events', order: 45, label: 'Wait until', hint: 'time of day', create: (doc) => {
+        const s = withId(doc, f.createIntermediateCatchEvent(), 'wait', 'until 22:00');
+        const t = defId(doc, f.createTimerEventDefinition(), 'timer');
+        t.timeCycle = '0 22 * * *';
         s.eventDefinitions.add(t);
         return s;
       },

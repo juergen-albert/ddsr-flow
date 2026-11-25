@@ -7,7 +7,7 @@
 // editor-bundles.ts; docs/engine-spi.md §6). Wires, drag, selection and connect-by-drag stay here.
 import { computed, defineAsyncComponent, inject, onMounted, ref, shallowRef, watch, type Component } from 'vue';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow } from '@ddsr-flow/model/core';
+import type { FlowElementsContainer, FlowNode, ManualEventDefinition, Process, SequenceFlow, TimerEventDefinition } from '@ddsr-flow/model/core';
 import type { Problem } from '@ddsr-flow/m2t';
 import { flowsOf, isA, kind, nodesOf, type FlowDocument } from '../document';
 import { attachedTo, boxOf, containerAt, handlesOf, moveBy, NODE_H, NODE_W, type Box, type Ports } from '../ops';
@@ -26,6 +26,7 @@ import type { LiveSelection, LiveView } from '../live-view';
 import { flowFocus } from '../live-overlay';
 import Icon from './Icon.vue';
 import { nodeIcon } from '../node-icons';
+import { timerLabel } from '../timer';
 
 const props = defineProps<{
   doc: FlowDocument; process: Process; rev: number; selected?: EObject; problems: Problem[];
@@ -185,7 +186,7 @@ function subtitle(n: FlowNode): string {
     const text = bundleDefinitionText(d, n);
     if (text !== undefined) return text;
     switch (kind(d)) {
-      case 'TimerEventDefinition': return `⏱ ${x.timeDuration ?? x.timeCycle ?? x.timeDate ?? ''}`;
+      case 'TimerEventDefinition': return timerLabel(d as unknown as TimerEventDefinition);
       case 'ConditionalEventDefinition': return `when ${x.condition?.body ?? ''}`;
       case 'ErrorEventDefinition': return `Error ${x.errorCode ?? ''}`;
       case 'ManualEventDefinition': return `${x.timeCycle ? '⟳ ' : ''}${triggerText(d as unknown as ManualEventDefinition)}`;

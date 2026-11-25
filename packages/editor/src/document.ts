@@ -18,6 +18,7 @@ import {
 /** The message when a save would lose something (German, problem list and save button). */
 export const SAVE_LOCKED = 'Save is locked: references to unknown elements (is a bundle missing?)';
 import type { TypeOracle } from '@ddsr-flow/engine/validate';
+import { isClockTimer } from '@ddsr-flow/engine/schedule';
 import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
@@ -289,7 +290,9 @@ export class FlowDocument {
   usesEngine(): boolean {
     if (this.unknown.size) return true; // an element of a bundle: the engine runs it
     return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'FilterTask') || isA(o, 'ManualEventDefinition')
-      || isA(o, 'SerializeTask') || isA(o, 'CastTask'));
+      || isA(o, 'SerializeTask') || isA(o, 'CastTask')
+      // a timer at times of day (cron, timeDate, a repeat with a start date): only the engine runs it
+      || (kind(o) === 'TimerEventDefinition' && isClockTimer(o as never)));
   }
 
   processes(): Process[] {

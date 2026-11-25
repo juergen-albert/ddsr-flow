@@ -77,7 +77,7 @@ eine einfache Transformation.
 | `Process` | Regel-Set (Rahmen) | ein Tab |
 | `Rule` (= Event-`SubProcess`) | `rule X::r()` | Knotengruppe |
 | `StartEvent` + `ConditionalEventDefinition` | `when { guard }`, `on change(…)` (`watch`), `for d` (`holdFor`) | ddsr-in → OCL-Filter |
-| `StartEvent` + `TimerEventDefinition` | `every`, `at` | `inject` |
+| `StartEvent` + `TimerEventDefinition` | `every`, `at` | `inject` (Cron, `timeDate`, `R/<Datum>/<Dauer>`: nur Engine, `engine-results.md` „Uhrzeit-Timer“) |
 | `StartEvent` + `MessageEventDefinition` | `on event(type)` | CloudEvent-Eingang |
 | `StartEvent` + `LifecycleEventDefinition` | `on create/delete(T)` | Katalog-Ereignis (SSE) |
 | `IntermediateCatchEvent` + Timer | `after d` (abbrechbar: `cancelOnFalse`) | `trigger`/`delay` |

@@ -63,7 +63,7 @@ Vertrag: `models-and-instances.md` Abschnitt 5 (Entwurf 2). Was sich gegenüber 
   Bedingung) an die Box, aus der das Token zuletzt kam; ohne Ausgang: `unhandled`.
 - **Start-Ereignisse** auf Prozessebene: ohne Definition einmal nach dem Deploy (nach dem
   Anfangsbestand der Quellen), mit Timer `timeDuration` einmal danach, `timeCycle` `R[n]/<Dauer>`
-  wiederholt. Damit kommt ein „Wert von außen“ in die Box.
+  wiederholt (seit 25.11. auch zu Uhrzeiten: Abschnitt „Uhrzeit-Timer“). Damit kommt ein „Wert von außen“ in die Box.
 - Gepushte Ausgänge, die kein Draht aufruft, öffnet jede Aktivierung beim Start (wie bisher).
 - Lieferarten ONCE/STREAM/NONE, Zeitlimit je Box und strenge Typen bleiben; die Typprüfung läuft
   jetzt über alle Drähte des Prozesses (auch Box → Box).
@@ -194,6 +194,44 @@ Zeile je Engine-Ereignis, stabil:
 `ms` = virtuelle Zeit ab Deploy. Token-IDs und Texte (`message`) gehören nicht dazu. Vorgabe: alle
 Typen außer `token-moved`, `deployed`, `undeployed`. Fälle: `conformance.test.ts`,
 `semantics.test.ts`, `operators.test.ts` (Ereignis-Weiche, Join LATEST, Sammeln). Das EMF-konforme `trace.ecore` folgt später mit derselben Form.
+
+## Uhrzeit-Timer (25.11.)
+
+`packages/engine/src/schedule.ts` (ohne Bibliothek; Zonen-Rechnung mit `Intl.DateTimeFormat`, läuft auch im Editor).
+
+| Feld | Form | Start-Ereignis | Warten (`IntermediateCatchEvent`) |
+|---|---|---|---|
+| `timeDuration` | `PT5S` | einmal nach der Dauer | wartet die Dauer (wie bisher) |
+| `timeCycle` | `R[n]/<Dauer>` | wiederholt ab dem Deploy (wie bisher) | Prüffehler |
+| `timeCycle` | Cron `Minute Stunde Tag Monat Wochentag` | zu jeder passenden Zeit | bis zur nächsten passenden Zeit |
+| `timeCycle` | `R[n]/<Datum-Zeit>/<Dauer>` | ab dem Startdatum, n-mal insgesamt | bis zum nächsten Termin |
+| `timeDate` | `2026-11-25T22:00` | einmal | bis zu dieser Zeit (vorbei: sofort weiter) |
+
+- **Cron:** 5 Felder; `*`, Listen `1,3`, Bereiche `1-5`, Schritte `*/15`, `5/20`; Wochentag 0–7 (0 und 7 = Sonntag)
+  oder `MON..SUN`, Monat auch `JAN..DEC`; `@daily`, `@hourly` usw. Sind Tag und Wochentag beide gesetzt, reicht einer
+  (wie cron). Ein Cron, der in 5 Jahren nie passt (`0 0 31 2 *`), ist ein Prüffehler. Ein Text mit mehr als einem
+  Feld gilt als Cron, sonst als ISO 8601.
+- **Zeitzone:** Cron und Datum-Zeit ohne Versatz gelten in `EngineOptions.timeZone`, sonst Umgebungsvariable
+  `DDSR_FLOW_TZ`, sonst `Europe/Berlin` (der Container läuft in UTC). Je Element: Präfix `CRON_TZ=<Zone> ` vor dem
+  Cron (das Metamodell hat kein Feld dafür). Datum-Zeit mit `Z` oder `+01:00` gilt wie geschrieben.
+- **Sommerzeit:** eine Zeit, die es am Umstelltag nicht gibt (29.03.2026 02:30), feuert zur ersten gültigen Zeit
+  danach (03:00); eine Zeit, die es zweimal gibt (25.10.2026 02:30), feuert einmal (beim ersten Mal).
+  `R/<Datum-Zeit>/P1D` ohne Versatz zählt ganze Tage auf der Wanduhr (22:00 bleibt 22:00).
+- **Lange Wartezeiten:** die Engine rechnet die nächste Zeit und wartet in Schritten von höchstens 60 s
+  (`calls.ts` `sleepUntil`, `timerAt`); nach jedem Schritt schaut sie wieder auf die Uhr (Grenze von `setTimeout`
+  ca. 24,8 Tage, Uhrsprung nach NTP). Endet die Wartezeit eines Start-Timers mehr als 2 min zu spät (die Uhr ist
+  gesprungen), fällt diese Zeit aus und die nächste wird geplant. Nach einem Neustart oder neuen Deploy plant der
+  Start die nächste Zeit; verpasste Zeiten werden nicht nachgeholt.
+- **Prüfung:** falscher Cron, falsches Datum, falsche Zeitzone → Fehler am Element, z. B.
+  `Cron "0 25 * * *": the hour "25" is not valid (0–23)`.
+- Modelle mit Uhrzeit-Timer laufen in der Engine (`usesEngine`), nicht in Node-RED (m2t kennt nur `R/PTnM`).
+- **Editor:** Palette „Start (time of day)“ (`0 22 * * *`) und „Wait until“ (Gruppe Events). Inspektor
+  „Timer“ (`TimerPanel.vue`, `timer.ts`): Uhrzeit HH:MM und Wochentage (schreiben den Cron), Feld „Advanced“ für
+  jeden Wert (Datum → `timeDate`, `P…` → `timeDuration`, sonst `timeCycle`), Vorschau „next:“ mit den nächsten
+  3 Zeiten. Auf der Fläche `⏰ 06:30 Mo–Fr`. Der Editor kennt `DDSR_FLOW_TZ` nicht: Vorschau in `Europe/Berlin`
+  (oder der `CRON_TZ` des Crons).
+- Tests: `engine/test/schedule.test.ts` (Cron, Umstelltage, ISO mit Start, `timeDate`), `engine/test/clock-timers.test.ts`
+  (Engine in virtueller Zeit, Uhrsprung, Prüfung), `editor/test/timer.test.ts` (Formular ↔ Cron, Text, Vorschau).
 
 ## Befunde
 

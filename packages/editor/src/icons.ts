@@ -26,6 +26,7 @@ import dark_mode from '@material-symbols/svg-400/outlined/dark_mode.svg?raw';
 import light_mode from '@material-symbols/svg-400/outlined/light_mode.svg?raw';
 import play_circle from '@material-symbols/svg-400/outlined/play_circle.svg?raw';
 import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
+import alarm from '@material-symbols/svg-400/outlined/alarm.svg?raw';
 import touch_app from '@material-symbols/svg-400/outlined/touch_app.svg?raw';
 import hourglass_empty from '@material-symbols/svg-400/outlined/hourglass_empty.svg?raw';
 import av_timer from '@material-symbols/svg-400/outlined/av_timer.svg?raw';
@@ -98,6 +99,7 @@ const RAW = {
   light_mode,
   play_circle,
   schedule,
+  alarm,
   touch_app,
   hourglass_empty,
   av_timer,

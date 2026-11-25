@@ -200,11 +200,14 @@ const core: EditorBundle = {
       { classKey: 'http://eclipse.org/fennec/flow/1.0#EventBasedGateway', panel: 'operator' },
       { classKey: 'http://eclipse.org/fennec/flow/1.0#ParallelGateway', panel: 'operator' },
       { classKey: 'http://eclipse.org/fennec/flow/1.0#ManualEventDefinition', panel: 'trigger' },
+      { classKey: 'http://eclipse.org/fennec/flow/1.0#TimerEventDefinition', panel: 'timer' },
     ],
   },
   panels: {
     operator: { load: () => import('./components/OperatorPanel.vue'), order: 40 },
     trigger: { load: () => import('./components/TriggerPanel.vue'), order: 50 },
+    // the timer of a start or a wait (not the deadline of a box: it has its own form)
+    timer: { load: () => import('./components/TimerPanel.vue'), order: 45, when: (o) => ['StartEvent', 'IntermediateCatchEvent'].includes(o.eClass().getName() ?? '') },
   },
 };
 

@@ -162,6 +162,13 @@ Payload-Modelle: Der Broker hält `PUT /models` nur im Speicher; nach seinem Neu
 Shelly und Victron (Engine: `Factory not found … zigbee:ActionEvent`, Log `undefined`). Behoben durch Neustart
 der drei Runtimes (sie geben ihr Modell beim Start ab). Offen: dauerhafte Lösung (Broker speichert die Modelle,
 oder die Runtimes geben sie bei 404 erneut ab).
+**25.11. (timer-worker): Uhrzeit-Timer.** Start zu Uhrzeiten und „Warten bis“: `timeCycle` als Cron
+(`30 6 * * 1-5`, Listen, Bereiche, Schritte, `MON..SUN`) oder `R[n]/<Datum-Zeit>/<Dauer>`, `timeDate` einmal;
+`R[n]/<Dauer>` und `timeDuration` wie bisher. Zone `Europe/Berlin`, einstellbar mit `DDSR_FLOW_TZ`, je Cron mit
+`CRON_TZ=`; Sommerzeit: fehlende Zeit → erste gültige danach, doppelte → einmal. Lange Wartezeiten in Schritten
+von 60 s, kein Nachholen nach Neustart oder Uhrsprung. Editor: Palette „Start (time of day)“, „Wait until“,
+Inspektor mit Uhrzeit + Wochentagen, Feld „Advanced“ und Vorschau der nächsten 3 Zeiten; Fläche `⏰ 06:30 Mo–Fr`.
+Details `engine-results.md` „Uhrzeit-Timer“. Nicht am Pi und nicht im Browser angesehen.
 
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 

@@ -27,10 +27,10 @@ const classOf = (key: string) => {
 };
 
 /** The palette before the split (key, group, class of the new element), in its order. */
-// get and set (bundle operators, 2026-11-18) are new; the other entries are those of before the split
+// get and set (bundle operators, 2026-11-18), start-clock and wait-until (timers at times of day) are new; the other entries are those of before the split
 const BEFORE: Array<[string, string, string]> = [
-  ['start', 'Events', 'StartEvent'], ['start-timer', 'Events', 'StartEvent'], ['trigger', 'Events', 'StartEvent'],
-  ['wait', 'Events', 'IntermediateCatchEvent'], ['debounce', 'Events', 'IntermediateCatchEvent'], ['throttle', 'Events', 'IntermediateCatchEvent'],
+  ['start', 'Events', 'StartEvent'], ['start-timer', 'Events', 'StartEvent'], ['start-clock', 'Events', 'StartEvent'], ['trigger', 'Events', 'StartEvent'],
+  ['wait', 'Events', 'IntermediateCatchEvent'], ['wait-until', 'Events', 'IntermediateCatchEvent'], ['debounce', 'Events', 'IntermediateCatchEvent'], ['throttle', 'Events', 'IntermediateCatchEvent'],
   ['end', 'Events', 'EndEvent'], ['signal-throw', 'Events', 'IntermediateThrowEvent'], ['signal-start', 'Events', 'StartEvent'],
   ['signal-wait', 'Events', 'IntermediateCatchEvent'], ['gateway', 'Flow', 'ExclusiveGateway'], ['event-gateway', 'Flow', 'EventBasedGateway'],
   ['aggregate', 'Flow', 'AggregateTask'], ['parallel', 'Flow', 'ParallelGateway'], ['filter', 'Flow', 'FilterTask'], ['script', 'Flow', 'ScriptTask'],

@@ -20,7 +20,7 @@ describe('icons', () => {
 
   it('a node on the canvas has the icon of its palette entry', () => {
     const doc = FlowDocument.create('icons');
-    for (const key of ['start', 'start-timer', 'trigger', 'wait', 'debounce', 'throttle', 'end', 'script', 'get', 'set', 'signal-throw', 'signal-wait']) {
+    for (const key of ['start', 'start-timer', 'start-clock', 'trigger', 'wait', 'wait-until', 'debounce', 'throttle', 'end', 'script', 'get', 'set', 'signal-throw', 'signal-wait']) {
       const n = allItems().find((i) => i.key === key)!.create(doc);
       expect(nodeIcon(n), key).toBe(paletteIcon(key));
     }
