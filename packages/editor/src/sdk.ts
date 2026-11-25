@@ -30,6 +30,7 @@ export { isSignalEvent, newSignalStart, newSignalThrow, newSignalWait, setSignal
 export { RED_DEFS, createRedConfig, decode, formRows, isRedSource, setConfig, setProperty, type FormRow } from './red';
 export { classRef, type ClassChoice } from './trigger';
 export { cutText, filterCondition } from './wire-labels';
+export { chipsOf, implementationTargets, isUnder, targetId, type EffectiveTag, type TagChip, type TagTarget } from './tags';
 
 /** The generic editor of an object (ObjectEditor.vue), provided by the editor for panels that show it. */
 export const OBJECT_EDITOR: InjectionKey<Component> = Symbol('object-editor');

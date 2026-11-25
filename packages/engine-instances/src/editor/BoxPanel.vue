@@ -3,17 +3,20 @@
 // instances of the class), the chosen ports (⚙: class diagram) and, while the engine runs the
 // model, the instances of its class: each one can be added to the selector (the language of the
 // selector says how: selectInstance of its bundle).
-import { computed, nextTick, ref, watch } from 'vue';
-import type { FlowNode, InstanceBox } from '@ddsr-flow/model/core';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import type { EObject } from '@emfts/core';
+import { brokerFor, type FlowElementsContainer, type FlowNode, type InstanceBox } from '@ddsr-flow/model/core';
 import { OCL, SELECTOR_LANGUAGES, chosen, languageOf, previewSelector, setSelector } from '@ddsr-flow/editor/sdk';
 import { shortClass } from '@ddsr-flow/editor/sdk';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
 import { addDeadline, deadlineDuration, deadlinesOf, durationText } from '@ddsr-flow/editor/sdk';
+import type { Api, CatalogView, TagChip } from '@ddsr-flow/editor/sdk';
+import { chipsOf, classNameOf, containerOf, flowsOf, implementationTargets, isSource, isUnder, targetId } from '@ddsr-flow/editor/sdk';
 
 // an inspector panel gets all inspector props (editor-bundles.ts); it takes what it declares
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; known?: string[]; focus: number; doc?: FlowDocument }>();
+const props = defineProps<{ node: FlowNode; rev: number; active?: string[]; known?: string[]; focus: number; doc?: FlowDocument; api?: Api }>();
 const emit = defineEmits<{ ports: []; select: [node: FlowNode] }>();
 /** The deadlines of the box (timer boundary events): each call into the box gets them. */
 const deadlines = computed(() => { void props.rev; return deadlinesOf(props.node); });
@@ -65,6 +68,62 @@ function addInstance(id: string) {
 function onlyInstance(id: string) {
   if (select.value) setSelector(props.node, select.value('', id), lang.value);
 }
+// Language Tag: the tags that the implementations of the class carry (the classes of the sources
+// wired into the box), to choose from. Read when Tag is chosen (or with "read again"), not polled:
+// the broker runs on a small device.
+const TAG = 'http://eclipse.org/fennec/flow/tag';
+const isTag = computed(() => lang.value === TAG);
+/** The sources wired into the box: their broker and class (contract). */
+const sources = computed(() => {
+  void props.rev;
+  const c = containerOf(props.node as unknown as never) as FlowElementsContainer | undefined;
+  return (c ? flowsOf(c) : []).filter((f) => f.targetRef === props.node && isSource(f.sourceRef as FlowNode))
+    .map((f) => ({ broker: brokerFor(f.sourceRef as unknown as EObject), contract: classNameOf(f.sourceRef as FlowNode) }));
+});
+interface TagOption extends TagChip { instances: string[] }
+const tagOptions = ref<TagOption[]>([]);
+const tagState = ref('');
+async function loadTags() {
+  if (!props.api) { tagState.value = 'No server connection.'; return; }
+  const found = sources.value.filter((s) => s.broker?.url && s.contract);
+  if (!found.length) { tagState.value = 'Wire an instance source into the box: its contract gives the instances and their tags.'; tagOptions.value = []; return; }
+  tagState.value = 'reading the tags …';
+  try {
+    const byPath = new Map<string, TagOption>();
+    for (const s of found) {
+      const url = s.broker!.url!;
+      const catalog: CatalogView = await props.api.catalog(url, s.broker!.callBase || undefined);
+      const impls = catalog.implementations.filter((i) => i.contracts.includes(s.contract!));
+      const targets = impls.flatMap((i) => implementationTargets({ ...i, contracts: [s.contract!], offers: {} }));
+      const results = targets.length ? await props.api.tagsOf(url, targets) : [];
+      const tagsOf = new Map(results.filter((r) => r.tags).map((r) => [targetId(r), r.tags!] as const));
+      const idOfKey = new Map<string, string>(impls.map((i) => [`${i.provider}/${s.contract}`, i.implementationId]));
+      for (const chip of chipsOf(targets, tagsOf)) {
+        const o = byPath.get(chip.path) ?? { ...chip, instances: [] };
+        for (const k of chip.keys) { const id = idOfKey.get(k); if (id && !o.instances.includes(id)) o.instances.push(id); }
+        byPath.set(chip.path, o);
+      }
+    }
+    tagOptions.value = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+    tagState.value = tagOptions.value.length ? '' : 'The instances of this class carry no tags.';
+  } catch (err) {
+    tagOptions.value = [];
+    tagState.value = `Cannot read the tags: ${(err as Error).message}`;
+  }
+}
+watch([isTag, () => sources.value.map((s) => `${s.broker?.url}|${s.contract}`).join(',')], ([t]) => { if (t) void loadTags(); }, { immediate: true });
+/** The tag paths in the selector. */
+const chosenTags = computed(() => body.value.split(',').map((p) => p.trim()).filter(Boolean));
+/** The selector selects the tag (it or a tag above it is in the selector). */
+const tagOn = (path: string) => chosenTags.value.some((c) => isUnder(path, c));
+function toggleTag(path: string) {
+  const list = chosenTags.value;
+  const next = list.includes(path) ? list.filter((p) => p !== path) : [...list, path];
+  lang.value = TAG;
+  setSelector(props.node, next.join(', '), TAG);
+}
+onBeforeUnmount(() => { tagOptions.value = []; });
+
 // the badge on the canvas was clicked: focus the selector field
 watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); input.value?.select(); });
 </script>
@@ -82,6 +141,17 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
                @change="onBody(($event.target as HTMLInputElement).value)" @keydown.enter="onBody(($event.target as HTMLInputElement).value)" />
       </div>
     </label>
+    <div v-if="isTag" class="tag-choice">
+      <small>Tags of the instances <span class="muted">(click: add to or remove from the selector)</span>
+        <button class="link" title="Read the catalog and the tags again" @click="loadTags">read again</button></small>
+      <div class="tag-chips">
+        <button v-for="t in tagOptions" :key="t.path" class="tag-chip" :class="{ on: tagOn(t.path) }"
+                :title="`${t.instances.length} instance(s): ${t.instances.join(', ')} (${t.origins.join(', ')})`" @click="toggleTag(t.path)">
+          {{ t.path }} <span class="count">{{ t.instances.length }}</span>
+        </button>
+      </div>
+      <p v-if="tagState" class="desc muted">{{ tagState }}</p>
+    </div>
     <div class="ports">
       <div><small>Inputs</small> Instances<span v-for="i in inputs" :key="i">, {{ i }}</span></div>
       <div><small>Outputs</small> <span v-if="!outputs.length" class="muted">none</span>{{ outputs.join(', ') }}</div>
@@ -129,4 +199,11 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
 .inst.on .dot { background: var(--start); }
 .inst-actions { margin-left: auto; display: flex; gap: 4px; flex: 0 0 auto; }
 .inst-actions button { padding: 0 6px; font-size: 11px; }
+.tag-choice { margin: 6px 0; font-size: 12px; }
+.tag-choice > small { color: var(--muted); }
+.tag-choice .link { border: none; background: none; color: var(--accent); padding: 0 4px; font-size: 11px; cursor: pointer; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag-chip { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--outline); background: var(--raised); cursor: pointer; }
+.tag-chip.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.tag-chip .count { opacity: 0.7; font-size: 11px; margin-left: 2px; }
 </style>

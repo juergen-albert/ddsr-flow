@@ -729,6 +729,8 @@ export class FlowServer {
           })),
           implementations: catalog.implementations.map((i) => ({
             implementationId: implementationKey(i), name: get(i, 'name'),
+            // the provider: with the contract the key of the implementation at the tag service
+            provider: i.eContainer()?.eClass().getName() === 'ServiceProvider' ? get(i.eContainer()!, 'name') : undefined,
             contracts: all(i, 'serviceInterfaces').map((c) => get(c, 'name')),
           })),
         });

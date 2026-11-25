@@ -10,7 +10,7 @@ export interface StoredFlow { name: string; deployed: boolean; engine?: boolean;
 export interface NodeType { type: string; module: string; set: string; enabled: boolean }
 export interface CatalogView {
   contracts: Array<{ name: string; version?: string; description?: string; operations: string[] }>;
-  implementations: Array<{ implementationId: string; name?: string; contracts: string[] }>;
+  implementations: Array<{ implementationId: string; name?: string; provider?: string; contracts: string[] }>;
 }
 
 /** GET /api/engine (packages/engine BoxStatus, EngineEvent). */
