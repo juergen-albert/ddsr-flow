@@ -131,7 +131,9 @@ export class DdsrConnector implements Connector {
       later(500);
       later(2000);
     }) : undefined;
-    const poll = events ? undefined : setInterval(() => void sync(), this.options.pollMs ?? 5000);
+    // Without events: poll. With events: a change of only the tags makes no registry event, so read
+    // again once in the tag TTL.
+    const poll = setInterval(() => void sync(), events ? (this.options.tagTtlMs ?? 60_000) : (this.options.pollMs ?? 5000));
     await sync();
     return {
       close: () => {

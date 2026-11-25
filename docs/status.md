@@ -146,8 +146,8 @@ im Log. Eine Änderung der Tags gibt ein `changed` der Instanz. Neue Selektor-Sp
 (`http://eclipse.org/fennec/flow/tag`, `engine-instances`, nur Selektor): Komma-Liste von Tag-Pfaden, ein Pfad
 wählt auch die Tags darunter (`haus` wählt `haus/eg/flur`); leerer Teil im Pfad (`a//b`, `/a`) ist ein
 Prüffehler. Im Editor als „Tag“, ohne `selectInstance` (der Ausdruck nennt Tags, keine IDs). Nur mit Fakes
-geprüft, nicht am Pi. Offen: Mit Registry-Ereignissen (SSE/MQTT) liest die Quelle den Katalog nicht im Takt;
-dann kommen neue Tags erst mit dem nächsten Ereignis der Implementierung.
+geprüft, nicht am Pi. Mit Registry-Ereignissen (SSE/MQTT) liest die Quelle den Katalog zusätzlich einmal je
+Tag-TTL (60 s), denn eine Änderung nur der Tags gibt kein Registry-Ereignis (Nachtrag Koordinator).
 
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
