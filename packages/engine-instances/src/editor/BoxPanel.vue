@@ -40,6 +40,7 @@ const PLACEHOLDER: Record<string, string> = {
   [OCL]: "name.startsWith('vplug')",
   'http://ecma-international.org/ecma-262': "self.name.startsWith('vplug')",
   'http://eclipse.org/fennec/flow/glob': 'vplug:*',
+  'http://eclipse.org/fennec/flow/tag': 'haus/eg, garten',
 };
 
 /** The language of the selector can add an instance to it. */
@@ -105,7 +106,7 @@ watch(() => props.focus, async () => { await nextTick(); input.value?.focus(); i
           <button v-if="select && instances.length > 1" :title="`Select only ${i.id}`" @click="onlyInstance(i.id)">Only</button>
         </span>
       </div>
-      <p v-if="!select" class="desc muted">The language of the selector cannot take an instance; choose Glob, OCL or JavaScript.</p>
+      <p v-if="!select" class="desc muted">The language of the selector cannot take an instance ID (Tag selects by tags); to add an instance, choose Glob, OCL or JavaScript.</p>
     </div>
     <p v-else class="desc muted">Activations show when the engine runs the model (deploy).</p>
   </div>

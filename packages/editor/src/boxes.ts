@@ -16,8 +16,10 @@ import { instanceRows, isBox, shortClass } from './instance.js';
 export const OCL = 'http://www.omg.org/spec/OCL';
 export const JAVASCRIPT = 'http://ecma-international.org/ecma-262';
 export const GLOB = 'http://eclipse.org/fennec/flow/glob';
+export const TAG = 'http://eclipse.org/fennec/flow/tag';
 export const SELECTOR_LANGUAGES: Array<{ uri: string; label: string }> = [
   { uri: OCL, label: 'OCL' }, { uri: JAVASCRIPT, label: 'JavaScript' }, { uri: GLOB, label: 'Pattern (glob on the ID)' },
+  { uri: TAG, label: 'Tag (DDSR tags)' },
 ];
 
 export type PortSide = 'inputs' | 'outputs';
@@ -97,7 +99,8 @@ export function instanceData(implementationId: string, label?: string, contracts
 /**
  * Whether a selector picks an instance, as far as the editor can tell before the engine runs:
  * glob and JavaScript fully; OCL only in the simple forms name.startsWith('x'),
- * name.endsWith('x') and name = 'x' (else undefined: the engine tells after the deploy).
+ * name.endsWith('x') and name = 'x'; Tag only when the data has its tags (else undefined: the
+ * engine tells after the deploy).
  */
 export function previewSelector(box: FlowNode, data: Record<string, unknown>): boolean | undefined {
   const s = (box as unknown as InstanceBox).selector;
@@ -106,6 +109,12 @@ export function previewSelector(box: FlowNode, data: Record<string, unknown>): b
   const language = s?.language || OCL;
   const id = String(data.name ?? '');
   if (language === GLOB) return idMatcher(body)(id);
+  if (language === TAG) {
+    // as the language Tag of the bundle instances: a tag selects its ancestors
+    if (!Array.isArray(data.tags)) return undefined;
+    const paths = body.split(',').map((p) => p.trim()).filter(Boolean);
+    return !paths.length || data.tags.some((t) => typeof t === 'string' && paths.some((p) => t === p || t.startsWith(`${p}/`)));
+  }
   if (language === JAVASCRIPT) {
     try {
       return new Function('self', 'instance', `"use strict"; return (${body}\n);`)(data, data) === true;

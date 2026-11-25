@@ -3,7 +3,7 @@
 import type { EObject } from '@emfts/core';
 import { GLOB, JAVASCRIPT, LITERAL, OCL } from './languages.js';
 
-export { OCL, JAVASCRIPT, GLOB, LITERAL, QVT, PYTHON } from './languages.js';
+export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
 
 export type Language = 'ocl' | 'js' | 'glob' | 'literal' | 'unknown';
 

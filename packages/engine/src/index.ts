@@ -11,7 +11,7 @@ export {
   type EventDefinitionHandler, type EventDefinitionRuntime, type FailurePlace, type HostEvent, type Origin,
 } from './host.js';
 export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
-export { OCL, JAVASCRIPT, GLOB, LITERAL, QVT, PYTHON } from './languages.js';
+export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';
 export { TriggerError, type TriggerFailure } from './manual.js';
 export { Cancelled, isCancelled, once, sleep, asFailure } from './calls.js';

@@ -138,6 +138,17 @@ nur vorhandene, selbst vergebbare Tags sofort, sonst Anfrage (`GET /tags/request
 Test-Broker geprüft (vergeben + Anfrage). Backup `~/backup-2026-11-24-matter-tags`, Image
 `matter-runtime:backup-2026-11-24-vor-tags`, Container `matter-runtime-old-tags`. Noch keine Tags gesetzt.
 
+**25.11. (tag-worker): Instanzen nach DDSR-Tags wählen.** Die DDSR-Instanz hat jetzt `data.tags`: die
+wirksamen Tag-Pfade der Implementierung (Vereinigung über ihre Verträge, sortiert), vom Tag-Dienst des
+Brokers `GET /tags/of?kind=implementation&key=<provider>/<vertrag>` (`engine-ddsr/src/tags.ts`). Je Schlüssel
+höchstens eine Abfrage in 60 s (der Broker läuft auf dem Pi); 404 oder Fehler: keine Tags, ein Fehler nur einmal
+im Log. Eine Änderung der Tags gibt ein `changed` der Instanz. Neue Selektor-Sprache **Tag**
+(`http://eclipse.org/fennec/flow/tag`, `engine-instances`, nur Selektor): Komma-Liste von Tag-Pfaden, ein Pfad
+wählt auch die Tags darunter (`haus` wählt `haus/eg/flur`); leerer Teil im Pfad (`a//b`, `/a`) ist ein
+Prüffehler. Im Editor als „Tag“, ohne `selectInstance` (der Ausdruck nennt Tags, keine IDs). Nur mit Fakes
+geprüft, nicht am Pi. Offen: Mit Registry-Ereignissen (SSE/MQTT) liest die Quelle den Katalog nicht im Takt;
+dann kommen neue Tags erst mit dem nächsten Ereignis der Implementierung.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

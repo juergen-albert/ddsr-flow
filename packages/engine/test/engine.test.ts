@@ -140,6 +140,27 @@ describe('engine with a fake source', () => {
     expect(engine.status().map((d) => [d.name, d.boxes[0].active])).toEqual([['all', ['plug:c', 'vplug:a', 'vplug:b']], ['glob', ['plug:c']]]);
   });
 
+  it('takes DDSR tags as selector: a path selects its subtree, a box sees a change of the tags', async () => {
+    const fake = new FakeConnector();
+    fake.add('vplug:a', { tags: ['haus/eg/flur'] });
+    fake.add('vplug:b', { tags: ['haus/og'] });
+    fake.add('vplug:c', { tags: ['garten'] });
+    fake.add('vplug:d');
+    const { engine, of } = start(fake);
+    const tag = (body: string) => model(BOX.replace(`<selector body="name.startsWith('vplug')"/>`, `<selector language="http://eclipse.org/fennec/flow/tag" body="${body}"/>`));
+    await engine.deploy(tag('haus/eg, garten'), 'tag');
+    await until('status', () => engine.status()[0]?.boxes[0].active.length === 2);
+    expect(engine.status()[0].boxes[0].active).toEqual(['vplug:a', 'vplug:c']);
+    fake.change('vplug:b', { tags: ['haus/eg/kueche'] });
+    await until('activation', () => of('activation-started', 'vplug:b').length === 1);
+    fake.change('vplug:c', { tags: [] });
+    await until('end', () => of('activation-ended', 'vplug:c').length === 1);
+    expect(engine.status()[0].boxes[0].active).toEqual(['vplug:a', 'vplug:b']);
+    // an empty part of a tag path is a validation error
+    expect(validate(tag('haus//eg'), { types: oracle, registry: testRegistry }).filter((p) => p.severity === 'error').map((p) => p.message))
+      .toEqual(['Selektor: Tag: the path "haus//eg" has an empty part']);
+  });
+
   it('sends a timeout to the exception output of the box', async () => {
     const fake = new FakeConnector();
     fake.answer = () => new Promise(() => undefined); // never answers

@@ -177,7 +177,9 @@ Jedes Strom-Ende ist ein Ereignis `stream-ended` mit Grund (`completed`, `failed
 
 Als Bündel: OCL `http://www.omg.org/spec/OCL` (auch ohne Angabe; `engine-lang-ocl`), JavaScript
 `http://ecma-international.org/ecma-262` (`engine-lang-js`), Glob `http://eclipse.org/fennec/flow/glob`
-(nur Selektor; `engine-instances`). **Erweiterungspunkt** für QVT (`http://www.omg.org/spec/QVT`) und Python
+und Tag `http://eclipse.org/fennec/flow/tag` (beide nur Selektor; `engine-instances`). Tag: Komma-Liste von
+DDSR-Tag-Pfaden; gewählt ist eine Instanz, wenn eines ihrer `tags` gleich einem Pfad ist oder darunter liegt
+(`haus` wählt `haus/eg/flur`); `check` meldet einen leeren Teil im Pfad (`a//b`, `/a`). **Erweiterungspunkt** für QVT (`http://www.omg.org/spec/QVT`) und Python
 (`https://www.python.org`): ein Bündel registriert die Sprache unter der URI; bis dahin ist jede
 Verwendung ein Prüffehler:
 
@@ -276,7 +278,7 @@ nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemen
 | Bündel | EPackage | Dienste | braucht |
 |---|---|---|---|
 | `@ddsr-flow/engine` (Kern) | `flow` (BPMN) | Handler der BPMN-Grundlagen | – |
-| `@ddsr-flow/engine-instances` | `instances` (`inst`) | Handler `inst:InstanceBox`, `inst:InstanceSource`; Regel `*` (Ports nur an Boxen); Sprache Glob | Connector der konkreten Quelle (Bündel ddsr) |
+| `@ddsr-flow/engine-instances` | `instances` (`inst`) | Handler `inst:InstanceBox`, `inst:InstanceSource`; Regel `*` (Ports nur an Boxen); Sprachen Glob, Tag | Connector der konkreten Quelle (Bündel ddsr) |
 | `@ddsr-flow/engine-operators` | `operators` (`ops`) | Handler `ops:LogTask`, `ops:FilterTask`, `ops:AggregateTask`, `ops:GetTask`, `ops:SetTask`, `ops:NewTask` | Sprache der Ausdrücke |
 | `@ddsr-flow/engine-codecs` | `codecs` (`codecs`) | Handler `codecs:SerializeTask`, `codecs:CastTask`; Codecs JSON, XMI | – |
 | `@ddsr-flow/engine-lang-ocl` | – | Sprache OCL | `@ddsr-flow/ocl` |

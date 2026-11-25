@@ -171,8 +171,8 @@ Konzept: `models-and-instances.md`; ausgeführt von `@ddsr-flow/engine`, nicht v
   `ddsr:DdsrInstanceSource` fügt `pollInterval` hinzu (Instanz = Implementierung); den Broker nennt
   das Bindungsmodell (`.flowbind`).
 - `inst:InstanceBox` (**Entwurf 2**, 17.11.: eine Komponente, `Activity`, **kein** Container):
-  `classifier`, `selector` (`FormalExpression`: OCL, JavaScript oder Glob
-  `http://eclipse.org/fennec/flow/glob`; leer = alle; er allein legt fest, welche Instanzen zur
+  `classifier`, `selector` (`FormalExpression`: OCL, JavaScript, Glob
+  `http://eclipse.org/fennec/flow/glob` oder Tag `http://eclipse.org/fennec/flow/tag`; leer = alle; er allein legt fest, welche Instanzen zur
   Box gehören), `callTimeout` (ISO-8601, Vorgabe 10 s), `inputs` und `outputs` (die gewählten
   Anschlüsse, je ein `inst:InstancePort`). `Activity` statt `FlowNode`, damit der
   Exception-Ausgang ein BPMN-`BoundaryEvent` bleibt (`attachedToRef: Activity`).

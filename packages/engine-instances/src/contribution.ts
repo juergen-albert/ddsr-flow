@@ -21,6 +21,10 @@ export const contribution: EditorContribution = {
     // a timer boundary event on a box: its deadline
     { classKey: 'http://eclipse.org/fennec/flow/1.0#BoundaryEvent', panel: 'deadline' },
   ],
-  languages: [{ uri: 'http://eclipse.org/fennec/flow/glob', label: 'Glob', selectInstance: globSelectInstance }],
+  // Tag has no selectInstance: its body holds tag paths, not instance ids
+  languages: [
+    { uri: 'http://eclipse.org/fennec/flow/glob', label: 'Glob', selectInstance: globSelectInstance },
+    { uri: 'http://eclipse.org/fennec/flow/tag', label: 'Tag' },
+  ],
   validation: instancesBundle,
 };

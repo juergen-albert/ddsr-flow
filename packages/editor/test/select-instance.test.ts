@@ -8,7 +8,7 @@ import { oclLanguage } from '../../engine-lang-ocl/src/index.js';
 import { jsSelectInstance } from '../../engine-lang-js/src/contribution.js';
 import { javascriptLanguage } from '../../engine-lang-js/src/index.js';
 import type { FlowNode } from '@ddsr-flow/model/core';
-import { GLOB, JAVASCRIPT, OCL, previewSelector, setSelector } from '../src/boxes.js';
+import { GLOB, JAVASCRIPT, OCL, TAG, previewSelector, setSelector } from '../src/boxes.js';
 
 const A = 'zigbee:0x4c5bb3fffe9ff8a3';
 const B = 'zigbee:0xec1bbdfffe9534c9';
@@ -63,5 +63,13 @@ describe('selectInstance', () => {
       setSelector(box, add(add('', A), B), uri);
       expect([A, B, C].map((id) => previewSelector(box, data(id)))).toEqual([true, true, false]);
     }
+  });
+
+  it('Tag: no selectInstance; the preview needs the tags of the instance', () => {
+    const box = {} as unknown as FlowNode;
+    setSelector(box, 'haus/eg, garten', TAG);
+    expect(previewSelector(box, data(A))).toBeUndefined();
+    expect(previewSelector(box, { ...data(A), tags: ['haus/eg/flur'] })).toBe(true);
+    expect(previewSelector(box, { ...data(A), tags: ['haus/og'] })).toBe(false);
   });
 });

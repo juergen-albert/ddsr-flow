@@ -54,6 +54,7 @@ describe('bundles of the engine', () => {
     const c = SPLIT_PACKAGES.codecs.nsURI;
     expect(seen.get('@ddsr-flow/engine-instances')).toEqual([
       `${SERVICE.handler} ${i}#InstanceBox`, `${SERVICE.handler} ${i}#InstanceSource`, `${SERVICE.rule} *`, `${SERVICE.language} http://eclipse.org/fennec/flow/glob`,
+      `${SERVICE.language} http://eclipse.org/fennec/flow/tag`,
     ]);
     expect(seen.get('@ddsr-flow/engine-operators')).toEqual([`${SERVICE.handler} ${o}#LogTask`, `${SERVICE.handler} ${o}#FilterTask`, `${SERVICE.handler} ${o}#AggregateTask`,
       `${SERVICE.handler} ${o}#GetTask`, `${SERVICE.handler} ${o}#SetTask`, `${SERVICE.handler} ${o}#NewTask`]);

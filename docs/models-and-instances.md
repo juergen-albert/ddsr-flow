@@ -147,7 +147,15 @@ flow:InstanceBox            (SubProcess)           classifier: EObject, selector
 - `classifier` ist ein Querverweis vom Typ `EObject` mit Katalog-Annotation; heute ein Vertrag
   (`ddsr://contracts#flow.test.VirtualPlug`), später jede `EClass` (`nsURI#//Name`).
 - Selektor-Sprachen: OCL (Vorgabe), JavaScript, Glob auf die Identität
-  (`http://eclipse.org/fennec/flow/glob`). `self` ist die Instanz als JSON.
+  (`http://eclipse.org/fennec/flow/glob`), Tag auf die DDSR-Tags
+  (`http://eclipse.org/fennec/flow/tag`: Komma-Liste von Tag-Pfaden; ein Pfad wählt auch alle Tags
+  darunter, `haus` wählt `haus/eg/flur`). `self` ist die Instanz als JSON.
+- DDSR-Instanz als JSON: `id`, `name` = `implementationId`, `label`, `provider`, `contracts`,
+  `properties`, `tags`. `tags` sind die wirksamen Tag-Pfade der Implementierung (Vereinigung über
+  ihre Verträge, sortiert, ohne Doppelte), vom Tag-Dienst des Brokers:
+  `GET <broker>/tags/of?kind=implementation&key=<provider>/<vertrag>`. Je Schlüssel höchstens eine
+  Abfrage in 60 s (`DdsrConnectorOptions.tagTtlMs`). 404 (Broker ohne Tag-Dienst) oder Fehler: `[]`;
+  ein Fehler steht nur einmal im Log. Ändern sich die Tags, meldet die Quelle die Instanz als geändert.
 - Draht Quelle → Box (ohne `targetElement`) = Eingang „Instanzen“.
 - Ports innen: ein Draht in der Box mit `sourceRef`/`targetRef` = die Box selbst und
   `sourceElement`/`targetElement` = Operation (wie an `DdsrInstance`).

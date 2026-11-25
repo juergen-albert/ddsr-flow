@@ -8,6 +8,7 @@ import { SERVICE, type EngineBundle, type InstanceSourceConnector } from '@ddsr-
 import type { CallTarget, Closable, Connector, Delivery, Instance, InstanceEvent, StreamSink } from '@ddsr-flow/engine-spi';
 import { durationMs, kind } from '@ddsr-flow/engine/expressions';
 import { FlowClient, type FlowClientOptions, type RegistryEvent } from '@ddsr-flow/messaging';
+import { TagCache } from './tags.js';
 import { DDSR_NS, brokerOf, defaultBindings, validateDdsrSource } from './validation.js';
 
 /** DDSR delivery of a return value -> delivery kind of the engine (BROADCAST: own kind, no backpressure). */
@@ -15,8 +16,11 @@ export function deliveryOf(ddsr: string | undefined): Delivery {
   return ddsr === 'STREAM' ? 'STREAM' : ddsr === 'BROADCAST' ? 'BROADCAST' : 'ONCE';
 }
 
-/** The instance view of an implementation: self of a selector. */
-export function instanceOf(implementation: EObject): Instance {
+/**
+ * The instance view of an implementation: self of a selector. tags: the effective DDSR tag paths
+ * of the implementation (sorted; from the tag service of the broker, see TagCache).
+ */
+export function instanceOf(implementation: EObject, tags: string[] = []): Instance {
   const id = String(get(implementation, 'implementationId') ?? '');
   const container = implementation.eContainer();
   const properties: Record<string, unknown> = {};
@@ -34,6 +38,7 @@ export function instanceOf(implementation: EObject): Instance {
       provider: container && container.eClass().getName() === 'ServiceProvider' ? get(container, 'name') : undefined,
       contracts: all(implementation, 'serviceInterfaces').map((c) => get(c, 'name') as string),
       properties,
+      tags,
     },
   };
 }
@@ -42,6 +47,8 @@ export interface DdsrConnectorOptions {
   contract: string;
   /** Catalog read interval when there are no registry events (ms, default 5000). */
   pollMs?: number;
+  /** How long the tags of an implementation are valid before the next read (ms, default 60000). */
+  tagTtlMs?: number;
   log?: (message: string) => void;
 }
 
@@ -50,10 +57,14 @@ const GONE = new Set(['UNREGISTERING', 'RETIRED', 'MODIFIED_ENDMATCH']);
 export class DdsrConnector implements Connector {
   private readonly ownsClient: boolean;
   readonly client: FlowClient;
+  /** The tags of the implementations, from the broker of the client. */
+  readonly tags: TagCache;
 
   constructor(client: FlowClient | FlowClientOptions, readonly options: DdsrConnectorOptions) {
     this.ownsClient = !(client instanceof FlowClient);
     this.client = client instanceof FlowClient ? client : new FlowClient(client);
+    const o = this.client.options;
+    this.tags = new TagCache({ url: o.url, fetcher: o.fetcher, ttlMs: options.tagTtlMs, log: options.log ?? o.log });
   }
 
   private get contract() { return this.options.contract; }
@@ -83,6 +94,11 @@ export class DdsrConnector implements Connector {
           const i = instanceOf(impl as unknown as EObject);
           if (i.id && !withdrawn.has(i.id)) now.set(i.id, i);
         }
+        // the tags are part of the data: a change of the tags is a changed instance
+        await Promise.all([...now.values()].map(async (i) => {
+          i.data.tags = await this.tags.of(i.data.provider as string | undefined, i.data.contracts as string[]);
+        }));
+        if (closed) return;
         for (const id of [...known.keys()]) if (!now.has(id)) remove(id);
         for (const [id, instance] of now) {
           const text = JSON.stringify(instance.data);

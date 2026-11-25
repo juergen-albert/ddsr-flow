@@ -18,7 +18,7 @@ Umsetzung von `models-and-instances.md` Abschnitte 4–5 (Entwurf 2, Markus 17.1
   Skript usw. liegen außen und werden an ihre Anschlüsse gedrahtet.
 - Kopf: Klassenname, rechts **⚙** (Anschlüsse wählen) und während des Laufs „n aktiv“.
   **Selektor-Badge** oben links auf dem Rand (Ausdruck oder „alle“); Klick wählt die Box und setzt
-  den Fokus in das Selektor-Feld des Inspektors (OCL, JavaScript, Muster/Glob; OCL wird nicht ins
+  den Fokus in das Selektor-Feld des Inspektors (OCL, JavaScript, Muster/Glob, Tag; OCL wird nicht ins
   XMI geschrieben, leer = kein Selektor).
 - **Links Eingänge:** oben „Instanzen“ (Draht von der Quelle), darunter die gewählten Aufrufe
   (`setOn(on)`; bei mehreren Parametern zusätzlich je Parameter `← name`).
@@ -74,6 +74,9 @@ Wunsch Markus: Eine Instanz, die die laufende Box zeigt, soll per Klick in den S
   - OCL schreibt `name = 'id'` und verbindet mit `or`. Einen anderen Ausdruck setzt es in Klammern.
   - JavaScript schreibt `self.name === "id"` und verbindet mit `||`.
   - Eine Sprache ohne `selectInstance` kann keine Instanz aufnehmen.
+  - Tag hat kein `selectInstance`: Sein Ausdruck nennt Tag-Pfade, keine IDs. Eine ID passt nicht hinein,
+    und ein Tag der Instanz würde auch andere Instanzen wählen. Die Vorschau (`previewSelector`) kennt
+    Tag nur, wenn die Daten `tags` haben; die Liste im Inspektor hat nur IDs, dort gilt daher die Engine.
 - Inspector der Box: Die Liste der bekannten Instanzen zeigt pro Zeile einen Punkt für „aktiv in der laufenden Box“.
   - „+ Add“ nimmt die Instanz zum Selector dazu.
   - „Only“ wählt nur diese eine Instanz aus.

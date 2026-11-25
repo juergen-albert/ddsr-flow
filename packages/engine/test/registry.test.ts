@@ -43,13 +43,13 @@ describe('core registry', () => {
     expect(r.handlers.has('http://eclipse.org/fennec/flow/red/1.0#RedTask')).toBe(false);
   });
 
-  it('with the bundles of the engine: a handler for each class the engine runs, the languages OCL, JavaScript, glob, the codecs JSON, XMI, LOCAL', () => {
+  it('with the bundles of the engine: a handler for each class the engine runs, the languages OCL, JavaScript, glob, tag, the codecs JSON, XMI, LOCAL', () => {
     const r = standardRegistry();
     for (const n of ['InstanceBox', 'InstanceSource', 'StartEvent', 'EndEvent', 'IntermediateThrowEvent', 'IntermediateCatchEvent', 'ParallelGateway', 'EventBasedGateway', 'AggregateTask', 'ExclusiveGateway', 'FilterTask', 'ScriptTask', 'LogTask', 'SerializeTask', 'CastTask', 'BoundaryEvent', 'SignalEventDefinition']) {
       const ns = MOVED_CLASSIFIERS[n] ? SPLIT_PACKAGES[MOVED_CLASSIFIERS[n]].nsURI : FLOW_NS;
       expect(r.handlers.has(`${ns}#${n}`), n).toBe(true);
     }
-    expect([...r.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
+    expect([...r.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://eclipse.org/fennec/flow/tag', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
     expect([...r.codecs.keys()]).toEqual(['JSON', 'XMI']);
     expect(r.transports).toHaveLength(1);
     expect(ENGINE_BUNDLES.map((b) => b.id)).toEqual([

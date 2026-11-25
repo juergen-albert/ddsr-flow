@@ -31,7 +31,7 @@ describe('engine bundles', () => {
         'http://eclipse.org/fennec/flow/operators/1.0#AggregateTask', 'http://eclipse.org/fennec/flow/codecs/1.0#SerializeTask',
         'http://eclipse.org/fennec/flow/codecs/1.0#CastTask', 'http://eclipse.org/fennec/flow/1.0#SignalEventDefinition',
       ]) expect(registry.handlers.get(key)?.classKey, key).toBe(key);
-      expect([...registry.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
+      expect([...registry.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://eclipse.org/fennec/flow/tag', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
       expect([...registry.codecs.keys()].sort()).toEqual(['JSON', 'XMI']);
       expect(registry.transports).toHaveLength(1);
       expect(registry.handlers.get(RED_TASK)?.classKey).toBe(RED_TASK);
