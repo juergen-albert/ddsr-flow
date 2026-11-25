@@ -67,6 +67,7 @@ export class FlowPackage extends BasicEPackage {
     SEQUENCE_FLOW__SOURCE_FEATURE: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__TARGET_ELEMENT: null as unknown as EAttribute | EReference,
     SEQUENCE_FLOW__CONDITION_EXPRESSION: null as unknown as EAttribute | EReference,
+    SEQUENCE_FLOW__TARGET_PORT: null as unknown as EAttribute | EReference,
     EXPRESSION: null as unknown as EClass,
     FORMAL_EXPRESSION: null as unknown as EClass,
     FORMAL_EXPRESSION__LANGUAGE: null as unknown as EAttribute | EReference,
@@ -446,6 +447,14 @@ export class FlowPackage extends BasicEPackage {
     sequenceFlow_conditionExpression.setUpperBound(1);
     sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_conditionExpression);
     FlowPackage.Literals.SEQUENCE_FLOW__CONDITION_EXPRESSION = sequenceFlow_conditionExpression;
+
+    // Create targetPort feature
+    const sequenceFlow_targetPort = new BasicEAttribute();
+    sequenceFlow_targetPort.setName('targetPort');
+    sequenceFlow_targetPort.setLowerBound(0);
+    sequenceFlow_targetPort.setUpperBound(1);
+    sequenceFlowClass.getEStructuralFeatures().push(sequenceFlow_targetPort);
+    FlowPackage.Literals.SEQUENCE_FLOW__TARGET_PORT = sequenceFlow_targetPort;
 
     // Create Expression class
     const expressionClass = new BasicEClass();
@@ -1475,6 +1484,7 @@ export class FlowPackage extends BasicEPackage {
     (FlowPackage.Literals.SEQUENCE_FLOW__SOURCE_FEATURE as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.SEQUENCE_FLOW__TARGET_ELEMENT as BasicEReference).setEType(getEcorePackage().getEClassifier('EObject')!);
     (FlowPackage.Literals.SEQUENCE_FLOW__CONDITION_EXPRESSION as BasicEReference).setEType(FlowPackage.Literals.FORMAL_EXPRESSION);
+    (FlowPackage.Literals.SEQUENCE_FLOW__TARGET_PORT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.FORMAL_EXPRESSION__LANGUAGE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.FORMAL_EXPRESSION__BODY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FlowPackage.Literals.FORMAL_EXPRESSION__EVALUATES_TO_TYPE as BasicEReference).setEType(getEcorePackage().getEClassifier('EClassifier')!);

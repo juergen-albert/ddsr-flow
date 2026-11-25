@@ -22,5 +22,6 @@ export interface SequenceFlow extends FlowElement {
   sourceFeature?: EObject;
   targetElement?: EObject;
   conditionExpression?: FormalExpression;
+  targetPort?: string;
 
 }
