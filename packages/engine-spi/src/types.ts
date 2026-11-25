@@ -125,7 +125,7 @@ export interface Problem {
 export const ENGINE_EVENT_TYPES = [
   'deployed', 'undeployed', 'instance-added', 'instance-changed', 'instance-removed', 'activation-started', 'activation-ended',
   'call', 'result', 'stream-opened', 'value', 'timer-started', 'timer-fired', 'stream-ended', 'dropped', 'joined',
-  'exception', 'unhandled', 'log', 'filtered', 'triggered', 'cast-failed', 'token-moved', 'token-ended', 'signal-thrown', 'signal-caught',
+  'exception', 'unhandled', 'log', 'filtered', 'triggered', 'cast-failed', 'token-moved', 'token-ended', 'signal-thrown', 'signal-caught', 'state-changed',
 ] as const satisfies ReadonlyArray<EngineEvent['type']>;
 
 /** Something the engine did, for logs, tests and the editor. */
@@ -156,7 +156,9 @@ export interface EngineEvent {
     /** a signal was thrown (name; value: the payload; instance: the correlation) */
     | 'signal-thrown'
     /** a catch event took a signal (name; element: the catch event; token: the new or waiting token) */
-    | 'signal-caught';
+    | 'signal-caught'
+    /** a state machine (bundle states) has a new state for an instance (name: the state; from: the state before; value: the trigger) */
+    | 'state-changed';
   deployment: string;
   box?: string;
   instance?: string;
@@ -164,13 +166,13 @@ export interface EngineEvent {
   operation?: string;
   value?: unknown;
   message?: string;
-  /** The name of the element (log events), the name of the signal (signal events). */
+  /** The name of the element (log events), the name of the signal (signal events), the new state (state-changed). */
   name?: string;
   /** The level of a log event: debug, info, warn, error. */
   level?: LogLevelName;
   /** The id of the token: the one a manual start sent (triggered), the one that moved or ended, the one that waits (timer-started, filtered). */
   token?: string;
-  /** token-moved: the element the token came from, and the wire. */
+  /** token-moved: the element the token came from, and the wire; state-changed: the state before. */
   from?: string;
   flow?: string;
   /** token-ended: why the token ended; stream-ended: why the stream ended; dropped: dropped or replaced. */

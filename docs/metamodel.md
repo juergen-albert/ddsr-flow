@@ -28,6 +28,7 @@ liegen in eigenen Paketen. Abhängigkeiten ohne Zyklus:
 
 ```
 flow ◀── instances ◀── ddsr        flow ◀── operators        flow ◀── codecs        flow ◀── red, flowdi, flowbind ◀── ddsrbind
+flow ◀── states (2026-11-25, Zustandsautomat: StateMachineTask, State, Transition; states.md)
 ```
 
 In den Beispielen dieses Dokuments heißen die verschobenen Klassen daher `inst:InstanceBox`,

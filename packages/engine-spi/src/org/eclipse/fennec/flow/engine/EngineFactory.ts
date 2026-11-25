@@ -76,6 +76,8 @@ import type { SignalThrown } from './SignalThrown.js';
 import { SignalThrownImpl } from './SignalThrownImpl.js';
 import type { SignalCaught } from './SignalCaught.js';
 import { SignalCaughtImpl } from './SignalCaughtImpl.js';
+import type { StateChanged } from './StateChanged.js';
+import { StateChangedImpl } from './StateChangedImpl.js';
 
 /**
  * Factory for creating Engine model objects
@@ -336,6 +338,13 @@ export class EngineFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new StateChanged instance
+   */
+  createStateChanged(): StateChanged {
+    return new StateChangedImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -408,6 +417,8 @@ export class EngineFactory extends BasicEFactory {
         return this.createSignalThrown();
       case 'SignalCaught':
         return this.createSignalCaught();
+      case 'StateChanged':
+        return this.createStateChanged();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

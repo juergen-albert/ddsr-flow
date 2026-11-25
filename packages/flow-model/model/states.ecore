@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="states" nsURI="http://eclipse.org/fennec/flow/states/1.0" nsPrefix="states">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="State machines in a flow (extension to BPMN, 2026-11-25). Engine bundle @ddsr-flow/engine-states. Depends on flow."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="StateMachineTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A state machine. It keeps one current state for each instance (msg.instanceId; a token without an instance uses one shared state). A token that arrives makes the first TOKEN transition of the current state whose guard is true (in the order of the model). A transition sends a token out of the output of its target state (the wires whose sourcePort is the name of the state) with the payload { state, from, trigger, instanceId, value }. No transition: the token ends with an event filtered. A state with a timeout makes its first TIMEOUT transition whose guard is true when the timeout is over. The engine keeps the current states for each deployment (the server writes them to its data directory). Executed by the engine."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="states" upperBound="-1" eType="#//State" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The states. Exactly one is the initial state. The names are unique."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="transitions" upperBound="-1" eType="#//Transition" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The transitions, in the order in which the engine tries them."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="State">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One state of a state machine. It has one output on the canvas: the wires whose sourcePort is its name."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="initial" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean" defaultValueLiteral="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The state of an instance that has no state yet, and of an instance whose stored state is not in the model any more."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="timeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="ISO-8601 duration from the time an instance enters the state; then the first TIMEOUT transition of the state whose guard is true happens. Empty: no timeout."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Transition">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A transition from a state to a state (by the names of the states), with its trigger and an optional guard."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="from" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="to" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="trigger" eType="#//TransitionTrigger" defaultValueLiteral="TOKEN"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="guard" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The condition (role CONDITION; any registered language): true lets the transition happen. Empty: always. In scope: the payload (OCL: self; JavaScript: payload), msg.instanceId and msg.state (the current state)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="signal" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="With the trigger SIGNAL: the name of the signal (signals match by name; bundle signals)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="TransitionTrigger">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What starts a transition: TOKEN (a token arrives at the state machine), TIMEOUT (the timeout of the from state is over), SIGNAL (a signal with the name of the transition: with an instance, for that instance; without, for each instance that the state machine knows)."/>
+    </eAnnotations>
+    <eLiterals name="TOKEN"/>
+    <eLiterals name="TIMEOUT" value="1"/>
+    <eLiterals name="SIGNAL" value="2"/>
+  </eClassifiers>
+</ecore:EPackage>

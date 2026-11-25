@@ -11,7 +11,7 @@ import { timerDefOf } from './timer.js';
 const BY_KEY: Record<string, IconName> = {
   start: 'play_circle', 'start-timer': 'schedule', 'start-clock': 'alarm', 'wait-until': 'alarm', trigger: 'touch_app', wait: 'hourglass_empty', debounce: 'av_timer', throttle: 'speed',
   end: 'stop_circle', 'signal-throw': 'campaign', 'signal-start': 'sensors', 'signal-wait': 'hearing',
-  gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt',
+  gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt', 'state-machine': 'account_tree',
   script: 'code', get: 'download', set: 'edit', new: 'add_box', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
   'instance-source': 'database', provide: 'call_received', reply: 'reply', broadcast: 'podcasts',
 };
@@ -29,7 +29,7 @@ export function groupIcon(group: string): IconName | undefined {
 }
 
 const TASKS: Record<string, IconName> = {
-  ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub',
+  ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub', StateMachineTask: 'account_tree',
 };
 
 /**

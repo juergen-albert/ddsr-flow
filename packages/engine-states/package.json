@@ -1,0 +1,44 @@
+{
+  "name": "@ddsr-flow/engine-states",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine bundle states: the handler of states:StateMachineTask (states.ecore): one current state per instance, transitions on tokens, timeouts and signals, one output per state; the current states persist per deployment (service flow.states.store, the server writes them to its data directory); TSM module entry dist/tsm.js, manifest tsm.json",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contribution": {
+      "types": "./dist/contribution.d.ts",
+      "import": "./dist/contribution.js"
+    },
+    "./file-store": {
+      "types": "./dist/file-store.d.ts",
+      "import": "./dist/file-store.js"
+    },
+    "./editor": "./src/editor/index.ts",
+    "./tsm": {
+      "types": "./dist/tsm.d.ts",
+      "import": "./dist/tsm.js"
+    },
+    "./tsm.json": "./tsm.json"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@ddsr-flow/engine": "workspace:*",
+    "@ddsr-flow/engine-spi": "workspace:*",
+    "@ddsr-flow/model": "workspace:*",
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

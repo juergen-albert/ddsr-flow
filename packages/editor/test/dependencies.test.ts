@@ -33,7 +33,7 @@ describe('bundle ddsr needs bundle instances', () => {
     const r = await loadPlain(list);
     expect(r.loaded).not.toContain('@ddsr-flow/engine-ddsr');
     expect(r.failed.map((f) => f.id)).toEqual(['@ddsr-flow/engine-ddsr']);
-    expect(ids()).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'red']);
+    expect(ids()).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'red']);
   });
 
   it('a bundle that goes takes the bundles that need it with it (usable)', () => {

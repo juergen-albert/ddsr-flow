@@ -170,6 +170,16 @@ von 60 s, kein Nachholen nach Neustart oder Uhrsprung. Editor: Palette „Start 
 Inspektor mit Uhrzeit + Wochentagen, Feld „Advanced“ und Vorschau der nächsten 3 Zeiten; Fläche `⏰ 06:30 Mo–Fr`.
 Details `engine-results.md` „Uhrzeit-Timer“. Nicht am Pi und nicht im Browser angesehen.
 
+**25.11. (states-worker): Zustandsautomat.** Neues Bündel `@ddsr-flow/engine-states` mit EPackage `states`
+(`StateMachineTask`, `State`, `Transition`), Palette „State machine“ (Flow). Je Instanz ein Zustand (ohne Instanz:
+ein gemeinsamer), Übergänge per Token (Guard in jeder Sprache), Timeout des Zustands und Signal; erster passender
+Übergang gewinnt, sonst endet das Token mit `filtered`. Ein Ausgang je Zustand (`sourcePort` = Name), Wert
+`{ state, from, trigger, instanceId, value }`. Zustände bleiben über Deploy und Neustart:
+`<Datenordner>/states/<deployment>.json` (entprellt, Restzeit des Timeouts läuft weiter; fehlender Zustand →
+Anfangszustand; Löschen des Modells löscht die Datei). Neues Ereignis `state-changed` (Spurmodell `StateChanged`),
+Live-Ansicht: Instanz-Chips je Zustandszeile. Inspektor: Zustände und Übergänge als Tabelle. Doku `states.md`.
+Geprüft mit Tests (virtuelle Zeit, Fake-Quelle, Server-Neustart); nicht im Browser angesehen, nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

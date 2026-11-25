@@ -16,6 +16,7 @@
 //                                        which element uses which) -> { problems }
 //   GET    /api/flows/:name/binding      the binding model; 404 when the model has none
 //   DELETE /api/flows/:name              removes the model, its display model and its binding model (undeploys it first)
+//                                        and the stored states of its state machines (states/<name>.json)
 //   GET    /api/flows/:name/problems     validation + catalog check
 //   GET    /api/flows/:name/preview      the generated flows.json (Node-RED models only)
 //   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
@@ -61,6 +62,8 @@ import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding,
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
 import { FlowClient, localModelText, localModels, modelPathsFromEnv } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
+import { STATE_STORE } from '@ddsr-flow/engine-states';
+import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
@@ -122,6 +125,9 @@ export class FlowServer {
   readonly engineRegistry = coreRegistry();
   /** The bundles, once loaded (start): TSM modules or plain. */
   bundles?: LoadedBundles;
+  /** The current states of the state machines (bundle states): one JSON file per deployment in <dataDir>/states. */
+  get states(): FileStateStore { return (this.stateStore ??= new FileStateStore(join(this.options.dataDir, 'states'))); }
+  private stateStore?: FileStateStore;
   readonly engine = new Engine({
     registry: this.engineRegistry, onEvent: (e) => this.engineEvent(e), services: (id) => this.bundles?.service(id),
   });
@@ -330,7 +336,7 @@ export class FlowServer {
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
     const without = this.options.without ?? process.env.FLOW_BUNDLES_WITHOUT?.split(',') ?? [];
-    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without });
+    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without, services: { [STATE_STORE]: this.states } });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     for (const b of this.bundles.skipped) console.warn(b.reason);
     this.bundles.onChange(() => this.bundlesChanged());
@@ -609,6 +615,7 @@ export class FlowServer {
       rmSync(this.file(name));
       rmSync(this.diagramFile(name), { force: true });
       rmSync(this.bindingFile(name), { force: true });
+      await this.states.remove(name);
       res.json({ ok: true });
     }));
     app.get('/api/flows/:name/problems', named(async (name, _req, res) => {
