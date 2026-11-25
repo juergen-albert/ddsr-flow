@@ -180,6 +180,14 @@ Anfangszustand; Löschen des Modells löscht die Datei). Neues Ereignis `state-c
 Live-Ansicht: Instanz-Chips je Zustandszeile. Inspektor: Zustände und Übergänge als Tabelle. Doku `states.md`.
 Geprüft mit Tests (virtuelle Zeit, Fake-Quelle, Server-Neustart); nicht im Browser angesehen, nicht am Pi.
 
+**25.11. (state-machine-event): Zweiter Eingang „event“ am Zustandsautomaten.** Neues Attribut
+`flow:SequenceFlow.targetPort` (Gegenstück zu `sourcePort`, regeneriert). Eingang `transition` (auch Draht ohne
+`targetPort`, alte Modelle unverändert) wie bisher; Eingang `event`: Token geht aus dem Ausgang des aktuellen Zustands,
+ohne Zustandswechsel, ohne `state-changed`, ohne Neustart des Timeouts, ohne Speichern; Wert mit `trigger: "event"`,
+`from` = `state`. Unbekannte Instanz → Anfangszustand. Unbekannter `targetPort` am Automaten: Fehler. Editor: zwei
+Eingangsgriffe links („transition“, „event“), Inspektor erklärt beide. Doku `states.md`. Geprüft mit Tests; nicht im
+Browser angesehen, nicht am Pi.
+
 **25.11. (Koordinator): Deployment des Flow-Servers auf dem Pi umgestellt.** Freigabe Markus. Der Container
 `ddsr-flow` läuft jetzt mit dem Image `ddsr-flow-runtime:1` (nur Node, `/opt/ddsr-flow/runtime/Dockerfile`); die App ist
 `/opt/ddsr-flow/app`, schreibgeschützt nach `/app` eingebunden (sonst gleiche Volumes und Variablen, dazu
