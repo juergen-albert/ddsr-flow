@@ -470,6 +470,17 @@ Typo-Skala), Panels einklappbar und in der Breite verstellbar, dunkles Thema. �
 Pfad (Engine und Node-RED). Tests **530 grün** (2 Läufe). Offen: Box-/Quell-Formen ohne neues Kopf-Icon; Einfügen
 per Menü braucht `navigator.clipboard` (localhost/HTTPS).
 
+**25.11. Ausdrucksfeld mit CodeMirror (code-editor-worker).** Alle Ausdrücke im Inspektor sind ein Feld `CodeField`
+(CodeMirror 6, Versionen wie im Daanse Board: state 6.7.4, view 6.43.11, language 6.13.1, lsp-client 6.3.0 …;
+`lang-javascript` 6.2.5): Bedingungen, Skript, Trigger-Wert, Box-Selektor, Wächter, Setzen, New. Hervorhebung OCL/JS,
+Vervollständigung aus dem ankommenden Typ (`self.`/`payload.` mit Pfaden, Variablen je Rolle, `->`-Operationen,
+Instanz-IDs, Tag-Pfade), Lint (OCL-Language-Server im Web Worker aus `@emfts/ocl.langium`, Langium 3.5;
+unbekannte Features; JS-Syntax). Schreiben wie bisher bei Verlassen/Enter. Größe: Start-JS +9 KiB (gzip +5);
+CodeMirror-Chunk 462 KiB (gzip 154) beim ersten Ausdruck, Worker 781 KiB (gzip 171) beim ersten OCL-Fokus.
+Details `engine-spi.md` (Editor-Teile). Offen: Node-RED-Code-Felder noch Textarea; Hover/Signaturen des
+Servers nicht genutzt; die Server-Vervollständigung kennt das Modell nicht (das Modell bleibt im Editor, wie die
+Cube-Metadaten im Board).
+
 ### Server auf dem Pi (seit 24.11.2026, Freigabe Markus)
 - Container `ddsr-flow` auf `192.168.60.106`, `--network host`, Port 1890 (Editor und API), Neustart `unless-stopped`.
   Image `ddsr-flow:2026-11-24` aus `node:22-bookworm-slim` (für armv7 gibt es kein Node-24-Image; Node 22 ist geprüft).

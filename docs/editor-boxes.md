@@ -19,7 +19,9 @@ Umsetzung von `models-and-instances.md` Abschnitte 4–5 (Entwurf 2, Markus 17.1
 - Kopf: Klassenname, rechts **⚙** (Anschlüsse wählen) und während des Laufs „n aktiv“.
   **Selektor-Badge** oben links auf dem Rand (Ausdruck oder „alle“); Klick wählt die Box und setzt
   den Fokus in das Selektor-Feld des Inspektors (OCL, JavaScript, Muster/Glob, Tag; OCL wird nicht ins
-  XMI geschrieben, leer = kein Selektor).
+  XMI geschrieben, leer = kein Selektor). Das Selektor-Feld ist das Ausdrucksfeld `CodeField`
+  (`engine-spi.md`, Editor-Teile): Hervorhebung, Vervollständigung der Instanzdaten (`self.`, `name`,
+  `tags` …), bei Glob der bekannten Instanz-IDs, bei Tag der Tag-Pfade; Prüfung von OCL und JavaScript.
 - **Links Eingänge:** oben „Instanzen“ (Draht von der Quelle), darunter die gewählten Aufrufe
   (`setOn(on)`; bei mehreren Parametern zusätzlich je Parameter `← name`).
 - **Rechts Ausgänge:** die gewählten Ergebnisse (`setOn → boolean`) und gepushten Werte

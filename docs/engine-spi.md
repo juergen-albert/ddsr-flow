@@ -330,6 +330,33 @@ Live-Ansicht, „Modelle“. Ein Panel bekommt alle Inspektor-Props (`node`, `do
 `activity`, `classes`, …) und nimmt, was es deklariert (`inheritAttrs: false`). Das SDK
 (`editor/src/sdk.ts`) gibt den Editor-Teilen die Helfer, die ihre Panels brauchen.
 
+**Ausdrucksfeld `CodeField`** (2026-11-25): alle Ausdrücke im Inspektor (Bedingung von Filter und Draht,
+`ExpressionField`; Skript eines Script-Knotens; Wert eines Triggers; Selektor einer Box; Wächter einer
+Zustandsmaschine; neuer Wert von Setzen; Felder von New) sind ein CodeMirror-6-Feld
+(`editor/src/components/CodeField.vue`, Teile in `editor/src/code/`). Panels der Bündel holen es mit
+`inject(CODE_FIELD)` (wie `OBJECT_EDITOR`; das SDK selbst enthält keine Vue-Komponenten). Props: `value`,
+`language` (URI, leer = OCL, oder `ocl`/`js`/`glob`/`tag`/`literal`), `context` (`CodeContext`: `role`
+condition/value/guard/selector/trigger/script, `input` = der Typ, der ankommt, `variables`, `ids`, `tags`),
+`multiline`, `placeholder`, `disabled`, `label`; Ereignis `change(value)` wie bisher bei Verlassen des Felds
+und bei Enter (einzeilig; Shift+Enter neue Zeile, das Feld wächst; mehrzeilig: Mod+Enter). Eine Eingabe ist
+also ein Undo-Schritt, nicht jede Taste. Exponiert `focus()` und `select()`.
+
+- **Hervorhebung:** JavaScript (`@codemirror/lang-javascript`), OCL (Stream-Sprache mit den Terminalen der
+  Grammatik von `@emfts/ocl.langium`), Glob/Tag/Wert ohne. Farben aus den Tokens von `style.css` (hell/dunkel).
+- **Vervollständigung aus dem Modell** (`code/completion.ts`): nach `self.`/`payload.` die Features des
+  ankommenden Typs (`expressionInputType`, `arrivingType` in `types.ts`; Name, Typ, GenModel-Dokumentation),
+  auch entlang eines Pfads (`self.occupancy.`); Variablen je Sprache und Rolle (OCL `self msg previous now
+  instance`, `now.hour …`; JavaScript `msg payload instance`; Selektor `self`/`instance` = Instanzdaten;
+  Wächter zusätzlich `msg.state`); nach `->` die Collection-Operationen; Glob: bekannte Instanz-IDs; Tag:
+  Tag-Pfade (Panel und Tag-Baum des Editors).
+- **Prüfung (Lint):** OCL über einen Language Server im Web Worker (`code/ocl-server.ts`,
+  `createOclLspServices` aus `@emfts/ocl.langium`, Client `@codemirror/lsp-client`; Aufbau wie im Daanse
+  Board, `lib/lsp/core` und `lib/lsp/server`). Der Worker lädt erst beim ersten Fokus eines OCL-Felds. Der
+  Server parst Dokumente: das Feld schickt seinen Text hinter einer Kopfzeile `context __Dummy inv:`, die
+  Positionen wandern um eine Zeile (`code/ocl-server-text.ts`); `now()` und `@pre` werden längengleich
+  ersetzt. Dazu Warnungen für unbekannte Feature-Namen auf Pfaden (wenn der Typ bekannt ist) und für
+  JavaScript die Syntaxprüfung der Engine (`jsFunction`).
+
 **Formen auf der Fläche** (Schritt 3, 2026-11-18): ein Editor-Teil gibt die Formen seiner Klassen
 (`shapes: Record<classKey, ShapeDef>`, Typ in `editor/src/editor-bundles.ts`). Der Kern sucht die Form
 eines Knotens über seine Klasse, sonst über die nächste Oberklasse (`shapeOf`; `ddsr:DdsrInstanceSource`
