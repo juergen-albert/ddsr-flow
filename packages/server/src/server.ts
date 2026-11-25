@@ -34,6 +34,10 @@
 //                                        The local file only for requests from this host (the models can have a
 //                                        licence that does not allow to give them on); the broker's model for all
 //                                        (the broker gives it to everyone anyway; the server can run on another host)
+//   GET    /api/tags/tree|of|find|requests?url=…  the tag service of the broker (contract Tags) as JSON;
+//   POST   /api/tags/of?url=             the tags of many targets in one request; PUT/DELETE /api/tags/tag,
+//                                        /api/tags/assignment, /api/tags/request: changes, passed to the broker.
+//                                        All hosts, like save and deploy (see tags.ts)
 //   POST   /api/invoke                   one operation of one implementation {broker, contract, operation, implementationId, args}
 //   GET    /api/live?url=&callBase=&transport=&mqttUrl=&contract=&implementationId=  the state of one instance (SSE)
 //   GET    /api/engine                   engine models: boxes with their active instances, and the latest engine events
@@ -62,6 +66,7 @@ import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 import { NodeRedAdapter, redProblems } from './red-adapter.js';
 import { RedDefinitions } from './red-defs.js';
+import { TagProxy } from './tags.js';
 
 export interface ServerOptions {
   /** Directory for models (flows/*.xmi), the deployed set and the Node-RED user directory. */
@@ -130,6 +135,8 @@ export class FlowServer {
   /** The live view of each deployed engine model (GET /api/engine/live), from its events. */
   private readonly live = new Map<string, LiveState>();
   private readonly brokers = new Map<string, Broker>();
+  /** The tag service of the brokers for the editor (GET/PUT/DELETE /api/tags/…). */
+  readonly tags = new TagProxy();
   /** Clients for calls from the editor (REST or MQTT, per broker settings). */
   private readonly clients = new Map<string, FlowClient>();
   private readonly deployed = new Set<string>();
@@ -853,6 +860,9 @@ export class FlowServer {
       }
       res.status(404).json({ error: `no payload model ${nsUri}` });
     });
+    // The tag service of the broker (tags.ts). The changes are open for all hosts, as save, deploy
+    // and invoke are: the editor runs on another host than the server (the server on the device).
+    this.tags.routes(app);
     app.get('/api/contracts', async (req, res) => {
       const url = String(req.query.url ?? '');
       if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });

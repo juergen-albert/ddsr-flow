@@ -68,6 +68,10 @@ import bolt from '@material-symbols/svg-400/outlined/bolt.svg?raw';
 import deployed_code from '@material-symbols/svg-400/outlined/deployed_code.svg?raw';
 import info from '@material-symbols/svg-400/outlined/info.svg?raw';
 import search from '@material-symbols/svg-400/outlined/search.svg?raw';
+import sell from '@material-symbols/svg-400/outlined/sell.svg?raw';
+import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
+import done_all from '@material-symbols/svg-400/outlined/done_all.svg?raw';
+import check from '@material-symbols/svg-400/outlined/check.svg?raw';
 
 const RAW = {
   note_add,
@@ -136,6 +140,10 @@ const RAW = {
   deployed_code,
   info,
   search,
+  sell,
+  refresh,
+  done_all,
+  check,
 };
 
 export type IconName = keyof typeof RAW;

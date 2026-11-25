@@ -2,14 +2,22 @@
 // The "Modelle" view: model sources and their classes, separate from instances.
 // DDSR catalog (contracts of the model's broker), Model Atlas (metamodels by nsURI) and uploaded
 // .ecore files. ⓘ shows a contract or a package as class diagram over the canvas.
+// The DDSR tags (tag service of the broker): chips on contracts and implementations, a tag filter,
+// assign and unassign on an implementation. The tags are read when the view is open and the catalog
+// is there (once per catalog), and with the reload button; never per render.
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { CatalogModel } from '@ddsr-flow/catalog';
+import type { CatalogModel, ImplementationInfo } from '@ddsr-flow/catalog';
 import { ATLAS_DEFAULT, AtlasSource, classKeys, modelOf, parseEcore, type PackageEntry } from '../models';
 import { CLASS_KEY } from '../palette';
+import { catalogTargets, chipTitle, chipsOf, filterByTag, findTag, flatTree, implementationTargets, targetId, type TagChip, type TagTarget } from '../tags';
+import type { TagStore } from '../tag-store';
+import Icon from './Icon.vue';
 
-const props = defineProps<{ contracts?: CatalogModel; contractsError?: string; brokerUrl?: string }>();
+const props = defineProps<{ contracts?: CatalogModel; contractsError?: string; brokerUrl?: string; tags?: TagStore; active?: boolean }>();
 const emit = defineEmits<{
   contract: [string];
+  /** Open the tag administration (tree, requests). */
+  tagAdmin: [];
   classes: [{ title: string; model: CatalogModel; types: string[] }];
   /** The classes of the loaded packages (Atlas, uploads), e.g. for the type of a manual start. */
   loaded: [CatalogModel];
@@ -47,11 +55,60 @@ watch([atlas, uploads, tick], () => emit('loaded', modelOf([...atlas.value, ...u
 const q = computed(() => filter.value.trim().toLowerCase());
 const match = (...parts: (string | undefined)[]) => !q.value || parts.join(' ').toLowerCase().includes(q.value);
 
+// --- tags ---
+const tagFilter = ref('');
+/** The tags of the catalog: when the view is open, once per broker and catalog (TagStore.load). */
+watch(() => [props.active, props.contracts, props.brokerUrl] as const, ([active, model, url]) => {
+  if (active && props.tags && model) void props.tags.load(url, catalogTargets(model));
+}, { immediate: true });
+function reloadTags() {
+  if (props.tags && props.contracts) void props.tags.load(props.brokerUrl, catalogTargets(props.contracts), true);
+}
+const tagOptions = computed(() => flatTree(props.tags?.tree.value ?? []));
+// a tag that is gone (removed, other broker): no filter
+watch(tagOptions, (o) => { if (tagFilter.value && !o.some((e) => e.node.path === tagFilter.value)) tagFilter.value = ''; });
+const tagsOf = computed(() => props.tags?.tagsOf.value ?? new Map());
+const filtered = computed(() => filterByTag(props.contracts, tagsOf.value, tagFilter.value || undefined));
+const contractChips = (name: string) => chipsOf([{ kind: 'contract', key: name }], tagsOf.value);
+const implChips = (i: ImplementationInfo) => chipsOf(implementationTargets(i), tagsOf.value);
+const titleOf = (chip: TagChip) => chipTitle(chip, findTag(props.tags?.tree.value ?? [], chip.path));
+const tagStatus = computed(() => {
+  const t = props.tags;
+  if (!t) return '';
+  if (t.loading.value) return 'reading tags …';
+  if (t.noService.value) return 'The broker has no tag service.';
+  return '';
+});
+
+/** The implementation that has the assign picker open. */
+const assigning = ref('');
+const implKey = (i: ImplementationInfo) => `${i.provider ?? ''}|${i.implementationId}`;
+async function assign(i: ImplementationInfo, path: string) {
+  assigning.value = '';
+  if (!path || !props.tags) return;
+  const targets = implementationTargets(i);
+  await props.tags.change(async (api, url) => { for (const t of targets) await api.assignTag(url, path, t, true); });
+}
+/** Removes the administrator's assignment of the tag from the targets of the row that have it. */
+async function unassign(targets: TagTarget[], chip: TagChip) {
+  const store = props.tags;
+  if (!store) return;
+  const tagged = targets.filter((t) => (store.tagsOf.value.get(targetId(t)) ?? []).some((x) => x.path === chip.path && x.origin === 'ADMIN'));
+  await store.change(async (api, url) => { for (const t of tagged) await api.assignTag(url, chip.path, t, false); });
+}
+/** How many implementations carry each tag of the tree (or a tag under it). */
+const tagCounts = computed(() =>
+  new Map(tagOptions.value.map((o) => [o.node.path, filterByTag(props.contracts, tagsOf.value, o.node.path).implementations.length] as const)));
+const implementations = computed(() => [...filtered.value.implementations]
+  .filter((i) => match(i.implementationId, i.name, i.provider, i.contracts.join(' ')))
+  .sort((a, b) => a.implementationId.localeCompare(b.implementationId)));
+
 /** DDSR contracts as classes (operations = EOperations); the broker's own contracts last. */
 const ddsrClasses = computed(() => {
   const own = (n: string) => /^Broker[A-Z]/.test(n) || n === 'Tags';
   const seen = new Set<string>();
   return (props.contracts?.contracts ?? [])
+    .filter((c) => filtered.value.contracts.has(c.name))
     .filter((c) => !seen.has(c.name) && seen.add(c.name))
     .sort((a, b) => Number(own(a.name)) - Number(own(b.name)) || a.name.localeCompare(b.name))
     .filter((c) => match(c.name, c.description, c.operations.map((o) => o.name).join(' ')));
@@ -131,12 +188,64 @@ function removeUpload(e: PackageEntry) {
       <summary>DDSR catalog <small v-if="brokerUrl">{{ brokerUrl.replace(/^https?:\/\//, '') }}</small></summary>
       <p v-if="contractsError" class="err">{{ contractsError }}</p>
       <p v-else-if="!contracts" class="muted">Catalog not loaded.</p>
+      <div v-if="contracts && tags" class="row tag-row">
+        <select v-model="tagFilter" class="tag-filter" title="Show only what carries this tag or a tag under it" aria-label="Tag filter"
+                :disabled="!tagOptions.length">
+          <option value="">{{ tagOptions.length ? 'All tags' : 'No tags' }}</option>
+          <option v-for="o in tagOptions" :key="o.node.path" :value="o.node.path">{{ '\u2002'.repeat(o.depth) + (o.node.name || o.node.id) }}</option>
+        </select>
+        <button class="icon-button" title="Read the tags again from the broker" aria-label="Read the tags again" :disabled="tags.loading.value" @click="reloadTags">
+          <Icon name="refresh" />
+        </button>
+      </div>
+      <p v-if="tagStatus" class="muted">{{ tagStatus }}</p>
+      <p v-if="tags?.error.value" class="err">{{ tags.error.value }}</p>
+      <p v-if="tags?.adminError.value" class="err">{{ tags.adminError.value }}</p>
+      <details v-if="contracts && tags && tagOptions.length" class="tag-list">
+        <summary>Tags at the broker <small>{{ tagOptions.length }}</small></summary>
+        <ul>
+          <li v-for="o in tagOptions" :key="o.node.path" :style="{ paddingLeft: o.depth * 12 + 'px' }">
+            <button class="tag-pick" :class="{ on: tagFilter === o.node.path }" :title="o.node.path + (o.node.description ? ' – ' + o.node.description : '') + (o.node.selfAssignable ? '\nself-assignable' : '') + '\nclick: filter by this tag'"
+                    @click="tagFilter = tagFilter === o.node.path ? '' : o.node.path">
+              {{ o.node.name || o.node.id }}<small> {{ tagCounts.get(o.node.path) ?? 0 }}</small>
+            </button>
+          </li>
+        </ul>
+      </details>
       <p v-if="ddsrClasses.length" class="muted hint">Drag a class onto the canvas: instance box (all instances) with an instance source.</p>
+      <p v-else-if="contracts && tagFilter" class="muted">Nothing carries the tag {{ tagFilter }}.</p>
       <div v-for="c in ddsrClasses" :key="c.name" class="cls drag" :title="(c.description ? c.description + ' – ' : '') + 'drag: instance box for ' + c.name"
            draggable="true" @dragstart="onDragClass($event, c.name)">
-        <span>{{ c.name.split('.').pop() }}<small> {{ c.operations.length }} Op.</small></span>
+        <span>{{ c.name.split('.').pop() }}<small> {{ c.operations.length }} Op.</small>
+          <span v-if="contractChips(c.name).length" class="chips">
+            <span v-for="t in contractChips(c.name)" :key="t.path" class="chip" :class="{ admin: t.origins.includes('ADMIN') }" :title="titleOf(t)">{{ t.path }}</span>
+          </span>
+        </span>
         <button class="info" title="Class diagram" @click="emit('contract', c.name)">ⓘ</button>
       </div>
+      <details v-if="contracts && contracts.implementations.length" :open="!!tagFilter" class="impls">
+        <summary>Implementations <small>{{ implementations.length }}</small></summary>
+        <div v-for="i in implementations" :key="implKey(i)" class="impl">
+          <div class="impl-head">
+            <span :title="i.implementationId + (i.provider ? ' – provider ' + i.provider : '') + '\n' + i.contracts.join(', ')">
+              {{ i.name || i.implementationId }}<small> {{ i.contracts.map((c) => c.split('.').pop()).join(', ') }}</small>
+            </span>
+            <button v-if="tags && i.provider && tagOptions.length" class="info" title="Assign a tag" aria-label="Assign a tag"
+                    @click="assigning = assigning === implKey(i) ? '' : implKey(i)"><Icon name="add" /></button>
+            <button v-if="i.contracts[0]" class="info" title="Class diagram of the contract" @click="emit('contract', i.contracts[0])">ⓘ</button>
+          </div>
+          <select v-if="assigning === implKey(i)" class="assign" aria-label="Tag to assign" @change="assign(i, ($event.target as HTMLSelectElement).value)">
+            <option value="">Assign a tag …</option>
+            <option v-for="o in tagOptions" :key="o.node.path" :value="o.node.path">{{ '\u2002'.repeat(o.depth) + o.node.path }}</option>
+          </select>
+          <span v-if="implChips(i).length" class="chips">
+            <span v-for="t in implChips(i)" :key="t.path" class="chip" :class="{ admin: t.origins.includes('ADMIN') }" :title="titleOf(t)">
+              {{ t.path }}<button v-if="t.origins.includes('ADMIN')" class="chip-x" :title="'Unassign ' + t.path" :aria-label="'Unassign ' + t.path"
+                                  @click="unassign(implementationTargets(i), t)">×</button>
+            </span>
+          </span>
+        </div>
+      </details>
     </details>
 
     <details open>
@@ -210,4 +319,23 @@ small { color: var(--muted); }
 .upload input { display: none; }
 .err { color: var(--error); font-size: 12px; margin: 3px 0; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: 12px; margin: 3px 0; }
+.tag-row { align-items: center; }
+.tag-filter { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
+.tag-row .icon-button { padding: 2px 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); line-height: 1.3; padding: 0 5px; border: 1px solid var(--outline);
+  border-radius: 9px; background: var(--panel); color: var(--muted); cursor: default; overflow-wrap: anywhere; }
+.chip.admin { border-color: var(--accent); color: var(--text); }
+.chip-x { border: none; background: none; padding: 0 1px; font-size: 12px; line-height: 1; color: var(--muted); cursor: pointer; }
+.chip-x:hover:not(:disabled) { color: var(--error); background: none; }
+.impls summary, .tag-list summary { font-size: 12px; }
+.tag-list ul { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.tag-pick { border: none; background: none; padding: 1px 4px; font-size: 12px; border-radius: var(--radius-sm); text-align: left; }
+.tag-pick.on { background: var(--accent); color: var(--on-accent); }
+.tag-pick.on small { color: inherit; }
+.impl { font-size: 12px; padding: 3px 4px; margin: 2px 0; border: 1px solid var(--line); border-radius: 4px; background: var(--node); }
+.impl-head { display: flex; align-items: center; gap: 4px; }
+.impl-head > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.impl .info .icon { width: 14px; height: 14px; }
+.assign { width: 100%; font-size: 12px; padding: 1px 4px; margin-top: 2px; }
 </style>

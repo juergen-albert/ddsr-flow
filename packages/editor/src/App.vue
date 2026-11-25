@@ -21,6 +21,7 @@ import FlowCanvas from './components/FlowCanvas.vue';
 import ContractView from './components/ContractView.vue';
 import PalettePanel from './components/PalettePanel.vue';
 import ModelsPanel from './components/ModelsPanel.vue';
+import { TagStore } from './tag-store';
 import ObjectEditor from './components/ObjectEditor.vue';
 import LogPanel from './components/LogPanel.vue';
 import { classChoices } from './trigger';
@@ -44,6 +45,8 @@ import { nodeIcon } from './node-icons';
 import { usePanels } from './panels';
 
 const api = new Api();
+/** The tags of the broker (Models view, Tags overlay). */
+const tagStore = new TagStore(api);
 const flows = ref<StoredFlow[]>([]);
 const doc = shallowRef<FlowDocument | undefined>();
 /** The name the model is stored under on the server (not the id of its definitions). */
@@ -766,6 +769,7 @@ watch(() => {
           <button class="icon-button collapse" title="Close the panel" aria-label="Close the left panel" @click="left.open = false"><Icon name="left_panel_close" /></button>
         </nav>
         <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
+                     :tags="tagStore" :active="leftTab === 'models'"
                      @contract="classOverlay = undefined; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
         <PalettePanel v-show="leftTab === 'blocks'" :items="items" @info="showContractNamed" />
         <div class="splitter right-edge" title="Drag to resize" @mousedown.prevent="startResize('left', $event)" />

@@ -3,6 +3,7 @@ import type { Problem } from '@ddsr-flow/m2t';
 import type { CatalogModel } from '@ddsr-flow/catalog';
 import type { RedNodeDef } from './red.js';
 import type { ServerBundle } from './bundle-loader.js';
+import type { EffectiveTag, TagNode, TagRequest, TagTarget } from './tags.js';
 
 /** A stored model; a deployed engine model also says whether it runs now (and why not). */
 export interface StoredFlow { name: string; deployed: boolean; engine?: boolean; running?: boolean; error?: string }
@@ -16,6 +17,11 @@ export interface CatalogView {
 export interface EngineView {
   deployments: Array<{ name: string; boxes: Array<{ id: string; name?: string; classifier?: string; active: string[]; instances: number }> }>;
   events: Array<{ at: number; type: string; deployment: string; box?: string; instance?: string; element?: string; operation?: string; message?: string }>;
+}
+
+/** An error of the server; noService: the broker has no tag service (404). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly noService = false) { super(message); }
 }
 
 export class Api {
@@ -133,5 +139,60 @@ export class Api {
   contracts(url: string, callBase?: string, refresh = false): Promise<CatalogModel> {
     const q = new URLSearchParams({ url, ...(callBase ? { callBase } : {}), ...(refresh ? { refresh: '1' } : {}) });
     return this.json(`/contracts?${q}`);
+  }
+
+  /** A request of the tag routes (GET/POST/PUT/DELETE /api/tags/…): the JSON answer, or an ApiError. */
+  private async tagCall<T>(method: string, path: string, query: Record<string, string> | URLSearchParams, body?: unknown): Promise<T> {
+    const q = new URLSearchParams(query);
+    const r = await this.fetcher(`${this.base}/tags/${path}?${q}`, {
+      method, ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+    const answer = await r.json().catch(() => ({})) as { error?: string; noService?: boolean };
+    if (!r.ok) throw new ApiError(answer.error ?? `${method} /tags/${path}: HTTP ${r.status}`, r.status, !!answer.noService);
+    return answer as T;
+  }
+
+  /** The tag tree of the broker. */
+  async tagTree(url: string, refresh = false): Promise<TagNode[]> {
+    return (await this.tagCall<{ tags: TagNode[] }>('GET', 'tree', { url, ...(refresh ? { refresh: '1' } : {}) })).tags;
+  }
+
+  /** The tags of many targets in one request; a target the broker did not answer for has an error. */
+  async tagsOf(url: string, targets: TagTarget[], refresh = false): Promise<Array<TagTarget & { tags?: EffectiveTag[]; error?: string }>> {
+    return (await this.tagCall<{ results: Array<TagTarget & { tags?: EffectiveTag[]; error?: string }> }>('POST', 'of', { url }, { targets, refresh })).results;
+  }
+
+  /** The keys of the targets of a kind that carry the tags (mode ANY: one of them, ALL: each). */
+  findTagged(url: string, paths: string[], kind: string, mode: 'ANY' | 'ALL' = 'ANY'): Promise<{ kind: string; keys: string[] }> {
+    const q = new URLSearchParams({ url, kind, mode });
+    for (const p of paths) q.append('path', p);
+    return this.tagCall('GET', 'find', q);
+  }
+
+  /** The open tag requests of the broker, oldest first. */
+  async tagRequests(url: string): Promise<TagRequest[]> {
+    return (await this.tagCall<{ requests: TagRequest[] }>('GET', 'requests', { url })).requests;
+  }
+
+  /** Creates a tag or changes one that is there; the path of the tag. */
+  async putTag(url: string, tag: { parent: string; id: string; name?: string; description?: string; selfAssignable: boolean }): Promise<string> {
+    const q: Record<string, string> = { url, id: tag.id, selfAssignable: String(tag.selfAssignable) };
+    if (tag.parent) q.parent = tag.parent;
+    if (tag.name !== undefined) q.name = tag.name;
+    if (tag.description !== undefined) q.description = tag.description;
+    return (await this.tagCall<{ path: string }>('PUT', 'tag', q)).path;
+  }
+
+  /** Removes a tag, its subtree and the assignments to them. */
+  async removeTag(url: string, path: string): Promise<void> { await this.tagCall('DELETE', 'tag', { url, path }); }
+
+  /** Assigns a tag to a target (on) or removes the assignment (off). */
+  async assignTag(url: string, path: string, target: TagTarget, on: boolean): Promise<void> {
+    await this.tagCall(on ? 'PUT' : 'DELETE', 'assignment', { url, path, kind: target.kind, key: target.key });
+  }
+
+  /** Accepts (the tag is created where needed and assigned) or discards a tag request. */
+  async answerTagRequest(url: string, request: { path: string; target: TagTarget }, accept: boolean): Promise<void> {
+    await this.tagCall(accept ? 'PUT' : 'DELETE', 'request', { url, path: request.path, kind: request.target.kind, key: request.target.key });
   }
 }
