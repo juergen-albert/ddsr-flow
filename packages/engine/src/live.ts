@@ -78,10 +78,15 @@ export interface LiveState {
   /** By box id, by instance id. */
   boxes: Record<string, Record<string, LiveInstance>>;
   counts: Record<string, ElementCounts>;
+  /** The current states of the state machines (bundle states): by element id, by instance id ('' = the shared state). */
+  states?: Record<string, Record<string, LiveMachineState>>;
 }
 
+/** The current state of a state machine for one instance (event state-changed). */
+export interface LiveMachineState { state: string; from?: string; at: number }
+
 export function emptyLive(deployment: string): LiveState {
-  return { deployment, at: 0, tokens: {}, boxes: {}, counts: {} };
+  return { deployment, at: 0, tokens: {}, boxes: {}, counts: {}, states: {} };
 }
 
 const ENTRY_TYPES = new Set<EngineEvent['type']>([
@@ -147,6 +152,7 @@ export function applyLive(s: LiveState, e: EngineEvent): boolean {
       s.tokens = {};
       s.boxes = {};
       s.counts = {};
+      s.states = {};
       return true;
     case 'token-moved': {
       if (!e.token || !e.element) return false;
@@ -174,6 +180,10 @@ export function applyLive(s: LiveState, e: EngineEvent): boolean {
       }
       return true;
     }
+    case 'state-changed':
+      if (!e.element || !e.name) return false;
+      ((s.states ??= {})[e.element] ??= {})[e.instance ?? ''] = { state: e.name, ...(e.from ? { from: e.from } : {}), at: e.at };
+      return true;
     case 'timer-started':
       if (e.token && s.tokens[e.token]) s.tokens[e.token].timer = { ms: Number(e.value) || 0, start: e.at };
       return true;

@@ -554,4 +554,11 @@
   <eClassifiers xsi:type="ecore:EClass" name="SignalCaught" eSuperTypes="#//EngineEvent">
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="StateChanged" eSuperTypes="#//EngineEvent">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A state machine (bundle states) has a new current state for an instance (instance empty: the shared state). element: the state machine; name: the new state; from: the state before (empty: the state was restored at the start of the deployment); value: the trigger (token, timeout, signal, restored)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="from" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
 </ecore:EPackage>

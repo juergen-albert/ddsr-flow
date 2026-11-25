@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-states",
+  "name": "Flow engine: state machines",
+  "version": "0.0.0",
+  "description": "Handler of http://eclipse.org/fennec/flow/states/1.0#StateMachineTask",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    }
+  ]
+}

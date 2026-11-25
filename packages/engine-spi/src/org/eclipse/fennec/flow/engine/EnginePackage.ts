@@ -141,6 +141,9 @@ export class EnginePackage extends BasicEPackage {
     SIGNAL_THROWN__NAME: null as unknown as EAttribute | EReference,
     SIGNAL_CAUGHT: null as unknown as EClass,
     SIGNAL_CAUGHT__NAME: null as unknown as EAttribute | EReference,
+    STATE_CHANGED: null as unknown as EClass,
+    STATE_CHANGED__NAME: null as unknown as EAttribute | EReference,
+    STATE_CHANGED__FROM: null as unknown as EAttribute | EReference,
     DELIVERY: null as unknown as EEnum,
     INSTANCE_EVENT_KIND: null as unknown as EEnum,
     FAILURE_KIND: null as unknown as EEnum,
@@ -1035,6 +1038,31 @@ export class EnginePackage extends BasicEPackage {
     signalCaughtClass.getEStructuralFeatures().push(signalCaught_name);
     EnginePackage.Literals.SIGNAL_CAUGHT__NAME = signalCaught_name;
 
+    // Create StateChanged class
+    const stateChangedClass = new BasicEClass();
+    stateChangedClass.setName('StateChanged');
+    stateChangedClass.setAbstract(false);
+    stateChangedClass.setInterface(false);
+    this.getEClassifiers().push(stateChangedClass);
+    stateChangedClass.setEPackage(this);
+    EnginePackage.Literals.STATE_CHANGED = stateChangedClass;
+
+    // Create name feature
+    const stateChanged_name = new BasicEAttribute();
+    stateChanged_name.setName('name');
+    stateChanged_name.setLowerBound(0);
+    stateChanged_name.setUpperBound(1);
+    stateChangedClass.getEStructuralFeatures().push(stateChanged_name);
+    EnginePackage.Literals.STATE_CHANGED__NAME = stateChanged_name;
+
+    // Create from feature
+    const stateChanged_from = new BasicEAttribute();
+    stateChanged_from.setName('from');
+    stateChanged_from.setLowerBound(0);
+    stateChanged_from.setUpperBound(1);
+    stateChangedClass.getEStructuralFeatures().push(stateChanged_from);
+    EnginePackage.Literals.STATE_CHANGED__FROM = stateChanged_from;
+
     // Create Delivery enum
     const deliveryEnumType = new BasicEEnum();
     deliveryEnumType.setName('Delivery');
@@ -1501,6 +1529,7 @@ export class EnginePackage extends BasicEPackage {
     (EnginePackage.Literals.TOKEN_ENDED as BasicEClass).getESuperTypes().push(EnginePackage.Literals.ENGINE_EVENT);
     (EnginePackage.Literals.SIGNAL_THROWN as BasicEClass).getESuperTypes().push(EnginePackage.Literals.ENGINE_EVENT);
     (EnginePackage.Literals.SIGNAL_CAUGHT as BasicEClass).getESuperTypes().push(EnginePackage.Literals.ENGINE_EVENT);
+    (EnginePackage.Literals.STATE_CHANGED as BasicEClass).getESuperTypes().push(EnginePackage.Literals.ENGINE_EVENT);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -1554,6 +1583,8 @@ export class EnginePackage extends BasicEPackage {
     (EnginePackage.Literals.TOKEN_ENDED__REASON as BasicEAttribute).setEType(EnginePackage.Literals.TOKEN_END_REASON);
     (EnginePackage.Literals.SIGNAL_THROWN__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (EnginePackage.Literals.SIGNAL_CAUGHT__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (EnginePackage.Literals.STATE_CHANGED__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (EnginePackage.Literals.STATE_CHANGED__FROM as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

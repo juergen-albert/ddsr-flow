@@ -64,6 +64,7 @@ export type { TokenMoved } from './TokenMoved.js';
 export type { TokenEnded } from './TokenEnded.js';
 export type { SignalThrown } from './SignalThrown.js';
 export type { SignalCaught } from './SignalCaught.js';
+export type { StateChanged } from './StateChanged.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { InstanceImpl } from './InstanceImpl.js';
@@ -101,6 +102,7 @@ export { TokenMovedImpl } from './TokenMovedImpl.js';
 export { TokenEndedImpl } from './TokenEndedImpl.js';
 export { SignalThrownImpl } from './SignalThrownImpl.js';
 export { SignalCaughtImpl } from './SignalCaughtImpl.js';
+export { StateChangedImpl } from './StateChangedImpl.js';
 
 // Enums
 export { Delivery, getDelivery, getDeliveryByLiteral } from './Delivery.js';
