@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SERVICE, coreRegistry } from '@ddsr-flow/engine';
 import { activateBundle, type BundleServiceRegistry, type ElementHandler, type EngineBundle } from '@ddsr-flow/engine-spi';
 import { RED_ADAPTER, type RedAdapter } from '@ddsr-flow/engine-red';
+import { MemoryStateStore, STATE_STORE } from '@ddsr-flow/engine-states';
 import { loadBundles, type BundleChange } from '../src/bundles.js';
 import { FlowServer } from '../src/index.js';
 
@@ -17,19 +18,21 @@ const DDSR_SOURCE = 'http://eclipse.org/fennec/flow/ddsr/1.0#DdsrInstanceSource'
 describe('engine bundles', () => {
   it('loads the bundles of the engine, DDSR and Node-RED as TSM modules: their services reach the engine registry; the RedAdapter is a TSM service', async () => {
     const registry = coreRegistry();
-    const loaded = await loadBundles(registry, { red });
+    const store = new MemoryStateStore();
+    const loaded = await loadBundles(registry, { red, services: { [STATE_STORE]: store } });
     try {
       expect(loaded.reason).toBeUndefined();
       expect(loaded.mode).toBe('tsm');
       expect(loaded.bundles).toEqual([
         '@ddsr-flow/engine-instances', '@ddsr-flow/engine-operators', '@ddsr-flow/engine-codecs', '@ddsr-flow/engine-lang-ocl', '@ddsr-flow/engine-lang-js',
-        '@ddsr-flow/engine-signals', '@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red',
+        '@ddsr-flow/engine-signals', '@ddsr-flow/engine-states', '@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red',
       ]);
       for (const key of [
         'http://eclipse.org/fennec/flow/instances/1.0#InstanceBox', 'http://eclipse.org/fennec/flow/instances/1.0#InstanceSource',
         'http://eclipse.org/fennec/flow/operators/1.0#LogTask', 'http://eclipse.org/fennec/flow/operators/1.0#FilterTask',
         'http://eclipse.org/fennec/flow/operators/1.0#AggregateTask', 'http://eclipse.org/fennec/flow/codecs/1.0#SerializeTask',
         'http://eclipse.org/fennec/flow/codecs/1.0#CastTask', 'http://eclipse.org/fennec/flow/1.0#SignalEventDefinition',
+        'http://eclipse.org/fennec/flow/states/1.0#StateMachineTask',
       ]) expect(registry.handlers.get(key)?.classKey, key).toBe(key);
       expect([...registry.languages.keys()].sort()).toEqual(['http://eclipse.org/fennec/flow/glob', 'http://eclipse.org/fennec/flow/tag', 'http://ecma-international.org/ecma-262', 'http://www.omg.org/spec/OCL']);
       expect([...registry.codecs.keys()].sort()).toEqual(['JSON', 'XMI']);
@@ -37,6 +40,7 @@ describe('engine bundles', () => {
       expect(registry.handlers.get(RED_TASK)?.classKey).toBe(RED_TASK);
       expect(registry.connectors.get(DDSR_SOURCE)?.classKey).toBe(DDSR_SOURCE);
       expect(loaded.service(RED_ADAPTER)).toBe(red);
+      expect(loaded.service(STATE_STORE)).toBe(store);
     } finally {
       await loaded.close();
     }
@@ -44,8 +48,10 @@ describe('engine bundles', () => {
 
   it('plain: the same services under the same ids, without TSM', async () => {
     const registry = coreRegistry();
-    const loaded = await loadBundles(registry, { mode: 'plain', red });
+    const store = new MemoryStateStore();
+    const loaded = await loadBundles(registry, { mode: 'plain', red, services: { [STATE_STORE]: store } });
     expect(loaded.mode).toBe('plain');
+    expect(loaded.service(STATE_STORE)).toBe(store);
     expect(registry.handlers.has(RED_TASK)).toBe(true);
     expect(registry.connectors.has(DDSR_SOURCE)).toBe(true);
     expect(loaded.service(RED_ADAPTER)).toBe(red);
@@ -114,7 +120,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
       expect(server.bundles?.mode).toBe('tsm');
       // GET /api/bundles: what the editor loads (id, version, its editor part)
       const listed = async () => ((await (await api('/api/bundles')).json()) as { mode: string; bundles: Array<{ id: string; version: string; editor?: string }> });
-      const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
       // ddsr names the bundle it needs (requires); nothing is skipped
       expect(await listed()).toEqual({
         mode: 'tsm', skipped: [],
@@ -160,7 +166,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
     const loaded = await loadBundles(registry, { red, without: ['operators', '@ddsr-flow/engine-codecs'] });
     try {
       expect(loaded.mode).toBe('tsm');
-      const ids = ['instances', 'lang-ocl', 'lang-js', 'signals', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      const ids = ['instances', 'lang-ocl', 'lang-js', 'signals', 'states', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
       expect((await loaded.info()).map((b) => [b.id, b.editor])).toEqual(ids.map((id) => [id, `${id}/editor`]));
       expect(registry.handlers.has('http://eclipse.org/fennec/flow/operators/1.0#FilterTask')).toBe(false);
       expect(registry.handlers.has('http://eclipse.org/fennec/flow/codecs/1.0#CastTask')).toBe(false);
@@ -183,7 +189,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
         reason: 'bundle @ddsr-flow/engine-ddsr is not loaded: it needs @ddsr-flow/engine-instances (missing)',
       }]);
       expect(registry.connectors.has(DDSR_SOURCE)).toBe(false);
-      expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'red'].map((x) => `@ddsr-flow/engine-${x}`));
+      expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'red'].map((x) => `@ddsr-flow/engine-${x}`));
     } finally {
       await loaded.close();
     }
@@ -197,6 +203,6 @@ describe('bundles that start or stop later (TSM service events)', () => {
 
   it('plain: the same list, and without one bundle', async () => {
     const loaded = await loadBundles(coreRegistry(), { mode: 'plain', red, without: ['@ddsr-flow/engine-red', 'lang-js'] });
-    expect((await loaded.info()).map((b) => b.id)).toEqual(['instances', 'operators', 'codecs', 'lang-ocl', 'signals', 'ddsr'].map((x) => `@ddsr-flow/engine-${x}`));
+    expect((await loaded.info()).map((b) => b.id)).toEqual(['instances', 'operators', 'codecs', 'lang-ocl', 'signals', 'states', 'ddsr'].map((x) => `@ddsr-flow/engine-${x}`));
   });
 });

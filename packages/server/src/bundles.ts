@@ -1,9 +1,10 @@
 // The engine bundles of the server (docs/engine-spi.md, "Bündel"): instances, operators, codecs,
-// OCL, JavaScript, signals, DDSR and Node-RED (the core alone runs only the BPMN basics). They are
+// OCL, JavaScript, signals, states, DDSR and Node-RED (the core alone runs only the BPMN basics). They are
 // loaded with TSM (@eclipse-daanse/tsm, ModuleLoader in Node): each bundle is a TSM module (its
 // manifest tsm.json, its entry dist/tsm.js by file URL) that publishes its services in the TSM
 // service registry under the SPI ids (flow.engine.*). The server copies them into the engine
-// registry. The RedAdapter of the server is a TSM service too (flow.red.adapter).
+// registry. The RedAdapter of the server is a TSM service too (flow.red.adapter), and so is the
+// store of the state machines (flow.states.store: files in the data directory).
 //
 // Bundles may start or stop later (TSM): the server listens to the service events of the TSM
 // registry, registers and unregisters the services in the engine registry and tells its listener
@@ -24,6 +25,7 @@ import { codecsBundle } from '@ddsr-flow/engine-codecs';
 import { oclBundle } from '@ddsr-flow/engine-lang-ocl';
 import { javascriptBundle } from '@ddsr-flow/engine-lang-js';
 import { signalsBundle } from '@ddsr-flow/engine-signals';
+import { statesBundle } from '@ddsr-flow/engine-states';
 import { ddsrBundle } from '@ddsr-flow/engine-ddsr';
 import { RED_ADAPTER, redBundle, type RedAdapter } from '@ddsr-flow/engine-red';
 
@@ -35,6 +37,7 @@ export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
   { pkg: '@ddsr-flow/engine-lang-ocl', bundle: oclBundle },
   { pkg: '@ddsr-flow/engine-lang-js', bundle: javascriptBundle },
   { pkg: '@ddsr-flow/engine-signals', bundle: signalsBundle },
+  { pkg: '@ddsr-flow/engine-states', bundle: statesBundle },
   { pkg: '@ddsr-flow/engine-ddsr', bundle: ddsrBundle },
   { pkg: '@ddsr-flow/engine-red', bundle: redBundle },
 ];
@@ -135,36 +138,41 @@ const KEYED = new Set<string>([SERVICE.handler, SERVICE.connector, SERVICE.langu
 const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] ${m}`), error: (m: string) => console.error(`[tsm] ${m}`) };
 
 /** Loads the bundles into the engine registry: with TSM (default) or plain. */
-export async function loadBundles(registry: EngineRegistry, options: { mode?: 'tsm' | 'plain'; red: RedAdapter; without?: readonly string[] }): Promise<LoadedBundles> {
+export async function loadBundles(
+  registry: EngineRegistry,
+  options: { mode?: 'tsm' | 'plain'; red: RedAdapter; without?: readonly string[]; services?: Record<string, unknown> },
+): Promise<LoadedBundles> {
   const { load: bundles, skipped } = await withDependencies(serverBundles(options.without));
+  // the services of the server for the bundles: the RedAdapter and the others (state store)
+  const services = { ...options.services, [RED_ADAPTER]: options.red };
   if (options.mode !== 'plain') {
     try {
-      return { ...await loadWithTsm(registry, options.red, bundles), skipped };
+      return { ...await loadWithTsm(registry, services, bundles), skipped };
     } catch (err) {
       const reason = `TSM: ${(err as Error)?.message ?? err}`;
-      return { ...plain(registry, options.red, bundles), reason, skipped };
+      return { ...plain(registry, services, bundles), reason, skipped };
     }
   }
-  return { ...plain(registry, options.red, bundles), skipped };
+  return { ...plain(registry, services, bundles), skipped };
 }
 
-function plain(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Omit<LoadedBundles, 'skipped'> {
+function plain(registry: EngineRegistry, services: Record<string, unknown>, bundles: typeof SERVER_BUNDLES): Omit<LoadedBundles, 'skipped'> {
   for (const b of bundles) b.bundle.register(registry);
   const without = () => Promise.reject(new Error('bundles start and stop only with TSM'));
   return {
     mode: 'plain', bundles: bundles.map((b) => b.bundle.id),
     info: () => Promise.all(bundles.map((b) => bundleInfo(b.pkg))),
-    service: (id) => (id === RED_ADAPTER ? red : undefined),
+    service: (id) => services[id],
     stop: without, start: without, onChange: () => {},
     close: async () => {},
   };
 }
 
-async function loadWithTsm(registry: EngineRegistry, red: RedAdapter, bundles: typeof SERVER_BUNDLES): Promise<Omit<LoadedBundles, 'skipped'>> {
+async function loadWithTsm(registry: EngineRegistry, own: Record<string, unknown>, bundles: typeof SERVER_BUNDLES): Promise<Omit<LoadedBundles, 'skipped'>> {
   const { ModuleLoader } = await import('@eclipse-daanse/tsm');
   const loader = new ModuleLoader({ logger: quiet, continueOnError: false });
   const services = loader.getServiceRegistry();
-  services.register(RED_ADAPTER, red, { providedBy: 'ddsr-flow-server' });
+  for (const [id, service] of Object.entries(own)) if (service !== undefined) services.register(id, service as never, { providedBy: id === RED_ADAPTER ? 'ddsr-flow-server' : `ddsr-flow-server|${id}` });
   const manifests: BundleManifest[] = [];
   for (const { pkg } of bundles) {
     // the dependencies stay in the manifest: TSM starts a bundle after the bundles it needs
