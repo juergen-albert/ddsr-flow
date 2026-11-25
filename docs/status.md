@@ -180,6 +180,18 @@ Anfangszustand; Löschen des Modells löscht die Datei). Neues Ereignis `state-c
 Live-Ansicht: Instanz-Chips je Zustandszeile. Inspektor: Zustände und Übergänge als Tabelle. Doku `states.md`.
 Geprüft mit Tests (virtuelle Zeit, Fake-Quelle, Server-Neustart); nicht im Browser angesehen, nicht am Pi.
 
+**25.11. (set-replace-worker): Setzen mit leerem Pfad = ganzen Wert ersetzen.** Statt eines neuen Knotens („Value“,
+„Transform“ verworfen) kann „Set“ (`ops:SetTask`) jetzt mit leerem Pfad den ganzen Wert ersetzen. Neu im
+`operators.ecore`: `valueType` (Primitiv wie beim Trigger) und `valueClassifier` (Klasse, `href="nsURI#//Name"`), nur bei
+leerem Pfad. Neuer Wert: Literal `value` nach dem Typ gelesen, oder `expression` (OCL/JavaScript über das Token, z. B.
+`!payload`, `payload.occupancy.occupied`). Engine: Payload = neuer Wert, `instanceId`/`instance` bleiben; Ergebnis vom
+falschen Typ → Fehler Art `cast` an den Exception-Ausgang. Drahttyp = deklarierter Typ (Editor und Engine-Validierung).
+Ein Modell mit leerem Set läuft in der Engine (`usesEngine`; m2t meldet es als nur Engine). Inspektor: „Replace the whole
+value“ mit Typauswahl (Vorgabe: Eingangstyp, sonst boolean) und Wert (Value/OCL/JavaScript, bei boolean true/false);
+Untertitel `= false : boolean`. Trigger und Set teilen sich `editor/src/typed-value.ts`. Beispiel: „Start (time of day)“
+22:00 → Set (leerer Pfad) `false : boolean` → Eingang `setOn`. Doku `metamodel.md` „Holen und Setzen“. Nur Tests,
+nicht im Browser angesehen, nicht am Pi.
+
 **25.11. (Koordinator): Deployment des Flow-Servers auf dem Pi umgestellt.** Freigabe Markus. Der Container
 `ddsr-flow` läuft jetzt mit dem Image `ddsr-flow-runtime:1` (nur Node, `/opt/ddsr-flow/runtime/Dockerfile`); die App ist
 `/opt/ddsr-flow/app`, schreibgeschützt nach `/app` eingebunden (sonst gleiche Volumes und Variablen, dazu

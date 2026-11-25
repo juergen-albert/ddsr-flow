@@ -393,7 +393,7 @@ Zeilen der Operationen (`instance.ts`, auch für Box und Instanz) als SDK-Helfer
 |---|---|---|
 | instances | Quelle: Instanzen ihrer Klasse; Box: Eingang „Instanzen“, Ports aus den Zeilen; Exception-Ausgang: Fehler | `redirect` Exception-Ausgang; `selfWire`; `ports` (order 20): Quelle ohne Eingang, Box am Ausgang beginnen, nur gewählte Ports (⚙) |
 | ddsr | Instanz: Ports aus den Zeilen | `selfWire`; `ports` (order 10): an einer Instanz an einem Ausgang beginnen, an einem Eingang ablegen |
-| operators | Log, Filter, Setzen: Weitergabe; Holen: Typ des letzten Features des Pfads (`[*]` wenn eins auf dem Pfad mehrwertig ist), der Pfad beginnt beim Typ des Eingangs (`WireType.classifier`: die Klasse, wenn der Editor ihr Modell hat) | `outputs` (order 20): ein Filter hat einen Ausgang |
+| operators | Log, Filter, Setzen: Weitergabe (Setzen mit leerem Pfad: sein deklarierter Typ `valueType`/`valueClassifier`); Holen: Typ des letzten Features des Pfads (`[*]` wenn eins auf dem Pfad mehrwertig ist), der Pfad beginnt beim Typ des Eingangs (`WireType.classifier`: die Klasse, wenn der Editor ihr Modell hat) | `outputs` (order 20): ein Filter hat einen Ausgang |
 | codecs | Serialisierer: nimmt alles, gibt string; Cast: nimmt Text/untypisiert, gibt seinen Zieltyp | – |
 | red | untypisiert hinein und heraus | `outputs` (order 10): Node-RED-Knoten ohne Ausgang |
 

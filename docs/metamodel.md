@@ -103,7 +103,7 @@ eine einfache Transformation.
 | `inst:InstanceBox` (Komponente, `Activity` mit gewählten Anschlüssen) | Regel je Objekt einer Klasse | – (Engine: eine Aktivierung je ausgewählter Instanz; Logik außen, je Token) |
 | `ops:LogTask` (`level`, `message`) | – | – (Engine: Ereignis `log`, Token unverändert weiter) |
 | `ops:FilterTask` (`condition`) | Bedingung einer Regel | – (Engine: Bedingung wahr → Token weiter, sonst Ende mit Ereignis `filtered`) |
-| `ops:GetTask` (`path`, `onMissing`) · `ops:SetTask` (`path`, `value`/`expression`, `onMissing`) | Navigation `self.a.b` | Holen: `change` `set msg.payload` ← JSONata `payload.a.b`, dann `DROP`: `switch` „is not null“, `EXCEPTION`: `function` mit `node.error`. Setzen: Prüfung „Wert vor dem letzten Schritt ist ein Objekt“ (`switch` mit JSONata bzw. `function` mit `node.error`), dann `change` `set msg.payload.a.b` ← Literal (`num`/`bool`/`str`/`json`) oder JSONata; JavaScript: `function`. OCL: Fehler der Validierung (siehe „Holen und Setzen“) |
+| `ops:GetTask` (`path`, `onMissing`) · `ops:SetTask` (`path`, `value`/`expression`, `onMissing`; leerer Pfad mit `valueType`/`valueClassifier`: nur Engine) | Navigation `self.a.b` | Holen: `change` `set msg.payload` ← JSONata `payload.a.b`, dann `DROP`: `switch` „is not null“, `EXCEPTION`: `function` mit `node.error`. Setzen: Prüfung „Wert vor dem letzten Schritt ist ein Objekt“ (`switch` mit JSONata bzw. `function` mit `node.error`), dann `change` `set msg.payload.a.b` ← Literal (`num`/`bool`/`str`/`json`) oder JSONata; JavaScript: `function`. OCL: Fehler der Validierung (siehe „Holen und Setzen“) |
 | `codecs:SerializeTask` (`format` JSON/XMI) · `codecs:CastTask` (`type` oder `classifier`, `format` JSON/XMI/AUTO) | – | – (Engine: Codecs, `codecs.md`) |
 | `StartEvent` + `flow:ManualEventDefinition` (`value`, `type`/`classifier`, `timeCycle`) | – | – (Engine: `trigger`, Knopf ▶ am Knoten; in Node-RED wäre es `inject`) |
 
@@ -263,7 +263,22 @@ Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Tas
   Objekte auf dem Pfad, der Rest wird geteilt). Neuer Wert: `expression` (OCL `self` = Wert, oder
   JavaScript `msg`, `payload`, `instance`), sonst das Literal `value`, gelesen nach dem Typ des
   letzten Features (`true`/`false`, Zahl, Text, Name des Enum-Literals, JSON für Klasse oder Liste;
-  ohne Typ: JSON, sonst der Text). Typen: Ausgang = Typ des Eingangs. Pfad Pflicht.
+  ohne Typ: JSON, sonst der Text). Typen: Ausgang = Typ des Eingangs.
+- **Setzen mit leerem Pfad** (2026-11-25, „Replace the whole value“): der neue Wert ersetzt den
+  ganzen Wert (z. B. nach „Start (time of day)“, dessen Wert die Zeit in ms ist: `false : boolean`
+  an den Eingang `setOn`). Dann hat der neue Wert einen **deklarierten Typ**, kodiert wie beim
+  Trigger: `valueType` (`boolean`, `string`, `int`, `long`, `double`) oder `valueClassifier`
+  (Klasse, `href="nsURI#//Name"`), nicht beides. Das Literal `value` wird nach diesem Typ gelesen
+  (wie der Wert des Triggers; Klasse: JSON-Objekt); ein Ausdruck (OCL `self` = Wert, JavaScript
+  `payload`, `msg`, `instance`) muss einen Wert dieses Typs geben, sonst Fehler der Art **`cast`**
+  („set: 4 is not a boolean“) an den Exception-Ausgang der Box, aus der das Token zuletzt kam.
+  Das Token behält seine Instanz (`msg.instanceId`, `msg.instance`): ein Box-Eingang danach ruft
+  dieselbe Instanz. Typen: Ausgang = deklarierter Typ; der Eingang nimmt alles. Validierung: Typ
+  Pflicht, Literal passt zum Typ, Sprache des Ausdrucks registriert. Mit Pfad gelten `valueType`
+  und `valueClassifier` nicht. Läuft nur in der Engine (`usesEngine`/`isReplaceSet`; m2t: Fehler
+  „runs only in the engine“). Editor: Inspector „Replace the whole value“ mit Typauswahl (Vorgabe:
+  Typ des Eingangs, sonst `boolean`; die erste Änderung schreibt ihn ins Modell) und Wert
+  (Value/OCL/JavaScript, bei boolean eine Auswahl true/false); Untertitel `= false : boolean`.
 - `path`: Liste von `ops:PathStep` (`name`, `feature`). `feature` ist ein Querverweis (`EObject`)
   auf das `EStructuralFeature` (EAttribute oder EReference) des Typs vor dem Schritt; der Pfad geht
   über Referenzen bis zu einem Attribut oder einer Referenz. `name` hält den Namen: die Engine
@@ -303,6 +318,10 @@ Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Tas
 </flowElements>
 <flowElements xsi:type="ops:SetTask" id="set-1" value="false">
   <path name="occupancy"/><path name="occupied"/>
+</flowElements>
+<flowElements xsi:type="ops:SetTask" id="set-2" name="aus" value="false" valueType="boolean"/>
+<flowElements xsi:type="ops:SetTask" id="set-3" name="nicht" valueType="boolean">
+  <expression language="http://ecma-international.org/ecma-262" body="!payload"/>
 </flowElements>
 ```
 
