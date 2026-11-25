@@ -11,7 +11,8 @@
 import type { EObject } from '@emfts/core';
 import type { BoundaryEvent, ExclusiveGateway, FlowNode, IntermediateCatchEvent, ParallelGateway, ScriptTask, SequenceFlow, TimerEventDefinition } from '@ddsr-flow/model/core';
 import type { DeploymentContext, ElementHandler, ElementRuntime, Evaluate, Token, ValidationContext } from '@ddsr-flow/engine-spi';
-import { cycleOf, durationMs, kind } from './expressions.js';
+import { durationMs, kind } from './expressions.js';
+import { timerSpec } from './schedule.js';
 import { manualOf, validateManual } from './manual-check.js';
 import { missingHandler } from './missing.js';
 import type { ActivityHandler, CoreHost, CoreValidationContext, EventDefinitionHandler } from './host.js';
@@ -88,11 +89,13 @@ const startEvent: ElementHandler = {
       const role = definitionRole(n, defs[0], ctx, 'starts');
       if (role !== 'wrong') return; // a start of a bundle (signal): its handler checks the definition
     }
-    const t = defs[0] as TimerEventDefinition;
     if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'An engine start event has no definition (one time at deploy), a timer or a signal');
-    else if (t.timeDate) ctx.error(n, 'The engine supports start timers only with timeDuration or timeCycle');
-    else if (t.timeDuration) { if (durationMs(t.timeDuration) === undefined) ctx.error(n, `"${t.timeDuration}" is not an ISO 8601 duration`); }
-    else if (!cycleOf(t.timeCycle)) ctx.error(n, `"${t.timeCycle ?? ''}" is not a repeat interval R[n]/<duration>`);
+    else {
+      // a duration, a repeat, a cron expression, a repeat with a start date or one date-time
+      const spec = timerSpec(defs[0] as TimerEventDefinition);
+      if (!spec) ctx.error(n, 'A timer needs timeDate, timeDuration or timeCycle');
+      else if ('error' in spec) ctx.error(n, spec.error);
+    }
   },
   // started by the deployment (start events, manual starts) or the runtime of its definition (signal starts)
 };
@@ -139,10 +142,14 @@ const catchEvent: ElementHandler = bound({
       if (String(c.timerMode ?? 'DELAY') !== 'DELAY') ctx.error(n, 'A timer mode needs a timer');
       return;
     }
-    const t = defs[0] as TimerEventDefinition | undefined;
     if (defs.length !== 1 || kind(defs[0]) !== 'TimerEventDefinition') ctx.error(n, 'An intermediate event needs exactly one timer or one signal (or only a throttle)');
-    else if (!t!.timeDuration || t!.timeDate || t!.timeCycle) ctx.error(n, 'The engine supports timers only with timeDuration');
-    else if (durationMs(t!.timeDuration) === undefined) ctx.error(n, `"${t!.timeDuration}" is not an ISO 8601 duration`);
+    else {
+      // wait a duration, or wait until a time: timeDate, a cron expression or a repeat with a start date (its next time)
+      const spec = timerSpec(defs[0] as TimerEventDefinition);
+      if (!spec) ctx.error(n, 'A wait needs timeDuration (wait for), timeDate or a cron timeCycle (wait until)');
+      else if ('error' in spec) ctx.error(n, spec.error);
+      else if (spec.kind === 'cycle') ctx.error(n, `A wait has no repeat "${(defs[0] as TimerEventDefinition).timeCycle}": use timeDuration, timeDate or a cron timeCycle`);
+    }
   },
 }, (d, e, _flow, token) => d.wait(e as unknown as IntermediateCatchEvent, token));
 

@@ -20,9 +20,10 @@ import type {
 } from '@ddsr-flow/model/core';
 import { bindingOf, type BindingResolver } from '@ddsr-flow/model/core';
 import type { ElementHandler, ElementRuntime, ExpressionRole, InstanceSourceConnector, SignalTransport } from '@ddsr-flow/engine-spi';
-import { Cancelled, isCancelled, sleep } from './calls.js';
+import { CHECK_MS, Cancelled, isCancelled, sleep, sleepUntil, timerAt } from './calls.js';
 import { realClock, type Clock } from './clock.js';
-import { cycleOf, durationMs, isA, kind, type Evaluate, type Msg } from './expressions.js';
+import { durationMs, isA, kind, type Evaluate, type Msg } from './expressions.js';
+import { defaultZone, isClockTimer, timerSpec, type TimerSpec } from './schedule.js';
 import { FlowFailure, type Connector, type EngineEvent, type Problem, type TokenEndReason, type TypeOracle } from './types.js';
 import { missingHandler, validate } from './validate.js';
 import { manualOf } from './manual-check.js';
@@ -61,6 +62,11 @@ export interface EngineOptions {
   streamWindow?: number;
   /** The time of timers, timeouts and events (default: the wall clock; tests: VirtualClock). */
   clock?: Clock;
+  /**
+   * The time zone of the timers at times of day (cron, a date-time without an offset): an IANA
+   * name. Default: the env var DDSR_FLOW_TZ, else Europe/Berlin (the container runs in UTC).
+   */
+  timeZone?: string;
 }
 
 export class EngineValidationError extends Error {
@@ -77,9 +83,15 @@ export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
  */
 export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition', 'AggregateTask', 'EventBasedGateway'];
 
-/** True when the model has elements that only the engine executes (instance sources, instance boxes, log nodes). */
+/**
+ * True when the model has elements that only the engine executes (instance sources, instance
+ * boxes, log nodes), or a timer at times of the clock (cron, timeDate, a repeat with a start date).
+ */
 export function usesEngine(definitions: EObject): boolean {
-  for (const o of [definitions, ...definitions.eAllContents()]) if (ENGINE_ONLY.some((k) => isA(o, k))) return true;
+  for (const o of [definitions, ...definitions.eAllContents()]) {
+    if (ENGINE_ONLY.some((k) => isA(o, k))) return true;
+    if (kind(o) === 'TimerEventDefinition' && isClockTimer(o as never)) return true;
+  }
   return false;
 }
 
@@ -205,6 +217,9 @@ class Deployment implements CoreHost {
   readonly callTimeoutMs: number;
   readonly streamWindow: number;
   readonly clock: Clock;
+  readonly zone: string;
+  /** The parsed form of each timer (timerSpec), once per definition. */
+  private readonly specs = new WeakMap<EObject, TimerSpec | undefined>();
   constructor(
     readonly name: string, readonly definitions: Definitions, readonly options: EngineOptions, readonly registry: EngineRegistry,
     readonly signals: SignalTransport | undefined, readonly bindings: BindingResolver = defaultBindings,
@@ -212,6 +227,31 @@ class Deployment implements CoreHost {
     this.callTimeoutMs = options.callTimeoutMs ?? 10_000;
     this.streamWindow = Math.max(1, options.streamWindow ?? 16);
     this.clock = options.clock ?? realClock;
+    this.zone = options.timeZone ?? defaultZone();
+  }
+
+  /** The timer of an event in its parsed form (undefined: none, or not valid). */
+  private specOf(event: EObject): TimerSpec | undefined {
+    const t = timerOf(event);
+    if (!t) return undefined;
+    if (!this.specs.has(t as unknown as EObject)) {
+      const spec = timerSpec(t, this.zone);
+      this.specs.set(t as unknown as EObject, spec && !('error' in spec) ? spec : undefined);
+    }
+    return this.specs.get(t as unknown as EObject);
+  }
+
+  /** Waits ms: on one timer when it is short, else until the time on the clock (no limit of setTimeout). */
+  private pause(ms: number, signal: AbortSignal): Promise<void> {
+    return ms <= CHECK_MS ? sleep(ms, signal, this.clock) : sleepUntil(this.clock.now() + ms, signal, this.clock);
+  }
+
+  /** When the timer of a wait ends: after its duration, or at the next time of its clock schedule (now, when there is none). */
+  private dueOf(event: EObject): { at: number; ms: number } {
+    const now = this.clock.now();
+    const spec = this.specOf(event);
+    const at = spec?.kind === 'clock' ? spec.next(now) ?? now : now + (spec?.kind === 'duration' ? spec.ms : durationMs(timerOf(event)?.timeDuration) ?? 0);
+    return { at, ms: at - now };
   }
 
   get signal() { return this.controller.signal; }
@@ -401,19 +441,25 @@ class Deployment implements CoreHost {
           });
           cleanups.push(() => { if (!taken) cancel(); });
         } else {
-          const ms = durationMs(timerOf(event)?.timeDuration) ?? 0;
-          this.emit({ type: 'timer-started', box: this.boxOf(token), instance: token.msg.instanceId, element: id, value: ms, token: token.id });
-          const timer = this.clock.setTimer(() => win(flow, () => {
+          const due = this.dueOf(event);
+          this.emit({ type: 'timer-started', box: this.boxOf(token), instance: token.msg.instanceId, element: id, value: due.ms, token: token.id });
+          const cancel = timerAt(due.at, () => win(flow, () => {
             this.emit({ type: 'timer-fired', box: this.boxOf(token), instance: token.msg.instanceId, element: id, token: token.id });
             this.fire(out(), token);
-          }), ms);
-          cleanups.push(() => this.clock.clearTimer(timer));
+          }), this.clock);
+          cleanups.push(cancel);
         }
       }
     });
   }
 
-  /** A start event at process level: once at the deploy, once after timeDuration, or every timeCycle. */
+  /**
+   * A start event at process level: once at the deploy, once after timeDuration, every timeCycle
+   * R[n]/<duration>, or at the times of a clock schedule (cron, timeDate, a repeat with a start
+   * date). A clock schedule plans only the next time: after a deploy (and a restart) the times
+   * before it are not caught up. When the timer ends much later than planned (the clock jumped),
+   * the time is left out and the next one is planned.
+   */
   private async startEvent(s: FlowNode): Promise<void> {
     const t = timerOf(s as unknown as EObject);
     const token = (): CoreToken => ({ id: this.nextToken(), at: s.id ?? undefined, msg: { payload: this.clock.now() }, origins: [], signal: this.signal });
@@ -434,12 +480,22 @@ class Deployment implements CoreHost {
     try {
       if (!t) return this.fire(this.outgoingOf(s), token());
       if (t.timeDuration) {
-        await sleep(durationMs(t.timeDuration) ?? 0, this.signal, this.clock);
+        await this.pause(durationMs(t.timeDuration) ?? 0, this.signal);
         return this.fire(this.outgoingOf(s), token());
       }
-      const cycle = cycleOf(t.timeCycle);
+      const spec = this.specOf(s as unknown as EObject);
+      if (spec?.kind === 'clock') {
+        for (let at = spec.next(this.clock.now()); at !== undefined; at = spec.next(this.clock.now())) {
+          await sleepUntil(at, this.signal, this.clock);
+          if (this.clock.now() - at > 2 * CHECK_MS) continue; // the clock jumped: no catch-up
+          this.emit({ type: 'timer-fired', element: s.id });
+          this.fire(this.outgoingOf(s), token());
+        }
+        return;
+      }
+      const cycle = spec?.kind === 'cycle' ? spec : undefined;
       for (let i = 0; cycle && (cycle.repeat === undefined || i < cycle.repeat); i++) {
-        await sleep(cycle.ms, this.signal, this.clock);
+        await this.pause(cycle.ms, this.signal);
         this.emit({ type: 'timer-fired', element: s.id });
         this.fire(this.outgoingOf(s), token());
       }
@@ -591,7 +647,8 @@ class Deployment implements CoreHost {
       mapOf(this.throttled, node).set(key, now);
     }
     if (!timerOf(node as unknown as EObject)) return this.fire(this.outgoingOf(node as unknown as FlowNode), token);
-    const ms = durationMs(timerOf(node as unknown as EObject)?.timeDuration) ?? 0;
+    const due = this.dueOf(node as unknown as EObject);
+    const ms = due.ms;
     const mode = String(node.timerMode ?? 'DELAY');
     let signal = token.signal;
     let entry: Waiting | undefined;
@@ -609,7 +666,8 @@ class Deployment implements CoreHost {
     }
     this.emit({ type: 'timer-started', box: at, instance: token.msg.instanceId, element: id, value: ms, token: token.id });
     try {
-      await sleep(ms, signal, this.clock);
+      // a short wait on one timer; a long one (wait until a time, days) looks at the clock again and again
+      await (ms <= CHECK_MS ? sleep(ms, signal, this.clock) : sleepUntil(due.at, signal, this.clock));
     } catch (err) {
       if (entry?.replaced && !token.signal.aborted) return this.dropped(token, 'replaced', id);
       throw err;

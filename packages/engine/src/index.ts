@@ -14,7 +14,11 @@ export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
 export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';
 export { TriggerError, type TriggerFailure } from './manual.js';
-export { Cancelled, isCancelled, once, sleep, asFailure } from './calls.js';
+export { Cancelled, isCancelled, once, sleep, sleepUntil, timerAt, CHECK_MS, asFailure } from './calls.js';
+export {
+  DEFAULT_ZONE, defaultZone, zoneProblem, wallOf, timeOfWall, isCron, parseCron, nextCron, parseDateTime, cronSchedule, timerSpec, isClockTimer, nextTimes, wallText,
+  type Cron, type Wall, type ClockSchedule, type TimerSpec, type TimerFields,
+} from './schedule.js';
 export { PRIMITIVE_TYPES, isPrimitive, parseLiteral, typeProblem, cycleOf, durationMs, kind, isA, type Msg } from './expressions.js';
 export { applyLive, emptyLive, mergeState, LIVE_EVENTS_MAX, LIVE_PATH_MAX, LIVE_GONE_MAX, type LiveState, type LiveToken, type LiveInstance, type LiveEntry, type LiveField, type LiveStep, type ElementCounts } from './live.js';
 export { realClock, VirtualClock, type Clock, type TimerHandle } from './clock.js';

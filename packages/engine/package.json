@@ -28,6 +28,10 @@
       "types": "./dist/calls.d.ts",
       "import": "./dist/calls.js"
     },
+    "./schedule": {
+      "types": "./dist/schedule.d.ts",
+      "import": "./dist/schedule.js"
+    },
     "./registry": {
       "types": "./dist/registry.d.ts",
       "import": "./dist/registry.js"

@@ -30,6 +30,39 @@ export function sleep(ms: number, signal: AbortSignal, clock: Clock = realClock)
 }
 
 /**
+ * The longest step of a wait until a time (ms). After each step the wait looks at the clock again:
+ * a wait of days needs no timer above the limit of setTimeout (about 24.8 days), and a jump of the
+ * clock (NTP after the boot of the Pi) moves the end of the wait.
+ */
+export const CHECK_MS = 60_000;
+
+/** Waits until the clock shows `at` (ms), in steps of CHECK_MS at most; Cancelled when the signal aborts. */
+export async function sleepUntil(at: number, signal: AbortSignal, clock: Clock = realClock): Promise<void> {
+  for (;;) {
+    const left = at - clock.now();
+    if (left <= 0) {
+      if (signal.aborted) throw new Cancelled();
+      return;
+    }
+    await sleep(Math.min(left, CHECK_MS), signal, clock);
+  }
+}
+
+/** Calls fn when the clock shows `at`, in steps of CHECK_MS at most. Returns the cancel. */
+export function timerAt(at: number, fn: () => void, clock: Clock = realClock): () => void {
+  let handle: unknown;
+  const step = () => {
+    const left = at - clock.now();
+    if (left <= 0) {
+      handle = undefined;
+      fn();
+    } else handle = clock.setTimer(step, Math.min(left, CHECK_MS));
+  };
+  handle = clock.setTimer(step, Math.max(0, Math.min(at - clock.now(), CHECK_MS)));
+  return () => { if (handle !== undefined) clock.clearTimer(handle as never); };
+}
+
+/**
  * One call with delivery ONCE: the result, or a FlowFailure (timeout after ms, or the rejection),
  * or Cancelled when signal aborts. The call itself gets a signal that aborts in all three cases.
  */
