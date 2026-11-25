@@ -41,7 +41,8 @@ rm -rf "$out/app/data" "$out/app/test" "$out/app/src"
 # that did not change keep their time, and the sync to the Pi (by time and size) sends only the changes
 stage="${DEPLOY_STAGE:-$HOME/.cache/ddsr-flow-deploy/app}"
 mkdir -p "$stage"
-rsync -a --delete --checksum "$out/app/" "$stage/"
+# no -t: a file with the same content keeps its old time (-a would copy the new time of pnpm)
+rsync -rlpgoD --delete --checksum "$out/app/" "$stage/"
 echo "copying to the Pi …"
 ssh "$PI" 'set -e; cd /opt/ddsr-flow; rm -rf app-next; cp -al app app-next'
 rsync -a --delete --stats "$stage/" "$PI:/opt/ddsr-flow/app-next/" | grep -E 'files transferred|Total transferred'
