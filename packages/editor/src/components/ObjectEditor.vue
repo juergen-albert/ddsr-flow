@@ -33,6 +33,8 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
   && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')
   // a get or set node: its path is chosen in PathPanel (bundle operators)
   && !((cls.value.getName() === 'GetTask' || cls.value.getName() === 'SetTask') && r.getName() === 'path')
+  // a set node: the class of the new value (an empty path) is chosen in PathPanel
+  && !(cls.value.getName() === 'SetTask' && r.getName() === 'valueClassifier')
   // a new node: its class and its fields are chosen in NewPanel (bundle operators)
   && !(cls.value.getName() === 'NewTask' && (r.getName() === 'classifier' || r.getName() === 'fields'))
   // a condition: language and text only (ExpressionField)

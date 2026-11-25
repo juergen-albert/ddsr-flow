@@ -28,7 +28,11 @@ export { addDeadline, deadlineDuration, deadlinesOf, durationText, isBoxDeadline
 export { PRIMITIVE_TYPES, castChoice, castTypeName, codecFormat, codecText, isCast, isCodec, isSerialize, newCast, newSerialize, setCastChoice, setFormat } from './codec';
 export { isSignalEvent, newSignalStart, newSignalThrow, newSignalWait, setSignalName, signalName, signalRole } from './signal';
 export { RED_DEFS, createRedConfig, decode, formRows, isRedSource, setConfig, setProperty, type FormRow } from './red';
-export { classRef, type ClassChoice } from './trigger';
+export { type ClassChoice } from './trigger';
+export {
+  LANGUAGE_LABEL, LANGUAGE_URI, VALUE_LANGUAGES, choiceTypeName, classRef, defaultLiteral, fromTypeChoice, languageOf as valueLanguageOf, typeChoiceOf,
+  typedValueText, type ValueLanguage,
+} from './typed-value';
 export { cutText, filterCondition } from './wire-labels';
 export { chipsOf, implementationTargets, isUnder, targetId, type EffectiveTag, type TagChip, type TagTarget } from './tags';
 

@@ -21,7 +21,7 @@ export const contribution: EditorContribution = {
       classKey: `${OPERATORS_NS}#GetTask`, id: 'get', name: 'get',
     },
     {
-      key: 'set', group: 'Flow', order: 165, label: 'Set', hint: 'copy of the value with a new value at the path',
+      key: 'set', group: 'Flow', order: 165, label: 'Set', hint: 'copy of the value with a new value at the path; an empty path replaces the whole value (a typed value, for example false : boolean)',
       classKey: `${OPERATORS_NS}#SetTask`, id: 'set', name: 'set',
     },
     {

@@ -4,9 +4,15 @@
 // Vue): the panel and the tests use it.
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
-import { OperatorsFactory, type PathStep } from '@ddsr-flow/model/operators';
-import { ANY, classifierOf, containerOf, flowsOf, kind, outputType, sameType, valueTypeName, type WireType } from '@ddsr-flow/editor/sdk';
+import { FlowFactory } from '@ddsr-flow/model/core';
+import { OperatorsFactory, type PathStep, type SetTask } from '@ddsr-flow/model/operators';
+import {
+  ANY, LANGUAGE_URI, choiceTypeName, classRef, classifierOf, containerOf, defaultLiteral, family, flowsOf, fromTypeChoice, kind, outputType, sameType,
+  typeChoiceOf, typedValueText, valueLanguageOf, valueTypeName, type ValueLanguage, type WireType,
+} from '@ddsr-flow/editor/sdk';
 import { featureName, featureRef, literalType, pathText, resolveFeature, type LiteralType } from '../path.js';
+import { classKeyOf } from '../new.js';
+import { readReplaceLiteral } from '../replace.js';
 
 export const isGet = (n: unknown): boolean => !!n && kind(n as EObject) === 'GetTask';
 export const isSet = (n: unknown): boolean => !!n && kind(n as EObject) === 'SetTask';
@@ -122,11 +128,132 @@ export function setLiteralType(n: FlowNode): LiteralType {
   return literalType(stepFeature(steps[steps.length - 1], before) ?? steps[steps.length - 1].feature);
 }
 
-/** The text under the name of a get or set node: .a.b, a.b = value. */
+/** The text under the name of a get or set node: .a.b, a.b = value; a set with an empty path: = false : boolean. */
 export function pathSubtitle(n: FlowNode): string {
   const path = pathText(stepsOf(n));
   if (isGet(n)) return path ? `.${path}` : 'no path';
+  if (isReplace(n)) return `= ${replaceText(n)}`;
   const s = n as unknown as { value?: string | null; expression?: { body?: string | null } | null };
   const value = s.expression?.body?.trim() || s.value || '?';
-  return path ? `${path} = ${value}` : 'no path';
+  return `${path} = ${value}`;
+}
+
+// --- A set node with an empty path: "replace the whole value" (2026-11-25). The new value has a
+// declared type (valueType: a primitive name, valueClassifier: a class; the encoding of a manual
+// start) and is a literal read by that type or an expression (OCL, JavaScript) over the token.
+
+const asSet = (n: FlowNode | EObject) => n as unknown as SetTask;
+
+/** A set node with an empty path: the new value replaces the whole value. */
+export const isReplace = (n: unknown): boolean => isSet(n) && !stepsOf(n as FlowNode).length;
+
+/** True when the model keeps the type of the new value (else the panel shows the default). */
+export const hasReplaceType = (n: FlowNode | EObject): boolean => !!(asSet(n).valueType || asSet(n).valueClassifier);
+
+/** The primitive name of a wire type family: integer → int, number → double. */
+const PRIMITIVE_OF: Record<string, string> = { boolean: 'boolean', string: 'string', integer: 'int', number: 'double' };
+
+/**
+ * The type a new replace starts with: the type of the input when it is a primitive or a class with
+ * a key (so a set changes the value, not its type); else boolean.
+ */
+export function defaultReplaceChoice(n: FlowNode): string {
+  const t = pathInputType(n);
+  if (t.kind === 'value' && !t.many) {
+    const p = PRIMITIVE_OF[t.name];
+    if (p) return p;
+    const key = t.classifier?.eClass().getName() === 'EClass' ? classKeyOf(t.classifier) : undefined;
+    if (key && !key.startsWith('#')) return `class:${key}`;
+  }
+  return 'boolean';
+}
+
+/** The type of the new value as the type select shows it (primitive name or class:<key>): the kept one, else the default. */
+export function replaceChoice(n: FlowNode): string {
+  const s = asSet(n);
+  // a class: its key nsURI#//Name (also when the reference is resolved, or kept by the place of its package)
+  const key = s.valueClassifier ? classKeyOf(s.valueClassifier) : undefined;
+  if (key) return `class:${key}`;
+  return typeChoiceOf({ type: s.valueType, classifier: s.valueClassifier }) || defaultReplaceChoice(n);
+}
+
+/** The type name of the new value: boolean, int, …, or the simple name of the class. */
+export const replaceTypeName = (n: FlowNode): string => choiceTypeName(replaceChoice(n));
+
+/** The language of the new value: an expression (also an empty one) gives its language; else the literal. */
+export function replaceLanguage(n: FlowNode): ValueLanguage {
+  const e = asSet(n).expression;
+  if (!e) return 'literal';
+  const l = valueLanguageOf(e.language);
+  return l === 'unknown' || l === 'literal' ? 'ocl' : l;
+}
+
+/** The text of the new value: the literal or the body of the expression. */
+export const replaceBody = (n: FlowNode): string => (asSet(n).expression ? asSet(n).expression?.body ?? '' : asSet(n).value ?? '');
+
+/** Sets the type of the new value. A literal that does not fit the new type gets a default of the new type. */
+export function setReplaceType(n: FlowNode, choice: string): void {
+  const s = asSet(n);
+  const t = fromTypeChoice(choice);
+  s.valueType = t.type;
+  s.valueClassifier = t.classifier as EObject;
+  const type = choiceTypeName(choice);
+  if (!s.expression && 'error' in readReplaceLiteral(s.value ?? '', type)) s.value = defaultLiteral(type);
+}
+
+/** Keeps the shown type in the model (the first change of the value writes the default type). */
+export function ensureReplaceType(n: FlowNode): void {
+  if (!hasReplaceType(n)) setReplaceType(n, defaultReplaceChoice(n));
+}
+
+/** Sets the language of the new value: the literal (no expression) or an expression (OCL, JavaScript) with the same text. */
+export function setReplaceLanguage(n: FlowNode, language: ValueLanguage): void {
+  ensureReplaceType(n);
+  const s = asSet(n);
+  const body = replaceBody(n);
+  if (language === 'literal') {
+    s.expression = undefined as never;
+    s.value = body;
+    return;
+  }
+  if (!s.expression) {
+    const e = FlowFactory.eINSTANCE.createFormalExpression();
+    e.body = body;
+    s.expression = e;
+  }
+  s.expression.language = LANGUAGE_URI[language];
+}
+
+/** Sets the text of the new value (the literal, or the body of the expression). */
+export function setReplaceBody(n: FlowNode, body: string): void {
+  ensureReplaceType(n);
+  const s = asSet(n);
+  if (s.expression) s.expression.body = body;
+  else s.value = body;
+}
+
+/** Why the new value does not fit its type (for the panel), or undefined. */
+export function replaceProblem(n: FlowNode): string | undefined {
+  const type = replaceTypeName(n);
+  if (asSet(n).expression) return replaceBody(n).trim() ? undefined : 'Expression is missing';
+  const r = readReplaceLiteral(asSet(n).value ?? '', type);
+  return 'error' in r ? r.error : undefined;
+}
+
+/** Short text of the new value: "false : boolean", "OCL : boolean". */
+export const replaceText = (n: FlowNode): string => {
+  const lang = replaceLanguage(n);
+  const type = replaceTypeName(n);
+  // no literal yet (a new set node): "?" (an empty string is a value)
+  const body = replaceBody(n) || (lang === 'literal' && type !== 'string' ? '?' : '');
+  return typedValueText(body, lang, type);
+};
+
+/** The type of the output of a set with an empty path: the type of the new value. */
+export function replaceOutputType(n: FlowNode): WireType {
+  const choice = replaceChoice(n);
+  if (!choice.startsWith('class:')) return { kind: 'value', name: family(choice), many: false };
+  const ref = asSet(n).valueClassifier ?? classRef(choice.slice('class:'.length));
+  const classifier = classifierOf(ref);
+  return { kind: 'value', ...valueTypeName(ref), many: false, ...(classifier ? { classifier } : {}) };
 }

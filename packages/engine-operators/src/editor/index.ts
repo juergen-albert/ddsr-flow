@@ -10,7 +10,7 @@ import { OperatorsFactory, OperatorsPackage } from '@ddsr-flow/model/operators';
 import { EDITOR_BUNDLE_SERVICE, NODE_H, filterCondition, kind, type EditorBundle, type FlowDocument, type WireContribution } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
 import { OPERATORS_NS } from '../operators.js';
-import { getOutputType, isGet, isPathNode, pathSubtitle } from './path.js';
+import { getOutputType, isGet, isPathNode, isReplace, pathSubtitle, replaceOutputType } from './path.js';
 import { isNew, newOutputType, newSubtitle } from './new.js';
 
 /** A log node: small. */
@@ -28,10 +28,11 @@ export function newAggregate(doc: FlowDocument): FlowNode {
 
 /**
  * Log, filter and set give what they take (set: a copy of the value); get gives the type at the
- * end of its path; new gives its class. A filter has one output (for "sonst": a gateway).
+ * end of its path; a set with an empty path gives the declared type of its new value; new gives its
+ * class. A filter has one output (for "sonst": a gateway).
  */
 const wires: WireContribution = {
-  outputType: (n) => (isGet(n) ? getOutputType(n) : isNew(n) ? newOutputType(n) : undefined),
+  outputType: (n) => (isGet(n) ? getOutputType(n) : isReplace(n) ? replaceOutputType(n) : isNew(n) ? newOutputType(n) : undefined),
   passThrough: ['LogTask', 'FilterTask', 'SetTask'],
   rules: [{
     stage: 'outputs', order: 20,

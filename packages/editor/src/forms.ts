@@ -27,8 +27,9 @@ const HIDDEN_IN: Record<string, Set<string>> = {
   SerializeTask: new Set(['format']), CastTask: new Set(['format', 'type']),
   // OperatorPanel: join mode, size and timeout of an aggregate
   ParallelGateway: new Set(['joinMode']), AggregateTask: new Set(['size', 'timeout']),
-  // PathPanel (bundle operators): what happens when a value is missing, the literal of a set node
-  GetTask: new Set(['onMissing']), SetTask: new Set(['onMissing', 'value']),
+  // PathPanel (bundle operators): what happens when a value is missing, the literal of a set node and
+  // the declared type of its new value (an empty path)
+  GetTask: new Set(['onMissing']), SetTask: new Set(['onMissing', 'value', 'valueType']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');
