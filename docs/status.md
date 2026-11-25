@@ -148,6 +148,13 @@ wählt auch die Tags darunter (`haus` wählt `haus/eg/flur`); leerer Teil im Pfa
 Prüffehler. Im Editor als „Tag“, ohne `selectInstance` (der Ausdruck nennt Tags, keine IDs). Nur mit Fakes
 geprüft, nicht am Pi. Mit Registry-Ereignissen (SSE/MQTT) liest die Quelle den Katalog zusätzlich einmal je
 Tag-TTL (60 s), denn eine Änderung nur der Tags gibt kein Registry-Ereignis (Nachtrag Koordinator).
+Auf dem Pi seit 25.11. 10:43 (Image `ddsr-flow:2026-11-25`, alter Container `ddsr-flow-old-c`). Am selben Tag
+hat der Koordinator auf Wunsch von Markus alle 72 offenen Tag-Anfragen der Matter-Runtime beim Broker angenommen
+(`plug`, `klima`, `movmt`, `switch`, Räume, `10`, `12`, `8542` …; Backup `~/backup-2026-11-25-broker-tags`).
+Payload-Modelle: Der Broker hält `PUT /models` nur im Speicher; nach seinem Neustart am 24.11. fehlten Zigbee,
+Shelly und Victron (Engine: `Factory not found … zigbee:ActionEvent`, Log `undefined`). Behoben durch Neustart
+der drei Runtimes (sie geben ihr Modell beim Start ab). Offen: dauerhafte Lösung (Broker speichert die Modelle,
+oder die Runtimes geben sie bei 404 erneut ab).
 
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
