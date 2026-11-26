@@ -209,6 +209,14 @@ Pi). Der erste Lauf nach dem Füllen des Cache überträgt noch einmal alles. Al
 (gestoppt) und die Images `ddsr-flow:*` sind der Rückweg zur alten Art. Auf dem Pi seit 12:26 auch Uhrzeit-Timer
 und Zustandsmaschine (Merge `34b7c9d`).
 
+**26.11. (bundle-store): Bündel-Shop, Schritte 1, 2 und 4.** Freigabe Markus. Neue Pakete `@ddsr-flow/bundle-trust`
+(Ed25519/WebCrypto, Prüfsummen, Revision, Ablauf, Schlüsselwechsel) und `@ddsr-flow/bundle-tools`
+(`dev/bundle-keygen.sh`, `dev/publish-bundle.sh`, Bau mit Vite); Server `src/store/` (Installation unter
+`<Datenordner>/bundles`, Repositories, API `/api/bundles/*`, Rollback beim Update, Prüfung beim Start); Editor: Seite
+„Bundles“ (Knopf „n Bundles“ in der Toolbar). Prüfstein: states als externes Bündel in einen Server ohne states
+installiert, läuft (Test und Browser). **Rechte werden angezeigt, nicht durchgesetzt** (Sandbox: Schritt 3).
+Änderungen am Shop nur von localhost oder mit `DDSR_FLOW_ADMIN_TOKEN`. Doku `bundle-store.md` §10. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
@@ -239,7 +247,7 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 - **Neu (26.11.): Formulare aus dem Modell** – Konzept `forms-bundle.md` (Bündel engine-forms mit EMFTs UI: Formular-Start, FormTask; Spike `packages/editor/test/forms-spike.test.ts`; wartet auf Freigabe durch Markus, 8 offene Fragen §11).
 - **Neu (26.11.): Persistenz und REST** – Konzept `persistence-and-rest.md` (Bündel engine-rest und engine-persistence, Muster aus eclipse-fennec emf.persistence-jpa/emf.jakarta.rest/emf.util; Speicher im Flow-Server FILE→SQLite; wartet auf Freigabe, 10 offene Fragen §8).
-- **Neu (26.11.): Bündel-Shop** – Konzept `bundle-store.md` (signierte Repositories, Ed25519, Rechte und Sandbox-Prozess für fremde Bündel; Entwurf 1, wartet auf Freigabe durch Markus).
+- **Bündel-Shop** (`bundle-store.md`): Schritte 1, 2, 4 gebaut (26.11.); offen: Schritt 3 (Sandbox-Prozess, Rechte durchsetzen), 5 (SES), Ort unseres eigenen Repositorys, Anmeldung statt Loopback/Token.
 
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).

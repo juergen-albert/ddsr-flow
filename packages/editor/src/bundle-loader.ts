@@ -12,6 +12,7 @@
 // Plain (no TSM: ?bundles=plain, the server runs FLOW_BUNDLES=plain, or TSM fails): the same
 // editor parts, taken directly.
 import { editorBundles, EDITOR_BUNDLE_SERVICE, useEditorBundles, type EditorBundle } from './editor-bundles';
+import { importRemoteEditor } from './store/remote-editor';
 
 /** A bundle of the server (GET /api/bundles). */
 export interface ServerBundle {
@@ -22,7 +23,15 @@ export interface ServerBundle {
   editor?: string;
   /** The bundles it needs (ids; tsm.json dependencies): their editor parts load first; without them it does not load. */
   requires?: string[];
+  /** An installed bundle (docs/bundle-store.md): editor is a file of the server, checked against this digest, imported from a Blob URL. */
+  editorSha256?: string;
+  installed?: boolean;
+  /** Its own models (.ecore files of the server, with digests). */
+  models?: Array<{ url: string; sha256: string }>;
 }
+
+/** The versions of the shared libraries the server reports (GET /api/bundles: shared). */
+let sharedVersions: Record<string, string> | undefined;
 
 /** The module of an editor part. */
 export interface EditorModule {
@@ -82,6 +91,7 @@ const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] 
 async function importEditor(b: ServerBundle): Promise<EditorModule> {
   const built = BUILT_EDITORS[b.editor!];
   if (built) return built();
+  if (b.editorSha256) return importRemoteEditor(b, sharedVersions);
   return import(/* @vite-ignore */ b.editor!) as Promise<EditorModule>;
 }
 
@@ -115,13 +125,51 @@ export async function loadWithTsm(list: readonly ServerBundle[]): Promise<LoadRe
     const dependencies = (b.requires ?? []).map((r) => editorOf.get(r)!).filter(Boolean);
     const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }], ...(dependencies.length ? { dependencies } : {}) };
     try {
-      const container = BUILT_EDITORS[b.editor!] ? await BUILT_EDITORS[b.editor!]() : undefined;
+      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 ? await importEditor(b) : undefined;
       loader.register([manifest] as never);
       await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
     } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
   }
   take();
   tsm = loader;
+  current = { mode: 'tsm', list: ok, order, loader };
+  return { mode: 'tsm', loaded: editorBundles.value.map((x) => x.contribution.bundle), failed };
+}
+
+/** What the loader loaded last (syncEditorBundles). */
+let current: { mode: 'tsm'; list: ServerBundle[]; order: string[]; loader: { register(m: never): void; loadModule(m: never, o: unknown): Promise<unknown>; unloadModule(id: string): Promise<boolean> } } | { mode: 'plain' } | undefined;
+
+/**
+ * Follows a new list of the server (a bundle was installed, updated, stopped or uninstalled in the
+ * store): with TSM the editor parts that went are stopped and the new ones loaded, without a reload
+ * of the page; plain: all again.
+ */
+export async function syncEditorBundles(list: readonly ServerBundle[], shared?: Record<string, string>): Promise<LoadResult> {
+  if (shared) sharedVersions = shared;
+  if (current?.mode !== 'tsm') return loadPlain(list);
+  const { loader, order } = current;
+  const { ok, failed } = loadable(list);
+  const key = (b: ServerBundle) => `${b.editor}|${b.version}|${b.editorSha256 ?? ''}`;
+  const now = new Map(ok.map((b) => [b.id, b]));
+  for (const b of current.list) {
+    const next = now.get(b.id);
+    if (!next || key(next) !== key(b)) await loader.unloadModule(b.editor!).catch(() => false);
+  }
+  const before = new Map(current.list.map((b) => [b.id, b]));
+  const editorOf = new Map(list.map((b) => [b.id, b.editor]));
+  for (const b of ok) {
+    if (!order.includes(b.id)) order.push(b.id);
+    const old = before.get(b.id);
+    if (old && key(old) === key(b)) continue;
+    const dependencies = (b.requires ?? []).map((r) => editorOf.get(r)!).filter(Boolean);
+    const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }], ...(dependencies.length ? { dependencies } : {}) };
+    try {
+      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 ? await importEditor(b) : undefined;
+      loader.register([manifest] as never);
+      await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
+    } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
+  }
+  current = { ...current, list: ok };
   return { mode: 'tsm', loaded: editorBundles.value.map((x) => x.contribution.bundle), failed };
 }
 
@@ -129,8 +177,9 @@ export async function loadWithTsm(list: readonly ServerBundle[]): Promise<LoadRe
 export let tsm: { unloadModule(id: string): Promise<boolean> } | undefined;
 
 /** Loads the editor parts of the given bundles: TSM unless plain is asked for; TSM failing falls back to plain. */
-export async function loadEditorBundles(list: readonly ServerBundle[], mode: 'tsm' | 'plain' = 'tsm'): Promise<LoadResult> {
-  if (mode === 'plain') return loadPlain(list);
+export async function loadEditorBundles(list: readonly ServerBundle[], mode: 'tsm' | 'plain' = 'tsm', shared?: Record<string, string>): Promise<LoadResult> {
+  if (shared) sharedVersions = shared;
+  if (mode === 'plain') { current = { mode: 'plain' }; return loadPlain(list); }
   try {
     return await loadWithTsm(list);
   } catch (err) {

@@ -504,6 +504,14 @@ braucht, ist beim Deploy ein Prüffehler und startet nicht. `LoadedBundles.stop(
 `start(id | manifest, container?)` halten Bündel an bzw. starten sie (Test mit einem Schein-Bündel:
 `packages/server/test/bundles.test.ts`). Ohne TSM (`plain`) gibt es das nicht.
 
+**Installierte Bündel** (Bündel-Shop, `bundle-store.md` §10): außer den eingebauten lädt der Server Bündel aus
+signierten Repositories zur Laufzeit (`/data/bundles/<id>/<version>/`: `server.js`, `editor.js`, `model/*.ecore`, je
+eine ESM-Datei). Er startet sie mit `LoadedBundles.start(manifest)` wie oben; ihre Imports der gemeinsamen Bibliotheken
+(`@ddsr-flow/engine-spi`, `@ddsr-flow/engine`, `@ddsr-flow/model`, `@ddsr-flow/catalog`, `@emfts/core`) löst ein
+Resolve-Hook (`module.registerHooks`) auf die Instanzen des Servers auf. Ihre EPackages meldet er vor dem Start an.
+`GET /api/bundles` nennt für sie `editor` als Datei des Servers mit `editorSha256`; der Editor prüft die Bytes, lädt
+sie über eine Blob-URL und gibt ihnen seine Bibliotheken über das TSM-Laufzeitobjekt (`__tsm__.require`).
+
 TSM kommt von npm (`@eclipse-daanse/tsm` 0.1.0-next.1). Der Server lädt alle neun Bündel
 (`SERVER_BUNDLES` in `packages/server/src/bundles.ts`, Reihenfolge wie in der Tabelle oben); jedes hat
 `tsm.json` und `dist/tsm.js`. Der LOCAL-Transport der Signale gehört einer Registry: Engines mit

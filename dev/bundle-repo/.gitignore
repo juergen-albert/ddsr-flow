@@ -1,0 +1,3 @@
+# TEST ONLY key pair of the test repository and the built repository: made by build.sh, never committed
+.keys/
+repo/

@@ -97,6 +97,9 @@ importers:
       '@codemirror/view':
         specifier: 6.43.11
         version: 6.43.11
+      '@ddsr-flow/bundle-trust':
+        specifier: workspace:*
+        version: link:../bundle-trust
       '@ddsr-flow/catalog':
         specifier: workspace:*
         version: link:../catalog
@@ -127,6 +130,9 @@ importers:
       '@ddsr-flow/engine-signals':
         specifier: workspace:*
         version: link:../engine-signals
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
       '@ddsr-flow/engine-states':
         specifier: workspace:*
         version: link:../engine-states

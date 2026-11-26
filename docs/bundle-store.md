@@ -1,6 +1,8 @@
 # Bündel-Shop: Bündel aus signierten Repositories nachinstallieren (Konzept, Stand 2026-11-26)
 
-Entwurf 1, wartet auf Freigabe durch Markus. Noch nichts davon ist gebaut.
+Freigegeben durch Markus („App Store umsetzen“). **Gebaut (2026-11-26): Schritte 1, 2 und 4 von §8**, siehe §10.
+Schritt 3 (Sandbox-Prozess) und 5 (SES, Stufe trusted) fehlen: **die Rechte werden angezeigt und erteilt, aber noch
+nicht durchgesetzt**; jedes installierte Bündel läuft im Server-Prozess mit allen Rechten.
 
 Ziel: Engine-Bündel (Handler, Sprachen, Codecs, Editor-Teile, eigene EPackages) ohne neuen Build
 von ddsr-flow nachinstallieren. Die Bündel kommen aus Repositories, die der Admin einträgt. Jedes
@@ -307,3 +309,129 @@ Neuer Reiter „Bündel“:
 - Admin-Schutz des Servers: welche Anmeldung (Token, Basic Auth, später OIDC)?
 - Sollen Bündel auch in anderen Apps (Daanse Board) laufen? Dann `@ddsr-flow/bundle-trust` von Anfang
   an als eigenes, veröffentlichtes Paket.
+
+## 10. Umsetzung der Schritte 1, 2 und 4 (2026-11-26)
+
+### Was gebaut ist
+
+| Teil | Ort |
+|---|---|
+| Prüfung (Ed25519 über WebCrypto, Repository-ID, Revision, Ablauf, SHA-256 von Manifest und Datei, `nextKey`, Fingerabdruck), Liste der gemeinsamen Bibliotheken, Versionsprüfung `requires` | `packages/bundle-trust` (ohne Abhängigkeiten; Node 22 und Browser) |
+| Bau eines Bündels (je Teil eine ESM-Datei), Manifest, Index, Signatur | `packages/bundle-tools`, `dev/bundle-keygen.sh`, `dev/publish-bundle.sh` |
+| Test-Repository | `dev/bundle-repo/build.sh` (Schlüssel und Repository werden erzeugt, nicht eingecheckt), `dev/bundle-repo/serve.mjs` (HTTP) |
+| Lokale Installation, Repositories, API | `packages/server/src/store/` (`store.ts`, `repositories.ts`, `shared.ts`, `models.ts`, `routes.ts`) |
+| Eingebaute Schlüssel | `packages/server/trusted-repositories.json` (leer: unser Repository ist noch offen, §9) |
+| Shop-Seite | Editor: Knopf „n Bundles“ in der Toolbar öffnet „Bundles“ (`packages/editor/src/store/`) |
+| Editor-Teil laden | `editor/src/store/remote-editor.ts` (Prüfsumme im Browser, Blob-URL), `store/shared-libs.ts`, `bundle-loader.ts` (`syncEditorBundles`) |
+
+Prüfstein erfüllt (Test `server/test/store.test.ts` und im Browser): `engine-states` als externes Bündel
+(`server.js`, `editor.js`, `model/states.ecore`) in einen Server mit `FLOW_BUNDLES_WITHOUT=states` installiert; der
+Zustandsautomat läuft, die Palette zeigt „State machine“, die Live-Chips erscheinen. Deinstallieren → das Modell hält
+an mit Grund („no handler is registered for …StateMachineTask“); wieder installieren → es läuft wieder.
+
+Ablauf für Betreiber (lokal):
+
+```
+pnpm -r build
+dev/bundle-repo/build.sh 1.0.0            # Schlüssel (einmal) + Repository nach dev/bundle-repo/repo
+node dev/bundle-repo/serve.mjs 18940      # Repository über HTTP
+FLOW_BUNDLES_WITHOUT=states node packages/server/dist/main.js
+# Editor → „n Bundles“ → URL http://127.0.0.1:18940 + öffentlicher Schlüssel → Install
+```
+
+### Entscheidungen dieses Schritts
+
+1. **Gemeinsame Bibliotheken im Server:** ein Resolve-Hook mit `module.registerHooks` (Node ≥ 22.15, im selben
+   Thread). Ein Modul unter `/data/bundles/` importiert `@ddsr-flow/engine-spi`, `@ddsr-flow/engine`,
+   `@ddsr-flow/model`, `@ddsr-flow/catalog`, `@emfts/core` (mit Unterpfaden): der Hook löst den Namen auf, als ob der
+   Server ihn importiert → dieselbe URL, dieselbe Instanz. Andere bloße Namen lösen nicht auf (das Bündel bringt alles
+   andere in seiner Datei mit). Liste: `SERVER_SHARED` in `bundle-trust/src/shared.ts`.
+2. **Gemeinsame Bibliotheken im Editor:** TSM-Modus `runtime` (`__tsm__.require`), nicht die Import-Map. Grund: Vite
+   legt `vue`, `@emfts/core`, das SDK usw. in Chunks mit Hash und umbenannten Exporten; eine URL je Bibliothek gibt es
+   nicht, und der Browser nimmt eine Import-Map nur vor dem ersten Modul. Der Editor meldet seine Instanzen beim
+   TSM-Laufzeitobjekt an (`EDITOR_SHARED`: `vue`, `@emfts/core`, `@ddsr-flow/model/core`, `@ddsr-flow/editor/sdk`,
+   `@ddsr-flow/engine` mit `/live`, `/expressions`, `/validate`, `/calls`, `@ddsr-flow/engine-spi`); der Bau des
+   Editor-Teils (TSM-Vite-Plugin) macht aus diesen Imports `__tsm__.require('<name>')`. Das geht auch, wenn ein Bündel
+   bei offenem Editor dazukommt. Kosten: der erste Chunk des Editors wächst um etwa 36 kB.
+3. **Editor-Teil:** der Server nennt ihn als Datei des eigenen Servers (`/api/bundles/files/<id>/<version>/editor.js`) mit
+   `editorSha256`; der Editor lädt die Bytes, prüft die Prüfsumme und importiert genau diese Bytes über eine Blob-URL.
+   Installieren, Update, Stopp und Deinstallieren übernimmt der Editor ohne Neuladen (`syncEditorBundles`). Ein offenes
+   Modell zeigt Elemente eines neuen Bündels erst nach erneutem Öffnen (sonst Platzhalter).
+4. **Bau:** Vite (schon im Workspace, Rolldown) für beide Teile, kein esbuild als neue Abhängigkeit. Die generierten
+   Klassen des eigenen EPackages (bei states `@ddsr-flow/model/states`) gehören in die Datei des Bündels; deren Imports
+   des Flow-Kerns werden zum gemeinsamen `@ddsr-flow/model/core`. Vue-Styles kommen in die JS-Datei (ein `<style>` beim
+   Import). `requires` schreibt das Werkzeug selbst: `^<Version>` jeder gemeinsamen Bibliothek, die ein Teil importiert.
+   Die Felder `models` und `permissions` stehen in `tsm.json` des Pakets (states: `engine:handler`, `storage:own`,
+   `editor:ui`).
+5. **EPackages (`models`):** Server: vor dem Start des Bündels aus der `.ecore`-Datei geparst und angemeldet, wenn der
+   Server die nsURI noch nicht kennt (ein Verweis `flow.ecore#//Task` wird zur nsURI der bekannten Package); kennt er sie
+   (generierte Klassen, z. B. states in `@ddsr-flow/model`), bleiben die generierten. Beim Deinstallieren werden
+   angemeldete Packages wieder entfernt (`unregisterModelPackages`, neu in `flow-model`). Editor: die Package kommt mit
+   dem Code (`epackages`); bringt der Code sie nicht, wird die `.ecore` geladen, geprüft und dynamisch angemeldet.
+6. **Repository-URL:** `http(s)://` oder `file://` (Ordner auf dem Server-Rechner). Die ID eines vom Admin ergänzten
+   Repositorys ist `repository` aus seinem Index; die Signatur mit dem angegebenen Schlüssel muss passen.
+7. **TSM PluginRegistry:** genutzt für „Verfügbar“ (`discoverFromRepository` mit eigener `fetchFn`: die `fetchFn` prüft
+   den Index, bevor die Registry ihn sieht, und beantwortet `<id>/manifest.json` mit dem geprüften Manifest der neuesten
+   Version aus dem Index). Installieren und Update lesen den geprüften Index direkt (bestimmte Version, Dateien). Updates
+   errechnet der Server aus der Liste „Verfügbar“ (nicht `checkUpdates`: es lädt alles noch einmal).
+8. **Rechte:** jedes deklarierte Recht muss in `grant` stehen (sonst HTTP 409 mit `needs`); ein Update mit neuen Rechten
+   braucht deren Erteilung. Gespeichert in `installed.json` (`permissions` = erteilt). **Nicht durchgesetzt** (Shop-Seite:
+   „Permissions are shown and granted, but not enforced yet“). Die Vertrauensstufe eines Repositorys (`core`, `trusted`,
+   `restricted`; ergänzte Repositories: Vorgabe `restricted`) wird gespeichert und gezeigt, sonst nicht verwendet.
+9. **Admin-Schutz:** alle ändernden Pfade des Shops nur von Loopback (`127.0.0.1`, `::1`) oder mit
+   `Authorization: Bearer <DDSR_FLOW_ADMIN_TOKEN>`, wenn die Variable gesetzt ist; sonst 403. Lesende Pfade für alle
+   (die Shop-Seite zeigt den Stand; ohne Admin-Recht sind die Knöpfe aus, ein Token kann eingegeben werden; es bleibt im
+   `sessionStorage` des Tabs). Achtung: hinter einem Reverse-Proxy auf demselben Rechner sieht jede Anfrage wie Loopback
+   aus. Auf dem Pi (Docker, Port-Weiterleitung) kommen Anfragen aus dem LAN nicht von Loopback.
+10. **Eingebaute Bündel** stehen unter „Installiert“ (Stufe `core`); Stopp/Start gilt bis zum nächsten Start des Servers,
+    Deinstallieren geht nicht. Ein Bündel, das der Server eingebaut lädt, lässt sich nicht installieren; mit
+    `FLOW_BUNDLES_WITHOUT=<x>` schon.
+11. **Abhängigkeiten:** fehlende Bündel kommen beim Installieren aus den Repositories mit (alles oder nichts). Ein
+    Bündel, das ein anderes installiertes braucht, verhindert dessen Deinstallation. Ein Update holt keine neuen
+    Abhängigkeiten (sie müssen aktiv sein).
+12. **Update:** neue Version daneben, alte stoppen, neue starten; schlägt der Start fehl, läuft die alte wieder (Antwort
+    „update … failed, back to …“). Nach Erfolg bleibt die alte Version liegen (`previous`), die davor wird gelöscht.
+13. **Start des Servers:** nach den eingebauten Bündeln die installierten aktiven, Abhängigkeiten zuerst; jede Datei wird
+    erneut gegen Manifest und Index-Prüfsumme geprüft. Eine geänderte Datei: Status `error` mit Grund, das Bündel startet
+    nicht. Das Modul wird mit `?sha=` in der URL geladen (neue Datei = neues Modul für Node).
+14. **Ohne TSM** (`FLOW_BUNDLES=plain`) gibt es den Shop nicht (503, Grund in `GET /api/bundles/store`).
+15. **Test-Repository:** kein privater Schlüssel im Git. Die Server-Tests erzeugen Schlüssel und Repository zur Laufzeit;
+    `dev/bundle-repo/build.sh` erzeugt einen lokalen TEST-ONLY-Schlüssel in `dev/bundle-repo/.keys/` (`.gitignore`).
+16. **Oberfläche englisch** wie der Rest des Editors (Seite „Bundles“, Hinweis „not enforced yet“).
+
+### API (umgesetzt)
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/bundles/store` | `{ available, admin, trust, enforced: false }` |
+| GET | `/api/bundles/repositories` | Repositories mit Fingerabdruck, Status (`ok`, `reason`), Revision |
+| POST | `/api/bundles/repositories` | `{ url, publicKey, name?, trust? }` |
+| PUT, DELETE | `/api/bundles/repositories/:id` | `{ enabled?, trust?, name? }`; Entfernen (eingebaute: 400) |
+| POST | `/api/bundles/repositories/:id/check` | jetzt prüfen |
+| GET | `/api/bundles/available` | `{ bundles, repositories, updates }` |
+| GET | `/api/bundles/installed` | eingebaute und installierte mit Status |
+| GET | `/api/bundles/updates` | neuere Versionen |
+| POST | `/api/bundles/install` | `{ id, version?, repository?, grant }`; 409 `{ needs }` |
+| POST | `/api/bundles/:id/update` | `{ version?, grant? }` |
+| POST | `/api/bundles/:id/stop`, `/:id/start` | |
+| DELETE | `/api/bundles/:id` | deinstallieren (Datenordner bleibt) |
+| GET | `/api/bundles/files/<id>/<version>/<datei>` | geprüfte Datei eines installierten Bündels |
+
+`:id` URL-kodiert (`%40ddsr-flow%2Fengine-states`). `GET /api/bundles` liefert für installierte Bündel `installed`,
+`editor` (URL des Servers), `editorSha256`, `models` und dazu `shared` (Versionen der gemeinsamen Bibliotheken).
+
+Umgebung: `FLOW_BUNDLES_TRUST=builtin` (nur eingebaute Repositories), `DDSR_FLOW_ADMIN_TOKEN`.
+
+### Was Schritt 3 (Sandbox-Prozess) braucht
+
+- Einen Kind-Prozess mit `node --permission --allow-fs-read=<bündel> --allow-fs-write=/data/bundle-data/<id>` und
+  eigenem `--max-old-space-size`; dort ebenfalls den Resolve-Hook (oder eigene Kopien der gemeinsamen Bibliotheken: dann
+  geht der Austausch nur über die RPC-Schicht).
+- RPC-Stellvertreter für `ElementHandler` (`compile`, `arrive`, `start`, `started`, `stop`), `ExpressionLanguage`,
+  `Codec`, `InstanceSourceConnector`; den `DeploymentContext` (`fire`, `end`, `drop`, `fail`, `emit`, `service`) als
+  Rückkanal. Token und EObjects serialisiert (EMF-JSON). `validate`, `outputType`, `inputProblem` sind synchron und laufen
+  auch im Editor: Prüfteil als Kopie im Hauptprozess, oder Ergebnisse vorab.
+- Zeitlimit je Aufruf und Neustart des Prozesses; Modelle mit Elementen der Sandbox halten an (wie beim Stopp heute).
+- `fetch`-Hülle nach `net:`-Rechten, DDSR-Proxy nach `ddsr:`-Rechten (die erteilten Rechte stehen in `installed.json`).
+- Die Stufe (`installed.json` `trust`) entscheidet dann: `core` im Prozess, sonst Sandbox.
+- Der Editor-Teil bleibt ohne Sandbox (§4); `editor:ui` ist das Recht dafür.

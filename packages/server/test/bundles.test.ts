@@ -124,6 +124,8 @@ describe('bundles that start or stop later (TSM service events)', () => {
       // ddsr names the bundle it needs (requires); nothing is skipped
       expect(await listed()).toEqual({
         mode: 'tsm', skipped: [],
+        // the shared libraries and their versions (bundle store: the editor registers its instances with them)
+        shared: expect.objectContaining({ '@ddsr-flow/engine-spi': '0.0.0', vue: expect.any(String) }),
         bundles: all.map((id) => ({ id, version: '0.0.0', name: expect.any(String), editor: `${id}/editor`, ...(id.endsWith('ddsr') ? { requires: ['@ddsr-flow/engine-instances'] } : {}) })),
       });
       await api('/api/flows/send', { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: MODEL });

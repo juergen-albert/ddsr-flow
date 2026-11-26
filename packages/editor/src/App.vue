@@ -36,7 +36,8 @@ import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
 import { loadPayloadModels, payloadMisses } from './models';
 import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
-import { loadEditorBundles, WORKSPACE_BUNDLES } from './bundle-loader';
+import { loadEditorBundles, syncEditorBundles, WORKSPACE_BUNDLES, type LoadResult } from './bundle-loader';
+import BundleStore from './store/BundleStore.vue';
 import { CODE_FIELD, OBJECT_EDITOR } from './sdk';
 import { CodeField, TAG_PATHS, tagPaths } from './code-field';
 import Icon from './components/Icon.vue';
@@ -51,6 +52,8 @@ const api = new Api();
 const tagStore = new TagStore(api);
 /** The tag administration over the canvas. */
 const tagAdmin = ref(false);
+/** The store page of the bundles (docs/bundle-store.md §7), over the canvas. */
+const bundleStore = ref(false);
 const flows = ref<StoredFlow[]>([]);
 const doc = shallowRef<FlowDocument | undefined>();
 /** The name the model is stored under on the server (not the id of its definitions). */
@@ -547,7 +550,7 @@ function onKey(e: KeyboardEvent) {
     case 'save': e.preventDefault(); void save(); return;
     case 'escape':
       menu.value = undefined;
-      overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false;
+      overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false; bundleStore.value = false;
       return;
     // copy, cut and paste come as the browser's events (onCopy, onPaste); a paste without one: the tab's copy
     case 'copy': case 'cut': return;
@@ -601,13 +604,27 @@ async function loadBundles() {
   const server = await api.bundles().catch(() => undefined);
   const asked = new URLSearchParams(location.search).get('bundles');
   const mode = asked === 'plain' || server?.mode === 'plain' ? 'plain' : 'tsm';
-  const r = await loadEditorBundles(server?.bundles ?? WORKSPACE_BUNDLES, mode);
+  const r = await loadEditorBundles(server?.bundles ?? WORKSPACE_BUNDLES, mode, server?.shared);
+  showBundles(r, server);
+}
+
+/** The text of the bundles in the toolbar, and a status for those that did not load. */
+function showBundles(r: LoadResult, server: Awaited<ReturnType<typeof api.bundles>> | undefined) {
   bundleInfo.value = `Bundles (${r.mode}): ${r.loaded.map((b) => b.replace('@ddsr-flow/engine-', '')).join(', ') || '–'}`;
   if (r.reason) console.warn(`editor bundles without TSM (${r.reason})`);
   // the server says which bundles it left out (a bundle they need is missing), the loader which editor parts did not load
   const failed = [...(server?.skipped ?? []).map((s) => s.reason), ...r.failed.map((f) => `${f.id} (${f.reason})`)];
   if (server?.skipped?.length) bundleInfo.value += ` · not loaded: ${server.skipped.map((s) => s.id.replace('@ddsr-flow/engine-', '')).join(', ')}`;
   if (failed.length) status.value = `Bundle not loaded: ${failed.join(', ')}`;
+}
+
+/** The store changed the bundles of the server: load the new editor parts, drop those that went (no reload). */
+async function bundlesChanged() {
+  const server = await api.bundles().catch(() => undefined);
+  if (!server) return;
+  showBundles(await syncEditorBundles(server.bundles, server.shared), server);
+  // a model open with elements of a bundle that came: they are placeholders until it is opened again
+  status.value = 'Bundles changed. Open the flow again to show elements of a new bundle.';
 }
 
 onMounted(async () => {
@@ -762,7 +779,7 @@ watch(() => {
       <span v-if="doc" class="state" :class="{ on: deployed }">{{ deployed ? (isEngineModel ? 'running (engine)' : 'running') : 'not deployed' }}</span>
       <button v-if="offer" class="primary offer" :title="'Put the node between the two ends and wire it'" @click="acceptOffer">{{ offer.what === 'cast' ? 'Insert cast' : 'Insert serializer' }}</button>
       <span class="status" role="status" :title="status">{{ status }}</span>
-      <span class="bundles" :title="bundleInfo">{{ editorBundles.length }} Bundles</span>
+      <button class="bundles" :class="{ active: bundleStore }" :title="`${bundleInfo}\nOpen the bundle store`" @click="bundleStore = !bundleStore"><Icon name="extension" />{{ editorBundles.length }} Bundles</button>
       <button class="icon-button" :title="theme === 'dark' ? 'Light theme' : 'Dark theme'" :aria-label="theme === 'dark' ? 'Light theme' : 'Dark theme'" @click="toggleTheme">
         <Icon :name="theme === 'dark' ? 'light_mode' : 'dark_mode'" />
       </button>
@@ -829,6 +846,15 @@ watch(() => {
           <button @click="tagAdmin = false"><Icon name="close" />Close (Esc)</button>
         </div>
         <TagsAdmin :tags="tagStore" />
+      </div>
+      <!-- the bundle store: repositories, available and installed bundles (Esc closes it) -->
+      <div v-if="bundleStore" class="overlay">
+        <div class="overlay-head">
+          <b><Icon name="extension" /> Bundles</b>
+          <span class="overlay-hint">Install, update, stop and remove engine bundles of the server from signed repositories</span>
+          <button @click="bundleStore = false"><Icon name="close" />Close (Esc)</button>
+        </div>
+        <BundleStore @changed="bundlesChanged" />
       </div>
       <div v-if="classOverlay" class="overlay">
         <div class="overlay-head">

@@ -75,6 +75,12 @@ import done_all from '@material-symbols/svg-400/outlined/done_all.svg?raw';
 import check from '@material-symbols/svg-400/outlined/check.svg?raw';
 import account_tree from '@material-symbols/svg-400/outlined/account_tree.svg?raw';
 
+import extension from '@material-symbols/svg-400/outlined/extension.svg?raw';
+import upgrade from '@material-symbols/svg-400/outlined/upgrade.svg?raw';
+import verified from '@material-symbols/svg-400/outlined/verified.svg?raw';
+import gpp_bad from '@material-symbols/svg-400/outlined/gpp_bad.svg?raw';
+import key from '@material-symbols/svg-400/outlined/key.svg?raw';
+
 const RAW = {
   note_add,
   save,
@@ -148,6 +154,11 @@ const RAW = {
   done_all,
   check,
   account_tree,
+  extension,
+  upgrade,
+  verified,
+  gpp_bad,
+  key,
 };
 
 export type IconName = keyof typeof RAW;
