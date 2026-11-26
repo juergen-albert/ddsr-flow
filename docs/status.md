@@ -237,6 +237,8 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 - **Neu (19.11.): Datenbank als DDSR-Provider** – Entwurf `database-provider.md` (Weg 2: Java-Runtime `db-runtime`, eine Entity = ein Vertrag, Zeilen sind Werte; freigegeben 19.11.: eigenes Repo, PostgreSQL/TimescaleDB, Knoten „Neu“ in ddsr-flow, ein DB-Nutzer). 19.11.: Knoten „Neu“ (ops:NewTask) auf main; db-runtime Phase 1 in ~/dev2/db-runtime (5f661d9, lokal: Broker :8897, Runtime :8896, TimescaleDB :15442).
 
+- **Neu (26.11.): Bündel-Shop** – Konzept `bundle-store.md` (signierte Repositories, Ed25519, Rechte und Sandbox-Prozess für fremde Bündel; Entwurf 1, wartet auf Freigabe durch Markus).
+
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
 - **Neu (17.11.): Modelle und Instanzen trennen** – Konzept `models-and-instances.md` (Entwurf 1, wartet auf Freigabe durch Markus).
