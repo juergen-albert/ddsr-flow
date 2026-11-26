@@ -49,6 +49,48 @@ export interface RepositoryIndex {
   entries: IndexEntry[];
   /** Key rotation: the next public key, signed with the current one. */
   nextKey?: string | null;
+  /**
+   * Features (docs/bundle-store.md §12): several bundles as one package, as TSM feature documents
+   * (OSGi 159: id "name@version", bundles [{ id: "name@version" }]). Signed with the index.
+   */
+  features?: FeatureDocument[];
+}
+
+/** A feature in a repository index: a TSM feature document (the fields the store reads). */
+export interface FeatureDocument {
+  /** name@version (or @scope/name@version). */
+  id: string;
+  name?: string;
+  description?: string;
+  /** The bundles, each name@version; each must be an entry of the same index. */
+  bundles: Array<{ id: string }>;
+  [key: string]: unknown;
+}
+
+/** Splits name@version (also @scope/name@version). */
+export function splitFeatureId(id: string): { name: string; version: string } {
+  const at = id.lastIndexOf('@');
+  if (at <= 0) return { name: id, version: '' };
+  return { name: id.slice(0, at), version: id.slice(at + 1) };
+}
+
+/**
+ * The problems of a feature of an index (empty: fine): id with a version, at least one bundle,
+ * each bundle name@version an entry of the same index, no bundle twice.
+ */
+export function featureProblems(index: RepositoryIndex, feature: FeatureDocument): string[] {
+  const out: string[] = [];
+  if (!feature || typeof feature.id !== 'string' || !splitFeatureId(feature.id).version) return ['the feature has no id name@version'];
+  if (!Array.isArray(feature.bundles) || !feature.bundles.length) out.push(`${feature.id} lists no bundles`);
+  const seen = new Set<string>();
+  for (const b of Array.isArray(feature.bundles) ? feature.bundles : []) {
+    const { name, version } = splitFeatureId(String(b?.id ?? ''));
+    if (!version) { out.push(`${feature.id}: the bundle ${String(b?.id)} has no version (name@version)`); continue; }
+    if (seen.has(name)) out.push(`${feature.id}: the bundle ${name} is listed twice`);
+    seen.add(name);
+    if (!entryOf(index, name, version)) out.push(`${feature.id}: ${name} ${version} is not in the index`);
+  }
+  return out;
 }
 
 /** manifest.json of one version of a bundle (a TSM manifest with files and permissions). */

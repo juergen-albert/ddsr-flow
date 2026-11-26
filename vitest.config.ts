@@ -11,5 +11,9 @@ export default defineConfig({
     // the OCL packages import without file extensions (Node cannot load them): Vite transforms them
     // (the OCL language server of the editor, test/ocl-server.test.ts)
     server: { deps: { inline: [/@emfts\/ocl\./] } },
+    // each test worker is locked down like the server (FLOW_SES, default on; docs/bundle-store.md §12):
+    // lockdown() runs here, after vitest has started its worker (vitest itself does not run when the
+    // process is locked down before it starts)
+    setupFiles: ['packages/server/test/ses-setup.ts'],
   },
 });

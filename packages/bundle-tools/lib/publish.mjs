@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { compareVersions, publicKeyOf, sha256, sign } from '@ddsr-flow/bundle-trust';
+import { compareVersions, featureProblems, publicKeyOf, sha256, sign } from '@ddsr-flow/bundle-trust';
 import { buildEditor, buildServer, toolsDir } from './build.mjs';
 
 /** The npm package a module name belongs to (@scope/name or name). */
@@ -143,10 +143,37 @@ export async function addToIndex(options) {
     modules: [...new Set(entries.map((e) => e.id))],
     entries,
     nextKey: options.nextKey ?? null,
+    ...(options.features ?? old?.features ? { features: options.features ?? old.features } : {}),
   };
   const indexText = `${JSON.stringify(index, null, 2)}\n`;
   writeFileSync(indexFile, indexText);
   writeFileSync(join(repo, 'index.json.sig'), `${await sign(keyText, indexText)}\n`);
   writeFileSync(join(repo, 'repository.pub'), `${await publicKeyOf(keyText)}\n`);
   return index.revision;
+}
+
+/**
+ * Publishes a feature (docs/bundle-store.md §12): several bundles of the repository as one package.
+ * feature: a TSM feature document (object, or a JSON file): { id: "name@version", name?, description?,
+ * bundles: [{ id: "name@version" }] }; each bundle version must be in the index already. The feature
+ * goes into index.json (features; the same id is replaced), revision + 1, signed again.
+ * options: key, repo, feature, expiresDays, nextKey, now. Returns { id, revision }.
+ */
+export async function publishFeature(options) {
+  const keyText = existsSync(options.key) ? readFileSync(options.key, 'utf8').trim() : String(options.key).trim();
+  const repo = resolve(options.repo);
+  const feature = typeof options.feature === 'string' ? readJson(options.feature) : options.feature;
+  const indexFile = join(repo, 'index.json');
+  if (!existsSync(indexFile)) throw new Error('the repository has no index.json: publish its bundles first');
+  const old = readJson(indexFile);
+  const problems = featureProblems(old, feature);
+  if (problems.length) throw new Error(problems.join('; '));
+  const features = (old.features ?? []).filter((f) => f.id !== feature.id);
+  features.push(feature);
+  features.sort((a, b) => a.id.localeCompare(b.id));
+  // addToIndex with the newest entry again: the index is written and signed with the new features
+  const last = old.entries.at(-1);
+  const manifestText = readFileSync(join(repo, last.manifest), 'utf8');
+  const revision = await addToIndex({ ...options, keyText, repo, id: last.id, version: last.version, manifestText, features });
+  return { id: feature.id, revision };
 }

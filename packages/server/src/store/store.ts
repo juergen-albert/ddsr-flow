@@ -15,28 +15,38 @@
 // server follows with its models (a model whose handler went stops with the reason; it starts again
 // when the handler comes back).
 //
-// Trust levels and kinds (docs/bundle-store.md §5.4, §11):
-// - a WASM bundle (manifest kind "wasm", step 3) runs in the WASM runtime of the server
-//   (@ddsr-flow/engine-wasm: one shared worker, time limit per call). Its permissions ARE enforced:
-//   the admin grants a part of the requested ones (never more: 409); the grant is bound to the
-//   SHA-256 of the module and its signer (the key of the repository index): another module has no
-//   grant. Before each call the forwarding handler asks grantCheck.
-// - a JavaScript bundle (kind "js", the default) of a repository with trust core or trusted runs in
-//   the server process as before: its permissions are stored and shown, NOT enforced (SES, step 5,
-//   is not built). Of a repository with trust restricted it does not install: the sandbox process
+// Trust levels and kinds (docs/bundle-store.md §5.4, §11, §12) decide where a bundle runs (modeOf):
+// - wasm: a WASM bundle (manifest kind "wasm", step 3) runs in the WASM runtime of the server
+//   (@ddsr-flow/engine-wasm: one shared worker, time limit per call), whatever the trust level.
+// - core: a JavaScript bundle of a repository with trust core runs in the server process as before
+//   (shared libraries over the resolve hook). Its permissions are stored and shown, not enforced.
+// - compartment: a JavaScript bundle of a repository with trust trusted runs in its own SES
+//   compartment (ses/compartment.ts, step 5). The process must be locked down (FLOW_SES, default on);
+//   else it does not start. Its permissions ARE enforced: only granted endowments are there.
+// - a JavaScript bundle of a repository with trust restricted does not install: the sandbox process
 //   for JavaScript bundles is not built.
+// Enforced kinds (wasm, compartment): the admin grants a part of the requested permissions (never
+// more: 409); the grant is bound to the SHA-256 of the code file (module or entry) and its signer
+// (the key of the repository index): another file has no grant.
+//
+// Features (§12): a repository index may list features (TSM feature documents: id name@version,
+// bundles name@version). A feature installs, updates and uninstalls its bundles together, with one
+// consent for the union of their permissions.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  checkDigest, compareVersions, isWasmManifest, manifestPaths, normalPath, safePath, unmetRequirements, verifyFile,
-  type BundleManifestFile, type IndexEntry,
+  checkDigest, compareVersions, featureProblems, isWasmManifest, manifestPaths, normalPath, safePath, splitFeatureId, unmetRequirements, verifyFile,
+  type BundleManifestFile, type FeatureDocument, type IndexEntry, type RepositoryIndex,
 } from '@ddsr-flow/bundle-trust';
 import { activateBundle, type BundleServiceRegistry } from '@ddsr-flow/engine-spi';
 import { WasmRuntime, isWasmPermission, wasmEngineBundle, wasmKey } from '@ddsr-flow/engine-wasm';
 import { SERVER_BUNDLES, type BundleInfo, type BundleManifest, type LoadedBundles } from '../bundles.js';
 import { registerModels, unregisterModels, type RegisteredModels } from './models.js';
-import { Repositories, type AvailableBundle, type RepositoryConfig, type TrustLevel } from './repositories.js';
+import { Repositories, type AvailableBundle, type AvailableFeature, type RepositoryConfig, type TrustLevel } from './repositories.js';
+import { isLockedDown } from '../ses/boot.js';
+import { isCompartmentPermission } from '../ses/permissions.js';
+import type { CompartmentBundle } from '../ses/compartment.js';
 import { shareLibrariesWith, sharedVersions } from './shared.js';
 
 /** One installed bundle (installed.json). */
@@ -46,7 +56,7 @@ export interface InstalledRecord {
   repository: string;
   /** Digest of its manifest.json (from the checked index): the files are checked against the manifest at each start. */
   manifestSha256: string;
-  /** The permissions the admin granted (JS: stored, not enforced; WASM: those of its grant). */
+  /** The permissions the admin granted (core: stored, not enforced; WASM and compartment: those of its grant). */
   permissions: string[];
   active: boolean;
   installedAt: string;
@@ -56,15 +66,20 @@ export interface InstalledRecord {
   previous?: { version: string; manifestSha256: string };
   /** js (default) or wasm. */
   kind?: 'js' | 'wasm';
-  /** WASM: the fingerprint of the key that signed the index its module came from (at install or update). */
+  /** WASM and compartment: the fingerprint of the key that signed the index its code came from (at install or update). */
   signer?: string;
-  /** WASM: the grant of the admin, bound to the module and its signer. */
-  grant?: WasmGrant;
+  /** WASM and compartment: the grant of the admin, bound to the code file and its signer. */
+  grant?: BundleGrant;
+  /** The feature (name@version) that installed it: it is updated and uninstalled with the feature. */
+  feature?: string;
 }
 
-/** The grant of a WASM bundle (installed.json): valid only for exactly this module of this signer. */
-export interface WasmGrant {
-  /** Digest of the module ("sha256-…"). */
+/**
+ * The grant of an enforced bundle (installed.json): valid only for exactly this code file of this
+ * signer. WASM: the module; compartment (trusted JavaScript): the entry (server.js).
+ */
+export interface BundleGrant {
+  /** Digest of the code file ("sha256-…"). */
   sha256: string;
   signer: string;
   requested: string[];
@@ -72,6 +87,27 @@ export interface WasmGrant {
   approvedAt: string;
   approvedBy: string;
 }
+
+/** @deprecated the name of step 3: BundleGrant. */
+export type WasmGrant = BundleGrant;
+
+/**
+ * Where a bundle runs (docs/bundle-store.md §5.4, §12): wasm (WASM runtime), core (server process,
+ * not enforced), compartment (SES compartment, enforced), refused (restricted JavaScript: no
+ * sandbox process).
+ */
+export type RunMode = 'wasm' | 'core' | 'compartment' | 'refused';
+
+/** The mode of a manifest from a repository of this trust level. */
+export function modeOf(manifest: Pick<BundleManifestFile, 'kind'>, trust: TrustLevel): RunMode {
+  if (isWasmManifest(manifest)) return 'wasm';
+  if (trust === 'core') return 'core';
+  if (trust === 'trusted') return 'compartment';
+  return 'refused';
+}
+
+/** True when the store enforces the permissions of this mode (only granted ones work). */
+const enforcedMode = (mode: RunMode) => mode === 'wasm' || mode === 'compartment';
 
 export type BundleState = 'active' | 'stopped' | 'error' | 'missing-dependency' | 'not-loaded';
 
@@ -102,8 +138,16 @@ export interface BundleStatus {
   /** WASM: the grant fits this module and signer (else grantReason says why not). */
   grantValid?: boolean;
   grantReason?: string;
-  /** True when the store enforces its permissions (WASM). */
+  /** True when the store enforces its permissions (WASM, compartment). */
   enforced?: boolean;
+  /** Where it runs: wasm, core, compartment (SES), refused. */
+  mode?: RunMode;
+  /** True when it runs in its own SES compartment. */
+  compartment?: boolean;
+  /** The digest of its code file (compartment: server.js). */
+  codeSha256?: string;
+  /** The feature (name@version) it belongs to. */
+  feature?: string;
 }
 
 /** An install or update needs permissions the admin did not grant (HTTP 409 with the list). */
@@ -120,7 +164,9 @@ export class GrantRefused extends Error {
   }
 }
 
-interface Runtime { status: BundleState; reason?: string; manifest?: BundleManifestFile; models?: RegisteredModels }
+type Plan = Array<{ repo: RepositoryConfig; entry: IndexEntry; manifest: BundleManifestFile; bytes: Uint8Array; mode: RunMode }>;
+
+interface Runtime { status: BundleState; reason?: string; manifest?: BundleManifestFile; models?: RegisteredModels; compartment?: CompartmentBundle }
 
 /** What the editor gets of an active WASM bundle (GET /api/bundles: wasm). */
 export interface WasmEditorInfo {
@@ -133,18 +179,26 @@ export interface WasmEditorInfo {
   granted: string[];
 }
 
-/** The digest of the module of a WASM manifest. */
+/** The digest of the code file of a manifest (WASM: the module; JavaScript: server.js): the grant is bound to it. */
 const moduleDigest = (m: BundleManifestFile): string => m.files[normalPath(m.entry)];
+
+const NO_SES = 'comes from a repository with the trust level trusted: it runs in an SES compartment, and this server runs without lockdown (FLOW_SES=0). Start the server with SES, or set the trust level of the repository to core';
 
 const JS_RESTRICTED = 'has a JavaScript server part, and its repository has the trust level restricted: JavaScript bundles of this level need the sandbox process, which is not built (docs/bundle-store.md §11). A WASM build of the bundle runs; or set the trust level of the repository to trusted';
 
 /** Why a WASM grant does not fit the module now, or undefined. */
-function grantProblem(grant: WasmGrant | undefined, sha256: string, signer: string | undefined): string | undefined {
+function grantProblem(grant: BundleGrant | undefined, sha256: string, signer: string | undefined): string | undefined {
   if (!grant) return 'not approved: the admin did not grant it';
   if (grant.sha256 !== sha256) return 'the grant is for another module (the module changed since the approval): grant again';
   if (grant.signer !== signer) return 'the grant is for another signer (the repository key changed since the approval): grant again';
   return undefined;
 }
+
+/** name@version of a feature entry as { id, version }. */
+const idVersion = (spec: string) => { const { name, version } = splitFeatureId(spec); return { id: name, version }; };
+
+/** The problems of a found feature (its index check). */
+const featureProblemsOf = (found: { index: RepositoryIndex; feature: FeatureDocument }) => featureProblems(found.index, found.feature);
 
 const isBuiltin = (id: string) => SERVER_BUNDLES.some((b) => b.pkg === id);
 
@@ -162,6 +216,10 @@ export interface StoreOptions {
   log?: (line: string) => void;
   /** The WASM runtime: time limit per call (ms; env FLOW_WASM_TIMEOUT_MS, default 1000), memory limit (pages; default 16 = 1 MiB). */
   wasm?: { timeoutMs?: number; maxPages?: number };
+  /** Trusted JavaScript bundles in SES compartments: default true when the process is locked down (FLOW_SES). */
+  ses?: boolean;
+  /** The fetch the compartments use for their net: grants (tests). */
+  bundleFetch?: typeof fetch;
 }
 
 export class BundleStore {
@@ -287,10 +345,22 @@ export class BundleStore {
     return problem ? { refused: problem } : { granted: g.grant!.granted };
   }
 
-  /** Starts a checked version: shared libraries and dependencies there, its EPackages registered, then the TSM module (WASM: the forwarding handler). */
+  /** True when trusted JavaScript bundles can run (in SES compartments): the process is locked down. */
+  get ses(): boolean { return this.o.ses ?? isLockedDown(); }
+
+  /**
+   * Starts a checked version: shared libraries and dependencies there, its EPackages registered, then
+   * the TSM module (WASM: the forwarding handler; compartment: the container of its compartment).
+   */
   private async startVerified(manifest: BundleManifestFile, dir: string, rec: InstalledRecord): Promise<void> {
-    const wasm = isWasmManifest(manifest);
-    if (!wasm && this.trustOf(rec) === 'restricted') throw new Error(`${manifest.id} ${manifest.version} ${JS_RESTRICTED}`);
+    const mode = modeOf(manifest, this.trustOf(rec));
+    const wasm = mode === 'wasm';
+    if (mode === 'refused') throw new Error(`${manifest.id} ${manifest.version} ${JS_RESTRICTED}`);
+    if (mode === 'compartment') {
+      if (!this.ses) throw new Error(`${manifest.id} ${manifest.version} ${NO_SES}`);
+      const problem = grantProblem(rec.grant, moduleDigest(manifest), rec.signer);
+      if (problem) throw new Error(`${manifest.id} ${manifest.version}: ${problem}`);
+    }
     const unmet = unmetRequirements(manifest.requires, sharedVersions());
     if (unmet.length) throw new Error(`the shared libraries do not fit: ${unmet.join('; ')}`);
     const missing = (manifest.dependencies ?? []).filter((d) => !this.isActive(d));
@@ -303,7 +373,9 @@ export class BundleStore {
       entry: `${pathToFileURL(server).href}?sha=${encodeURIComponent(manifest.files[normalPath(manifest.entry)].slice(7, 23))}`,
       ...(manifest.dependencies?.length ? { dependencies: manifest.dependencies } : {}), provides: manifest.provides ?? [],
     };
-    mkdirSync(join(this.o.dataDir, 'bundle-data', ...manifest.id.split('/')), { recursive: true });
+    const dataDir = join(this.o.dataDir, 'bundle-data', ...manifest.id.split('/'));
+    mkdirSync(dataDir, { recursive: true });
+    let compartment: CompartmentBundle | undefined;
     try {
       if (wasm) {
         // the module is checked again by the runtime (imports, exports, memory limit); its handler
@@ -320,16 +392,25 @@ export class BundleStore {
           deactivate() { /* TSM withdraws the handler */ },
         };
         await this.o.bundles.start(tsm, container);
+      } else if (mode === 'compartment') {
+        // nothing of the bundle is imported by Node: its files go into its own compartment, with
+        // the endowments of its grant only
+        const { loadCompartmentBundle } = await import('../ses/compartment.js');
+        compartment = await loadCompartmentBundle({
+          manifest, dir, granted: rec.grant!.granted, dataDir, fetch: this.o.bundleFetch, log: (l) => this.log(l),
+        });
+        await this.o.bundles.start(tsm, compartment.container);
       } else {
         await this.o.bundles.start(tsm);
       }
     } catch (err) {
+      compartment?.close();
       await this.o.bundles.stop(manifest.id).catch(() => false);
       this.unloadWasm(manifest);
       unregisterModels(models);
       throw new Error(`it did not start: ${(err as Error).message}`);
     }
-    this.runtime.set(manifest.id, { status: 'active', manifest, models });
+    this.runtime.set(manifest.id, { status: 'active', manifest, models, ...(compartment ? { compartment } : {}) });
   }
 
   /** Removes the module of a WASM bundle from the runtime. */
@@ -344,6 +425,7 @@ export class BundleStore {
     await this.o.bundles.stop(id).catch(() => false);
     const rt = this.runtime.get(id);
     this.unloadWasm(rt?.manifest);
+    rt?.compartment?.close();
     this.runtime.set(id, { status: 'stopped', manifest: rt?.manifest, models: rt?.models });
     await this.o.followed?.();
   }
@@ -386,153 +468,199 @@ export class BundleStore {
   /**
    * Installs a bundle from the repositories: the given version (else the newest), with the
    * bundles it needs that are not there yet (all in one step: all or nothing). grant: the
-   * permissions the admin grants; without it: 409 with the requested ones. A JavaScript bundle needs
-   * all its declared permissions in it; a WASM bundle gets the part of its requested ones that is in
-   * it. A permission that no bundle of the plan requested: 409 (GrantRefused).
+   * permissions the admin grants; without it: 409 with the requested ones. A core JavaScript bundle
+   * needs all its declared permissions in it; an enforced bundle (WASM, compartment) gets the part of
+   * its requested ones that is in it. A permission that no bundle of the plan requested: 409
+   * (GrantRefused).
    */
   install(input: { id: string; version?: string; repository?: string; grant?: string[]; by?: string }): Promise<BundleStatus[]> {
     return this.serial(async () => {
       const { id } = input;
       if (isBuiltin(id) && this.o.bundles.bundles.includes(id)) throw new Error(`${id} is built in`);
       if (this.record(id)) throw new Error(`${id} is installed already (update or uninstall it)`);
-      // the plan: the bundle and the bundles it needs that are neither built in nor installed
-      const plan: Array<{ repo: RepositoryConfig; entry: IndexEntry; manifest: BundleManifestFile; bytes: Uint8Array }> = [];
-      const visit = async (want: string, version?: string, repository?: string): Promise<void> => {
-        if (plan.some((p) => p.manifest.id === want)) return;
-        const found = await this.repos.find(want, version, repository);
-        if (!found) throw new Error(`${want}${version ? ` ${version}` : ''} is in no enabled repository (or its repository does not pass the check)`);
-        const { manifest, bytes } = await this.repos.manifest(found.repo, found.entry);
-        for (const dep of manifest.dependencies ?? []) {
-          if (this.isActive(dep) || this.record(dep)) continue;
-          if (isBuiltin(dep)) throw new Error(`${want} needs the built-in bundle ${dep}, which this server does not load`);
-          await visit(dep);
-        }
-        plan.push({ repo: found.repo, entry: found.entry, manifest, bytes });
-      };
-      await visit(id, input.version, input.repository);
-      const what = plan.map((p) => `${p.manifest.id} ${p.manifest.version}`).join(' + ');
-      for (const p of plan) {
-        if (!isWasmManifest(p.manifest) && p.repo.trust === 'restricted') throw new Error(`${p.manifest.id} ${p.manifest.version} ${JS_RESTRICTED}`);
-        const bad = isWasmManifest(p.manifest) ? (p.manifest.permissions ?? []).filter((x) => !isWasmPermission(x)) : [];
-        if (bad.length) throw new Error(`${p.manifest.id} ${p.manifest.version} asks for ${bad.join(', ')}: a WASM bundle can have engine:emit, engine:outside, log and ddsr:invoke:<provider>/<contract> in this step`);
-      }
-      // JavaScript bundles: every declared permission must be granted (not enforced). WASM bundles:
-      // the admin grants a part of the requested permissions (enforced), never one that is not requested.
-      const requested = new Set(plan.flatMap((p) => p.manifest.permissions ?? []));
-      const jsNeeded = [...new Set(plan.filter((p) => !isWasmManifest(p.manifest)).flatMap((p) => p.manifest.permissions ?? []))];
-      const grant = new Set(input.grant ?? []);
-      const missing = input.grant === undefined ? [...requested] : jsNeeded.filter((p) => !grant.has(p));
-      if (missing.length) throw new GrantNeeded(missing, what);
-      const extra = [...grant].filter((p) => !requested.has(p));
-      if (extra.length) throw new GrantRefused(extra, what);
-      for (const p of plan) {
-        const unmet = unmetRequirements(p.manifest.requires, sharedVersions());
-        if (unmet.length) throw new Error(`${p.manifest.id} ${p.manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
-      }
-      for (const p of plan) await this.download(p.repo, p.entry, p.manifest, p.bytes);
-      const started: InstalledRecord[] = [];
-      try {
-        for (const p of plan) {
-          const wasm = isWasmManifest(p.manifest);
-          const signer = wasm ? await this.repos.signerOf(p.repo) : undefined;
-          const granted = (p.manifest.permissions ?? []).filter((x) => !wasm || grant.has(x));
-          const rec: InstalledRecord = {
-            id: p.manifest.id, version: p.manifest.version, repository: p.repo.id, manifestSha256: p.entry.sha256,
-            permissions: granted, active: true, installedAt: new Date().toISOString(), trust: p.repo.trust,
-            ...(wasm ? {
-              kind: 'wasm' as const, signer,
-              grant: { sha256: moduleDigest(p.manifest), signer: signer!, requested: [...(p.manifest.permissions ?? [])], granted, approvedAt: new Date().toISOString(), approvedBy: input.by ?? 'admin' },
-            } : {}),
-          };
-          await this.startInstalled(rec);
-          this.put(rec);
-          started.push(rec);
-          this.log(`installed ${rec.id} ${rec.version} from ${rec.repository}`);
-        }
-      } catch (err) {
-        // all or nothing: what this step started goes again
-        for (const rec of started.reverse()) {
-          await this.stopInstalled(rec.id);
-          unregisterModels(this.runtime.get(rec.id)?.models);
-          this.save(this.records().filter((r) => r.id !== rec.id));
-        }
-        for (const p of plan) {
-          rmSync(join(this.root, ...p.manifest.id.split('/')), { recursive: true, force: true });
-          this.runtime.delete(p.manifest.id);
-        }
-        throw err;
-      }
+      await this.installPlan([{ id, version: input.version, repository: input.repository }], input.grant, input.by);
       await this.o.followed?.();
       return this.statuses();
     });
   }
 
+  /** The plan of an install: the roots and the bundles they need that are neither built in nor installed (dependencies first). */
+  private async plan(roots: Array<{ id: string; version?: string; repository?: string }>): Promise<Plan> {
+    const plan: Plan = [];
+    const visit = async (want: string, version?: string, repository?: string): Promise<void> => {
+      if (plan.some((p) => p.manifest.id === want)) return;
+      const found = await this.repos.find(want, version, repository);
+      if (!found) throw new Error(`${want}${version ? ` ${version}` : ''} is in no enabled repository (or its repository does not pass the check)`);
+      const { manifest, bytes } = await this.repos.manifest(found.repo, found.entry);
+      for (const dep of manifest.dependencies ?? []) {
+        if (this.isActive(dep) || this.record(dep)) continue;
+        if (isBuiltin(dep)) throw new Error(`${want} needs the built-in bundle ${dep}, which this server does not load`);
+        const root = roots.find((r) => r.id === dep);
+        await visit(dep, root?.version, root?.repository ?? repository);
+      }
+      plan.push({ repo: found.repo, entry: found.entry, manifest, bytes, mode: modeOf(manifest, found.repo.trust) });
+    };
+    for (const r of roots) await visit(r.id, r.version, r.repository);
+    return plan;
+  }
+
+  /** Checks the permissions of a plan against a grant (see install). Returns the granted ones as a set. */
+  private checkGrant(plan: Plan, grantInput: string[] | undefined): Set<string> {
+    const what = plan.map((p) => `${p.manifest.id} ${p.manifest.version}`).join(' + ');
+    for (const p of plan) {
+      if (p.mode === 'refused') throw new Error(`${p.manifest.id} ${p.manifest.version} ${JS_RESTRICTED}`);
+      if (p.mode === 'compartment' && !this.ses) throw new Error(`${p.manifest.id} ${p.manifest.version} ${NO_SES}`);
+      const bad = p.mode === 'wasm' ? (p.manifest.permissions ?? []).filter((x) => !isWasmPermission(x))
+        : p.mode === 'compartment' ? (p.manifest.permissions ?? []).filter((x) => !isCompartmentPermission(x)) : [];
+      if (bad.length && p.mode === 'wasm') throw new Error(`${p.manifest.id} ${p.manifest.version} asks for ${bad.join(', ')}: a WASM bundle can have engine:emit, engine:outside, log and ddsr:invoke:<provider>/<contract> in this step`);
+      if (bad.length) throw new Error(`${p.manifest.id} ${p.manifest.version} asks for ${bad.join(', ')}: a trusted JavaScript bundle can have engine:handler|language|codec|connector|rule, ddsr:read|invoke:<provider>/<contract>, net:<origin>, storage:own and editor:ui`);
+    }
+    // core JavaScript bundles: every declared permission must be granted (not enforced). Enforced
+    // bundles: the admin grants a part of the requested permissions, never one that is not requested.
+    const requested = new Set(plan.flatMap((p) => p.manifest.permissions ?? []));
+    const coreNeeded = [...new Set(plan.filter((p) => p.mode === 'core').flatMap((p) => p.manifest.permissions ?? []))];
+    const grant = new Set(grantInput ?? []);
+    const missing = grantInput === undefined ? [...requested] : coreNeeded.filter((p) => !grant.has(p));
+    if (missing.length) throw new GrantNeeded(missing, what);
+    const extra = [...grant].filter((p) => !requested.has(p));
+    if (extra.length) throw new GrantRefused(extra, what);
+    for (const p of plan) {
+      const unmet = unmetRequirements(p.manifest.requires, sharedVersions());
+      if (unmet.length) throw new Error(`${p.manifest.id} ${p.manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
+    }
+    return grant;
+  }
+
+  /** Downloads, records and starts a plan (all or nothing). feature: the feature that installs it. */
+  private async installPlan(roots: Array<{ id: string; version?: string; repository?: string }>, grantInput: string[] | undefined, by?: string, feature?: string, planned?: Plan): Promise<InstalledRecord[]> {
+    const plan = planned ?? await this.plan(roots);
+    const grant = this.checkGrant(plan, grantInput);
+    for (const p of plan) await this.download(p.repo, p.entry, p.manifest, p.bytes);
+    const started: InstalledRecord[] = [];
+    try {
+      for (const p of plan) {
+        const enforced = enforcedMode(p.mode);
+        const signer = enforced ? await this.repos.signerOf(p.repo) : undefined;
+        const granted = (p.manifest.permissions ?? []).filter((x) => !enforced || grant.has(x));
+        const rec: InstalledRecord = {
+          id: p.manifest.id, version: p.manifest.version, repository: p.repo.id, manifestSha256: p.entry.sha256,
+          permissions: granted, active: true, installedAt: new Date().toISOString(), trust: p.repo.trust,
+          ...(p.mode === 'wasm' ? { kind: 'wasm' as const } : {}),
+          ...(enforced ? {
+            signer,
+            grant: { sha256: moduleDigest(p.manifest), signer: signer!, requested: [...(p.manifest.permissions ?? [])], granted, approvedAt: new Date().toISOString(), approvedBy: by ?? 'admin' },
+          } : {}),
+          ...(feature && roots.some((r) => r.id === p.manifest.id) ? { feature } : {}),
+        };
+        await this.startInstalled(rec);
+        this.put(rec);
+        started.push(rec);
+        this.log(`installed ${rec.id} ${rec.version} from ${rec.repository}${p.mode === 'compartment' ? ' (SES compartment)' : ''}`);
+      }
+    } catch (err) {
+      // all or nothing: what this step started goes again
+      for (const rec of started.reverse()) {
+        await this.stopInstalled(rec.id);
+        unregisterModels(this.runtime.get(rec.id)?.models);
+        this.save(this.records().filter((r) => r.id !== rec.id));
+      }
+      for (const p of plan) {
+        rmSync(join(this.root, ...p.manifest.id.split('/')), { recursive: true, force: true });
+        this.runtime.delete(p.manifest.id);
+      }
+      throw err;
+    }
+    return started;
+  }
+
   /** Updates an installed bundle to the newest version; on a failed start back to the old one. */
   update(input: { id: string; version?: string; grant?: string[] }): Promise<BundleStatus[]> {
     return this.serial(async () => {
-      const rec = this.record(input.id);
-      if (!rec) throw new Error(`${input.id} is not installed`);
-      const found = await this.repos.find(rec.id, input.version, rec.repository) ?? await this.repos.find(rec.id, input.version);
-      if (!found || compareVersions(found.entry.version, rec.version) <= 0) throw new Error(`no newer version of ${rec.id} than ${rec.version}`);
-      const { manifest, bytes } = await this.repos.manifest(found.repo, found.entry);
-      const what = `${rec.id} ${manifest.version}`;
-      const wasm = isWasmManifest(manifest);
-      let grantPart: Pick<InstalledRecord, 'permissions' | 'kind' | 'signer' | 'grant'>;
-      if (wasm) {
-        // WASM: a new grant only when the admin gives one; else the old grant stays and fits only
-        // when the module and the signer are the same (a changed module has no grant)
-        const requested = manifest.permissions ?? [];
-        const bad = requested.filter((x) => !isWasmPermission(x));
-        if (bad.length) throw new Error(`${what} asks for ${bad.join(', ')}: a WASM bundle can have engine:emit, engine:outside, log and ddsr:invoke:<provider>/<contract> in this step`);
-        const extra = (input.grant ?? []).filter((p) => !requested.includes(p));
-        if (extra.length) throw new GrantRefused(extra, what);
-        const signer = await this.repos.signerOf(found.repo);
-        const grant = input.grant !== undefined
-          ? { sha256: moduleDigest(manifest), signer, requested: [...requested], granted: requested.filter((p) => input.grant!.includes(p)), approvedAt: new Date().toISOString(), approvedBy: 'admin' }
-          : rec.grant;
-        grantPart = { kind: 'wasm', signer, grant, permissions: grantProblem(grant, moduleDigest(manifest), signer) ? [] : grant!.granted };
-      } else {
-        if (found.repo.trust === 'restricted') throw new Error(`${what} ${JS_RESTRICTED}`);
-        const granted = new Set([...rec.permissions, ...(input.grant ?? [])]);
-        const more = (manifest.permissions ?? []).filter((p) => !granted.has(p));
-        if (more.length) throw new GrantNeeded(more, what);
-        grantPart = { kind: undefined, signer: undefined, grant: undefined, permissions: [...new Set([...rec.permissions, ...(manifest.permissions ?? [])])] };
-      }
-      const unmet = unmetRequirements(manifest.requires, sharedVersions());
-      if (unmet.length) throw new Error(`${rec.id} ${manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
-      await this.download(found.repo, found.entry, manifest, bytes);
-      const wasActive = this.runtime.get(rec.id)?.status === 'active';
-      const old = this.runtime.get(rec.id);
-      if (wasActive) {
-        await this.o.bundles.stop(rec.id).catch(() => false);
-        this.unloadWasm(old?.manifest);
-      }
-      const next: InstalledRecord = {
-        ...rec, version: manifest.version, manifestSha256: found.entry.sha256, repository: found.repo.id, active: true,
-        ...grantPart, previous: { version: rec.version, manifestSha256: rec.manifestSha256 },
-      };
-      if (!next.kind) delete next.kind;
-      if (!next.signer) delete next.signer;
-      if (!next.grant) delete next.grant;
-      try {
-        if (old?.models) unregisterModels(old.models);
-        await this.startInstalled(next);
-      } catch (err) {
-        // back to the old version
-        const reason = (err as Error).message;
-        rmSync(this.dir(rec.id, manifest.version), { recursive: true, force: true });
-        this.runtime.set(rec.id, { status: 'stopped' });
-        if (wasActive) await this.startInstalled(rec).catch((e) => this.log(`${rec.id} ${rec.version} not started again: ${(e as Error).message}`));
-        await this.o.followed?.();
-        throw new Error(`update of ${rec.id} to ${manifest.version} failed, back to ${rec.version}: ${reason}`);
-      }
-      // the version before the old one goes now (the old one stays for the next rollback)
-      if (rec.previous && rec.previous.version !== manifest.version) rmSync(this.dir(rec.id, rec.previous.version), { recursive: true, force: true });
-      this.put(next);
-      this.log(`updated ${rec.id} ${rec.version} → ${manifest.version}`);
-      await this.o.followed?.();
+      await this.doUpdate(input);
       return this.statuses();
     });
+  }
+
+  /** The grant part of an update (see doUpdate): checked, without side effects. */
+  private async updateGrant(rec: InstalledRecord, found: { repo: RepositoryConfig }, manifest: BundleManifestFile, grantInput: string[] | undefined): Promise<Pick<InstalledRecord, 'permissions' | 'kind' | 'signer' | 'grant'>> {
+    const what = `${rec.id} ${manifest.version}`;
+    const mode = modeOf(manifest, found.repo.trust);
+    if (mode === 'refused') throw new Error(`${what} ${JS_RESTRICTED}`);
+    if (mode === 'compartment' && !this.ses) throw new Error(`${what} ${NO_SES}`);
+    if (mode === 'core') {
+      const granted = new Set([...rec.permissions, ...(grantInput ?? [])]);
+      const more = (manifest.permissions ?? []).filter((p) => !granted.has(p));
+      if (more.length) throw new GrantNeeded(more, what);
+      return { kind: undefined, signer: undefined, grant: undefined, permissions: [...new Set([...rec.permissions, ...(manifest.permissions ?? [])])] };
+    }
+    const requested = manifest.permissions ?? [];
+    const bad = requested.filter((x) => !(mode === 'wasm' ? isWasmPermission(x) : isCompartmentPermission(x)));
+    if (bad.length) throw new Error(`${what} asks for ${bad.join(', ')}: not a permission a ${mode === 'wasm' ? 'WASM' : 'trusted JavaScript'} bundle can have`);
+    const extra = (grantInput ?? []).filter((p) => !requested.includes(p));
+    if (extra.length) throw new GrantRefused(extra, what);
+    const signer = await this.repos.signerOf(found.repo);
+    const fresh = (granted: string[]): BundleGrant => ({ sha256: moduleDigest(manifest), signer, requested: [...requested], granted, approvedAt: new Date().toISOString(), approvedBy: 'admin' });
+    let grant: BundleGrant | undefined;
+    if (mode === 'wasm') {
+      // WASM: a new grant only when the admin gives one; else the old grant stays and fits only when
+      // the module and the signer are the same
+      grant = grantInput !== undefined ? fresh(requested.filter((p) => grantInput.includes(p))) : rec.grant;
+    } else {
+      // compartment: the new code of the same signer keeps the consent (the granted permissions it
+      // still requests); a permission it did not request before needs a new consent (409 with the
+      // new ones); grant adds to the old consent. Another signer: a new consent for all.
+      const before = rec.grant?.signer === signer ? rec.grant : undefined;
+      const known = before?.requested ?? [];
+      const more = requested.filter((p) => !known.includes(p) && !(grantInput ?? []).includes(p));
+      if (grantInput === undefined && more.length) throw new GrantNeeded(more, before ? what : `${what} (another signer, or no grant before)`);
+      grant = fresh(requested.filter((p) => (before?.granted ?? []).includes(p) || (grantInput ?? []).includes(p)));
+    }
+    return { kind: mode === 'wasm' ? 'wasm' : undefined, signer, grant, permissions: grantProblem(grant, moduleDigest(manifest), signer) ? [] : grant!.granted };
+  }
+
+  /** Updates one bundle (not serial: install, update and features call it inside serial). */
+  private async doUpdate(input: { id: string; version?: string; grant?: string[]; feature?: string }): Promise<void> {
+    const rec = this.record(input.id);
+    if (!rec) throw new Error(`${input.id} is not installed`);
+    const found = await this.repos.find(rec.id, input.version, rec.repository) ?? await this.repos.find(rec.id, input.version);
+    if (!found || compareVersions(found.entry.version, rec.version) <= 0) throw new Error(`no newer version of ${rec.id} than ${rec.version}`);
+    const { manifest, bytes } = await this.repos.manifest(found.repo, found.entry);
+    const grantPart = await this.updateGrant(rec, found, manifest, input.grant);
+    const unmet = unmetRequirements(manifest.requires, sharedVersions());
+    if (unmet.length) throw new Error(`${rec.id} ${manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
+    await this.download(found.repo, found.entry, manifest, bytes);
+    const wasActive = this.runtime.get(rec.id)?.status === 'active';
+    const old = this.runtime.get(rec.id);
+    if (wasActive) {
+      await this.o.bundles.stop(rec.id).catch(() => false);
+      this.unloadWasm(old?.manifest);
+      old?.compartment?.close();
+    }
+    const next: InstalledRecord = {
+      ...rec, version: manifest.version, manifestSha256: found.entry.sha256, repository: found.repo.id, active: true, trust: found.repo.trust,
+      ...grantPart, previous: { version: rec.version, manifestSha256: rec.manifestSha256 },
+      ...(input.feature ? { feature: input.feature } : {}),
+    };
+    if (!next.kind) delete next.kind;
+    if (!next.signer) delete next.signer;
+    if (!next.grant) delete next.grant;
+    try {
+      if (old?.models) unregisterModels(old.models);
+      await this.startInstalled(next);
+    } catch (err) {
+      // back to the old version
+      const reason = (err as Error).message;
+      rmSync(this.dir(rec.id, manifest.version), { recursive: true, force: true });
+      this.runtime.set(rec.id, { status: 'stopped' });
+      if (wasActive) await this.startInstalled(rec).catch((e) => this.log(`${rec.id} ${rec.version} not started again: ${(e as Error).message}`));
+      await this.o.followed?.();
+      throw new Error(`update of ${rec.id} to ${manifest.version} failed, back to ${rec.version}: ${reason}`);
+    }
+    // the version before the old one goes now (the old one stays for the next rollback)
+    if (rec.previous && rec.previous.version !== manifest.version) rmSync(this.dir(rec.id, rec.previous.version), { recursive: true, force: true });
+    this.put(next);
+    this.log(`updated ${rec.id} ${rec.version} → ${manifest.version}`);
+    await this.o.followed?.();
   }
 
   /** Stops a bundle (installed: remembered; built-in: until the next start of the server). */
@@ -574,56 +702,184 @@ export class BundleStore {
   uninstall(id: string): Promise<BundleStatus[]> {
     return this.serial(async () => {
       if (isBuiltin(id) && !this.record(id)) throw new Error(`${id} is built in: it cannot be uninstalled (stop it, or start the server without it)`);
-      const rec = this.record(id);
-      if (!rec) throw new Error(`${id} is not installed`);
-      const users = this.records().filter((r) => r.id !== id && (this.runtime.get(r.id)?.manifest?.dependencies ?? this.readManifest(r)?.dependencies ?? []).includes(id));
-      if (users.length) throw new Error(`${id} is needed by ${users.map((u) => u.id).join(', ')}: uninstall them first`);
-      await this.stopInstalled(id);
-      unregisterModels(this.runtime.get(id)?.models);
-      this.runtime.delete(id);
-      this.save(this.records().filter((r) => r.id !== id));
-      rmSync(join(this.root, ...id.split('/')), { recursive: true, force: true });
-      this.log(`uninstalled ${id} ${rec.version}`);
+      await this.doUninstall(id);
       return this.statuses();
     });
   }
 
+  /** Uninstalls one bundle (not serial). except: bundles that go in the same step (a feature). */
+  private async doUninstall(id: string, except: readonly string[] = []): Promise<void> {
+    const rec = this.record(id);
+    if (!rec) throw new Error(`${id} is not installed`);
+    const users = this.records().filter((r) => r.id !== id && !except.includes(r.id) && (this.runtime.get(r.id)?.manifest?.dependencies ?? this.readManifest(r)?.dependencies ?? []).includes(id));
+    if (users.length) throw new Error(`${id} is needed by ${users.map((u) => u.id).join(', ')}: uninstall them first`);
+    await this.stopInstalled(id);
+    unregisterModels(this.runtime.get(id)?.models);
+    this.runtime.delete(id);
+    this.save(this.records().filter((r) => r.id !== id));
+    rmSync(join(this.root, ...id.split('/')), { recursive: true, force: true });
+    this.log(`uninstalled ${id} ${rec.version}`);
+  }
+
   /**
-   * Grants permissions to an installed WASM bundle: a part of its requested ones (one that it did not
-   * ask for: GrantRefused, 409). The grant is bound to its module and signer now. The next call links
-   * the host functions of the new grant.
+   * Grants permissions to an installed enforced bundle (WASM, compartment): a part of its requested
+   * ones (one that it did not ask for: GrantRefused, 409). The grant is bound to its code file and
+   * signer now. WASM: the next call links the host functions of the new grant. Compartment: the
+   * bundle starts again with the endowments of the new grant.
    */
   grant(id: string, permissions: string[], by = 'admin'): Promise<BundleStatus[]> {
     return this.serial(async () => {
       const rec = this.record(id);
       if (!rec) throw new Error(`${id} is not installed`);
       const manifest = this.runtime.get(id)?.manifest ?? await this.verifyOnDisk(rec);
-      if (!isWasmManifest(manifest)) throw new Error(`${id} is a JavaScript bundle: its permissions are granted at install and update (they are not enforced)`);
+      const mode = modeOf(manifest, this.trustOf(rec));
+      if (!enforcedMode(mode)) throw new Error(`${id} runs in the server process (trust level core): its permissions are granted at install and update (they are not enforced)`);
       const requested = manifest.permissions ?? [];
       const extra = permissions.filter((p) => !requested.includes(p));
       if (extra.length) throw new GrantRefused(extra, `${id} ${rec.version}`);
       const signer = rec.signer ?? (this.repos.get(rec.repository) ? await this.repos.signerOf(this.repos.get(rec.repository)!) : undefined);
       if (!signer) throw new Error(`${id}: its signer is not known (its repository is gone): install it again`);
-      const grant: WasmGrant = { sha256: moduleDigest(manifest), signer, requested: [...requested], granted: requested.filter((p) => permissions.includes(p)), approvedAt: new Date().toISOString(), approvedBy: by };
-      this.put({ ...rec, signer, grant, permissions: grant.granted });
+      const grant: BundleGrant = { sha256: moduleDigest(manifest), signer, requested: [...requested], granted: requested.filter((p) => permissions.includes(p)), approvedAt: new Date().toISOString(), approvedBy: by };
+      const next = { ...rec, signer, grant, permissions: grant.granted };
+      this.put(next);
       const g = this.wasmGrants.get(id);
       if (g) this.wasmGrants.set(id, { ...g, signer, grant });
       this.log(`granted ${id} ${rec.version}: ${grant.granted.join(', ') || '(nothing)'}`);
+      if (mode === 'compartment' && next.active) await this.restart(next);
       return this.statuses();
     });
   }
 
-  /** Revokes the grant of a WASM bundle: its elements fail (kind bundle) until the admin grants again. */
+  /** Starts a compartment bundle again (new endowments); a failed start stays as error with the reason. */
+  private async restart(rec: InstalledRecord): Promise<void> {
+    if (this.runtime.get(rec.id)?.status === 'active') await this.stopInstalled(rec.id);
+    await this.startInstalled(rec).catch((err) => this.log(`${rec.id} ${rec.version} not started: ${(err as Error).message}`));
+    await this.o.followed?.();
+  }
+
+  /**
+   * Revokes the grant of an enforced bundle. WASM: its elements fail (kind bundle) until the admin
+   * grants again. Compartment: it stops (status error, not approved) until the admin grants again.
+   */
   revoke(id: string): Promise<BundleStatus[]> {
     return this.serial(async () => {
       const rec = this.record(id);
       if (!rec) throw new Error(`${id} is not installed`);
-      if (rec.kind !== 'wasm') throw new Error(`${id} is a JavaScript bundle: its permissions cannot be revoked (uninstall it)`);
+      const manifest = this.runtime.get(id)?.manifest ?? this.readManifest(rec);
+      const mode = manifest ? modeOf(manifest, this.trustOf(rec)) : rec.kind === 'wasm' ? 'wasm' : 'core';
+      if (!enforcedMode(mode)) throw new Error(`${id} runs in the server process (trust level core): its permissions cannot be revoked (uninstall it)`);
       const { grant: _, ...rest } = rec;
       this.put({ ...rest, permissions: [] });
       const g = this.wasmGrants.get(id);
       if (g) this.wasmGrants.set(id, { sha256: g.sha256, signer: g.signer });
       this.log(`revoked the grant of ${id} ${rec.version}`);
+      if (mode === 'compartment' && rec.active) await this.restart({ ...rest, permissions: [] });
+      return this.statuses();
+    });
+  }
+
+  /** The features of the repositories, with the version that is installed now (docs/bundle-store.md §12). */
+  async features(): Promise<Array<AvailableFeature & { installed?: string; installedBundles: string[] }>> {
+    const list = await this.repos.features();
+    return list.map((f) => {
+      const recs = this.records().filter((r) => r.feature && splitFeatureId(r.feature).name === f.name);
+      const installed = recs.length ? splitFeatureId(recs[0].feature!).version : undefined;
+      return { ...f, ...(installed ? { installed } : {}), installedBundles: recs.map((r) => r.id) };
+    });
+  }
+
+  /** The installed version of a feature (records with feature name@…), or undefined. */
+  private featureVersion(name: string): string | undefined {
+    const rec = this.records().find((r) => r.feature && splitFeatureId(r.feature).name === name);
+    return rec ? splitFeatureId(rec.feature!).version : undefined;
+  }
+
+  /**
+   * Installs a feature: all its bundles (each name@version of the feature, from the repository of
+   * the feature) and what they need, in one step (all or nothing), with one consent for the union
+   * of their permissions (grant; without it: 409 with the union).
+   */
+  installFeature(input: { id: string; version?: string; repository?: string; grant?: string[]; by?: string }): Promise<BundleStatus[]> {
+    return this.serial(async () => {
+      const { name, version } = splitFeatureId(input.id);
+      if (this.featureVersion(name)) throw new Error(`the feature ${name} is installed already (update or uninstall it)`);
+      const found = await this.repos.findFeature(name, input.version ?? (version || undefined), input.repository);
+      if (!found) throw new Error(`the feature ${input.id} is in no enabled repository (or its repository does not pass the check)`);
+      const problems = featureProblemsOf(found);
+      if (problems.length) throw new Error(problems.join('; '));
+      const roots = found.feature.bundles.map((b) => ({ ...idVersion(b.id), repository: found.repo.id }));
+      for (const r of roots) {
+        if (this.record(r.id) || (isBuiltin(r.id) && this.o.bundles.bundles.includes(r.id))) throw new Error(`${r.id} (of the feature ${found.feature.id}) is installed or built in already`);
+      }
+      await this.installPlan(roots, input.grant, input.by, found.feature.id);
+      this.log(`installed the feature ${found.feature.id}`);
+      await this.o.followed?.();
+      return this.statuses();
+    });
+  }
+
+  /**
+   * Updates a feature to its newest (or the given) version: bundles with another version are
+   * updated, new bundles installed, bundles no longer in the feature uninstalled. A permission that
+   * the installed bundles did not request before needs a new consent (409 with them); grant is then
+   * the new grant for all bundles of the feature. Each update falls back on its own (§12).
+   */
+  updateFeature(input: { id: string; version?: string; grant?: string[] }): Promise<BundleStatus[]> {
+    return this.serial(async () => {
+      const { name } = splitFeatureId(input.id);
+      const current = this.featureVersion(name);
+      if (!current) throw new Error(`the feature ${name} is not installed`);
+      const repoId = this.records().find((r) => r.feature && splitFeatureId(r.feature).name === name)?.repository;
+      const found = await this.repos.findFeature(name, input.version, repoId) ?? await this.repos.findFeature(name, input.version);
+      if (!found || compareVersions(splitFeatureId(found.feature.id).version, current) <= 0) throw new Error(`no newer version of the feature ${name} than ${current}`);
+      const problems = featureProblemsOf(found);
+      if (problems.length) throw new Error(problems.join('; '));
+      const wanted = found.feature.bundles.map((b) => idVersion(b.id));
+      // one consent: the permissions that are new for the bundles of the feature
+      const more = new Set<string>();
+      const manifests = new Map<string, BundleManifestFile>();
+      for (const w of wanted) {
+        const f = await this.repos.find(w.id, w.version, found.repo.id);
+        if (!f) throw new Error(`${w.id} ${w.version} is not in the repository ${found.repo.id}`);
+        const { manifest } = await this.repos.manifest(f.repo, f.entry);
+        manifests.set(w.id, manifest);
+        const rec = this.record(w.id);
+        const before = rec ? (rec.grant?.requested ?? rec.permissions) : [];
+        for (const p of manifest.permissions ?? []) if (!before.includes(p)) more.add(p);
+      }
+      if (more.size && input.grant === undefined) throw new GrantNeeded([...more], `the feature ${found.feature.id}`);
+      const all = new Set([...manifests.values()].flatMap((m) => m.permissions ?? []));
+      const extra = (input.grant ?? []).filter((p) => !all.has(p));
+      if (extra.length) throw new GrantRefused(extra, `the feature ${found.feature.id}`);
+      const featureId = found.feature.id;
+      const gone = this.records().filter((r) => r.feature && splitFeatureId(r.feature).name === name && !wanted.some((w) => w.id === r.id)).map((r) => r.id);
+      const fresh = wanted.filter((w) => !this.record(w.id));
+      for (const w of wanted) {
+        const rec = this.record(w.id);
+        if (!rec) continue;
+        const grant = input.grant?.filter((p) => (manifests.get(w.id)!.permissions ?? []).includes(p));
+        if (rec.version !== w.version) await this.doUpdate({ id: w.id, version: w.version, grant, feature: featureId });
+        else this.put({ ...rec, feature: featureId });
+      }
+      if (fresh.length) await this.installPlan(fresh.map((w) => ({ ...w, repository: found.repo.id })), input.grant ?? [], 'admin', featureId);
+      for (const id of [...gone].reverse()) await this.doUninstall(id, gone);
+      this.log(`updated the feature ${name} ${current} → ${splitFeatureId(featureId).version}`);
+      await this.o.followed?.();
+      return this.statuses();
+    });
+  }
+
+  /** Uninstalls all bundles of a feature (dependents first). */
+  uninstallFeature(id: string): Promise<BundleStatus[]> {
+    return this.serial(async () => {
+      const { name } = splitFeatureId(id);
+      const ids = this.records().filter((r) => r.feature && splitFeatureId(r.feature).name === name).map((r) => r.id);
+      if (!ids.length) throw new Error(`the feature ${name} is not installed`);
+      // dependents first: a bundle that another one of the feature needs goes last
+      const order = [...ids].sort((a, b) => (this.readManifest(this.record(b)!)?.dependencies ?? []).includes(a) ? 1 : (this.readManifest(this.record(a)!)?.dependencies ?? []).includes(b) ? -1 : 0);
+      for (const bundle of order) await this.doUninstall(bundle, ids);
+      this.log(`uninstalled the feature ${name}`);
+      await this.o.followed?.();
       return this.statuses();
     });
   }
@@ -637,7 +893,7 @@ export class BundleStore {
       const loaded = this.o.bundles.bundles.includes(b.pkg);
       if (!loaded && !skipped) continue; // FLOW_BUNDLES_WITHOUT: not part of this server (it may be installed)
       out.push({
-        id: b.pkg, version: b.bundle.version, builtin: true, trust: 'core',
+        id: b.pkg, version: b.bundle.version, builtin: true, trust: 'core', mode: 'core', compartment: false, enforced: false,
         status: skipped ? 'not-loaded' : active.has(b.pkg) ? 'active' : 'stopped', ...(skipped ? { reason: skipped.reason } : {}),
       });
     }
@@ -645,18 +901,21 @@ export class BundleStore {
       const rt = this.runtime.get(rec.id);
       const m = rt?.manifest ?? this.readManifest(rec);
       const wasm = !!m && isWasmManifest(m);
-      const problem = wasm ? grantProblem(rec.grant, moduleDigest(m!), rec.signer) : undefined;
+      const trust = this.trustOf(rec);
+      const mode: RunMode = m ? modeOf(m, trust) : wasm ? 'wasm' : 'core';
+      const enforced = enforcedMode(mode);
+      const problem = enforced && m ? grantProblem(rec.grant, moduleDigest(m), rec.signer) : undefined;
       out.push({
         id: rec.id, version: rec.version, name: m?.name, description: m?.description, builtin: false,
         status: rt?.status ?? (rec.active ? 'error' : 'stopped'), ...(rt?.reason ? { reason: rt.reason } : {}),
-        repository: rec.repository, trust: rec.trust, permissions: m?.permissions ?? [],
-        granted: wasm ? (problem ? [] : rec.grant!.granted) : rec.permissions,
+        repository: rec.repository, trust, permissions: m?.permissions ?? [],
+        granted: enforced ? (problem ? [] : rec.grant!.granted) : rec.permissions,
         dependencies: m?.dependencies ?? [], ...(rec.previous ? { previous: rec.previous.version } : {}),
-        kind: wasm ? 'wasm' : 'js', enforced: wasm,
-        ...(wasm ? {
-          classKey: m!.classKey, ports: m!.ports ?? [], moduleSha256: moduleDigest(m!), signer: rec.signer,
-          grantValid: !problem, ...(problem ? { grantReason: problem } : {}),
-        } : {}),
+        kind: wasm ? 'wasm' : 'js', enforced, mode, compartment: mode === 'compartment',
+        ...(rec.feature ? { feature: rec.feature } : {}),
+        ...(enforced && m ? { signer: rec.signer, grantValid: !problem, ...(problem ? { grantReason: problem } : {}) } : {}),
+        ...(mode === 'compartment' && m ? { codeSha256: moduleDigest(m) } : {}),
+        ...(wasm ? { classKey: m!.classKey, ports: m!.ports ?? [], moduleSha256: moduleDigest(m!) } : {}),
       });
     }
     return out;

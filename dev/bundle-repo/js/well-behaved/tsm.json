@@ -1,0 +1,8 @@
+{
+  "id": "@example/well-behaved",
+  "name": "Well-behaved (trusted JS)",
+  "version": "1.0.0",
+  "description": "Trusted JavaScript in an SES compartment: handler for flow:SendTask, counts its starts (storage:own), reads the index of the test repository (net:)",
+  "provides": [{ "id": "flow.engine.ElementHandler" }],
+  "permissions": ["engine:handler", "storage:own", "net:http://127.0.0.1:18941"]
+}

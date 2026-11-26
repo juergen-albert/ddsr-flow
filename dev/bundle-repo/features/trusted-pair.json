@@ -1,0 +1,9 @@
+{
+  "id": "@example/trusted-pair@1.0.0",
+  "name": "Trusted pair",
+  "description": "Two trusted JavaScript bundles as one package: well-behaved and rule-pass (one consent for the permissions of both)",
+  "bundles": [
+    { "id": "@example/well-behaved@1.0.0" },
+    { "id": "@example/rule-pass@1.0.0" }
+  ]
+}

@@ -15,8 +15,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  TrustError, checkPublicKey, compareVersions, entryOf, fingerprint, verifyIndex, verifyManifest,
-  type BundleManifestFile, type IndexEntry, type RepositoryIndex, type TrustState,
+  TrustError, checkPublicKey, compareVersions, entryOf, featureProblems, fingerprint, splitFeatureId, verifyIndex, verifyManifest,
+  type BundleManifestFile, type FeatureDocument, type IndexEntry, type RepositoryIndex, type TrustState,
 } from '@ddsr-flow/bundle-trust';
 
 export type TrustLevel = 'core' | 'trusted' | 'restricted';
@@ -30,9 +30,9 @@ export interface RepositoryConfig {
   /** Raw Ed25519 public key, base64. */
   publicKey: string;
   /**
-   * core, trusted: JavaScript bundles run in the server process (not enforced: SES, step 5, is not
-   * built). restricted (default for added ones): only WASM bundles install (they run in the WASM
-   * runtime with enforced grants, docs/bundle-store.md §11).
+   * core: JavaScript bundles run in the server process (not enforced). trusted: JavaScript bundles
+   * run in SES compartments with enforced grants (docs/bundle-store.md §12). restricted (default for
+   * added ones): only WASM bundles install. WASM bundles run in the WASM runtime at each level (§11).
    */
   trust: TrustLevel;
   enabled: boolean;
@@ -74,6 +74,26 @@ export interface AvailableBundle {
   classKey?: string;
   ports?: string[];
   moduleSha256?: string;
+  /** The trust level of its repository (where it would run: docs/bundle-store.md §5.4, §12). */
+  trust?: TrustLevel;
+}
+
+/** A feature of a repository (docs/bundle-store.md §12): several bundles as one package. */
+export interface AvailableFeature {
+  /** name@version. */
+  id: string;
+  name: string;
+  version: string;
+  title?: string;
+  description?: string;
+  repository: string;
+  trust: TrustLevel;
+  /** The bundles of the feature with the permissions each one requests. */
+  bundles: Array<{ id: string; version: string; kind: 'js' | 'wasm'; permissions: string[]; dependencies: string[] }>;
+  /** The union of the permissions of its bundles (one consent for all). */
+  permissions: string[];
+  /** Why it cannot be installed (empty: fine). */
+  problems: string[];
 }
 
 type FetchFn = typeof fetch;
@@ -316,7 +336,7 @@ export class Repositories {
           versions: index.entries.filter((e) => e.id === m.id).map((e) => e.version),
           dependencies: m.dependencies ?? [], permissions: m.permissions ?? [], requires: m.requires ?? {},
           models: (m.models ?? []).map((x) => x.replace(/^\.\//, '')), editor: !!m.editor,
-          kind: m.kind === 'wasm' ? 'wasm' : 'js',
+          kind: m.kind === 'wasm' ? 'wasm' : 'js', trust: r.trust,
           // the PluginRegistry made entry an absolute URL: the module is the file whose path ends the entry
           ...(m.kind === 'wasm' ? { classKey: m.classKey, ports: m.ports ?? [], moduleSha256: Object.entries(m.files).find(([f]) => m.entry.replace(/^\.\//, '') === f || m.entry.endsWith(`/${f}`))?.[1] } : {}),
         });
@@ -325,5 +345,66 @@ export class Repositories {
       if (s) s.problems = problems.get(r.id);
     }
     return out;
+  }
+
+  /**
+   * The features of the enabled repositories (checked indexes). Each document is read with the
+   * feature model of TSM (readFeature, validateFeature) and checked against its index (each bundle
+   * name@version an entry). The manifests of its bundles give the union of the permissions.
+   */
+  async features(): Promise<AvailableFeature[]> {
+    const { readFeature, validateFeature } = await import('@eclipse-daanse/tsm');
+    const out: AvailableFeature[] = [];
+    for (const repo of this.all().filter((r) => r.enabled)) {
+      let index: RepositoryIndex;
+      try { index = await this.check(repo.id); } catch { continue; }
+      for (const doc of index.features ?? []) {
+        const problems: string[] = [];
+        let title: string | undefined;
+        let description: string | undefined;
+        try {
+          const f = readFeature(doc as object);
+          title = f.name;
+          description = f.description;
+          problems.push(...validateFeature(f).map((x) => `${x.at}: ${x.problem}`));
+        } catch (err) {
+          problems.push((err as Error).message);
+        }
+        problems.push(...featureProblems(index, doc));
+        const bundles: AvailableFeature['bundles'] = [];
+        for (const b of Array.isArray(doc.bundles) ? doc.bundles : []) {
+          const { name, version } = splitFeatureId(String(b?.id ?? ''));
+          const entry = entryOf(index, name, version);
+          if (!entry) continue;
+          try {
+            const { manifest } = await this.manifest(repo, entry);
+            bundles.push({ id: name, version, kind: manifest.kind === 'wasm' ? 'wasm' : 'js', permissions: manifest.permissions ?? [], dependencies: manifest.dependencies ?? [] });
+          } catch (err) {
+            problems.push(`${name} ${version}: ${(err as Error).message}`);
+          }
+        }
+        const { name, version } = splitFeatureId(String(doc.id ?? ''));
+        out.push({
+          id: String(doc.id), name, version, title, description, repository: repo.id, trust: repo.trust, bundles,
+          permissions: [...new Set(bundles.flatMap((b) => b.permissions))], problems,
+        });
+      }
+    }
+    return out;
+  }
+
+  /** A feature document of an enabled repository (checked now): the given version, else the highest. */
+  async findFeature(name: string, version?: string, repository?: string): Promise<{ repo: RepositoryConfig; index: RepositoryIndex; feature: FeatureDocument } | undefined> {
+    let best: { repo: RepositoryConfig; index: RepositoryIndex; feature: FeatureDocument } | undefined;
+    for (const repo of this.all().filter((r) => r.enabled && (!repository || r.id === repository))) {
+      let index: RepositoryIndex;
+      try { index = await this.check(repo.id); } catch { continue; }
+      for (const f of index.features ?? []) {
+        const id = splitFeatureId(String(f.id ?? ''));
+        if (id.name !== name || (version && id.version !== version)) continue;
+        if (!best || compareVersions(id.version, splitFeatureId(best.feature.id).version) > 0) best = { repo, index, feature: f };
+      }
+    }
+    return best;
   }
 }

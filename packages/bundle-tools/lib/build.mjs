@@ -13,7 +13,7 @@
 // index.js) become the shared @ddsr-flow/model/core.
 //
 // Vite (8, Rolldown) does both builds; it is in the workspace already (editor). No esbuild.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -85,6 +85,13 @@ export async function buildServer(entry, outDir) {
     },
     ssr: { noExternal: true, target: 'node' },
   });
+  // the SSR output of Rolldown starts with a side-effect import of node:module that nothing uses (a
+  // helper for require that the bundle does not need). A trusted bundle runs in an SES compartment,
+  // which refuses each node:* import (docs/bundle-store.md §12): the line goes. Other node:* imports stay.
+  const file = join(outDir, 'server.js');
+  const code = readFileSync(file, 'utf8');
+  const cleaned = code.replace(/^import ["']node:module["'];\r?\n/m, '');
+  if (cleaned !== code) writeFileSync(file, cleaned);
   return [...used].sort();
 }
 

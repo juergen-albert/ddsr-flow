@@ -1,0 +1,8 @@
+{
+  "id": "@example/forbidden",
+  "name": "Forbidden attempts (trusted JS)",
+  "version": "1.0.0",
+  "description": "Trusted JavaScript that tries forbidden things (node:fs, process, Function, prototypes, fetch, files outside, a codec): each one is refused; see the server log",
+  "provides": [],
+  "permissions": ["storage:own", "net:http://127.0.0.1:18941"]
+}

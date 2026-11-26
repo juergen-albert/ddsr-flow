@@ -98,8 +98,8 @@ export interface ServerOptions {
   without?: string[];
   /** Payload models (Ecore files or directories) for GET /api/models; default: env DDSR_FLOW_MODELS. */
   modelPaths?: string[];
-  /** The bundle store (docs/bundle-store.md): trust (env FLOW_BUNDLES_TRUST=builtin), the built-in repositories file, fetch (tests). */
-  store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now' | 'wasm'>;
+  /** The bundle store (docs/bundle-store.md): trust (env FLOW_BUNDLES_TRUST=builtin), the built-in repositories file, fetch (tests), ses (default: the process is locked down), bundleFetch and log (tests). */
+  store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now' | 'wasm' | 'ses' | 'bundleFetch' | 'log'>;
 }
 
 /** A request from this host (loopback); the payload models go only there. */

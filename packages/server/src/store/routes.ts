@@ -1,7 +1,7 @@
 // REST of the bundle store (docs/bundle-store.md §6, "API"):
 //
 //   GET    /api/bundles/store                 the state of the store: admin (may this request change it?), trust mode,
-//                                              "permissions are not enforced yet"
+//                                              ses (trusted JavaScript bundles in SES compartments: the process is locked down)
 //   GET    /api/bundles/repositories          repositories (built-in read-only) with fingerprint and status
 //   POST   /api/bundles/repositories          { url, publicKey, name?, trust? } adds a repository (its index must pass)
 //   PUT    /api/bundles/repositories/:id      { enabled?, trust?, name? }
@@ -13,8 +13,14 @@
 //   POST   /api/bundles/install               { id, version?, repository?, grant: [permissions] }; 409 { needs } without grant;
 //                                              409 { notRequested } for a permission the bundle did not ask for
 //   POST   /api/bundles/:id/update            { version?, grant? }; on a failed start back to the old version (500 with reason)
-//   POST   /api/bundles/:id/grant             { permissions } a WASM bundle: a part of its requested permissions (409 { notRequested })
-//   POST   /api/bundles/:id/revoke            a WASM bundle: no grant (its elements fail with kind bundle)
+//   POST   /api/bundles/:id/grant             { permissions } an enforced bundle (WASM, compartment): a part of its requested
+//                                              permissions (409 { notRequested }); a compartment bundle starts again
+//   POST   /api/bundles/:id/revoke            an enforced bundle: no grant (WASM: its elements fail with kind bundle;
+//                                              compartment: it stops, status error)
+//   GET    /api/bundles/features              the features of the repositories (§12) with the installed version
+//   POST   /api/bundles/features/install      { id: name@version | name, repository?, grant } one consent for the union
+//   POST   /api/bundles/features/:id/update   { version?, grant? }
+//   DELETE /api/bundles/features/:id          uninstall all bundles of the feature
 //   POST   /api/bundles/:id/stop, /:id/start
 //   DELETE /api/bundles/:id                   uninstall
 //   GET    /api/bundles/files/<id>/<version>/<file>  a checked file of an installed bundle (the editor part, models)
@@ -63,8 +69,12 @@ export function storeRoutes(app: Express, store: () => BundleStore | undefined, 
   const grantOf = (req: Request) => (Array.isArray(req.body?.grant) ? (req.body.grant as unknown[]).map(String) : undefined);
 
   app.get('/api/bundles/store', (req, res) => {
-    // enforced: false for JavaScript bundles (SES is not built); WASM bundles: enforced (wasm)
-    res.json({ available: !!store(), admin: isAdmin(req), trust: info().trust, ...(info().reason ? { reason: info().reason } : {}), enforced: false, wasm: { enforced: true } });
+    // enforced: false for core JavaScript bundles; trusted JavaScript bundles (SES compartments) and WASM bundles: enforced
+    const s = store();
+    res.json({
+      available: !!s, admin: isAdmin(req), trust: info().trust, ...(info().reason ? { reason: info().reason } : {}),
+      enforced: false, wasm: { enforced: true }, ses: { lockdown: s?.ses ?? false, enforced: s?.ses ?? false },
+    });
   });
   app.get('/api/bundles/repositories', handle(false, (s) => s.repos.list()));
   app.post('/api/bundles/repositories', handle(true, (s, req) => s.repos.add(req.body ?? {})));
@@ -90,6 +100,12 @@ export function storeRoutes(app: Express, store: () => BundleStore | undefined, 
   app.post('/api/bundles/:id/update', handle(true, (s, req) => s.update({ id: id(req), version: req.body?.version || undefined, grant: grantOf(req) })));
   app.post('/api/bundles/:id/grant', handle(true, (s, req) => s.grant(id(req), Array.isArray(req.body?.permissions) ? (req.body.permissions as unknown[]).map(String) : [])));
   app.post('/api/bundles/:id/revoke', handle(true, (s, req) => s.revoke(id(req))));
+  app.get('/api/bundles/features', handle(false, (s) => s.features()));
+  app.post('/api/bundles/features/install', handle(true, (s, req) => s.installFeature({
+    id: String(req.body?.id ?? ''), version: req.body?.version || undefined, repository: req.body?.repository || undefined, grant: grantOf(req),
+  })));
+  app.post('/api/bundles/features/:id/update', handle(true, (s, req) => s.updateFeature({ id: id(req), version: req.body?.version || undefined, grant: grantOf(req) })));
+  app.delete('/api/bundles/features/:id', handle(true, (s, req) => s.uninstallFeature(id(req))));
   app.post('/api/bundles/:id/stop', handle(true, (s, req) => s.stop(id(req))));
   app.post('/api/bundles/:id/start', handle(true, (s, req) => s.start(id(req))));
   app.delete('/api/bundles/:id', handle(true, (s, req) => s.uninstall(id(req))));
