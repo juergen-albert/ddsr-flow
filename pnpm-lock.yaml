@@ -720,7 +720,7 @@ importers:
         specifier: 0.3.0-next.6
         version: 0.3.0-next.6(sax@1.6.1)
       '@endo/module-source':
-        specifier: ^1.5.0
+        specifier: 1.5.0
         version: 1.5.0
       express:
         specifier: 4.21.2
@@ -732,7 +732,7 @@ importers:
         specifier: workspace:*
         version: link:../node-red-contrib-ddsr
       ses:
-        specifier: ^2.3.0
+        specifier: 2.3.0
         version: 2.3.0
     devDependencies:
       '@types/express':
@@ -3066,7 +3066,7 @@ snapshots:
 
   '@babel/parser@7.28.6':
     dependencies:
-      '@babel/types': 7.29.14
+      '@babel/types': 7.29.15
 
   '@babel/parser@7.29.14':
     dependencies:
@@ -3081,24 +3081,24 @@ snapshots:
   '@babel/template@7.29.7':
     dependencies:
       '@babel/code-frame': 7.29.7
-      '@babel/parser': 7.29.14
-      '@babel/types': 7.29.14
+      '@babel/parser': 7.29.15
+      '@babel/types': 7.29.15
 
   '@babel/traverse@7.28.6':
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.15
       '@babel/helper-globals': 7.29.7
-      '@babel/parser': 7.29.14
+      '@babel/parser': 7.29.15
       '@babel/template': 7.29.7
-      '@babel/types': 7.29.14
+      '@babel/types': 7.29.15
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
   '@babel/types@7.28.6':
     dependencies:
-      '@babel/helper-string-parser': 7.29.14
+      '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
   '@babel/types@7.29.14':
