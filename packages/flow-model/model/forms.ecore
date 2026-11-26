@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="forms" nsURI="http://eclipse.org/fennec/flow/forms/1.0" nsPrefix="forms">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Forms and pages in a flow (extension to BPMN, 2026-11-26; docs/forms-bundle.md). Engine bundle @ddsr-flow/engine-forms. Input: a start event with a FormEventDefinition starts a token with the object that a person submits in a form of a class. Output: an end event (or intermediate throw event) with a FormResultEventDefinition sends the value of the token back to the person who submitted the form; a PageTask keeps the values that pass it and shows them on a page. Depends on flow. Later steps (FormTask, constraints, own layouts) add classes to this package."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="Form" eSuperTypes="flow.ecore#//BaseElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A form of a class: which features it shows (and in which order), its title and the text of its button. A form belongs to the element that contains it; its URL is made of the deployment and the id of that element."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The class of the object that the form fills: a class of a model source (href=&quot;nsURI#//Name&quot;), not abstract. Required. Typed EObject because the class is loaded at run time (as ManualEventDefinition.classifier)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="title" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The title of the form. Empty: the name of the element."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="description" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A text under the title (plain text, never HTML)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="submitLabel" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The text of the submit button. Empty: Submit."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fields" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The names of the features the form shows, in this order. Empty: all single-valued attributes of the class that a person can set. A required feature that is not shown must have a default value or a prefill."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="prefill" eType="ecore:EClass flow.ecore#//FormalExpression" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional start value of the form (role VALUE, any registered language): an object whose features fill the fields when the form opens. At a form start there is no token: the expression sees the payload null."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="FormEventDefinition" eSuperTypes="flow.ecore#//EventDefinition">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="At a StartEvent: a form start. Each valid submission of the form starts one token from outside with the submitted object (EMF JSON with eClass) as payload. The server checks each submission against the class (types, required features, multiplicity); an invalid one starts no token. Executed by the engine (bundle forms)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="form" eType="#//Form" containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="resultTimeout" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="How long the form page waits for a form result of the started token (ISO-8601 duration, at most PT60S). Empty: PT10S. Only when the flow has a form result element; else the page shows received at once."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="FormResultEventDefinition" eSuperTypes="flow.ecore#//EventDefinition">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="At an EndEvent or IntermediateThrowEvent: a form result. A token that a form start started (or a copy of it) sends its value back to the person who submitted the form, while the form page waits. The first result wins. A token without a waiting submitter passes without effect. Executed by the engine (bundle forms)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="title" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The title above the result. Empty: the name of the event."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fields" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The features of an object value the result shows, in this order. Empty: all."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PageTask" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A page: it keeps the values of the tokens that pass it (keep: the last value, the last value of each instance, or the last N values) and shows them at /pages/&lt;deployment&gt;/&lt;element&gt;, live. One value: a read-only form; many: a table. The token goes on unchanged (the page can stand inside a flow). The values are kept in memory only (step 1). Executed by the engine (bundle forms)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="title" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The title of the page. Empty: the name of the element."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="classifier" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EObject">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional: the class of the values (href=&quot;nsURI#//Name&quot;). It gives the columns and their order. Empty: the class of each value (eClass), else the keys of the values."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fields" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The features (columns) the page shows, in this order. Empty: all."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="keep" eType="#//PageKeep" defaultValueLiteral="LAST"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="size" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt" defaultValueLiteral="20">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="With keep LAST_N: how many values the page keeps (1 to 1000)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="PageKeep">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Which values a page keeps: LAST (the last value), LAST_PER_INSTANCE (the last value of each instance, msg.instanceId; a token without an instance counts as one instance), LAST_N (the last size values, newest first)."/>
+    </eAnnotations>
+    <eLiterals name="LAST"/>
+    <eLiterals name="LAST_PER_INSTANCE" value="1"/>
+    <eLiterals name="LAST_N" value="2"/>
+  </eClassifiers>
+</ecore:EPackage>

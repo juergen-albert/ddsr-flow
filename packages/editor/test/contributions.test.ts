@@ -27,7 +27,7 @@ const classOf = (key: string) => {
 };
 
 /** The palette before the split (key, group, class of the new element), in its order. */
-// get and set (bundle operators, 2026-11-18), start-clock and wait-until (timers at times of day) and the state machine (bundle states, 2026-11-25) are new; the other entries are those of before the split
+// get and set (bundle operators, 2026-11-18), start-clock and wait-until (timers at times of day) the state machine (bundle states, 2026-11-25) and the forms (bundle forms, 2026-11-26) are new; the other entries are those of before the split
 const BEFORE: Array<[string, string, string]> = [
   ['start', 'Events', 'StartEvent'], ['start-timer', 'Events', 'StartEvent'], ['start-clock', 'Events', 'StartEvent'], ['trigger', 'Events', 'StartEvent'],
   ['wait', 'Events', 'IntermediateCatchEvent'], ['wait-until', 'Events', 'IntermediateCatchEvent'], ['debounce', 'Events', 'IntermediateCatchEvent'], ['throttle', 'Events', 'IntermediateCatchEvent'],
@@ -36,6 +36,7 @@ const BEFORE: Array<[string, string, string]> = [
   ['aggregate', 'Flow', 'AggregateTask'], ['parallel', 'Flow', 'ParallelGateway'], ['state-machine', 'Flow', 'StateMachineTask'], ['filter', 'Flow', 'FilterTask'], ['script', 'Flow', 'ScriptTask'],
   ['get', 'Flow', 'GetTask'], ['set', 'Flow', 'SetTask'], ['new', 'Flow', 'NewTask'], ['log', 'Flow', 'LogTask'], ['serialize', 'Flow', 'SerializeTask'], ['cast', 'Flow', 'CastTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
   ['rule', 'Flow', 'Rule'], ['provide', 'Provider', 'StartEvent'], ['reply', 'Provider', 'EndEvent'], ['broadcast', 'Provider', 'IntermediateThrowEvent'],
+  ['form-start', 'Formulare', 'StartEvent'], ['form-result', 'Formulare', 'EndEvent'], ['page', 'Formulare', 'PageTask'],
 ];
 
 /** A model with start → Filter → end (the filter: a class of the bundle operators). */
@@ -62,7 +63,7 @@ describe('editor parts of the bundles', () => {
     const packages = contributions().flatMap((c) => c.packages);
     expect(packages.map((p) => [p.nsURI, p.prefix])).toEqual([
       ...Object.values(SPLIT_PACKAGES).map((p) => [p.nsURI, p.prefix]),
-      ['http://eclipse.org/fennec/flow/states/1.0', 'states'], ['http://eclipse.org/fennec/flow/ddsr/1.0', 'ddsr'], ['http://eclipse.org/fennec/flow/red/1.0', 'red'],
+      ['http://eclipse.org/fennec/flow/states/1.0', 'states'], ['http://eclipse.org/fennec/flow/forms/1.0', 'forms'], ['http://eclipse.org/fennec/flow/ddsr/1.0', 'ddsr'], ['http://eclipse.org/fennec/flow/red/1.0', 'red'],
     ]);
     for (const p of packages) {
       expect(isKnownNamespace(p.nsURI), p.nsURI).toBe(true);

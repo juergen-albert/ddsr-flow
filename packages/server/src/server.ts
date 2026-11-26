@@ -53,6 +53,8 @@
 //                                        token-ended go through the event stream, but are not buffered (no replay)
 //   POST   /api/engine/:deployment/trigger/:element  a manual start: one token -> { token }; 404 not deployed or
 //                                        no such element, 409 not a manual start, 422 the value does not fit its type
+//   /api/forms…, /api/pages…, /forms/…, /pages/…  forms and pages of the bundle forms (forms.ts): only from this
+//                                        host unless DDSR_FLOW_FORMS_LAN=1
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -63,10 +65,12 @@ import type { EObject } from '@emfts/core';
 import { Broker, catalogModel, get, implementationKey, all, liveOperations, servicesPackage } from '@ddsr-flow/catalog';
 import { BINDING_EXT, DIAGRAM_EXT, bindingResolver, brokerFor, hasLegacyBinding, hasLegacyLayout, hasLegacyNamespaces, loadFlow, loadXmi, migrateFlow, type FlowFiles } from '@ddsr-flow/model';
 import { toFlows, validate, type Problem, type RedNode } from '@ddsr-flow/m2t';
-import { FlowClient, localModelText, localModels, modelPathsFromEnv } from '@ddsr-flow/messaging';
+import { FlowClient, PayloadModels, localModelText, localModels, modelPathsFromEnv } from '@ddsr-flow/messaging';
 import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
 import { STATE_STORE } from '@ddsr-flow/engine-states';
 import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
+import { FORMS_HUB, FormsHub, formClassKeys } from '@ddsr-flow/engine-forms';
+import { formsRoutes } from './forms.js';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { BundleStore, type StoreOptions } from './store/store.js';
 import { storeRoutes } from './store/routes.js';
@@ -138,6 +142,15 @@ export class FlowServer {
   /** The current states of the state machines (bundle states): one JSON file per deployment in <dataDir>/states. */
   get states(): FileStateStore { return (this.stateStore ??= new FileStateStore(join(this.options.dataDir, 'states'))); }
   private stateStore?: FileStateStore;
+  /**
+   * The forms and pages of the running flows (bundle forms; in memory): the routes of forms.ts use
+   * it. An unknown class: the local payload models (DDSR_FLOW_MODELS) are read again (a file added or
+   * changed while the server runs). This happens only for a class that is not known yet.
+   */
+  readonly forms = new FormsHub({
+    ensure: (ns) => new PayloadModels({ paths: this.modelPaths() }).ensure(ns),
+  });
+  private modelPaths(): string[] { return this.options.modelPaths ?? modelPathsFromEnv(); }
   readonly engine = new Engine({
     registry: this.engineRegistry, onEvent: (e) => this.engineEvent(e), services: (id) => this.bundles?.service(id),
   });
@@ -342,16 +355,18 @@ export class FlowServer {
   async start(): Promise<{ port: number }> {
     mkdirSync(this.flowsDir, { recursive: true });
     const app = express();
+    const editor = this.options.editorDir === false ? undefined : this.options.editorDir ?? defaultEditorDir();
+    // before the other body parsers: the forms have their own limit
+    formsRoutes(app, { hub: () => this.forms, editorDir: () => editor, modelPaths: () => this.modelPaths() });
     app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
     app.use(express.json({ limit: '1mb' }));
     this.routes(app);
-    const editor = this.options.editorDir === false ? undefined : this.options.editorDir ?? defaultEditorDir();
     if (editor) app.use(express.static(editor));
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
     const without = this.options.without ?? process.env.FLOW_BUNDLES_WITHOUT?.split(',') ?? [];
-    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without, services: { [STATE_STORE]: this.states } });
+    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without, services: { [STATE_STORE]: this.states, [FORMS_HUB]: this.forms } });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     for (const b of this.bundles.skipped) console.warn(b.reason);
     this.bundles.onChange(() => this.bundlesChanged());
@@ -441,6 +456,8 @@ export class FlowServer {
     if (!this.live.has(e.deployment)) this.live.set(e.deployment, emptyLive(e.deployment));
     applyLive(this.live.get(e.deployment)!, e);
     if (e.type === 'undeployed') this.live.delete(e.deployment);
+    // a failure of a token that a form started ends the wait of its submitter
+    this.forms.engineEvent(e);
     // the tokens are many: not buffered (the live view starts from GET /api/engine/live)
     if (!LIVE_ONLY.has(e.type)) this.engineEvents.push(e);
     if (this.engineEvents.length > ENGINE_EVENTS) this.engineEvents.splice(0, this.engineEvents.length - ENGINE_EVENTS);
@@ -477,7 +494,13 @@ export class FlowServer {
   }
 
   async problems(name: string): Promise<Problem[]> {
-    const defs = this.model(name);
+    let defs = this.model(name);
+    // the classes of forms and pages: their packages (local payload models) first, so that the fields are checked
+    const keys = formClassKeys(defs);
+    if (keys.length) {
+      for (const key of keys) await this.forms.ensureClass(key);
+      defs = this.model(name);
+    }
     if (usesEngine(defs)) {
       const red = [...defs.eAllContents()].some((o) => o.eClass().getName() === 'RedTask') ? redProblems(defs, await this.redDefs.all()) : [];
       if (this.options.catalogCheck === false) return [...validateForEngine(defs as never, { registry: this.engineRegistry }), ...red];

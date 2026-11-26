@@ -12,7 +12,7 @@ EPackages plus Engine-Bündel**, Regeln laufen in **unserer Flow-Engine**.
 | TS-Bindung (was die TS-Engine und TS-Bündel nutzen) | `packages/engine-spi/src/types.ts`, `spi.ts` |
 | Spurmodell (Konformität) | `engine.ecore` (`Trace`, `EngineEvent` und Unterklassen), `trace.ts` (`toTrace`) |
 | Kern der TS-Engine | `packages/engine` (Token, Routing, Postfächer, Timer, Join, Clock, Registry, Prüfrahmen; BPMN-Grundlagen) |
-| Bündel der Engine | `packages/engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`, `engine-signals`, `engine-states` (§6) |
+| Bündel der Engine | `packages/engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`, `engine-signals`, `engine-states`, `engine-forms` (§6) |
 | Bündel DDSR | `packages/engine-ddsr` |
 | Bündel Node-RED | `packages/engine-red` |
 
@@ -72,6 +72,7 @@ TSM und OSGi trägt jeder Dienst die Eigenschaften `bundle` und `key` (`classKey
 | `flow.engine.SignalTransport` | `SignalTransport` | – | – (LOCAL: Bündel signals) |
 | `flow.red.adapter` | (Bündel Node-RED) `RedAdapter` | – | der Server (eingebettetes Node-RED) |
 | `flow.states.store` | (Bündel states) `StateStore` | – | der Server (`<Datenordner>/states/<deployment>.json`) |
+| `flow.forms.registry` | (Bündel forms) `FormsHub` | – | der Server (Routen `/api/forms`, `/api/pages`, Seiten `/forms`, `/pages`; `forms-bundle.md` §12) |
 
 Gleicher Schlüssel: der spätere Dienst ersetzt den früheren. Ein Dienst kann wieder gehen
 (`unregister`, TSM-Modul stoppt).
@@ -286,6 +287,7 @@ nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemen
 | `@ddsr-flow/engine-lang-js` | – | Sprache JavaScript | – |
 | `@ddsr-flow/engine-signals` | – (BPMN-Klassen in `flow`) | Handler `flow:SignalEventDefinition`; `SignalTransport` LOCAL | – |
 | `@ddsr-flow/engine-states` | `states` | Handler `states:StateMachineTask` (Zustandsautomat, `states.md`) | Sprache der Guards; Dienst `flow.states.store` (optional, der Server: Dateien im Datenordner); für Signal-Übergänge das Bündel signals |
+| `@ddsr-flow/engine-forms` | `forms` | Handler `forms:FormEventDefinition` (Formular-Start), `forms:FormResultEventDefinition` (Formular-Ergebnis), `forms:PageTask` (Seite); `forms-bundle.md` §12 | Dienst `flow.forms.registry` (der Server); Sprache eines `prefill` |
 | `@ddsr-flow/engine-ddsr` | `ddsr`, `ddsrbind` | `InstanceSourceConnector` für `ddsr:DdsrInstanceSource` | Bündel instances; Broker aus der Bindung (`brokerOf`) |
 | `@ddsr-flow/engine-red` | `red` | `ElementHandler` für `red:RedTask` | Dienst `flow.red.adapter` (zum Deploy) |
 
@@ -390,6 +392,7 @@ Die Geometrie ist rein (ohne Vue) und läuft in den Tests ohne Komponenten. Die 
 | operators | `ops:FilterTask` (Trichter, Bedingung), `ops:LogTask` (Blatt, Stufe; schmal) |
 | red | `red:RedTask` (Farbe des Typs, ein Griff je Ausgang, ▶ bei inject) |
 | states | `states:StateMachineTask` (eine Zeile und ein Ausgang je Zustand; Live: Instanz-Chips je Zustand) |
+| forms | keine eigene Form (Grundformen); Text der Definition `▤ form <Klasse>`, `▤ form result`; Untertitel der Seite `Page · last 20` |
 
 Im Kern bleiben: Drähte (Weg, Knickpunkte, Typ-Pillen, Bedingungen), Ziehen, Auswahl, Verbinden durch
 Ziehen, Zoom, Legende, die Grundformen, ▶ des manuellen Starts, Live-Ebene der Tokens. Fehlt ein

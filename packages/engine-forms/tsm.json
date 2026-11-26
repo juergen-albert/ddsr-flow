@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-forms",
+  "name": "Flow engine: forms and pages",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/forms/1.0#FormEventDefinition, #FormResultEventDefinition and #PageTask",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    }
+  ]
+}

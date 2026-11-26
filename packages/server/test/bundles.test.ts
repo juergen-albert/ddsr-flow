@@ -25,7 +25,7 @@ describe('engine bundles', () => {
       expect(loaded.mode).toBe('tsm');
       expect(loaded.bundles).toEqual([
         '@ddsr-flow/engine-instances', '@ddsr-flow/engine-operators', '@ddsr-flow/engine-codecs', '@ddsr-flow/engine-lang-ocl', '@ddsr-flow/engine-lang-js',
-        '@ddsr-flow/engine-signals', '@ddsr-flow/engine-states', '@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red',
+        '@ddsr-flow/engine-signals', '@ddsr-flow/engine-states', '@ddsr-flow/engine-forms', '@ddsr-flow/engine-ddsr', '@ddsr-flow/engine-red',
       ]);
       for (const key of [
         'http://eclipse.org/fennec/flow/instances/1.0#InstanceBox', 'http://eclipse.org/fennec/flow/instances/1.0#InstanceSource',
@@ -120,7 +120,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
       expect(server.bundles?.mode).toBe('tsm');
       // GET /api/bundles: what the editor loads (id, version, its editor part)
       const listed = async () => ((await (await api('/api/bundles')).json()) as { mode: string; bundles: Array<{ id: string; version: string; editor?: string }> });
-      const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      const all = ['instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'forms', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
       // ddsr names the bundle it needs (requires); nothing is skipped
       expect(await listed()).toEqual({
         mode: 'tsm', skipped: [],
@@ -168,7 +168,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
     const loaded = await loadBundles(registry, { red, without: ['operators', '@ddsr-flow/engine-codecs'] });
     try {
       expect(loaded.mode).toBe('tsm');
-      const ids = ['instances', 'lang-ocl', 'lang-js', 'signals', 'states', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
+      const ids = ['instances', 'lang-ocl', 'lang-js', 'signals', 'states', 'forms', 'ddsr', 'red'].map((x) => `@ddsr-flow/engine-${x}`);
       expect((await loaded.info()).map((b) => [b.id, b.editor])).toEqual(ids.map((id) => [id, `${id}/editor`]));
       expect(registry.handlers.has('http://eclipse.org/fennec/flow/operators/1.0#FilterTask')).toBe(false);
       expect(registry.handlers.has('http://eclipse.org/fennec/flow/codecs/1.0#CastTask')).toBe(false);
@@ -191,7 +191,7 @@ describe('bundles that start or stop later (TSM service events)', () => {
         reason: 'bundle @ddsr-flow/engine-ddsr is not loaded: it needs @ddsr-flow/engine-instances (missing)',
       }]);
       expect(registry.connectors.has(DDSR_SOURCE)).toBe(false);
-      expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'red'].map((x) => `@ddsr-flow/engine-${x}`));
+      expect((await loaded.info()).map((b) => b.id)).toEqual(['operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'forms', 'red'].map((x) => `@ddsr-flow/engine-${x}`));
     } finally {
       await loaded.close();
     }
@@ -205,6 +205,6 @@ describe('bundles that start or stop later (TSM service events)', () => {
 
   it('plain: the same list, and without one bundle', async () => {
     const loaded = await loadBundles(coreRegistry(), { mode: 'plain', red, without: ['@ddsr-flow/engine-red', 'lang-js'] });
-    expect((await loaded.info()).map((b) => b.id)).toEqual(['instances', 'operators', 'codecs', 'lang-ocl', 'signals', 'states', 'ddsr'].map((x) => `@ddsr-flow/engine-${x}`));
+    expect((await loaded.info()).map((b) => b.id)).toEqual(['instances', 'operators', 'codecs', 'lang-ocl', 'signals', 'states', 'forms', 'ddsr'].map((x) => `@ddsr-flow/engine-${x}`));
   });
 });

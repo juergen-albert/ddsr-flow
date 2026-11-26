@@ -112,6 +112,9 @@ importers:
       '@ddsr-flow/engine-ddsr':
         specifier: workspace:*
         version: link:../engine-ddsr
+      '@ddsr-flow/engine-forms':
+        specifier: workspace:*
+        version: link:../engine-forms
       '@ddsr-flow/engine-instances':
         specifier: workspace:*
         version: link:../engine-instances
@@ -268,6 +271,34 @@ importers:
       '@ddsr-flow/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@ddsr-flow/model':
+        specifier: workspace:*
+        version: link:../flow-model
+      '@emfts/core':
+        specifier: 0.3.0-next.6
+        version: 0.3.0-next.6(sax@1.6.1)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
+  packages/engine-forms:
+    dependencies:
+      '@ddsr-flow/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ddsr-flow/engine-codecs':
+        specifier: workspace:*
+        version: link:../engine-codecs
+      '@ddsr-flow/engine-spi':
+        specifier: workspace:*
+        version: link:../engine-spi
       '@ddsr-flow/model':
         specifier: workspace:*
         version: link:../flow-model
@@ -621,6 +652,9 @@ importers:
       '@ddsr-flow/engine-ddsr':
         specifier: workspace:*
         version: link:../engine-ddsr
+      '@ddsr-flow/engine-forms':
+        specifier: workspace:*
+        version: link:../engine-forms
       '@ddsr-flow/engine-instances':
         specifier: workspace:*
         version: link:../engine-instances

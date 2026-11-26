@@ -32,6 +32,8 @@ const HIDDEN_IN: Record<string, Set<string>> = {
   GetTask: new Set(['onMissing']), SetTask: new Set(['onMissing', 'value', 'valueType']),
   // ObjectEditor: the script in the expression field (CodeField)
   ScriptTask: new Set(['script']),
+  // PagePanel (bundle forms): title, which values it keeps, the fields
+  PageTask: new Set(['title', 'keep', 'size', 'fields']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');

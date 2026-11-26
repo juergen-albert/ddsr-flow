@@ -1,7 +1,8 @@
 # Formulare aus dem Modell: Bündel `@ddsr-flow/engine-forms` (Konzept, Stand 2026-11-26)
 
-Entwurf 1, wartet auf Freigabe durch Markus. Gebaut ist nur ein Spike
-(`packages/editor/test/forms-spike.test.ts`, §10).
+Entwurf 1, Freigabe durch Markus für Schritt 1 und eine **Ausgabe-Seite** (Formular-Ergebnis, Seite).
+**Gebaut (2026-11-26): Schritt 1 (Formular-Start) und die Ausgabe, siehe §12.** Das Konzept §1–§11 bleibt
+als Plan der weiteren Schritte; wo §12 davon abweicht, gilt §12.
 
 Ziel: ein Flow fragt Werte bei einem Menschen ab. Das Formular kommt aus dem Metamodell: der Flow
 nennt eine Klasse (`matter:OnOff`, eine Klasse aus einem hochgeladenen `.ecore`, eine Klasse des
@@ -322,7 +323,7 @@ Formulare sind Eingaben von Menschen in laufende Flows, die Geräte schalten. Da
 
 ## 9. Schritte
 
-1. **Durchstich Formular-Start** (zeigt den Wert von Ende zu Ende): `forms.ecore` mit `Form`,
+1. **Durchstich Formular-Start** (gebaut 2026-11-26, mit Ausgabe; §12) (zeigt den Wert von Ende zu Ende): `forms.ecore` mit `Form`,
    `FormEventDefinition`; Handler (`starts`); Dienst `flow.forms.registry`; Server-Routen
    `GET/POST /api/forms/start/…`, `/api/forms/models`; Seite `/forms/start/…` mit `UIModelComposer`,
    `generic-default` und `FormField.vue`; Prüfung mit `checkObject`; Palette und Panel (nur Klasse,
@@ -375,3 +376,163 @@ abgeleitetes Formular an ein EObject bindet, zeigt aber der Inspektor des Editor
 7. Anmeldung: welches Verfahren (Token, Basic Auth, OIDC)? Sollen Formulare im LAN ohne Anmeldung
    gehen dürfen (z. B. nur Lesen/Bestätigen)?
 8. Sollen wir die EMFTs-Tickets (§9) selbst als PR an `emf.ts.ui` schreiben, oder meldest du sie?
+
+## 12. Gebaut: Schritt 1 und Ausgabe (2026-11-26)
+
+Markus: der Eingabe-Knoten ist sehr nützlich; dazu braucht es **Ausgabe-Knoten**, damit ein Flow nach einer
+Eingabe ein Ergebnis zeigt oder Übersichten/Seiten bietet. Gebaut sind darum drei Elemente:
+
+| Palette (Gruppe „Formulare“) | Element | Wirkung |
+|---|---|---|
+| Start (Formular) | `StartEvent` + `forms:FormEventDefinition` (mit `forms:Form`) | jedes gültige Absenden startet ein Token von außen mit dem Objekt |
+| Formular-Ergebnis | `EndEvent` (oder `IntermediateThrowEvent`) + `forms:FormResultEventDefinition` | schickt den Wert des Tokens an die Person zurück, die das Formular abgeschickt hat |
+| Seite | `forms:PageTask` | hält die Werte, die durchlaufen, und zeigt sie unter `/pages/…`, live; das Token läuft unverändert weiter |
+
+### 12.1 Modell (`packages/flow-model/model/forms.ecore`, Einstieg `@ddsr-flow/model/forms`)
+
+| Klasse | Inhalt |
+|---|---|
+| `Form` (`flow:BaseElement`) | `classifier` (EClass als `href="nsURI#//Name"`, typisiert `EObject` wie beim Trigger), `title`, `description`, `submitLabel`, `fields` (Auswahl und Reihenfolge; leer = alle einwertigen Attribute), `prefill` (`FormalExpression`, VALUE, optional) |
+| `FormEventDefinition` | `form` (enthalten), `resultTimeout` (ISO-8601, Vorgabe `PT10S`, höchstens `PT60S`) |
+| `FormResultEventDefinition` | `title`, `fields` (Felder eines Objekt-Werts; leer = alle) |
+| `PageTask` (`flow:Task`) | `title`, `classifier` (optional: gibt die Spalten), `fields`, `keep` (`LAST`, `LAST_PER_INSTANCE`, `LAST_N`), `size` (Vorgabe 20, 1–1000) |
+
+`FormConstraint`, `FormTask`, `layout`, `audience` sind noch nicht im Modell; das Paket bleibt dafür offen.
+
+### 12.2 Engine (`packages/engine-forms`)
+
+- **Formular-Start** (`starts: true`): beim Start des Deploys meldet die Runtime je Formular eine Registrierung
+  beim **Hub** (Dienst `flow.forms.registry`, Klasse `FormsHub`). Absenden: der Hub prüft (§12.4), dann
+  `ctx.outside(wert)` mit Token-ID `<deployment>/<element>#form<n>`, Ereignis `triggered` (`message: "form"`), `fire`
+  an die Drähte des Starts. Der Wert ist EMF-JSON mit `"eClass": "nsURI#//Name"`.
+- **Formular-Ergebnis** (`throws: true`): hat der Flow ein Ergebnis-Element, bekommt das gestartete Token
+  `msg.formReply` (zufälliger Griff, `crypto.randomUUID()`). Das Feld reist mit jeder Kopie des Tokens (auch durch Boxen).
+  Kommt ein Token mit Griff am Ergebnis an, gibt der Hub dem wartenden Absender den Wert (das erste Ergebnis gewinnt).
+  Tokens ohne Griff (oder mit abgelaufenem) laufen ohne Wirkung durch.
+- **Seite**: jedes Token legt seinen Wert (EObject als EMF-JSON) mit Zeit (Uhr der Engine) und `msg.instanceId`
+  in den Speicher der Seite und läuft weiter (ohne Ausgang endet es). Typ des Ausgangs = Typ des Eingangs.
+- `usesEngine`: die drei Klassen stehen in `ENGINE_ONLY` (ein Flow nur mit Formular und Seite läuft in der Engine); der
+  Editor nutzt jetzt dieselbe Liste.
+
+### 12.3 Ausgabe: Design
+
+**Antwort an den Absender.** Die Formularseite schickt das Formular ab (POST) und **wartet in derselben Anfrage**:
+
+| Fall | Antwort (200) | Seite zeigt |
+|---|---|---|
+| Ergebnis-Element erreicht | `{ status: "result", token, value, title?, fields?, element }` | Titel des Ergebnisses; Wert: Objekt → schreibgeschütztes Formular (derselbe Renderer, alle Widgets `readOnly`), Liste → Tabelle, sonst Text |
+| das gestartete Token scheitert | `{ status: "error", token, message }` | „Fehler im Ablauf“ mit der Meldung |
+| nichts in der Wartezeit (`resultTimeout`) | `{ status: "received", token, waited: true }` | „Empfangen“ (der Ablauf läuft noch) |
+| Flow ohne Ergebnis-Element | `{ status: "received", token, waited: false }`, sofort | „Empfangen“ |
+
+Korrelation: Griff im Token (`msg.formReply`), nicht die Token-ID (Kopien bekommen neue IDs). Fehler: der Server gibt
+dem Hub jedes Engine-Ereignis; `token-ended` mit Grund `error` für die **gestartete Token-ID** beendet das Warten.
+Ein Fehler in einer Kopie mit neuer ID (nach einer Verzweigung) wird nicht erkannt: dann kommt nach der Wartezeit
+„Empfangen“ (Entscheidung: einfach; die Spur zeigt den Fehler). Undeploy beendet alle Wartenden mit Fehler.
+
+**Seite / Übersicht.** `/pages/<deployment>/<element>`; Liste `/pages/`. Anzeige: `keep = LAST` → ein Wert als
+schreibgeschütztes Formular (bzw. Text/Tabelle), sonst Tabelle (neueste zuerst) mit Spalten Zeit, Instanz (wenn eine
+da ist) und den Feldern: gewählte `fields`, sonst Features der Klasse (die ein Wert hat), sonst die Schlüssel der Werte.
+Live über SSE (`/api/pages/…/events`, Muster wie `/api/engine/events`): bei jeder Änderung die ganze Seite (höchstens
+1000 Werte); `event: gone`, wenn die Seite geht (Undeploy, neues Deploy) – die Seite fragt nach 3 s neu.
+
+**Speicher**: Werte nur im Speicher des Servers. Ein neues Deploy oder ein Neustart leert die Seite. Persistenz kommt
+mit `engine-persistence` (`persistence-and-rest.md`).
+
+### 12.4 Prüfung
+
+- **Deploy** (Handler `validate`, auch im Editor): Klasse gesetzt, auflösbar, nicht abstrakt; jedes Feld ein
+  einwertiges, setzbares Attribut der Klasse (einmal); ein Pflicht-Feature (`lowerBound ≥ 1`, ohne Vorgabe), das
+  nicht im Formular steht, braucht `prefill`; `resultTimeout` gültig; `prefill`: Sprache und Rolle. Seite: `keep`, `size`,
+  Felder der Klasse. Ergebnis ohne Formular-Start im Flow: Warnung. Ist das Paket nicht geladen: Warnung, keine
+  Feldprüfung. Der Server lädt vor der Prüfung die lokalen Payload-Modelle der genannten Klassen (`DDSR_FLOW_MODELS`),
+  damit die Felder beim Speichern und Deploy geprüft werden.
+- **Server, bei jedem Absenden** (maßgeblich): nur die Felder des Formulars kommen vom Client (andere Schlüssel:
+  Fehler „is not a field of this form“), die übrigen aus `prefill` (im Server ausgewertet); dann `objectProblems` (neu in
+  `engine-codecs`, Grundlage von `checkObject`): Klasse, unbekannte Features, Typen, Pflicht, Containment und neu
+  **`upperBound` von Listen** – ein Fehler je Feature. 422 `{ status: "invalid", errors: [{ feature?, message }] }`;
+  die Seite zeigt den Fehler am Feld, die übrigen oben.
+- Bedingungen (`FormConstraint`, OCL) und OCL-Invarianten: Schritt 3.
+
+### 12.5 Server und Sicherheit
+
+Routen (`packages/server/src/forms.ts`; das Bündel hat kein Express, der Server hängt die Routen über den Hub ein):
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/forms` | Formular-Starts der laufenden Flows (mit `url`) |
+| GET | `/api/forms/start/:deployment/:element` | das Formular: `title`, `description`, `submitLabel`, `classKey`, `fields`, `packages`, `resultTimeoutMs`, `replies`, `value` (Startwert aus `prefill`) |
+| POST | `/api/forms/start/:deployment/:element` | Absenden (§12.3, §12.4); 404: kein laufendes Formular |
+| GET | `/api/forms/models?nsUri=` | Ecore eines Pakets, **nur** wenn ein laufendes Formular oder eine Seite es nennt, und nur aus den lokalen Payload-Modellen |
+| GET | `/api/pages`, `/api/pages/:deployment/:element`, `…/events` | Liste, Seite, Live (SSE) |
+| GET | `/forms/`, `/forms/start/…`, `/pages/`, `/pages/…` | die Formularseite (`forms.html` aus dem Editor-Build) |
+
+- **Nur von diesem Rechner** (Loopback `127.0.0.1`, `::1`) – auch wenn der Server auf `0.0.0.0` lauscht –, außer
+  mit **`DDSR_FLOW_FORMS_LAN=1`**. Auf dem Pi bleibt das aus, bis es eine Anmeldung gibt (§8, Schritt 5).
+- **CSRF**: POST nur mit `Content-Type: application/json` (sonst 415); sendet der Browser `Origin`, muss es
+  `http(s)://<Host>` dieses Servers sein (sonst 403); `Sec-Fetch-Site: cross-site` ohne `Origin`: 403. Keine CORS-Freigabe.
+- Körper höchstens **64 kB** (eigener JSON-Parser vor dem allgemeinen; sonst 413). `cache-control: no-store`, `nosniff`.
+- Klasse, Felder und Startwert kommen nur aus dem Flow-Modell; Texte des Modells werden als Text gerendert (Vue), nie als HTML.
+
+### 12.6 Formularseite (Browser)
+
+Zweiter Einstieg im Editor-Build (`packages/editor/forms.html`, Code `packages/editor/src/forms-page/`): Vue,
+`@emfts/uimodel-composer` und `@emfts/vue-registry` sind geteilt. Ablauf: Formular laden → Ecore über
+`/api/forms/models` laden (`parseEcore`, `registerPackages`) → `FormView` der gewählten Felder (`formFor`; Widgets mit
+Label, `required`, `readOnly`) → `<FormViewComposer>` auf einem EObject der Klasse → Absenden der gesetzten Felder als
+JSON. **Eigenes Feld-Widget** `FormField.vue`, registriert für alle Attribute (`Priority.OVERRIDE`): liest
+`custom.rawWidget` (Label, Pflicht-Stern, `readOnly`), Enum über den Namen des Literals, Zahlen als Zahlen (ein Text, der
+keine Zahl ist, geht als Text: der Server sagt, was falsch ist), Datum als `YYYY-MM-DD`, Fehler des Servers am Feld.
+Hell und dunkel (`prefers-color-scheme`), schmal nutzbar.
+
+### 12.7 Editor-Teil
+
+Palette „Formulare“ (Symbole `dynamic_form`, `assignment_turned_in`, `web`). Panels: **Start (Formular)** – Klasse
+(Auswahl wie Trigger/New), Titel, Text, Knopftext, Felder (Haken, ↑ für die Reihenfolge, Typ, Pflicht-Stern), Wartezeit;
+**Formular-Ergebnis** – Titel, Felder (Text, durch Komma getrennt); **Seite** – Titel, keep, N, Klasse (optional),
+Felder. Läuft der Flow, zeigt das Panel den Link „Formular öffnen ↗“ bzw. „Seite öffnen ↗“ (neue Panel-Eigenschaft
+`deployment`: der Name des Deploys). Auf der Fläche: `▤ form Bestellung`, `▤ form result`, Untertitel `Page · last 20`.
+Der Editor lädt beim Öffnen eines Flows die Payload-Modelle, die der Flow selbst nennt, vom Server (auch ohne Broker);
+dann sind die Felder auswählbar und geprüft.
+
+### 12.8 Entscheidungen dieses Schritts (einfachste Wahl)
+
+1. **Hub vom Server**: der Server erzeugt den `FormsHub` (Klasse aus dem Bündel) und gibt ihn als Dienst
+   `flow.forms.registry`, wie `flow.states.store`. Grund: die Engine-Registry nimmt nur die SPI-Dienste an; so bleibt
+   das Bündel ohne Express. Ohne Hub startet ein Flow mit Formular-Start nicht (Deploy-Fehler).
+2. **Formular ohne `generic-default.uimodel.xmi`**: die Seite baut die `FormView` selbst (wie `deriveForm`, Weg B), denn
+   Auswahl und Reihenfolge der Felder sind so direkt; die Vorlage ist im npm-Paket nicht exportiert. Eigene Layouts
+   (`.uimodel.xmi`) erst in Schritt 4.
+3. **Formularseite im Editor-Paket** (`src/forms-page/`), nicht `engine-forms/src/ui`: sie nutzt `models.ts` des Editors.
+   Reine Anzeige-Helfer liegen im Bündel (`@ddsr-flow/engine-forms/view`).
+4. **Warten in der POST-Anfrage** statt eigener Ergebnis-URL (kein zweiter Weg, kein Zustand im Browser).
+5. **Fehler nur für die gestartete Token-ID** (§12.3).
+6. **Kein eigenes Spur-Ereignis**: das Absenden ist ein `triggered` (wie der manuelle Start, `message: "form"`);
+   `form-submitted` usw. kommen mit `FormTask` (Schritt 2).
+7. Der Ausgang des Formular-Starts hat (noch) den Typ `any` (strenge Drähte: wie beim Signal-Start).
+8. **Nur einwertige Attribute** im Formular (Listen, Containment: Schritt 4); ein Listen-Feld in `fields` ist ein Fehler.
+9. Ecore für die Seite nur aus den **lokalen Payload-Modellen** des Servers; Klassen nur aus dem Katalog/Broker oder
+   einem Upload im Editor gehen (noch) nicht – der Server muss die Klasse kennen.
+10. Ist eine Klasse beim Deploy unbekannt, liest der Server die lokalen Payload-Modelle neu (eine neue oder geänderte
+    Datei braucht keinen Neustart).
+
+### 12.9 Offen
+
+- EMFTs: eine Referenz `href="urn:…#//Name"` (nsURI mit Schema `urn:`) auf ein nicht registriertes Paket wird beim
+  Laden im Editor (`FlowDocument.parse`) **falsch aufgelöst** (gespeichert als `classifier="p"`, das lokale
+  Wurzelelement). Mit `http://…`-nsURIs passiert das nicht; das Beispiel nutzt darum `http://example.org/…`. Ticket an
+  EMFTs (URI-Auflösung) offen.
+- Persistenz der Seiten (mit `engine-persistence`), Anmeldung und `audience` (Schritt 5), `FormTask` (Schritt 2),
+  Bedingungen (Schritt 3), strenger Typ am Ausgang des Formular-Starts.
+
+### 12.10 Beispiel und Prüfung
+
+Beispiel: `docs/examples/formular-bestellung.xmi` (+ `.flowdi`), Klasse in `docs/examples/models/bestellung.ecore`
+(Verzeichnis in `DDSR_FLOW_MODELS`). Formular-Start „Bestellen“ → Seite „Letzte Bestellungen“ (`LAST_N`, 20) → Skript
+„Bestätigen“ (eilig → Prio HOCH) → Formular-Ergebnis „Danke“. Formular: `/forms/start/formular-bestellung/bestellen`,
+Seite: `/pages/formular-bestellung/liste`.
+
+Tests: `packages/engine-forms/test/forms.test.ts` (Hub, Prüfung je Feld, Prefill, Ergebnis, Fehler, Wartezeit, keep,
+Validierung), `packages/server/test/forms.test.ts` (Routen, 422, 415/403/413, Modelle, SSE, Feldprüfung beim Deploy),
+`packages/editor/test/forms-bundle.test.ts` (Palette, Panels, Validierung, Speichern/Laden, Modellseite der
+Formularseite). Im Browser (headless Chrome) geprüft: Liste, Formular, Fehler am Feld, Ergebnis, Seite live, Panels.
