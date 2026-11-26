@@ -13,6 +13,7 @@
 // editor parts, taken directly.
 import { editorBundles, EDITOR_BUNDLE_SERVICE, useEditorBundles, type EditorBundle } from './editor-bundles';
 import { importRemoteEditor } from './store/remote-editor';
+import { wasmEditorModule, type WasmInfo } from './store/wasm-editor';
 
 /** A bundle of the server (GET /api/bundles). */
 export interface ServerBundle {
@@ -28,6 +29,8 @@ export interface ServerBundle {
   installed?: boolean;
   /** Its own models (.ecore files of the server, with digests). */
   models?: Array<{ url: string; sha256: string }>;
+  /** A WASM bundle (docs/bundle-store.md §11): no editor code; editor is "wasm:<id>@<version>", the editor part is made from these data and the models. */
+  wasm?: WasmInfo;
 }
 
 /** The versions of the shared libraries the server reports (GET /api/bundles: shared). */
@@ -91,6 +94,7 @@ const quiet = { debug() {}, info() {}, warn: (m: string) => console.warn(`[tsm] 
 async function importEditor(b: ServerBundle): Promise<EditorModule> {
   const built = BUILT_EDITORS[b.editor!];
   if (built) return built();
+  if (b.wasm) return wasmEditorModule(b as ServerBundle & { wasm: WasmInfo });
   if (b.editorSha256) return importRemoteEditor(b, sharedVersions);
   return import(/* @vite-ignore */ b.editor!) as Promise<EditorModule>;
 }
@@ -125,7 +129,7 @@ export async function loadWithTsm(list: readonly ServerBundle[]): Promise<LoadRe
     const dependencies = (b.requires ?? []).map((r) => editorOf.get(r)!).filter(Boolean);
     const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }], ...(dependencies.length ? { dependencies } : {}) };
     try {
-      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 ? await importEditor(b) : undefined;
+      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 || b.wasm ? await importEditor(b) : undefined;
       loader.register([manifest] as never);
       await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
     } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }
@@ -149,7 +153,7 @@ export async function syncEditorBundles(list: readonly ServerBundle[], shared?: 
   if (current?.mode !== 'tsm') return loadPlain(list);
   const { loader, order } = current;
   const { ok, failed } = loadable(list);
-  const key = (b: ServerBundle) => `${b.editor}|${b.version}|${b.editorSha256 ?? ''}`;
+  const key = (b: ServerBundle) => `${b.editor}|${b.version}|${b.editorSha256 ?? ''}|${b.wasm ? `${b.wasm.moduleSha256}|${b.wasm.granted.join(',')}` : ''}`;
   const now = new Map(ok.map((b) => [b.id, b]));
   for (const b of current.list) {
     const next = now.get(b.id);
@@ -164,7 +168,7 @@ export async function syncEditorBundles(list: readonly ServerBundle[], shared?: 
     const dependencies = (b.requires ?? []).map((r) => editorOf.get(r)!).filter(Boolean);
     const manifest = { id: b.editor!, version: b.version, entry: b.editor!, provides: [{ id: EDITOR_BUNDLE_SERVICE }], ...(dependencies.length ? { dependencies } : {}) };
     try {
-      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 ? await importEditor(b) : undefined;
+      const container = BUILT_EDITORS[b.editor!] || b.editorSha256 || b.wasm ? await importEditor(b) : undefined;
       loader.register([manifest] as never);
       await loader.loadModule(manifest as never, { awaitCascade: true, ...(container ? { container } : {}) });
     } catch (err) { failed.push({ id: b.id, reason: (err as Error).message }); }

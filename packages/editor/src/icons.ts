@@ -82,6 +82,8 @@ import extension from '@material-symbols/svg-400/outlined/extension.svg?raw';
 import upgrade from '@material-symbols/svg-400/outlined/upgrade.svg?raw';
 import verified from '@material-symbols/svg-400/outlined/verified.svg?raw';
 import gpp_bad from '@material-symbols/svg-400/outlined/gpp_bad.svg?raw';
+import verified_user from '@material-symbols/svg-400/outlined/verified_user.svg?raw';
+import remove_moderator from '@material-symbols/svg-400/outlined/remove_moderator.svg?raw';
 import key from '@material-symbols/svg-400/outlined/key.svg?raw';
 
 const RAW = {
@@ -161,6 +163,8 @@ const RAW = {
   upgrade,
   verified,
   gpp_bad,
+  verified_user,
+  remove_moderator,
   key,
   dynamic_form,
   assignment_turned_in,

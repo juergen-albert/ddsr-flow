@@ -20,13 +20,15 @@ const BY_KEY: Record<string, IconName> = {
 /** The icon of a palette entry; Node-RED node types (key red:<type>) share one. */
 export function paletteIcon(key: string): IconName | undefined {
   if (key.startsWith('red:')) return 'hub';
+  // a WASM bundle of the bundle store (store/wasm-editor.ts)
+  if (key.startsWith('wasm:')) return 'extension';
   return BY_KEY[key];
 }
 
 /** The icon of a palette group (the head of the group). */
 export function groupIcon(group: string): IconName | undefined {
   if (group.startsWith('Node-RED')) return 'hub';
-  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received', Formulare: 'dynamic_form' } as Record<string, IconName>)[group];
+  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received', Formulare: 'dynamic_form', Bundles: 'extension' } as Record<string, IconName>)[group];
 }
 
 const TASKS: Record<string, IconName> = {
