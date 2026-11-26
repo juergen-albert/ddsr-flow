@@ -1,8 +1,10 @@
 # Bündel-Shop: Bündel aus signierten Repositories nachinstallieren (Konzept, Stand 2026-11-26)
 
-Freigegeben durch Markus („App Store umsetzen“). **Gebaut (2026-11-26): Schritte 1, 2 und 4 von §8**, siehe §10.
-Schritt 3 (Sandbox-Prozess) und 5 (SES, Stufe trusted) fehlen: **die Rechte werden angezeigt und erteilt, aber noch
-nicht durchgesetzt**; jedes installierte Bündel läuft im Server-Prozess mit allen Rechten.
+Freigegeben durch Markus („App Store umsetzen“). **Gebaut (2026-11-26): Schritte 1, 2 und 4 von §8**, siehe §10,
+und **Schritt 3 als WASM-Laufzeit** (Stufe `restricted`), siehe §11: die Rechte von WASM-Bündeln **werden
+durchgesetzt**. Es fehlen Schritt 5 (SES, Stufe trusted) und der Node-Sandbox-Prozess für fremde JS-Bündel: die
+Rechte von JS-Bündeln werden angezeigt und erteilt, aber nicht durchgesetzt; ein JS-Bündel läuft im Server-Prozess
+mit allen Rechten und installiert nur noch aus Repositories mit der Stufe `core` oder `trusted`.
 
 Ziel: Engine-Bündel (Handler, Sprachen, Codecs, Editor-Teile, eigene EPackages) ohne neuen Build
 von ddsr-flow nachinstallieren. Die Bündel kommen aus Repositories, die der Admin einträgt. Jedes
@@ -298,7 +300,8 @@ Neuer Reiter „Bündel“:
    nachinstallieren (Engine-Teil, Editor-Teil, EPackage).
 2. **Signierte Repositories:** `@ddsr-flow/bundle-trust`, `bundle-keygen.sh`, `publish-bundle.sh`,
    eigenes Test-Repository, eingebaute Schlüssel.
-3. **Sandbox-Prozess** (Stufe restricted) mit Permission Model und RPC-Schicht.
+3. **Sandbox-Prozess** (Stufe restricted) mit Permission Model und RPC-Schicht. **Gebaut (2026-11-26) als
+   WASM-Laufzeit** nach dem Prototyp `~/dev2/ddsr-bundles` (§11); der Node-Sandbox-Prozess für fremde JS-Bündel fehlt.
 4. **Shop-Seite** im Editor.
 5. **SES** und Stufe trusted (nach dem Versuch mit `lockdown()`), Updates, TSM-Features (mehrere
    Bündel als Paket).
@@ -435,3 +438,124 @@ Umgebung: `FLOW_BUNDLES_TRUST=builtin` (nur eingebaute Repositories), `DDSR_FLOW
 - `fetch`-Hülle nach `net:`-Rechten, DDSR-Proxy nach `ddsr:`-Rechten (die erteilten Rechte stehen in `installed.json`).
 - Die Stufe (`installed.json` `trust`) entscheidet dann: `core` im Prozess, sonst Sandbox.
 - Der Editor-Teil bleibt ohne Sandbox (§4); `editor:ui` ist das Recht dafür.
+
+## 11. Umsetzung von Schritt 3: WASM-Laufzeit (2026-11-26)
+
+Auftrag Markus: „mit unserem Prototypen bau mal bitte den dritten Part für unseren App Store“. Ansatz des Prototyps
+`~/dev2/ddsr-bundles` (dort `docs/konzept.md` §4–§6, §10): fremde Bündel sind **signierte WebAssembly-Module**; sie
+laufen in einem Worker des Servers; der Server (die Hauptanwendung) hält die Freigaben und prüft jeden Rückruf. Ein
+WASM-Modul hat keinen Weg nach außen außer den Host-Funktionen, die der Server ihm gibt (kein `fs`, kein Netz, kein
+`child_process`: nicht verboten, sondern nicht vorhanden).
+
+### Was gebaut ist
+
+| Teil | Ort |
+|---|---|
+| WASM-Laufzeit: Prüfung beim Laden (nur Importe `ctx.*` des Vertrags, Exporte `memory`/`alloc`/`execute`, erster Speicher mit Maximum ≤ Limit), **ein** Worker für alle WASM-Bündel, Zeitlimit je Aufruf, Host-Funktionen nach den Rechten (Rest: Stub, Ergebnis −1, Meldung „refused“), `invoke` mit `Atomics.wait` | `packages/engine-wasm` (`runtime.ts`, `worker-source.ts`, `check.ts`, `permissions.ts`) |
+| Zweite Prüfung jedes Rückrufs im Server gegen die Freigabe genau des aufgerufenen Bündels | `engine-wasm/src/context.ts` (`CheckedContext`) |
+| Weiterleitungs-Handler (Flavor `local`, im Prozess) je `classKey`; Fehler → `Failure` der Art `bundle` | `engine-wasm/src/handler.ts`; neue Fehlerart `bundle` in `engine-spi` (`types.ts`, `engine.ecore`) |
+| Vertrag als Ecore: `ElementHandler.execute`, `Context` (`emit`, `outside`, `log`, `invoke`, `number`, `config`) mit Annotation `permission` | `packages/flow-model/model/bundles.ecore`; Tabelle `engine-wasm/src/contract.ts`, Rust `engine-wasm/contract/contract.rs` (kopiert; `contract.test.ts` vergleicht mit dem Ecore) |
+| Manifest `kind: "wasm"`, Freigaben an Modul und Unterzeichner gebunden, `grant`/`revoke`, Regel der Stufen | `bundle-trust` (Prüfung des Manifests), `server/src/store/store.ts`, `routes.ts`, `repositories.ts` |
+| Objekte dynamischer EPackages mit Eigenschaften je Feature (`node.id`, `task.threshold`) wie generierte Klassen | `flow-model` `withFeatureProperties` (Server: `store/models.ts`; Editor: `store/wasm-editor.ts`) |
+| Editor: Palette-Eintrag (Gruppe „Bundles“), Inspektor (Attribute aus dem Ecore im allgemeinen Formular, dazu Panel „wasm-element“), Form mit einem Ausgang je Port, Prüfung der Ports – alles aus Manifest und Ecore, kein Code des Bündels | `editor/src/store/wasm-editor.ts`, `WasmElementPanel.vue`, `bundle-loader.ts` |
+| Shop-Seite: Art (WASM/JS), Modul-Hash kurz, Unterzeichner, verlangte und erteilte Rechte, „Grant…“, „Revoke“; der Install-Dialog erlaubt bei WASM eine Teilmenge | `editor/src/store/BundleStore.vue`, `store-api.ts` |
+| WAT-Assembler (aus dem Prototyp), Bau und Veröffentlichung von WASM-Bündeln (WAT oder Rust) | `bundle-tools/lib/wat.mjs`, `lib/publish-wasm.mjs`, `dev/publish-bundle.sh --wasm <ordner>` |
+| Test-Bündel | `dev/bundle-repo/wasm/threshold` (WAT), `sneaky` (WAT), `scale-rs` (Rust, `rustc +stable --target wasm32-unknown-unknown`, Speicher fest auf `memoryMaxPages` wie `build-bundles.ts` des Prototyps) |
+| Tests | `engine-wasm/test/runtime.test.ts` (11), `contract.test.ts` (3), `server/test/store-wasm.test.ts` (11), `editor/test/wasm-editor.test.ts` (2) |
+
+Lokal ausprobieren:
+
+```
+export PATH=$HOME/.local/share/pnpm:$PATH
+pnpm install && pnpm -r build
+dev/bundle-repo/build.sh                  # Schlüssel (einmal); states, threshold, sneaky, scale-rs nach dev/bundle-repo/repo
+node dev/bundle-repo/serve.mjs 18941      # Repository über HTTP
+DDSR_FLOW_DATA=/tmp/flow-wasm DDSR_FLOW_PORT=18970 node packages/server/dist/main.js
+# Editor http://127.0.0.1:18970 → „n Bundles“ → URL http://127.0.0.1:18941 + öffentlicher Schlüssel (Stufe restricted)
+#   → threshold installieren (Rechte wählen) → Palette „Bundles“ → Threshold; Ports above/below verdrahten
+```
+
+### Entscheidungen dieses Schritts
+
+1. **Ein Worker für alle WASM-Bündel** (RAM des Pi; Prototyp: ca. 14–21 MB je Worker). Der Code des Workers ist ein
+   String (`new Worker(code, { eval: true })`): derselbe Code aus `src` (Tests) und `dist` (Server). Aufrufe stehen in
+   einer Schlange (ein Aufruf zur Zeit). **Zeitlimit:** der Worker wird beendet, der Aufruf scheitert mit `timeout`, der
+   nächste Aufruf startet einen neuen Worker und lädt **alle** Module wieder (die anderen Bündel verlieren nur ihren
+   WASM-Speicher). Vorgabe 1000 ms (`FLOW_WASM_TIMEOUT_MS`), höchstens 16 Seiten (1 MiB) Speicher je Modul, Heap des
+   Workers 32 MB. Keine Quarantäne für Bündel, die das Limit reißen (Prototyp-Konzept §13, Frage 3).
+2. **Signatur und SHA-256:** die Kette des Shops (signierter Index → Manifest → Datei) prüft das Modul; der Prototyp hatte
+   eine Signatur je Manifest (`manifest.sig`). **Unterzeichner** = Fingerabdruck des Schlüssels, der den Index signiert
+   hat (beim Installieren bzw. Update gespeichert: `installed.json` `signer`).
+3. **Freigabe** (`installed.json` `grant`: `sha256` des Moduls, `signer`, `requested`, `granted`, `approvedAt`,
+   `approvedBy`). Vor jedem Aufruf prüft der Server, dass die Freigabe zu genau diesem Modul und Unterzeichner passt;
+   sonst `Failure` `bundle` („not approved“, „another module“, „another signer“). Ein Update mit gleichem Modul behält
+   die Freigabe; ein geändertes Modul braucht eine neue (`POST /api/bundles/:id/grant`, oder `update` mit `grant`).
+4. **Teilmenge der Rechte:** bei WASM erteilt der Admin einen Teil der verlangten Rechte; ein nicht verlangtes Recht →
+   409 `{ notRequested }`. Ohne `grant` beim Installieren → 409 `{ needs }` wie bisher. Bei JS bleibt es bei „alle
+   erteilen“.
+5. **Rechte dieses Schritts:** `engine:emit`, `engine:outside`, `log`, `ddsr:invoke:<provider>/<contract>` (Muster mit
+   `*`). `number` und `config` (eigene Eingabe) brauchen keins. Ein WASM-Manifest mit anderen Rechten (`net:`,
+   `storage:own`) installiert nicht.
+6. **`invoke`:** die Prüfung ist gebaut (Stub ohne Recht; zweite Prüfung im Server), aber **der Server hat keinen
+   DDSR-Zugang für Bündel**, der zu `provider/contract` passt (die vorhandenen Connectoren rufen Instanzen einer
+   Instanzquelle, keine Ziele nach Namen). Ein erteiltes `invoke` wird darum mit Grund abgelehnt (−1, Log „the server
+   has no DDSR access for bundles in this step“). Der Handler nimmt eine `invoke`-Funktion an (`ContextSinks.invoke`);
+   im Test mit einer Attrappe geprüft.
+7. **Stufen:** `core` und `trusted`: JS-Bündel im Server-Prozess wie bisher. **WASM-Bündel laufen immer in der
+   WASM-Laufzeit**, gleich welche Stufe (auch `core`), und ihre Rechte gelten immer. `restricted` + JS: Installieren
+   (und Start nach einem Neustart) abgelehnt („… the sandbox process, which is not built“). Der **Node-Sandbox-Prozess
+   (§5.3) ist nicht gebaut**. Maßgeblich ist die Stufe des Repositorys jetzt (ohne Repository: die beim Installieren).
+   Der Server-Test des Shops (`store.test.ts`) trägt sein Repository darum mit Stufe `trusted` ein.
+8. **Ports und Drähte:** `emit(port, payload)` schickt das Token über die Drähte mit `sourcePort = port`; leerer
+   `payload` = unverändert. Die Ausgaben gehen erst nach `execute` = 0 weiter (die erste behält das Token, die weiteren
+   sind Kopien über `fork`); ohne `emit` endet das Token. `outside(payload)`: ein neues Token über die Drähte ohne Port.
+   `log` wird ein Engine-Ereignis `log` (Stufe 0–3 → debug … error); ein abgelehnter Rückruf ein `log` mit Stufe `warn`
+   („refused: … needs …“).
+9. **Fehler:** Rückgabe ≠ 0, Trap, Zeitlimit, Worker weg, keine gültige Freigabe → `FlowFailure('bundle', …)` →
+   `fail(token, …)`: Exception-Ausgang der Box, aus der das Token zuletzt kam, sonst `unhandled` (engine-spi §3.3). Die
+   Engine und die anderen Modelle laufen weiter. Im Server-Test geprüft über das Ereignis `exception` (`kind: bundle`);
+   ein Fall mit Box und Fehler-Randereignis ist nicht eigens getestet.
+10. **Element und Token für das Bündel:** Element = `eClass` + seine Attribute (keine Referenzen, keine Kinder); Token =
+    `{ id, payload, instanceId?, previous? }`, beides JSON.
+11. **Modell eines WASM-Bündels in der Engine:** ein Modell mit einem Element einer aktiven WASM-Klasse läuft in der
+    Engine, nicht in Node-RED (`FlowServer.isEngineModel`).
+12. **Dynamische Klassen:** das Ecore des Bündels wird zur Laufzeit geparst (keine generierten Klassen). Engine und
+    Editor lesen Features als Eigenschaften (`node.id`); darum bekommt jedes Objekt dieser Pakete Eigenschaften je
+    Feature (`withFeatureProperties`, über `registerCreator` der Fabrik).
+13. **Editor ohne Code des Bündels:** `GET /api/bundles` liefert für WASM-Bündel `editor: "wasm:<id>@<version>"` und
+    `wasm` (Klasse, Ports, Palette, erteilte Rechte, Modul-Hash); das `.ecore` lädt der Editor vom Server und prüft die
+    Prüfsumme. Die Felder im Inspektor kommen aus dem allgemeinen Formular der Klasse (wie bei jedem Element).
+14. **Vertrag:** `model/bundles.ecore` ist die Quelle; die Host-Tabelle und `contract.rs` sind Kopien aus dem Generator
+    des Prototyps (`tools/gen-contract.ts`). **Kein Generator in `packages/m2t`** in diesem Schritt; `contract.test.ts`
+    prüft, dass Tabelle, Rust-Datei und Ecore übereinstimmen. Dienstnamen wie im Prototyp: `flow.bundles.ElementHandler`,
+    `flow.bundles.Context` (nicht `flow.engine.*`, damit keine Verwechslung mit den TSM-Dienst-IDs).
+15. **Manifest:** `kind: "wasm"`, `entry: "./module.wasm"` (das Modul ist der Code; die TSM-PluginRegistry verlangt
+    `entry`), `classKey`, `ports`, `memoryMaxPages`, `models` (Ecore der Klasse), `palette` (optional), `permissions`.
+    Ein WASM-Manifest darf keinen Editor-Teil haben.
+16. **Nur Flavor `local`:** keine Anmeldung und Suche über DDSR, kein IPC-Flavor, keine Änderung an emf.services.
+
+### API (neu)
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| POST | `/api/bundles/:id/grant` | `{ permissions }` (WASM): Teil der verlangten Rechte; mehr → 409 `{ notRequested }` |
+| POST | `/api/bundles/:id/revoke` | WASM: Freigabe entfernen (Elemente scheitern mit `bundle`) |
+| POST | `/api/bundles/install` | zusätzlich 409 `{ notRequested }`; ohne `grant` 409 `{ needs }` |
+| GET | `/api/bundles/store` | zusätzlich `wasm: { enforced: true }` |
+
+`GET /api/bundles/installed` und `/available` liefern zusätzlich `kind`, `classKey`, `ports`, `moduleSha256`;
+installierte dazu `signer`, `grantValid`, `grantReason`, `enforced`.
+
+### Was offen ist
+
+- **DDSR-Zugang für `ddsr:invoke`** (Ziel `provider/contract` → Implementierung beim Broker, Aufruf mit der Identität
+  des Servers). Heute: geprüft und abgelehnt.
+- **Node-Sandbox-Prozess** für fremde JS-Bündel (§5.3) und **SES** für `trusted` (Schritt 5).
+- `net:` (Host-Funktion `fetch`) und `storage:own` für WASM-Bündel.
+- Generator des Vertrags in `packages/m2t` (Tabelle, `contract.rs`, WIT, DDSR-`ServiceInterface`).
+- **Pi nicht geprüft:** V8-WASM auf armv7, Speicher des Workers, Zeit je Aufruf (Annahme des Prototyps: 5–10× Laptop).
+- DDSR-Flavors (Anmeldung beim Broker, IPC, Laufzeit als eigener Prozess ohne Netz), Abbruch eines Aufrufs beim Ende
+  des Tokens (`$/cancelRequest`), `deploy`/`start`/`stop` des Vertrags, Prüfteil des Bündels im Editor
+  (`.uimodel.xmi`, WASM-Prüfmodul).
+- Quarantäne für Bündel, die das Zeitlimit oft reißen; Zeitlimit je Element.
+- Ein schon offenes Modell zeigt ein neues WASM-Element erst nach erneutem Öffnen (wie bei JS-Bündeln, §10).

@@ -118,7 +118,7 @@ den Eingangstyp nur aus, wenn der Handler ihn braucht); im Ecore ist `inputType`
 | `fire(flows[], Token, payload?)` | schickt das Token über jeden Draht (je eine Kopie, die erste behält die Token-ID), ohne zu warten; mit `payload` tragen die Kopien diesen Wert. **Keine Drähte: das Token endet hier** (`end`). |
 | `end(Token, TokenEndReason, message)` | das Token endet am aktuellen Ort (Live-Ansicht, Gegendruck seines Stroms) |
 | `drop(Token, reason, element, operation)` | Token nicht angenommen (nie still): Ereignis `dropped`, dann Ende |
-| `fail(Token, Failure)` | der Fehler geht an den Exception-Ausgang der Box, aus der das Token zuletzt kam; ohne einen: `unhandled`, Token endet mit `error` |
+| `fail(Token, Failure)` | der Fehler geht an den Exception-Ausgang der Box, aus der das Token zuletzt kam; ohne einen: `unhandled`, Token endet mit `error`. Fehlerart `bundle` (neu 2026-11-26): ein WASM-Bündel des Shops ist gescheitert (Fehlercode, Trap, Zeitlimit, keine gültige Freigabe; `bundle-store.md` §11) |
 | `outside(payload, correlation?): Token` | ein neues Token von außen (keine Herkunft). `correlation`: die Instanz, die ein Box-Eingang ruft (Signale). |
 | `fork(Token): Token` | eine Kopie des Tokens mit neuer ID (gleiche Herkunft, gleiches Abbruchsignal): ein Element, das für ein Token mehrere weiterschickt (Node-RED STREAM: jeder Wert ein eigenes Token, Live-Ansicht). |
 | `compile(FormalExpression, ExpressionRole): CompiledExpression` | übersetzt mit der registrierten Sprache ihrer URI (leer: OCL) |

@@ -217,6 +217,19 @@ und Zustandsmaschine (Merge `34b7c9d`).
 installiert, läuft (Test und Browser). **Rechte werden angezeigt, nicht durchgesetzt** (Sandbox: Schritt 3).
 Änderungen am Shop nur von localhost oder mit `DDSR_FLOW_ADMIN_TOKEN`. Doku `bundle-store.md` §10. Nicht am Pi.
 
+**26.11. (bundle-store-step3): Bündel-Shop, Schritt 3 „Sandbox“ als WASM-Laufzeit.** Auftrag Markus („mit unserem
+Prototypen bau mal bitte den dritten Part für unseren App Store“), Ansatz des Prototyps `~/dev2/ddsr-bundles`. Neues
+Paket `@ddsr-flow/engine-wasm`: **ein** Worker für alle WASM-Bündel, Prüfung beim Laden (nur `ctx.*` aus dem Vertrag,
+Exporte, Speicher-Maximum ≤ 16 Seiten), Zeitlimit je Aufruf (Worker beenden, neuer Worker, alle Module laden neu),
+Host-Funktionen nach den Rechten (Rest: Stub −1, „refused“), zweite Prüfung im Server, Weiterleitungs-Handler je
+`classKey` (Fehler → Failure `bundle`). Vertrag `flow-model/model/bundles.ecore`. Manifest `kind: wasm`; Rechte von
+WASM-Bündeln **werden durchgesetzt**, Freigabe in `installed.json` an SHA-256 des Moduls + Unterzeichner gebunden,
+Teilmenge erlaubt, mehr → 409; `POST /api/bundles/:id/grant|revoke`. JS-Bündel aus `restricted`-Repositories
+installieren nicht mehr (kein Node-Sandbox-Prozess). Editor: Palette, Inspektor, Form aus Manifest + Ecore (kein Code
+des Bündels); Shop-Seite zeigt Art, Modul-Hash, Unterzeichner, verlangte/erteilte Rechte, Grant/Revoke.
+Test-Repository: `dev/bundle-repo/wasm/` (threshold, sneaky in WAT; scale-rs in Rust). `invoke` ist geprüft, aber
+ohne DDSR-Zugang (refused). Doku `bundle-store.md` §11. Nicht am Pi.
+
 **26.11. (forms-bundle): Bündel `@ddsr-flow/engine-forms` – Formular-Start und Ausgabe.** EPackage `forms`
 (`Form`, `FormEventDefinition`, `FormResultEventDefinition`, `PageTask`), Palette „Formulare“: **Start (Formular)**
 (jedes gültige Absenden startet ein Token mit dem Objekt der Klasse), **Formular-Ergebnis** (der Wert geht an die
@@ -259,7 +272,7 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 - **Neu (26.11.): Formulare aus dem Modell** – Konzept `forms-bundle.md` (Bündel engine-forms mit EMFTs UI: Formular-Start, FormTask; Spike `packages/editor/test/forms-spike.test.ts`; wartet auf Freigabe durch Markus, 8 offene Fragen §11).
 - **Neu (26.11.): Persistenz und REST** – Konzept `persistence-and-rest.md` (Bündel engine-rest und engine-persistence, Muster aus eclipse-fennec emf.persistence-jpa/emf.jakarta.rest/emf.util; Speicher im Flow-Server FILE→SQLite; wartet auf Freigabe, 10 offene Fragen §8).
-- **Bündel-Shop** (`bundle-store.md`): Schritte 1, 2, 4 gebaut (26.11.); offen: Schritt 3 (Sandbox-Prozess, Rechte durchsetzen), 5 (SES), Ort unseres eigenen Repositorys, Anmeldung statt Loopback/Token.
+- **Bündel-Shop** (`bundle-store.md`): Schritte 1, 2, 4 gebaut (26.11.), Schritt 3 als WASM-Laufzeit (26.11., §11); offen: DDSR-Zugang für `ddsr:invoke`, Node-Sandbox-Prozess für fremde JS-Bündel, `net:`/`storage:own` für WASM, Generator des Vertrags in m2t, Messung auf dem Pi, 5 (SES), Ort unseres eigenen Repositorys, Anmeldung statt Loopback/Token.
 
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
