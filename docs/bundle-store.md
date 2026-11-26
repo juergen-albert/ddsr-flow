@@ -2,9 +2,10 @@
 
 Freigegeben durch Markus („App Store umsetzen“). **Gebaut (2026-11-26): Schritte 1, 2 und 4 von §8**, siehe §10,
 und **Schritt 3 als WASM-Laufzeit** (Stufe `restricted`), siehe §11: die Rechte von WASM-Bündeln **werden
-durchgesetzt**. Es fehlen Schritt 5 (SES, Stufe trusted) und der Node-Sandbox-Prozess für fremde JS-Bündel: die
-Rechte von JS-Bündeln werden angezeigt und erteilt, aber nicht durchgesetzt; ein JS-Bündel läuft im Server-Prozess
-mit allen Rechten und installiert nur noch aus Repositories mit der Stufe `core` oder `trusted`.
+durchgesetzt**, und **Schritt 5** (SES, Stufe `trusted`, Features), siehe §12: JS-Bündel aus `trusted`-Repositories
+laufen je in einem SES-Compartment mit Rechten, die durchgesetzt werden; JS-Bündel aus `core`-Repositories laufen im
+Server-Prozess mit allen Rechten (nicht durchgesetzt). Es fehlt der Node-Sandbox-Prozess für fremde JS-Bündel (Stufe
+`restricted`: nur WASM).
 
 Ziel: Engine-Bündel (Handler, Sprachen, Codecs, Editor-Teile, eigene EPackages) ohne neuen Build
 von ddsr-flow nachinstallieren. Die Bündel kommen aus Repositories, die der Admin einträgt. Jedes
@@ -204,7 +205,8 @@ SES (Endo):
 
 Grenzen: kein Schutz gegen Endlosschleifen und Speicherverbrauch (gemeinsamer Event-Loop).
 `lockdown()` wirkt auf den ganzen Prozess; ob `@emfts/core`, Node-RED und Langium damit laufen, ist
-offen (bei Node-RED skeptisch) → Versuch, bevor die Stufe trusted gebaut wird.
+offen (bei Node-RED skeptisch) → Versuch, bevor die Stufe trusted gebaut wird. **Ergebnis (§12):** alles läuft unter
+`lockdown()` (zwei kleine Anpassungen für TSM), die ganze Testreihe ebenso.
 
 ### 5.3 Sandbox-Prozess
 
@@ -304,7 +306,8 @@ Neuer Reiter „Bündel“:
    WASM-Laufzeit** nach dem Prototyp `~/dev2/ddsr-bundles` (§11); der Node-Sandbox-Prozess für fremde JS-Bündel fehlt.
 4. **Shop-Seite** im Editor.
 5. **SES** und Stufe trusted (nach dem Versuch mit `lockdown()`), Updates, TSM-Features (mehrere
-   Bündel als Paket).
+   Bündel als Paket). **Gebaut (2026-11-26)** (§12): `lockdown()` beim Start (`FLOW_SES`, Vorgabe an), je
+   trusted-JS-Bündel ein Compartment mit Fähigkeiten nur nach Freigabe, Features im signierten Index.
 
 ## 9. Offene Fragen an Markus
 
@@ -559,3 +562,159 @@ installierte dazu `signer`, `grantValid`, `grantReason`, `enforced`.
   (`.uimodel.xmi`, WASM-Prüfmodul).
 - Quarantäne für Bündel, die das Zeitlimit oft reißen; Zeitlimit je Element.
 - Ein schon offenes Modell zeigt ein neues WASM-Element erst nach erneutem Öffnen (wie bei JS-Bündeln, §10).
+
+## 12. Umsetzung von Schritt 5: SES, Stufe trusted, Features (2026-11-26)
+
+Auftrag Markus: „Stufe 5 an.“ Erst der Versuch mit `lockdown()` (§5.2), dann der Bau.
+
+### Phase A: Versuch mit `lockdown()`
+
+`ses@2.3.0` (Endo). Geprüft: Start des Servers mit allen eingebauten Bündeln (TSM, Node-RED 4.0.9, Langium/OCL,
+express, `@emfts/core`, Engine-Bündel, WASM-Worker) und die ganze Testreihe (`npx vitest run`), jeweils mit
+`lockdown()` vor allen Modulen des Servers.
+
+| Bruch | Ursache | Lösung |
+|---|---|---|
+| TSM startet nicht: „Cannot define property decorate, object is not extensible“ | TSM lädt `reflect-metadata`; das ergänzt `Reflect` um Funktionen. Nach `lockdown()` ist `Reflect` eingefroren. | siehe nächste Zeile |
+| `reflect-metadata` vor `lockdown()` geladen: `lockdown()` scheitert („Cannot delete property Symbol(@reflect-metadata:registry)“) | `reflect-metadata` legt ein nicht konfigurierbares Symbol an `Reflect` an; `lockdown()` entfernt unbekannte Eigenschaften der eingebauten Objekte und kann es nicht. | Nach `lockdown()` bekommt das Start-Compartment eine eigene Kopie von `Reflect` (die globale Bindung ist schreibbar); `reflect-metadata` füllt die Kopie, dann `harden()`. Die Compartments sehen das echte, eingefrorene `Reflect`. |
+| TSM: „Possible import expression rejected (SES_IMPORT_REJECTED)“ | `ModuleLoader.js` baut oben `new Function('specifier', 'return import(specifier)')`; der sichere Evaluator lehnt jeden Quelltext mit `import(` ab. | `evalTaming: 'unsafe-eval'`: nur das Start-Compartment behält `eval`/`Function`; die Compartments der Bündel haben den sicheren Evaluator (geprüft: `(function(){}).constructor(…)` scheitert dort). |
+| vitest selbst läuft nicht, wenn der Prozess vor vitest gesperrt wird („Cannot assign to read only property 'UTC'“, `MockDate` im Worker) | Fehler beim Überschreiben einer eingefrorenen Eigenschaft (override mistake) im Code von vitest, nicht in unserem | `lockdown()` in einer Setup-Datei von vitest (nach dem Start des Workers): `packages/server/test/ses-setup.ts` |
+
+Ergebnis: Server mit allen Bündeln läuft; Testreihe unter `lockdown()` 108 Dateien, 773 bestanden, 1 übersprungen –
+gleich wie ohne. Node-RED, Langium, `@emfts/core`, express: keine Änderung nötig.
+
+Optionen (`packages/server/src/ses/boot.ts`): `evalTaming: 'unsafe-eval'`, `errorTaming: 'unsafe'` (Stacks im Log),
+`overrideTaming: 'severe'`, `consoleTaming: 'unsafe'`, `stackFiltering: 'verbose'`, `errorTrapping` und
+`unhandledRejectionTrapping: 'none'` (Node behandelt Fehler wie ohne SES), `domainTaming: 'unsafe'`.
+
+### Was gebaut ist
+
+| Teil | Ort |
+|---|---|
+| `lockdown()` vor allen Modulen (`main.ts` lädt den Server danach dynamisch), Kopie von `Reflect` für TSM | `server/src/ses/boot.ts`, `server/src/main.ts` |
+| Compartment je trusted-JS-Bündel: `importHook` nur für eigene Dateien (beim Import gegen die Prüfsumme des Manifests geprüft) und die gemeinsamen Bibliotheken; Fähigkeiten nach Freigabe; Prüfung der Dienst-Anmeldung | `server/src/ses/compartment.ts`, `server/src/ses/permissions.ts` |
+| Stufen: `modeOf` (wasm, core, compartment, refused), Freigabe für trusted-JS an SHA-256 von `server.js` + Unterzeichner, `grant`/`revoke` startet das Bündel neu | `server/src/store/store.ts` |
+| Features im signierten Index (`features`: TSM-Feature-Dokumente), Prüfung mit `readFeature`/`validateFeature` von TSM und gegen den Index; Installieren, Update, Deinstallieren als Paket | `bundle-trust` (`FeatureDocument`, `featureProblems`, `splitFeatureId`), `server/src/store/repositories.ts`, `store.ts`, `routes.ts` |
+| Werkzeug: `publish-bundle.sh --feature <feature.json>`; `buildServer` entfernt die leere Zeile `import "node:module"` (Rolldown-SSR) | `bundle-tools/lib/publish.mjs`, `bin/publish.mjs`, `lib/build.mjs` |
+| Shop-Seite: Stufe je Repository und Bündel, „Runs in“ (WASM runtime, server process, SES compartment), Compartment ja/nein, Prüfsumme von `server.js`, Abschnitt „Features“ (Bündel, Vereinigung der Rechte, Installieren/Update/Deinstallieren), Dialog mit Teilmenge für erzwungene Bündel; Layout-Fehler behoben | `editor/src/store/BundleStore.vue`, `store-api.ts` |
+| Test-Repository: `@example/well-behaved` (Handler `flow:SendTask`, `storage:own`, `net:`), `@example/forbidden` (verbotene Versuche, Ergebnis im Log), `@example/rule-pass` (Handler `flow:BusinessRuleTask`), Feature `@example/trusted-pair` (well-behaved + rule-pass) | `dev/bundle-repo/js/`, `dev/bundle-repo/features/`, `build.sh` |
+| Tests | `server/test/store-ses.test.ts` (11); alle Tests laufen unter `lockdown()` (`vitest.config.ts`, `setupFiles`) |
+
+Lokal ausprobieren:
+
+```
+export PATH=$HOME/.local/share/pnpm:$PATH
+pnpm install && pnpm -r build
+dev/bundle-repo/build.sh                  # dazu jetzt well-behaved, forbidden, rule-pass und das Feature trusted-pair
+node dev/bundle-repo/serve.mjs 18941      # die JS-Bündel verlangen net:http://127.0.0.1:18941
+DDSR_FLOW_DATA=/tmp/flow-ses DDSR_FLOW_PORT=18970 node packages/server/dist/main.js     # Log: "(SES lockdown)"
+# Editor → „n Bundles“ → Repository mit Stufe trusted eintragen → Features: „Trusted pair“ installieren
+#   (ein Dialog für die Rechte beider Bündel) → Available: „Forbidden attempts“ installieren → Server-Log:
+#   "[@example/forbidden] attempts: {…}" – jeder Versuch "refused (…)"
+```
+
+### Entscheidungen dieses Schritts
+
+1. **`FLOW_SES` ist an** (Vorgabe; `FLOW_SES=0` schaltet ab), weil die ganze Testreihe unter `lockdown()` besteht.
+   Auch die Tests laufen immer gesperrt (`vitest.config.ts`), damit sie den Server so prüfen, wie er läuft.
+2. **Ohne `lockdown()` kein Compartment:** mit `FLOW_SES=0` installieren und starten trusted-JS-Bündel nicht (Grund
+   „…runs without lockdown (FLOW_SES=0)…“). Ein Compartment ohne `lockdown()` schützt nicht (ein Bündel ändert
+   `Array.prototype` für alle). WASM- und core-Bündel laufen weiter.
+3. **Stufen:** `core` = im Prozess wie bisher (Resolve-Hook, Rechte gezeigt, nicht durchgesetzt), `trusted` + JS =
+   Compartment, `restricted` + JS = abgelehnt (kein Node-Sandbox-Prozess), WASM = WASM-Laufzeit bei jeder Stufe.
+   Maßgeblich ist die Stufe des Repositorys jetzt (ändert der Admin sie von core auf trusted, braucht das Bündel beim
+   nächsten Start eine Freigabe).
+4. **Freigabe wie bei WASM:** `installed.json` `grant` = SHA-256 von `server.js`, Unterzeichner, verlangt, erteilt.
+   Der Admin erteilt eine Teilmenge; ein nicht verlangtes Recht → 409. Passt die Freigabe nicht (anderer Code, anderer
+   Schlüssel, widerrufen), startet das Bündel nicht (Status `error`, „not approved …“). `grant` startet das Bündel mit
+   den neuen Fähigkeiten neu; `revoke` hält es an. Erlaubte Rechte eines trusted-JS-Bündels:
+   `engine:handler|language|codec|connector|rule`, `ddsr:read|invoke:<provider>/<contract>`, `net:<origin>`,
+   `storage:own`, `editor:ui`; andere → Installation abgelehnt.
+5. **Update eines trusted-JS-Bündels:** gleicher Unterzeichner und keine neuen Rechte → die Zustimmung bleibt (die
+   neue `server.js` bekommt eine Freigabe mit den bisher erteilten Rechten). Ein neues Recht → 409 `needs`;
+   `grant` beim Update ergänzt die bisherige Zustimmung. Anderer Unterzeichner → neue Zustimmung für alle Rechte.
+   (WASM bleibt wie in §11: ohne `grant` gilt die alte Freigabe nur für dasselbe Modul.)
+6. **Fähigkeiten (Globale des Compartments):** immer `console` (Zeilen ins Log des Shops mit `[<id>]`), Zeitgeber
+   (Zahlen als Handle, beim Stopp alle gelöscht), `queueMicrotask`, `URL`, `URLSearchParams`, `TextEncoder`,
+   `TextDecoder` (gehärtet: `lockdown()` deckt sie nicht ab). Nur mit Recht:
+   - `fetch` (`net:<origin>`): nur diese Ursprünge, `redirect: 'manual'`, Antwort als einfaches gehärtetes Objekt
+     (`ok`, `status`, `headers`, `text()`, `json()`, `bytes()`), kein `Response` des Hosts.
+   - `storage` (`storage:own`): `read`, `write`, `list`, `remove` unter `<data>/bundle-data/<id>/`; relative Pfade ohne
+     `..`, kein absoluter Pfad, kein symbolischer Link nach außen (`realpath`).
+   - `ddsr` (`ddsr:read|invoke:…`): jede Anfrage gegen die Muster geprüft; erlaubt → trotzdem abgelehnt mit Grund
+     „the server has no DDSR access for bundles in this step“ (wie §11, Entscheidung 6).
+   - Dienste: `activate(context)` bekommt `context.services.register`, das die Dienst-ID gegen das Recht prüft
+     (`flow.engine.ElementHandler` → `engine:handler` usw.); andere IDs (z. B. `flow.red.adapter`) und nicht erteilte
+     Arten werden abgelehnt (der Start scheitert mit dem Grund). Kein `get` auf die Dienste des Servers.
+   Ohne Recht ist die Globale **nicht da** (ein unbekannter Name liest sich im Compartment als `undefined`).
+7. **Importe:** eigene Dateien (im Manifest gelistet, Prüfsumme beim Import geprüft) und `COMPARTMENT_SHARED` =
+   `SERVER_SHARED` **ohne `@ddsr-flow/catalog`**: dessen `invoke`, `readImplementation` usw. rufen das `fetch` des Hosts
+   und würden `net:`/`ddsr:` umgehen. Kein `node:*`, kein anderes Paket; `import('…')` zur Laufzeit geht durch denselben
+   Hook. ESM-Text → Modul über `@endo/module-source` (Babel; erst beim ersten trusted-Bündel geladen).
+8. **Gemeinsame Klassen eingefroren:** beim ersten Import einer gemeinsamen Bibliothek in ein Compartment werden die
+   Prototyp-Ketten ihrer exportierten Klassen eingefroren (`Object.freeze`), z. B. `BasicEObject.prototype`. Ein Bündel
+   kann die Methoden von `@emfts/core` oder der Engine nicht für den Server ändern. Die Testreihe läuft damit.
+9. **Features:** Format = TSM-Feature-Dokument (OSGi 159: `id` `name@version`, `bundles` `[{ id: name@version }]`) im
+   Feld `features` des signierten Index (also mitsigniert); gelesen mit `readFeature`/`validateFeature` von TSM.
+   **`installFeature` von TSM passt nicht:** es registriert die Manifeste beim Loader und ruft `loadAll()` – ohne unsere
+   Prüfung der Dateien, ohne Compartment-Container, ohne Freigaben und ohne „alles oder nichts“. Darum ein kleines
+   eigenes Modell im Shop: Installieren = ein Plan aller Bündel des Features (mit fehlenden Abhängigkeiten), **eine
+   Zustimmung für die Vereinigung der Rechte**, alles oder nichts; jedes Bündel trägt `feature: name@version` in
+   `installed.json`. Update des Features: geänderte Versionen → Update je Bündel, neue Bündel → Installieren,
+   weggefallene → Deinstallieren; nur Rechte, die die Bündel vorher nicht verlangt haben, brauchen eine neue
+   Zustimmung (409 `needs`). Jedes Bündel fällt beim Update für sich zurück (kein Zurück für das ganze Feature).
+10. **Bau-Werkzeug:** Rolldown (SSR) setzt `import "node:module";` an den Anfang von `server.js` (nicht benutzt).
+    `buildServer` entfernt genau diese Zeile; ältere gebaute Bündel (z. B. das states-Bündel eines alten Test-Repositorys)
+    müssen neu gebaut werden, sonst lehnt das Compartment sie ab („may not import node:module“).
+11. **Prüfung der Quelle durch SES:** der sichere Evaluator lehnt Quelltext mit direktem `eval(` oder einem Muster wie
+    `import(` in Kommentaren/Zeichenketten ab, die `@endo/module-source` nicht umschreibt. Ein solches Bündel startet
+    nicht (Grund im Status).
+
+### API (neu)
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/bundles/features` | Features der Repositories: Bündel (Art, Rechte), Vereinigung der Rechte, Stufe, Probleme, installierte Version |
+| POST | `/api/bundles/features/install` | `{ id: name[@version], repository?, grant }`; ohne `grant` 409 `{ needs }` (Vereinigung) |
+| POST | `/api/bundles/features/:id/update` | `{ version?, grant? }`; neue Rechte → 409 `{ needs }` |
+| DELETE | `/api/bundles/features/:id` | alle Bündel des Features deinstallieren |
+| POST | `/api/bundles/:id/grant`, `/revoke` | jetzt auch für trusted-JS-Bündel (Neustart mit neuen Fähigkeiten bzw. Stopp) |
+| GET | `/api/bundles/store` | zusätzlich `ses: { lockdown, enforced }` |
+
+`GET /api/bundles/installed` liefert zusätzlich `mode` (`wasm`, `core`, `compartment`, `refused`), `compartment`,
+`codeSha256` (trusted-JS), `feature`; `enforced` ist jetzt auch für Compartment-Bündel `true`. `/available` liefert
+`trust` je Bündel. Umgebung: `FLOW_SES` (Vorgabe an; `0` = aus).
+
+### Ergebnisse
+
+- Testreihe (`npx vitest run`, alles unter `lockdown()`): 109 Dateien, 784 bestanden, 1 übersprungen; `pnpm -r build`
+  besteht.
+- `store-ses.test.ts`: jede verbotene Handlung scheitert – `require`, `import('node:fs')` (auch statisch: Installation
+  abgelehnt), `process.env`, `Function`-Konstruktor, `Array.prototype`/`Object.prototype` ändern, Prototyp einer
+  gemeinsamen Klasse ändern, `fetch` zu einem nicht erteilten Ursprung (der andere Server bekommt keine Anfrage),
+  Schreiben mit `..`, absolutem Pfad und über einen Link nach außen, Dienst ohne Recht, fremde Dienst-ID. Erteilte
+  Handlungen gehen (Handler läuft in der Engine, eigene Datei, `fetch` zum erteilten Ursprung erst nach `grant`).
+  `globalThis` ändern geht nur am eigenen globalen Objekt (der Server sieht nichts). Core-Bündel laufen weiter im
+  Prozess (`mode: core`).
+- `store.test.ts`: das states-Bündel (Repository `trusted`) läuft jetzt im Compartment, der Zustandsautomat arbeitet.
+- Von Hand (Port 18976, Test-Repository auf 18977): Feature `trusted-pair` installiert, `forbidden` zeigt im Log zehn
+  Mal „refused“.
+- Shop-Seite: Layout-Fehler („Available“: rechte Spalte mit Install-Knopf und Rechten am Rand abgeschnitten) behoben:
+  Abschnitte nicht breiter als das Panel (`min-width: 0`), lange IDs/URLs/Rechte brechen um, eine zu breite Tabelle
+  rollt in ihrem eigenen Kasten. **Im Browser nicht geprüft** (der Browser der Test-Werkzeuge war belegt); Typprüfung
+  und Bau bestehen.
+
+### Was offen ist
+
+- **Pi nicht geprüft:** `lockdown()` auf armv7, Startzeit und RAM (`@endo/module-source` mit Babel wird erst beim ersten
+  trusted-Bündel geladen). Beim nächsten Deploy ist `FLOW_SES` an; bei Problemen `FLOW_SES=0` setzen.
+- Kein Schutz gegen Endlosschleifen und Speicherverbrauch eines trusted-Bündels (gemeinsamer Event-Loop, §5.2).
+- **Engine-Kontext:** die Engine gibt Handlern `DeploymentContext.service(id)` – damit erreicht auch ein Bündel im
+  Compartment Dienste des Servers (z. B. den Speicher der Zustände). Ein Filter nach Rechten fehlt noch.
+- Gemeinsame Bibliotheken sind eine große gemeinsame Fläche: eingefroren sind nur die Prototypen exportierter Klassen,
+  nicht veränderliche Objekte (Registries, Singletons), die eine Bibliothek exportiert.
+- Token und Objekte, die die Engine dem Handler gibt, sind Objekte des Servers (das Bündel kann sie ändern, §5.4).
+- DDSR-Zugang für `ddsr:read|invoke` (wie §11), Node-Sandbox-Prozess für `restricted`-JS-Bündel (§5.3).
+- Features: kein Zurück für das ganze Feature bei einem gescheiterten Update; Bündel eines Features lassen sich noch
+  einzeln deinstallieren (danach ist das Feature unvollständig); keine Konfigurationen/Variablen der TSM-Features.
+- Der Editor-Teil (`editor:ui`) eines trusted-Bündels läuft im Browser wie bisher ohne Compartment (§4).

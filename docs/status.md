@@ -230,6 +230,20 @@ des Bündels); Shop-Seite zeigt Art, Modul-Hash, Unterzeichner, verlangte/erteil
 Test-Repository: `dev/bundle-repo/wasm/` (threshold, sneaky in WAT; scale-rs in Rust). `invoke` ist geprüft, aber
 ohne DDSR-Zugang (refused). Doku `bundle-store.md` §11. Nicht am Pi.
 
+**26.11. (store-step5): Bündel-Shop, Schritt 5 – SES, Stufe trusted, Features.** Auftrag Markus („Stufe 5 an“).
+Versuch zuerst: Server mit allen Bündeln (TSM, Node-RED, Langium, express, `@emfts/core`) und die ganze Testreihe laufen
+unter `lockdown()` (`ses@2.3.0`); nötig waren nur eine Kopie von `Reflect` für `reflect-metadata` (TSM) und
+`evalTaming: 'unsafe-eval'` (TSM baut `new Function(… import(…))`). `FLOW_SES` ist **an** (Vorgabe; `0` = aus), auch alle
+Tests laufen gesperrt. trusted-JS-Bündel laufen je in einem SES-Compartment (`server/src/ses/`): Importe nur eigene,
+geprüfte Dateien und gemeinsame Bibliotheken (ohne `@ddsr-flow/catalog`), Fähigkeiten nur nach Freigabe (`fetch` für
+`net:`, `storage` für `storage:own`, `ddsr` geprüft aber ohne Zugang, Dienst-Anmeldung nach `engine:*`); Freigabe an
+SHA-256 von `server.js` + Unterzeichner. `core` = im Prozess wie bisher, `restricted`+JS = abgelehnt, WASM wie §11.
+Features (TSM-Feature-Dokumente im signierten Index): Installieren/Update/Deinstallieren als Paket, eine Zustimmung
+für die Vereinigung der Rechte; `installFeature` von TSM passt nicht (eigenes kleines Modell). Shop-Seite: Stufe, „Runs
+in“, Compartment ja/nein, Features; Layout-Fehler der Tabelle „Available“ behoben (im Browser nicht geprüft).
+Test-Repository `dev/bundle-repo/js/` + Feature `trusted-pair`. Tests 784 bestanden (neu `store-ses.test.ts`, 11).
+Doku `bundle-store.md` §12. Nicht am Pi (dort beim nächsten Deploy `FLOW_SES` an).
+
 **26.11. (forms-bundle): Bündel `@ddsr-flow/engine-forms` – Formular-Start und Ausgabe.** EPackage `forms`
 (`Form`, `FormEventDefinition`, `FormResultEventDefinition`, `PageTask`), Palette „Formulare“: **Start (Formular)**
 (jedes gültige Absenden startet ein Token mit dem Objekt der Klasse), **Formular-Ergebnis** (der Wert geht an die
@@ -272,7 +286,7 @@ Commits nur in diesem Repo, **kein Push ohne Markus**; Board-Repo nur lesen.
 
 - **Neu (26.11.): Formulare aus dem Modell** – Konzept `forms-bundle.md` (Bündel engine-forms mit EMFTs UI: Formular-Start, FormTask; Spike `packages/editor/test/forms-spike.test.ts`; wartet auf Freigabe durch Markus, 8 offene Fragen §11).
 - **Neu (26.11.): Persistenz und REST** – Konzept `persistence-and-rest.md` (Bündel engine-rest und engine-persistence, Muster aus eclipse-fennec emf.persistence-jpa/emf.jakarta.rest/emf.util; Speicher im Flow-Server FILE→SQLite; wartet auf Freigabe, 10 offene Fragen §8).
-- **Bündel-Shop** (`bundle-store.md`): Schritte 1, 2, 4 gebaut (26.11.), Schritt 3 als WASM-Laufzeit (26.11., §11); offen: DDSR-Zugang für `ddsr:invoke`, Node-Sandbox-Prozess für fremde JS-Bündel, `net:`/`storage:own` für WASM, Generator des Vertrags in m2t, Messung auf dem Pi, 5 (SES), Ort unseres eigenen Repositorys, Anmeldung statt Loopback/Token.
+- **Bündel-Shop** (`bundle-store.md`): Schritte 1, 2, 4 gebaut (26.11.), Schritt 3 als WASM-Laufzeit (26.11., §11), Schritt 5 SES + Features (26.11., §12); offen: DDSR-Zugang für `ddsr:invoke`, Node-Sandbox-Prozess für fremde JS-Bündel, `net:`/`storage:own` für WASM, Generator des Vertrags in m2t, Messung auf dem Pi (auch `lockdown()` auf armv7), Filter für `DeploymentContext.service` in Compartments, Ort unseres eigenen Repositorys, Anmeldung statt Loopback/Token.
 
 Editor:
 - Bericht für die Editor-Arbeit nach Phase 3 schreiben (siehe Abschnitt 2).
