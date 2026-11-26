@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:forms="http://eclipse.org/fennec/flow/forms/1.0" id="formular-bestellung-diagram" name="Formular Bestellung">
+  <element xsi:type="flow:Definitions" href="formular-bestellung.xmi#formular-bestellung"/>
+  <shapes x="40" y="120">
+    <element xsi:type="flow:StartEvent" href="formular-bestellung.xmi#bestellen"/>
+  </shapes>
+  <shapes x="260" y="110">
+    <element xsi:type="forms:PageTask" href="formular-bestellung.xmi#liste"/>
+  </shapes>
+  <shapes x="500" y="110">
+    <element xsi:type="flow:ScriptTask" href="formular-bestellung.xmi#pruefen"/>
+  </shapes>
+  <shapes x="740" y="120">
+    <element xsi:type="flow:EndEvent" href="formular-bestellung.xmi#danke"/>
+  </shapes>
+</flowdi:FlowDiagram>

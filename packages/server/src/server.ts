@@ -66,7 +66,7 @@ import { FlowClient, PayloadModels, localModelText, localModels, modelPathsFromE
 import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, emptyLive, oracleFromCatalog, usesEngine, validate as validateForEngine, type EngineEvent, type LiveState, type TypeOracle } from '@ddsr-flow/engine';
 import { STATE_STORE } from '@ddsr-flow/engine-states';
 import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
-import { FORMS_HUB, FormsHub } from '@ddsr-flow/engine-forms';
+import { FORMS_HUB, FormsHub, formClassKeys } from '@ddsr-flow/engine-forms';
 import { formsRoutes } from './forms.js';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { checkAgainstCatalog } from './catalog-check.js';
@@ -132,11 +132,13 @@ export class FlowServer {
   /** The current states of the state machines (bundle states): one JSON file per deployment in <dataDir>/states. */
   get states(): FileStateStore { return (this.stateStore ??= new FileStateStore(join(this.options.dataDir, 'states'))); }
   private stateStore?: FileStateStore;
-  /** The local payload models (DDSR_FLOW_MODELS) for the classes of the forms. */
-  private payloadModels?: PayloadModels;
-  /** The forms and pages of the running flows (bundle forms; in memory): the routes of forms.ts use it. */
+  /**
+   * The forms and pages of the running flows (bundle forms; in memory): the routes of forms.ts use
+   * it. An unknown class: the local payload models (DDSR_FLOW_MODELS) are read again (a file added or
+   * changed while the server runs). This happens only for a class that is not known yet.
+   */
   readonly forms = new FormsHub({
-    ensure: (ns) => (this.payloadModels ??= new PayloadModels({ paths: this.modelPaths() })).ensure(ns),
+    ensure: (ns) => new PayloadModels({ paths: this.modelPaths() }).ensure(ns),
   });
   private modelPaths(): string[] { return this.options.modelPaths ?? modelPathsFromEnv(); }
   readonly engine = new Engine({
@@ -473,7 +475,13 @@ export class FlowServer {
   }
 
   async problems(name: string): Promise<Problem[]> {
-    const defs = this.model(name);
+    let defs = this.model(name);
+    // the classes of forms and pages: their packages (local payload models) first, so that the fields are checked
+    const keys = formClassKeys(defs);
+    if (keys.length) {
+      for (const key of keys) await this.forms.ensureClass(key);
+      defs = this.model(name);
+    }
     if (usesEngine(defs)) {
       const red = [...defs.eAllContents()].some((o) => o.eClass().getName() === 'RedTask') ? redProblems(defs, await this.redDefs.all()) : [];
       if (this.options.catalogCheck === false) return [...validateForEngine(defs as never, { registry: this.engineRegistry }), ...red];

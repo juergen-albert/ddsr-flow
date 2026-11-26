@@ -3,7 +3,7 @@
 // widget of the UI model (custom.rawWidget: label, required, readOnly), edits the value with
 // eSet/eUnset (an enum by the name of its literal, numbers as numbers), and shows the error of
 // the server at the field (inject FIELD_ERRORS). A read-only field is text.
-import { computed, inject, toRef } from 'vue';
+import { computed, inject, ref, toRef } from 'vue';
 import type { EObject, EStructuralFeature } from '@emfts/core';
 import type { WidgetComponent } from '@emfts/uimodel-composer';
 import { useFeatureValue } from '@emfts/vue-registry';
@@ -25,6 +25,8 @@ const id = computed(() => `field-${name.value}`);
 
 const current = useFeatureValue(toRef(props, 'eObject'), toRef(props, 'feature'));
 const value = computed(() => {
+  // an unset feature shows empty (not the 0 or false of its type)
+  if (!current.isSet.value) return undefined;
   const v = current.value.value as unknown;
   if (v && typeof v === 'object' && 'getName' in (v as object)) return (v as { getName(): string }).getName();
   if (Array.isArray(v)) return v;
@@ -39,10 +41,14 @@ const shown = computed(() => {
   return String(v);
 });
 
+/** The text of a number field as typed (a text that is not a number stays visible; the server says why). */
+const typed = ref<string>();
+
 function set(raw: string | boolean): void {
   const o = props.eObject;
   const f = props.feature;
-  if (raw === '' ) { o.eUnset(f); return; }
+  if (kind.value === 'integer' || kind.value === 'decimal') typed.value = String(raw);
+  if (raw === '') { o.eUnset(f); return; }
   if (kind.value === 'integer' || kind.value === 'decimal') {
     const n = Number(raw);
     // a text that is not a number goes as text: the server says what is wrong
@@ -62,7 +68,7 @@ function set(raw: string | boolean): void {
       <option v-for="l in literals" :key="l" :value="l">{{ l }}</option>
     </select>
     <input v-else-if="kind === 'boolean'" :id="id" type="checkbox" class="check" :checked="!!value" @change="set(($event.target as HTMLInputElement).checked)" />
-    <input v-else-if="kind === 'integer' || kind === 'decimal'" :id="id" type="text" inputmode="decimal" :value="value ?? ''"
+    <input v-else-if="kind === 'integer' || kind === 'decimal'" :id="id" type="text" inputmode="decimal" :value="typed ?? value ?? ''"
            @change="set(($event.target as HTMLInputElement).value.trim())" />
     <input v-else-if="kind === 'date'" :id="id" type="date" :value="String(value ?? '').slice(0, 10)" @change="set(($event.target as HTMLInputElement).value)" />
     <input v-else :id="id" type="text" :value="value ?? ''" @change="set(($event.target as HTMLInputElement).value)" />

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Example of the bundle forms (docs/forms-bundle.md): a form start of the class Bestellung
+     (docs/examples/models/bestellung.ecore; put that directory into DDSR_FLOW_MODELS), a page with
+     the last 20 orders, a script that confirms the order, and the form result that the form page
+     shows. Form: /forms/start/formular-bestellung/bestellen, page: /pages/formular-bestellung/liste. -->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:forms="http://eclipse.org/fennec/flow/forms/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="formular-bestellung" name="Formular Bestellung">
+  <rootElements xsi:type="flow:Process" id="p" name="Bestellung">
+    <flowElements xsi:type="flow:StartEvent" id="bestellen" name="Bestellen">
+      <eventDefinitions xsi:type="forms:FormEventDefinition" id="bestellen-def" resultTimeout="PT10S">
+        <form id="bestellen-form" title="Neue Bestellung" description="Artikel und Menge sind Pflicht." submitLabel="Bestellen">
+          <classifier xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/bestellung#//Bestellung"/>
+          <fields>artikel</fields>
+          <fields>menge</fields>
+          <fields>prio</fields>
+          <fields>eilig</fields>
+          <fields>liefertermin</fields>
+        </form>
+      </eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="forms:PageTask" id="liste" name="Bestellungen" title="Letzte Bestellungen" keep="LAST_N" size="20">
+      <classifier xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/bestellung#//Bestellung"/>
+      <fields>artikel</fields>
+      <fields>menge</fields>
+      <fields>prio</fields>
+      <fields>eilig</fields>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="pruefen" name="Bestätigen" scriptFormat="http://ecma-international.org/ecma-262"
+        script="({ ...payload, prio: payload.eilig ? 'HOCH' : (payload.prio ?? 'NORMAL') })"/>
+    <flowElements xsi:type="flow:EndEvent" id="danke" name="Danke">
+      <eventDefinitions xsi:type="forms:FormResultEventDefinition" id="danke-def" title="Ihre Bestellung ist angelegt"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="bestellen" targetRef="liste"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="liste" targetRef="pruefen"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="pruefen" targetRef="danke"/>
+  </rootElements>
+</flow:Definitions>

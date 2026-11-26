@@ -31,7 +31,7 @@ const url = computed(() => (props.running && props.deployment && props.node.id ?
       <small>Class</small>
       <select :value="choice" @change="setClass(node, ($event.target as HTMLSelectElement).value)">
         <option value="" disabled>Select a class …</option>
-        <option v-if="unknownClass" :value="choice">{{ classNameOfNode(node) }} (not loaded)</option>
+        <option v-if="unknownClass" :value="choice">{{ classNameOfNode(node) }}{{ loaded ? '' : ' (not loaded)' }}</option>
         <option v-for="c in classes" :key="c.key" :value="'class:' + c.key" :title="c.key">{{ c.name }}</option>
       </select>
     </label>

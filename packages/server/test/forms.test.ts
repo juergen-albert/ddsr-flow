@@ -65,6 +65,14 @@ describe('forms over the server', () => {
     expect((await api('/api/forms/start/shop/nix')).status).toBe(404);
   });
 
+  it('checks the fields of a form against the class of the local payload model at save and deploy', async () => {
+    const bad = MODEL.replace('<classifier href=', '<fields>preis</fields><classifier href=');
+    const r = await (await api('/api/flows/bad', { method: 'PUT', headers: { 'content-type': 'application/xml' }, body: bad })).json();
+    expect(r.problems).toContainEqual(expect.objectContaining({ severity: 'error', element: 'bestellen', message: 'Form: Bestellung has no feature preis' }));
+    expect((await api('/api/flows/bad/deploy', { method: 'POST' })).status).toBe(422);
+    expect((await api('/api/flows/bad', { method: 'DELETE' })).status).toBe(200);
+  });
+
   it('gives the Ecore only of the models of running forms', async () => {
     const r = await api('/api/forms/models?nsUri=urn:test:shop');
     expect(r.status).toBe(200);

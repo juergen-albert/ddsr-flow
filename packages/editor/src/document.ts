@@ -19,7 +19,7 @@ import {
 export const SAVE_LOCKED = 'Save is locked: references to unknown elements (is a bundle missing?)';
 import type { TypeOracle } from '@ddsr-flow/engine/validate';
 import { isClockTimer } from '@ddsr-flow/engine/schedule';
-import { isReplaceSet } from '@ddsr-flow/engine';
+import { ENGINE_ONLY, isReplaceSet } from '@ddsr-flow/engine';
 import { typeProblems } from './types.js';
 
 export const kind = (o: EObject | undefined) => o?.eClass().getName() ?? '';
@@ -292,6 +292,8 @@ export class FlowDocument {
     if (this.unknown.size) return true; // an element of a bundle: the engine runs it
     return this.all().some((o) => isA(o, 'InstanceSource') || isA(o, 'InstanceBox') || isA(o, 'LogTask') || isA(o, 'FilterTask') || isA(o, 'ManualEventDefinition')
       || isA(o, 'SerializeTask') || isA(o, 'CastTask')
+      // the other classes that only the engine runs (signals, state machines, forms and pages, …)
+      || ENGINE_ONLY.some((k) => isA(o, k))
       // a timer at times of day (cron, timeDate, a repeat with a start date): only the engine runs it
       || (kind(o) === 'TimerEventDefinition' && isClockTimer(o as never))
       // a set node with an empty path (replace the whole value with a typed value): only the engine runs it

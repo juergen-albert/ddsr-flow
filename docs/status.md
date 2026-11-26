@@ -209,6 +209,18 @@ Pi). Der erste Lauf nach dem Füllen des Cache überträgt noch einmal alles. Al
 (gestoppt) und die Images `ddsr-flow:*` sind der Rückweg zur alten Art. Auf dem Pi seit 12:26 auch Uhrzeit-Timer
 und Zustandsmaschine (Merge `34b7c9d`).
 
+**26.11. (forms-bundle): Bündel `@ddsr-flow/engine-forms` – Formular-Start und Ausgabe.** EPackage `forms`
+(`Form`, `FormEventDefinition`, `FormResultEventDefinition`, `PageTask`), Palette „Formulare“: **Start (Formular)**
+(jedes gültige Absenden startet ein Token mit dem Objekt der Klasse), **Formular-Ergebnis** (der Wert geht an die
+wartende Formularseite zurück; Fehler des Tokens → Fehler; nichts in `PT10S` → „Empfangen“), **Seite** (hält letzten
+Wert / je Instanz / letzte N, live unter `/pages/<deployment>/<element>`, Token läuft weiter; nur im Speicher). Server:
+Dienst `flow.forms.registry` (Hub), Routen `/api/forms…`, `/api/pages…`, Seite `/forms/…` (zweiter Einstieg
+`forms.html` im Editor-Build, `FormViewComposer` mit eigenem Feld-Widget). Prüfung im Server je Feld (`objectProblems`
+in engine-codecs, neu mit `upperBound`), 422 mit Fehlern am Feld. Nur von diesem Rechner, außer
+`DDSR_FLOW_FORMS_LAN=1` (Pi: aus lassen); JSON + gleiche Herkunft, 64 kB. Beispiel
+`docs/examples/formular-bestellung.xmi`. Doku `forms-bundle.md` §12. Tests und Browser (headless Chrome) geprüft;
+nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

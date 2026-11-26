@@ -6,7 +6,7 @@ import { computed } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import type { ClassChoice } from '@ddsr-flow/editor/sdk';
 import { classKeyOfNode, classNameOfNode, keepOf, pageUrl, setClass, setKeep, setSize, setText, sizeOf, textOf } from './edit.js';
-import { PAGE_SIZE_MAX } from '../model.js';
+import { PAGE_SIZE_MAX, pageClassOf } from '../model.js';
 import FieldList from './FieldList.vue';
 
 defineOptions({ inheritAttrs: false });
@@ -20,6 +20,7 @@ const KEEPS = [
 const key = computed(() => { void props.rev; return classKeyOfNode(props.node); });
 const choice = computed(() => (key.value ? `class:${key.value}` : ''));
 const unknownClass = computed(() => !!key.value && !(props.classes ?? []).some((c) => c.key === key.value));
+const loaded = computed(() => { void props.rev; return !!pageClassOf(props.node); });
 const keep = computed(() => { void props.rev; return keepOf(props.node); });
 const size = computed(() => { void props.rev; return sizeOf(props.node); });
 const title = computed(() => { void props.rev; return textOf(props.node, 'title'); });
@@ -43,7 +44,7 @@ const url = computed(() => (props.running && props.deployment && props.node.id ?
       <small>Class of the values (optional: the columns)</small>
       <select :value="choice" @change="setClass(node, ($event.target as HTMLSelectElement).value)">
         <option value="">— from the values —</option>
-        <option v-if="unknownClass" :value="choice">{{ classNameOfNode(node) }} (not loaded)</option>
+        <option v-if="unknownClass" :value="choice">{{ classNameOfNode(node) }}{{ loaded ? '' : ' (not loaded)' }}</option>
         <option v-for="c in classes" :key="c.key" :value="'class:' + c.key" :title="c.key">{{ c.name }}</option>
       </select>
     </label>

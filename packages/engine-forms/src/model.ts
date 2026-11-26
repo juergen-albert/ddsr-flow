@@ -223,5 +223,20 @@ export function checkPage(n: unknown, report: Report, lookup?: (key: string) => 
   for (const field of p.fields) if (!cls.getEStructuralFeature(field)) report.error(`Page: ${name} has no feature ${field}`);
 }
 
+/**
+ * The class keys of the forms and pages of a model (the server makes their packages known before it
+ * checks the model, so that the fields are checked at deploy).
+ */
+export function formClassKeys(definitions: EObject): string[] {
+  const out = new Set<string>();
+  for (const o of [definitions, ...definitions.eAllContents()]) {
+    if (isFormsClass(o, 'Form') || isFormsClass(o, 'PageTask')) {
+      const key = classKeyOf((o as unknown as { classifier?: EObject | null }).classifier);
+      if (key) out.add(key);
+    }
+  }
+  return [...out];
+}
+
 /** The kind of an element (simple class name). */
 export { kindOf };

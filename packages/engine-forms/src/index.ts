@@ -3,7 +3,7 @@
 export { formsBundle, formStartHandler, formResultHandler, pageHandler } from './handlers.js';
 export {
   FORMS_NS, FORM_START_KEY, FORM_RESULT_KEY, PAGE_KEY, PAGE_KEEPS, PAGE_SIZE_MAX, RESULT_TIMEOUT_MS, RESULT_TIMEOUT_MAX_MS,
-  checkForm, checkPage, classKeyName, classKeyOf, formClassOf, formFeatures, formObjectOf, formOf, formResultOf, formStartOf, isFormsClass, isPage,
+  checkForm, checkPage, classKeyName, classKeyOf, formClassKeys, formClassOf, formFeatures, formObjectOf, formOf, formResultOf, formStartOf, isFormsClass, isPage,
   isRequired, nsOfKey, pageClassOf, pageOf, resolveClass, resultOf, resultTimeoutOf, shownFeatures, viewFeatures,
   type FormDef, type PageDef, type PageKeep, type Report, type ResultDef,
 } from './model.js';

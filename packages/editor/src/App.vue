@@ -201,6 +201,17 @@ function open(next: FlowDocument, name: string) {
   processIndex.value = 0;
   selected.value = undefined;
   void loadCatalog();
+  void loadFlowModels(next);
+}
+/**
+ * The payload models the flow itself names (the class of a form, a page, a new node), also without a
+ * broker: from the server (its local Ecore files). Then their classes resolve (fields, checks).
+ */
+async function loadFlowModels(forDoc: FlowDocument) {
+  let xmi = '';
+  try { xmi = forDoc.toXmi(); } catch { return; }
+  const loaded = await loadPayloadModels([xmi], (ns) => api.payloadModel(ns).catch(() => undefined));
+  if (loaded.length && doc.value === forDoc) forDoc.rev.value++;
 }
 async function openStored(name: string) {
   if (!name) return;
