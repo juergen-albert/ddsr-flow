@@ -31,6 +31,11 @@ const script = computed(() => { void props.rev; return String((props.obj as unkn
 const scriptFormat = computed(() => { void props.rev; return (props.obj as unknown as { scriptFormat?: string }).scriptFormat; });
 const scriptContext = computed(() => { void props.rev; return { role: 'script' as const, input: arrivingType(props.obj as unknown as FlowNode) }; });
 function setScript(v: string) { (props.obj as unknown as { script?: string }).script = v; }
+/** True when the event has a definition of the bundle forms (FormStartPanel, ResultPanel edit it). */
+function hasFormDefinition(o: EObject): boolean {
+  const defs = (o as unknown as { eventDefinitions?: { toArray?(): EObject[] } }).eventDefinitions?.toArray?.() ?? [];
+  return defs.some((d) => ['FormEventDefinition', 'FormResultEventDefinition'].includes(d.eClass().getName() ?? ''));
+}
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 // an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
 const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociations', 'dataOutputAssociations']);
@@ -44,6 +49,10 @@ const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.ge
   && !((cls.value.getName() === 'GetTask' || cls.value.getName() === 'SetTask') && r.getName() === 'path')
   // a set node: the class of the new value (an empty path) is chosen in PathPanel
   && !(cls.value.getName() === 'SetTask' && r.getName() === 'valueClassifier')
+  // a page: its class is chosen in PagePanel (bundle forms)
+  && !(cls.value.getName() === 'PageTask' && r.getName() === 'classifier')
+  // a form start or a form result: its definition has its own panel (bundle forms)
+  && !(r.getName() === 'eventDefinitions' && hasFormDefinition(props.obj))
   // a new node: its class and its fields are chosen in NewPanel (bundle operators)
   && !(cls.value.getName() === 'NewTask' && (r.getName() === 'classifier' || r.getName() === 'fields'))
   // a condition: language and text only (ExpressionField)

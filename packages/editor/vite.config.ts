@@ -7,6 +7,8 @@ import vue from '@vitejs/plugin-vue';
 //
 // The editor parts of the engine bundles (packages/engine-*/src/editor, bundle-loader.ts) are built
 // with the editor: they import the SDK of the editor and Vue, which resolve here (one instance).
+// Second entry: forms.html, the form page of the bundle forms (/forms/…, /pages/…; the server
+// serves it, docs/forms-bundle.md §5.2).
 const api = `http://127.0.0.1:${process.env.DDSR_FLOW_PORT ?? 1890}`;
 export default defineConfig({
   plugins: [vue()],
@@ -15,5 +17,10 @@ export default defineConfig({
     dedupe: ['vue'],
   },
   server: { port: Number(process.env.VITE_PORT ?? 5190), proxy: { '/api': api } },
-  build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
+  build: {
+    outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 4000,
+    rollupOptions: {
+      input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), forms: fileURLToPath(new URL('./forms.html', import.meta.url)) },
+    },
+  },
 });

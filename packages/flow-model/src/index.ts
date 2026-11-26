@@ -9,3 +9,4 @@ export * from './bundles/codecs.js';
 export * from './bundles/ddsr.js';
 export * from './bundles/red.js';
 export * from './bundles/states.js';
+export * from './bundles/forms.js';

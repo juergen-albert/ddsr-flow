@@ -30,6 +30,7 @@
     "@ddsr-flow/engine-red": "workspace:*",
     "@ddsr-flow/engine-signals": "workspace:*",
     "@ddsr-flow/engine-states": "workspace:*",
+    "@ddsr-flow/engine-forms": "workspace:*",
     "@ddsr-flow/m2t": "workspace:*",
     "@ddsr-flow/model": "workspace:*",
     "@eclipse-daanse/tsm": "0.1.0-next.1",

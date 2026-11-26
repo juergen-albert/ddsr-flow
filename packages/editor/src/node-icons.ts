@@ -12,6 +12,7 @@ const BY_KEY: Record<string, IconName> = {
   start: 'play_circle', 'start-timer': 'schedule', 'start-clock': 'alarm', 'wait-until': 'alarm', trigger: 'touch_app', wait: 'hourglass_empty', debounce: 'av_timer', throttle: 'speed',
   end: 'stop_circle', 'signal-throw': 'campaign', 'signal-start': 'sensors', 'signal-wait': 'hearing',
   gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt', 'state-machine': 'account_tree',
+  'form-start': 'dynamic_form', 'form-result': 'assignment_turned_in', page: 'web',
   script: 'code', get: 'download', set: 'edit', new: 'add_box', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
   'instance-source': 'database', provide: 'call_received', reply: 'reply', broadcast: 'podcasts',
 };
@@ -25,11 +26,11 @@ export function paletteIcon(key: string): IconName | undefined {
 /** The icon of a palette group (the head of the group). */
 export function groupIcon(group: string): IconName | undefined {
   if (group.startsWith('Node-RED')) return 'hub';
-  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received' } as Record<string, IconName>)[group];
+  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received', Formulare: 'dynamic_form' } as Record<string, IconName>)[group];
 }
 
 const TASKS: Record<string, IconName> = {
-  ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub', StateMachineTask: 'account_tree',
+  ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub', StateMachineTask: 'account_tree', PageTask: 'web',
 };
 
 /**
@@ -50,6 +51,7 @@ export function nodeIcon(n: FlowNode): IconName | undefined {
       if (has('ManualEventDefinition')) return 'touch_app';
       if (has('TimerEventDefinition')) return isClockTimer(timerDefOf(n)!) ? 'alarm' : 'schedule';
       if (has('SignalEventDefinition')) return 'sensors';
+      if (has('FormEventDefinition')) return 'dynamic_form';
       return 'play_circle';
     case 'IntermediateCatchEvent':
       if (has('SignalEventDefinition')) return 'hearing';
@@ -59,8 +61,10 @@ export function nodeIcon(n: FlowNode): IconName | undefined {
       return 'hourglass_empty';
     case 'IntermediateThrowEvent':
       if (has('DdsrBroadcastEventDefinition')) return 'podcasts';
+      if (has('FormResultEventDefinition')) return 'assignment_turned_in';
       return 'campaign';
     case 'EndEvent':
+      if (has('FormResultEventDefinition')) return 'assignment_turned_in';
       return has('DdsrReplyEventDefinition') ? 'reply' : 'stop_circle';
     case 'BoundaryEvent':
       return has('ErrorEventDefinition') ? 'bolt' : 'schedule';

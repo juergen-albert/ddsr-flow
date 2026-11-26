@@ -1,0 +1,42 @@
+{
+  "name": "@ddsr-flow/engine-forms",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine bundle forms (docs/forms-bundle.md): a form start (forms:FormEventDefinition: a person submits an object of a class in a form, the server checks it, a token starts with it), a form result (forms:FormResultEventDefinition: the value goes back to the waiting submitter) and a page (forms:PageTask: keeps the values that pass, shown live at /pages/...). The service flow.forms.registry (FormsHub) connects the runtimes with the routes of the server; TSM module entry dist/tsm.js, manifest tsm.json",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contribution": {
+      "types": "./dist/contribution.d.ts",
+      "import": "./dist/contribution.js"
+    },
+    "./view": "./src/view.ts",
+    "./editor": "./src/editor/index.ts",
+    "./tsm": {
+      "types": "./dist/tsm.d.ts",
+      "import": "./dist/tsm.js"
+    },
+    "./tsm.json": "./tsm.json"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@ddsr-flow/engine": "workspace:*",
+    "@ddsr-flow/engine-codecs": "workspace:*",
+    "@ddsr-flow/engine-spi": "workspace:*",
+    "@ddsr-flow/model": "workspace:*",
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

@@ -240,47 +240,82 @@ function attributeProblem(v: unknown, f: EStructuralFeature, path: string): stri
   return undefined;
 }
 
+/** One problem of a plain JSON object against its class: where (path, and the feature at the root) and why. */
+export interface ObjectProblem {
+  /** The feature of the root object the problem is in; undefined: the object itself (its class). */
+  feature?: string;
+  /** The place: feature, feature[i], feature.sub; '' for the object itself. */
+  path: string;
+  message: string;
+}
+
 /**
  * Why a plain JSON object is not a valid object of the class (undefined: it is): its eClass (if
  * given) must be the class or a subclass; every name a feature of it; attribute values of their
- * type; required features present; contained objects checked the same way.
+ * type; lists not longer than the upper bound; required features present; contained objects
+ * checked the same way. The first problem of objectProblems.
  */
 export function checkObject(o: Record<string, unknown>, expected: EClass, classes: ClassResolver, path = ''): string | undefined {
+  return objectProblems(o, expected, classes, path, true)[0]?.message;
+}
+
+/**
+ * All problems of a plain JSON object against its class (empty: it is valid), at most one per
+ * feature (the form shows them at their fields). first: stop at the first problem.
+ */
+export function objectProblems(o: Record<string, unknown>, expected: EClass, classes: ClassResolver, path = '', first = false): ObjectProblem[] {
+  const out: ObjectProblem[] = [];
+  const root = (p: string) => (path ? path.split(/[.[]/)[0] : p.split(/[.[]/)[0]) || undefined;
+  const add = (p: string, message: string) => { out.push({ feature: root(p), path: p, message }); };
   let cls = expected;
   if (typeof o.eClass === 'string') {
     const own = classes(o.eClass);
-    if (!own) return `${path || 'the object'}: class ${o.eClass} is not known`;
-    if (own !== expected && !expected.isSuperTypeOf(own)) return `${path || 'the object'} is a ${own.getName()}, not a ${expected.getName()}`;
+    if (!own) return [{ path, message: `${path || 'the object'}: class ${o.eClass} is not known` }];
+    if (own !== expected && !expected.isSuperTypeOf(own)) return [{ path, message: `${path || 'the object'} is a ${own.getName()}, not a ${expected.getName()}` }];
     cls = own;
   }
-  if (cls.isAbstract()) return `${path || 'the object'}: ${cls.getName()} is abstract (eClass names the concrete class)`;
+  if (cls.isAbstract()) return [{ path, message: `${path || 'the object'}: ${cls.getName()} is abstract (eClass names the concrete class)` }];
   for (const [k, v] of Object.entries(o)) {
     if (k === 'eClass') continue;
     const at = path ? `${path}.${k}` : k;
-    const f = cls.getEStructuralFeature(k);
-    if (!f) return `${at}: ${cls.getName()} has no feature ${k}`;
-    if (v === null || v === undefined) continue;
-    const many = f.isMany();
-    if (many && !Array.isArray(v)) return `${at}: a list expected`;
-    const items = many ? (v as unknown[]) : [v];
-    for (const [i, item] of items.entries()) {
-      const p = many ? `${at}[${i}]` : at;
-      if (f.eClass().getName() === 'EAttribute') {
-        const bad = attributeProblem(item, f, p);
-        if (bad) return bad;
-      } else if ((f as unknown as { isContainment(): boolean }).isContainment()) {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) return `${p}: an object expected`;
-        if (typeof (item as { $ref?: unknown }).$ref === 'string') continue;
-        const bad = checkObject(item as Record<string, unknown>, f.getEType() as EClass, classes, p);
-        if (bad) return bad;
-      } else if (!item || typeof item !== 'object' || typeof (item as { $ref?: unknown }).$ref !== 'string') {
-        return `${p}: a reference ({"$ref": "…"}) expected`;
-      }
+    const bad = featureProblem(cls, k, v, at, classes);
+    if (bad) {
+      add(bad.path, bad.message);
+      if (first) return out;
     }
   }
   for (const f of cls.getEAllStructuralFeatures().toArray()) {
     if (f.getLowerBound() >= 1 && !f.isDerived() && !f.isTransient() && o[f.getName() ?? ''] === undefined && f.getDefaultValueLiteral?.() == null) {
-      return `${path ? `${path}.` : ''}${f.getName()} is required by ${cls.getName()}`;
+      const at = path ? `${path}.${f.getName()}` : f.getName() ?? '';
+      add(at, `${path ? `${path}.` : ''}${f.getName()} is required by ${cls.getName()}`);
+      if (first) return out;
+    }
+  }
+  return out;
+}
+
+/** The first problem of one entry of a plain JSON object (k: its key, at: its path). */
+function featureProblem(cls: EClass, k: string, v: unknown, at: string, classes: ClassResolver): { path: string; message: string } | undefined {
+  const f = cls.getEStructuralFeature(k);
+  if (!f) return { path: at, message: `${at}: ${cls.getName()} has no feature ${k}` };
+  if (v === null || v === undefined) return undefined;
+  const many = f.isMany();
+  if (many && !Array.isArray(v)) return { path: at, message: `${at}: a list expected` };
+  const items = many ? (v as unknown[]) : [v];
+  const upper = f.getUpperBound();
+  if (many && upper > 1 && items.length > upper) return { path: at, message: `${at}: at most ${upper} values, not ${items.length}` };
+  for (const [i, item] of items.entries()) {
+    const p = many ? `${at}[${i}]` : at;
+    if (f.eClass().getName() === 'EAttribute') {
+      const bad = attributeProblem(item, f, p);
+      if (bad) return { path: p, message: bad };
+    } else if ((f as unknown as { isContainment(): boolean }).isContainment()) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { path: p, message: `${p}: an object expected` };
+      if (typeof (item as { $ref?: unknown }).$ref === 'string') continue;
+      const bad = objectProblems(item as Record<string, unknown>, f.getEType() as EClass, classes, p, true)[0];
+      if (bad) return bad;
+    } else if (!item || typeof item !== 'object' || typeof (item as { $ref?: unknown }).$ref !== 'string') {
+      return { path: p, message: `${p}: a reference ({"$ref": "…"}) expected` };
     }
   }
   return undefined;

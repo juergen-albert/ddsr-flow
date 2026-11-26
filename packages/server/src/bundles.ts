@@ -1,10 +1,11 @@
 // The engine bundles of the server (docs/engine-spi.md, "Bündel"): instances, operators, codecs,
-// OCL, JavaScript, signals, states, DDSR and Node-RED (the core alone runs only the BPMN basics). They are
+// OCL, JavaScript, signals, states, forms, DDSR and Node-RED (the core alone runs only the BPMN basics). They are
 // loaded with TSM (@eclipse-daanse/tsm, ModuleLoader in Node): each bundle is a TSM module (its
 // manifest tsm.json, its entry dist/tsm.js by file URL) that publishes its services in the TSM
 // service registry under the SPI ids (flow.engine.*). The server copies them into the engine
 // registry. The RedAdapter of the server is a TSM service too (flow.red.adapter), and so is the
-// store of the state machines (flow.states.store: files in the data directory).
+// store of the state machines (flow.states.store: files in the data directory), and so is the hub
+// of the forms (flow.forms.registry: the server mounts the routes of the forms over it).
 //
 // Bundles may start or stop later (TSM): the server listens to the service events of the TSM
 // registry, registers and unregisters the services in the engine registry and tells its listener
@@ -26,6 +27,7 @@ import { oclBundle } from '@ddsr-flow/engine-lang-ocl';
 import { javascriptBundle } from '@ddsr-flow/engine-lang-js';
 import { signalsBundle } from '@ddsr-flow/engine-signals';
 import { statesBundle } from '@ddsr-flow/engine-states';
+import { formsBundle } from '@ddsr-flow/engine-forms';
 import { ddsrBundle } from '@ddsr-flow/engine-ddsr';
 import { RED_ADAPTER, redBundle, type RedAdapter } from '@ddsr-flow/engine-red';
 
@@ -38,6 +40,7 @@ export const SERVER_BUNDLES: Array<{ pkg: string; bundle: EngineBundle }> = [
   { pkg: '@ddsr-flow/engine-lang-js', bundle: javascriptBundle },
   { pkg: '@ddsr-flow/engine-signals', bundle: signalsBundle },
   { pkg: '@ddsr-flow/engine-states', bundle: statesBundle },
+  { pkg: '@ddsr-flow/engine-forms', bundle: formsBundle },
   { pkg: '@ddsr-flow/engine-ddsr', bundle: ddsrBundle },
   { pkg: '@ddsr-flow/engine-red', bundle: redBundle },
 ];

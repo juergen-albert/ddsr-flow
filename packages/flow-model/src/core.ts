@@ -18,4 +18,5 @@ export type * from './org/eclipse/fennec/flow/codecs/index.js';
 export type * from './org/eclipse/fennec/flow/ddsr/index.js';
 export type * from './org/eclipse/fennec/flow/red/index.js';
 export type * from './org/eclipse/fennec/flow/states/index.js';
+export type * from './org/eclipse/fennec/flow/forms/index.js';
 export type * from './org/eclipse/fennec/flow/ddsr/bind/index.js';

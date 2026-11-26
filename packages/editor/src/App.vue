@@ -698,6 +698,8 @@ const panelProps = computed(() => {
   return {
     node: o, obj: o, owner: o, doc: doc.value, rev: rev.value, api, activity: activity.value, active: activity.value?.[o?.id ?? ''], known: known.value?.[o?.id ?? ''],
     focus: selectorFocus.value, classes: classes.value, running: engineRunning.value, reason: triggerReason.value,
+    // the name the model is stored and deployed under (the link of a form or page panel)
+    deployment: storedName.value,
   };
 });
 

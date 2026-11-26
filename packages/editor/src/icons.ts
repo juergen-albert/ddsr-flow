@@ -51,6 +51,9 @@ import rule from '@material-symbols/svg-400/outlined/rule.svg?raw';
 import database from '@material-symbols/svg-400/outlined/database.svg?raw';
 import call_received from '@material-symbols/svg-400/outlined/call_received.svg?raw';
 import reply from '@material-symbols/svg-400/outlined/reply.svg?raw';
+import dynamic_form from '@material-symbols/svg-400/outlined/dynamic_form.svg?raw';
+import assignment_turned_in from '@material-symbols/svg-400/outlined/assignment_turned_in.svg?raw';
+import web from '@material-symbols/svg-400/outlined/web.svg?raw';
 import podcasts from '@material-symbols/svg-400/outlined/podcasts.svg?raw';
 import hub from '@material-symbols/svg-400/outlined/hub.svg?raw';
 import category from '@material-symbols/svg-400/outlined/category.svg?raw';
@@ -148,6 +151,9 @@ const RAW = {
   done_all,
   check,
   account_tree,
+  dynamic_form,
+  assignment_turned_in,
+  web,
 };
 
 export type IconName = keyof typeof RAW;
