@@ -35,6 +35,7 @@
     "@ddsr-flow/engine-signals": "workspace:*",
     "@ddsr-flow/engine-states": "workspace:*",
     "@ddsr-flow/engine-forms": "workspace:*",
+    "@ddsr-flow/engine-wasm": "workspace:*",
     "@ddsr-flow/engine-spi": "workspace:*",
     "@ddsr-flow/m2t": "workspace:*",
     "@ddsr-flow/messaging": "workspace:*",

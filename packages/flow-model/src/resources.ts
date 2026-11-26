@@ -47,6 +47,39 @@ export function unregisterModelPackages(list: EPackage[]): void {
   }
 }
 
+/**
+ * Gives the objects of a dynamic package (parsed from an .ecore, no generated classes: the model of
+ * a WASM bundle, docs/bundle-store.md §11) a property for each feature, as generated classes have
+ * (node.id, node.name, task.threshold): the engine and the editor read features as properties. The
+ * properties call eGet and eSet; they are not enumerable. A name the object has already (a method)
+ * stays as it is. Call it before objects of the package are made (the factory makes them).
+ */
+export function withFeatureProperties(pkg: EPackage): EPackage {
+  const factory = pkg.getEFactoryInstance() as unknown as {
+    registerCreator?(c: unknown, creator: () => unknown): void;
+    createDynamic?(c: unknown): EObject;
+  } | null;
+  if (!factory?.registerCreator || !factory.createDynamic) return pkg;
+  for (const c of pkg.getEClassifiers().toArray()) {
+    if (!('getEAllStructuralFeatures' in c)) continue;
+    const cls = c as unknown as { getEAllStructuralFeatures(): { toArray(): Array<{ getName(): string | null }> } };
+    factory.registerCreator(c, () => {
+      const o = factory.createDynamic!(c);
+      for (const f of cls.getEAllStructuralFeatures().toArray()) {
+        const name = f.getName();
+        if (!name || name in o) continue;
+        Object.defineProperty(o, name, {
+          configurable: true, enumerable: false,
+          get: () => o.eGet(f as never),
+          set: (v: unknown) => o.eSet(f as never, v as never),
+        });
+      }
+      return o;
+    });
+  }
+  return pkg;
+}
+
 /** The packages the flow models know now (core and the registered bundle packages), in their order. */
 export const modelPackages = (): readonly EPackage[] => packages;
 

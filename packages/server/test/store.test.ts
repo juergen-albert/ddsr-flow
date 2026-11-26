@@ -123,9 +123,10 @@ describe('bundle store: the bundle states installed at runtime (Prüfstein)', ()
     const bad = await post('/api/bundles/repositories', { url: repoUrl, publicKey: wrong.publicKey });
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/signature/);
-    const added = await post('/api/bundles/repositories', { url: repoUrl, publicKey: keys.publicKey });
+    // trust trusted: JavaScript bundles of a restricted repository do not install (no sandbox process, store-wasm.test.ts)
+    const added = await post('/api/bundles/repositories', { url: repoUrl, publicKey: keys.publicKey, trust: 'trusted' });
     expect(added.status).toBe(200);
-    expect(await added.json()).toMatchObject({ id: 'test', name: 'Test repository', ok: true, revision: 2, trust: 'restricted', builtin: false });
+    expect(await added.json()).toMatchObject({ id: 'test', name: 'Test repository', ok: true, revision: 2, trust: 'trusted', builtin: false });
     const available = await json('/api/bundles/available');
     const states = available.bundles.find((b: { id: string }) => b.id === STATES);
     expect(states).toMatchObject({ version: '1.0.0', repository: 'test', permissions: STATES_GRANT, editor: true, models: ['model/states.ecore'] });

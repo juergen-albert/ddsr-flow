@@ -8,7 +8,7 @@
 // turned into the nsURI of the known package of that name before parsing.
 import { EResourceSetImpl, getEcorePackage, registerEcorePackage, type EObject, type EPackage } from '@emfts/core';
 import { loadXmi as loadCatalogXmi, quietUnresolved } from '@ddsr-flow/catalog';
-import { modelPackages, registerModelPackages, unregisterModelPackages } from '@ddsr-flow/model';
+import { modelPackages, registerModelPackages, unregisterModelPackages, withFeatureProperties } from '@ddsr-flow/model';
 
 const ECORE_NS = 'http://www.eclipse.org/emf/2002/Ecore';
 
@@ -39,7 +39,7 @@ export function registerModels(files: Array<{ path: string; text: string }>): Re
     const ns = pkg.getNsURI()!;
     out.nsURIs.push(ns);
     if (modelPackages().some((p) => p.getNsURI() === ns)) out.known.push(ns);
-    else out.added.push(pkg);
+    else out.added.push(withFeatureProperties(pkg));
   }
   registerModelPackages(out.added);
   return out;

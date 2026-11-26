@@ -3,11 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Tools for bundle repositories (docs/bundle-store.md §3, 'Werkzeuge für Betreiber'): key pair (keygen), build of a bundle into one ESM file per part (server.js, editor.js) with Vite, manifest with digests, signed index (publish). Used by dev/bundle-keygen.sh and dev/publish-bundle.sh",
+  "description": "Tools for bundle repositories (docs/bundle-store.md §3, 'Werkzeuge für Betreiber'): key pair (keygen), build of a bundle into one ESM file per part (server.js, editor.js) with Vite, manifest with digests, signed index (publish); WASM bundles from WAT or Rust (publish-wasm, wat). Used by dev/bundle-keygen.sh and dev/publish-bundle.sh",
   "license": "EPL-2.0",
   "exports": {
     "./shared": "./lib/shared.mjs",
-    "./publish": "./lib/publish.mjs"
+    "./publish": "./lib/publish.mjs",
+    "./publish-wasm": "./lib/publish-wasm.mjs",
+    "./wat": "./lib/wat.mjs"
   },
   "bin": {
     "ddsr-flow-bundle-keygen": "bin/keygen.mjs",

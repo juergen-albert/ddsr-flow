@@ -29,7 +29,11 @@ export interface RepositoryConfig {
   url: string;
   /** Raw Ed25519 public key, base64. */
   publicKey: string;
-  /** Stored, not enforced yet (step 3 and 5 of the concept). Default for added ones: restricted. */
+  /**
+   * core, trusted: JavaScript bundles run in the server process (not enforced: SES, step 5, is not
+   * built). restricted (default for added ones): only WASM bundles install (they run in the WASM
+   * runtime with enforced grants, docs/bundle-store.md §11).
+   */
   trust: TrustLevel;
   enabled: boolean;
   /** From trusted-repositories.json: read-only. */
@@ -64,6 +68,12 @@ export interface AvailableBundle {
   requires: Record<string, string>;
   models: string[];
   editor: boolean;
+  /** js or wasm (docs/bundle-store.md §11). */
+  kind: 'js' | 'wasm';
+  /** WASM: the class of its elements, its ports, the digest of its module. */
+  classKey?: string;
+  ports?: string[];
+  moduleSha256?: string;
 }
 
 type FetchFn = typeof fetch;
@@ -135,6 +145,11 @@ export class Repositories {
     const all = this.readState();
     all.repositories[r.id] = { ...state, configKey: r.publicKey };
     writeFileSync(this.stateFile, `${JSON.stringify(all, null, 2)}\n`);
+  }
+
+  /** The fingerprint of the key a repository signs with now (the signer of its WASM modules). */
+  async signerOf(r: RepositoryConfig): Promise<string> {
+    return fingerprint(this.trustOf(r).publicKey);
   }
 
   /** The repositories with their status. */
@@ -301,6 +316,9 @@ export class Repositories {
           versions: index.entries.filter((e) => e.id === m.id).map((e) => e.version),
           dependencies: m.dependencies ?? [], permissions: m.permissions ?? [], requires: m.requires ?? {},
           models: (m.models ?? []).map((x) => x.replace(/^\.\//, '')), editor: !!m.editor,
+          kind: m.kind === 'wasm' ? 'wasm' : 'js',
+          // the PluginRegistry made entry an absolute URL: the module is the file whose path ends the entry
+          ...(m.kind === 'wasm' ? { classKey: m.classKey, ports: m.ports ?? [], moduleSha256: Object.entries(m.files).find(([f]) => m.entry.replace(/^\.\//, '') === f || m.entry.endsWith(`/${f}`))?.[1] } : {}),
         });
       }
       const s = this.status.get(r.id);

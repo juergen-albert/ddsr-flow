@@ -15,16 +15,25 @@
 // server follows with its models (a model whose handler went stops with the reason; it starts again
 // when the handler comes back).
 //
-// NOT ENFORCED in this step (concept steps 3 and 5): the permissions are stored and shown, the
-// admin grants them at install and again when an update needs more, but every installed bundle
-// runs in the server process with all rights. The trust level of a repository is stored only.
+// Trust levels and kinds (docs/bundle-store.md §5.4, §11):
+// - a WASM bundle (manifest kind "wasm", step 3) runs in the WASM runtime of the server
+//   (@ddsr-flow/engine-wasm: one shared worker, time limit per call). Its permissions ARE enforced:
+//   the admin grants a part of the requested ones (never more: 409); the grant is bound to the
+//   SHA-256 of the module and its signer (the key of the repository index): another module has no
+//   grant. Before each call the forwarding handler asks grantCheck.
+// - a JavaScript bundle (kind "js", the default) of a repository with trust core or trusted runs in
+//   the server process as before: its permissions are stored and shown, NOT enforced (SES, step 5,
+//   is not built). Of a repository with trust restricted it does not install: the sandbox process
+//   for JavaScript bundles is not built.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  checkDigest, compareVersions, manifestPaths, normalPath, safePath, unmetRequirements, verifyFile,
+  checkDigest, compareVersions, isWasmManifest, manifestPaths, normalPath, safePath, unmetRequirements, verifyFile,
   type BundleManifestFile, type IndexEntry,
 } from '@ddsr-flow/bundle-trust';
+import { activateBundle, type BundleServiceRegistry } from '@ddsr-flow/engine-spi';
+import { WasmRuntime, isWasmPermission, wasmEngineBundle, wasmKey } from '@ddsr-flow/engine-wasm';
 import { SERVER_BUNDLES, type BundleInfo, type BundleManifest, type LoadedBundles } from '../bundles.js';
 import { registerModels, unregisterModels, type RegisteredModels } from './models.js';
 import { Repositories, type AvailableBundle, type RepositoryConfig, type TrustLevel } from './repositories.js';
@@ -37,14 +46,31 @@ export interface InstalledRecord {
   repository: string;
   /** Digest of its manifest.json (from the checked index): the files are checked against the manifest at each start. */
   manifestSha256: string;
-  /** The permissions the admin granted (stored; not enforced yet). */
+  /** The permissions the admin granted (JS: stored, not enforced; WASM: those of its grant). */
   permissions: string[];
   active: boolean;
   installedAt: string;
-  /** The trust level of its repository at install (stored; not enforced yet). */
+  /** The trust level of its repository at install. */
   trust: TrustLevel;
   /** The version before the last update (its files stay until the next update): rollback. */
   previous?: { version: string; manifestSha256: string };
+  /** js (default) or wasm. */
+  kind?: 'js' | 'wasm';
+  /** WASM: the fingerprint of the key that signed the index its module came from (at install or update). */
+  signer?: string;
+  /** WASM: the grant of the admin, bound to the module and its signer. */
+  grant?: WasmGrant;
+}
+
+/** The grant of a WASM bundle (installed.json): valid only for exactly this module of this signer. */
+export interface WasmGrant {
+  /** Digest of the module ("sha256-…"). */
+  sha256: string;
+  signer: string;
+  requested: string[];
+  granted: string[];
+  approvedAt: string;
+  approvedBy: string;
 }
 
 export type BundleState = 'active' | 'stopped' | 'error' | 'missing-dependency' | 'not-loaded';
@@ -66,6 +92,18 @@ export interface BundleStatus {
   granted?: string[];
   dependencies?: string[];
   previous?: string;
+  /** js or wasm. */
+  kind?: 'js' | 'wasm';
+  /** WASM: the class of its elements, its ports, the digest of its module, its signer. */
+  classKey?: string;
+  ports?: string[];
+  moduleSha256?: string;
+  signer?: string;
+  /** WASM: the grant fits this module and signer (else grantReason says why not). */
+  grantValid?: boolean;
+  grantReason?: string;
+  /** True when the store enforces its permissions (WASM). */
+  enforced?: boolean;
 }
 
 /** An install or update needs permissions the admin did not grant (HTTP 409 with the list). */
@@ -75,7 +113,38 @@ export class GrantNeeded extends Error {
   }
 }
 
+/** A grant with permissions the bundle did not ask for (HTTP 409 with the list): the admin grants a part of the requested ones, never more. */
+export class GrantRefused extends Error {
+  constructor(readonly notRequested: string[], what: string) {
+    super(`${what} did not ask for ${notRequested.join(', ')}: the admin can grant only a part of the requested permissions`);
+  }
+}
+
 interface Runtime { status: BundleState; reason?: string; manifest?: BundleManifestFile; models?: RegisteredModels }
+
+/** What the editor gets of an active WASM bundle (GET /api/bundles: wasm). */
+export interface WasmEditorInfo {
+  classKey: string;
+  ports: string[];
+  description?: string;
+  palette?: { label?: string; hint?: string; group?: string };
+  moduleSha256: string;
+  /** The permissions of its valid grant (empty: none). */
+  granted: string[];
+}
+
+/** The digest of the module of a WASM manifest. */
+const moduleDigest = (m: BundleManifestFile): string => m.files[normalPath(m.entry)];
+
+const JS_RESTRICTED = 'has a JavaScript server part, and its repository has the trust level restricted: JavaScript bundles of this level need the sandbox process, which is not built (docs/bundle-store.md §11). A WASM build of the bundle runs; or set the trust level of the repository to trusted';
+
+/** Why a WASM grant does not fit the module now, or undefined. */
+function grantProblem(grant: WasmGrant | undefined, sha256: string, signer: string | undefined): string | undefined {
+  if (!grant) return 'not approved: the admin did not grant it';
+  if (grant.sha256 !== sha256) return 'the grant is for another module (the module changed since the approval): grant again';
+  if (grant.signer !== signer) return 'the grant is for another signer (the repository key changed since the approval): grant again';
+  return undefined;
+}
 
 const isBuiltin = (id: string) => SERVER_BUNDLES.some((b) => b.pkg === id);
 
@@ -91,6 +160,8 @@ export interface StoreOptions {
   /** Waits until the server has followed a change of the bundles (its models). */
   followed?: () => Promise<void>;
   log?: (line: string) => void;
+  /** The WASM runtime: time limit per call (ms; env FLOW_WASM_TIMEOUT_MS, default 1000), memory limit (pages; default 16 = 1 MiB). */
+  wasm?: { timeoutMs?: number; maxPages?: number };
 }
 
 export class BundleStore {
@@ -99,6 +170,9 @@ export class BundleStore {
   private readonly runtime = new Map<string, Runtime>();
   private readonly stoppedBuiltin = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
+  private wasmRuntime?: WasmRuntime;
+  /** The grants of the active WASM bundles, by id (grantCheck reads them before each call). */
+  private readonly wasmGrants = new Map<string, { sha256: string; signer?: string; grant?: WasmGrant }>();
 
   constructor(private readonly o: StoreOptions) {
     this.root = join(o.dataDir, 'bundles');
@@ -181,7 +255,7 @@ export class BundleStore {
   private async startInstalled(rec: InstalledRecord, version = rec.version, manifestSha256 = rec.manifestSha256): Promise<void> {
     try {
       const manifest = await this.verifyOnDisk({ id: rec.id, version, manifestSha256 });
-      await this.startVerified(manifest, this.dir(rec.id, version));
+      await this.startVerified(manifest, this.dir(rec.id, version), rec);
     } catch (err) {
       const missing = (err as Error & { missing?: boolean }).missing;
       this.runtime.set(rec.id, { status: missing ? 'missing-dependency' : 'error', reason: (err as Error).message });
@@ -189,8 +263,34 @@ export class BundleStore {
     }
   }
 
-  /** Starts a checked version: shared libraries and dependencies there, its EPackages registered, then the TSM module. */
-  private async startVerified(manifest: BundleManifestFile, dir: string): Promise<void> {
+  /** The trust level of an installed bundle now: of its repository, else the one at install. */
+  private trustOf(rec: Pick<InstalledRecord, 'repository' | 'trust'>): TrustLevel {
+    return this.repos.get(rec.repository)?.trust ?? rec.trust;
+  }
+
+  /** The WASM runtime (made at the first WASM bundle). */
+  private wasm(): WasmRuntime {
+    const env = Number(process.env.FLOW_WASM_TIMEOUT_MS);
+    return (this.wasmRuntime ??= new WasmRuntime({
+      timeoutMs: this.o.wasm?.timeoutMs ?? (env > 0 ? env : 1000), maxPages: this.o.wasm?.maxPages ?? 16, log: (l) => this.log(l),
+    }));
+  }
+
+  /**
+   * The grant check of the main application before each call of a WASM bundle: its granted
+   * permissions when the grant fits exactly its module and signer, else why it may not run.
+   */
+  grantCheck(id: string): { granted: readonly string[] } | { refused: string } {
+    const g = this.wasmGrants.get(id);
+    if (!g) return { refused: 'is not active' };
+    const problem = grantProblem(g.grant, g.sha256, g.signer);
+    return problem ? { refused: problem } : { granted: g.grant!.granted };
+  }
+
+  /** Starts a checked version: shared libraries and dependencies there, its EPackages registered, then the TSM module (WASM: the forwarding handler). */
+  private async startVerified(manifest: BundleManifestFile, dir: string, rec: InstalledRecord): Promise<void> {
+    const wasm = isWasmManifest(manifest);
+    if (!wasm && this.trustOf(rec) === 'restricted') throw new Error(`${manifest.id} ${manifest.version} ${JS_RESTRICTED}`);
     const unmet = unmetRequirements(manifest.requires, sharedVersions());
     if (unmet.length) throw new Error(`the shared libraries do not fit: ${unmet.join('; ')}`);
     const missing = (manifest.dependencies ?? []).filter((d) => !this.isActive(d));
@@ -205,21 +305,60 @@ export class BundleStore {
     };
     mkdirSync(join(this.o.dataDir, 'bundle-data', ...manifest.id.split('/')), { recursive: true });
     try {
-      await this.o.bundles.start(tsm);
+      if (wasm) {
+        // the module is checked again by the runtime (imports, exports, memory limit); its handler
+        // is the TSM module: a container, nothing of the bundle is imported into this process
+        const key = wasmKey(manifest);
+        await this.wasm().load(key, readFileSync(server), { id: manifest.id, memoryMaxPages: manifest.memoryMaxPages ?? 0 });
+        this.wasmGrants.set(manifest.id, { sha256: moduleDigest(manifest), signer: rec.signer, grant: rec.grant });
+        const bundle = wasmEngineBundle({
+          runtime: this.wasm(), grant: () => this.grantCheck(manifest.id),
+          bundle: { id: manifest.id, version: manifest.version, classKey: manifest.classKey!, ports: manifest.ports ?? [] },
+        });
+        const container = {
+          activate(context: { services: BundleServiceRegistry }) { activateBundle(bundle, context.services); },
+          deactivate() { /* TSM withdraws the handler */ },
+        };
+        await this.o.bundles.start(tsm, container);
+      } else {
+        await this.o.bundles.start(tsm);
+      }
     } catch (err) {
       await this.o.bundles.stop(manifest.id).catch(() => false);
+      this.unloadWasm(manifest);
       unregisterModels(models);
       throw new Error(`it did not start: ${(err as Error).message}`);
     }
     this.runtime.set(manifest.id, { status: 'active', manifest, models });
   }
 
+  /** Removes the module of a WASM bundle from the runtime. */
+  private unloadWasm(manifest: BundleManifestFile | undefined): void {
+    if (!manifest || !isWasmManifest(manifest)) return;
+    this.wasmRuntime?.unload(wasmKey(manifest));
+    this.wasmGrants.delete(manifest.id);
+  }
+
   /** Stops an installed bundle in this process (its EPackages stay until uninstall). */
   private async stopInstalled(id: string): Promise<void> {
     await this.o.bundles.stop(id).catch(() => false);
     const rt = this.runtime.get(id);
+    this.unloadWasm(rt?.manifest);
     this.runtime.set(id, { status: 'stopped', manifest: rt?.manifest, models: rt?.models });
     await this.o.followed?.();
+  }
+
+  /** Terminates the WASM runtime (stop of the server). */
+  async close(): Promise<void> {
+    await this.wasmRuntime?.close();
+    this.wasmRuntime = undefined;
+  }
+
+  /** The classes of the active WASM bundles (nsURI#Name): a model with one of them runs in the engine. */
+  wasmClasses(): Set<string> {
+    const out = new Set<string>();
+    for (const rt of this.runtime.values()) if (rt.status === 'active' && rt.manifest && isWasmManifest(rt.manifest) && rt.manifest.classKey) out.add(rt.manifest.classKey);
+    return out;
   }
 
   /** Downloads and checks all files of a version and puts them into its directory (all or nothing). */
@@ -247,9 +386,11 @@ export class BundleStore {
   /**
    * Installs a bundle from the repositories: the given version (else the newest), with the
    * bundles it needs that are not there yet (all in one step: all or nothing). grant: the
-   * permissions the admin grants; all declared ones must be in it.
+   * permissions the admin grants; without it: 409 with the requested ones. A JavaScript bundle needs
+   * all its declared permissions in it; a WASM bundle gets the part of its requested ones that is in
+   * it. A permission that no bundle of the plan requested: 409 (GrantRefused).
    */
-  install(input: { id: string; version?: string; repository?: string; grant?: string[] }): Promise<BundleStatus[]> {
+  install(input: { id: string; version?: string; repository?: string; grant?: string[]; by?: string }): Promise<BundleStatus[]> {
     return this.serial(async () => {
       const { id } = input;
       if (isBuiltin(id) && this.o.bundles.bundles.includes(id)) throw new Error(`${id} is built in`);
@@ -269,10 +410,21 @@ export class BundleStore {
         plan.push({ repo: found.repo, entry: found.entry, manifest, bytes });
       };
       await visit(id, input.version, input.repository);
-      const needed = [...new Set(plan.flatMap((p) => p.manifest.permissions ?? []))];
+      const what = plan.map((p) => `${p.manifest.id} ${p.manifest.version}`).join(' + ');
+      for (const p of plan) {
+        if (!isWasmManifest(p.manifest) && p.repo.trust === 'restricted') throw new Error(`${p.manifest.id} ${p.manifest.version} ${JS_RESTRICTED}`);
+        const bad = isWasmManifest(p.manifest) ? (p.manifest.permissions ?? []).filter((x) => !isWasmPermission(x)) : [];
+        if (bad.length) throw new Error(`${p.manifest.id} ${p.manifest.version} asks for ${bad.join(', ')}: a WASM bundle can have engine:emit, engine:outside, log and ddsr:invoke:<provider>/<contract> in this step`);
+      }
+      // JavaScript bundles: every declared permission must be granted (not enforced). WASM bundles:
+      // the admin grants a part of the requested permissions (enforced), never one that is not requested.
+      const requested = new Set(plan.flatMap((p) => p.manifest.permissions ?? []));
+      const jsNeeded = [...new Set(plan.filter((p) => !isWasmManifest(p.manifest)).flatMap((p) => p.manifest.permissions ?? []))];
       const grant = new Set(input.grant ?? []);
-      const missing = needed.filter((p) => !grant.has(p));
-      if (missing.length) throw new GrantNeeded(missing, plan.map((p) => `${p.manifest.id} ${p.manifest.version}`).join(' + '));
+      const missing = input.grant === undefined ? [...requested] : jsNeeded.filter((p) => !grant.has(p));
+      if (missing.length) throw new GrantNeeded(missing, what);
+      const extra = [...grant].filter((p) => !requested.has(p));
+      if (extra.length) throw new GrantRefused(extra, what);
       for (const p of plan) {
         const unmet = unmetRequirements(p.manifest.requires, sharedVersions());
         if (unmet.length) throw new Error(`${p.manifest.id} ${p.manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
@@ -281,9 +433,16 @@ export class BundleStore {
       const started: InstalledRecord[] = [];
       try {
         for (const p of plan) {
+          const wasm = isWasmManifest(p.manifest);
+          const signer = wasm ? await this.repos.signerOf(p.repo) : undefined;
+          const granted = (p.manifest.permissions ?? []).filter((x) => !wasm || grant.has(x));
           const rec: InstalledRecord = {
             id: p.manifest.id, version: p.manifest.version, repository: p.repo.id, manifestSha256: p.entry.sha256,
-            permissions: [...(p.manifest.permissions ?? [])], active: true, installedAt: new Date().toISOString(), trust: p.repo.trust,
+            permissions: granted, active: true, installedAt: new Date().toISOString(), trust: p.repo.trust,
+            ...(wasm ? {
+              kind: 'wasm' as const, signer,
+              grant: { sha256: moduleDigest(p.manifest), signer: signer!, requested: [...(p.manifest.permissions ?? [])], granted, approvedAt: new Date().toISOString(), approvedBy: input.by ?? 'admin' },
+            } : {}),
           };
           await this.startInstalled(rec);
           this.put(rec);
@@ -316,19 +475,45 @@ export class BundleStore {
       const found = await this.repos.find(rec.id, input.version, rec.repository) ?? await this.repos.find(rec.id, input.version);
       if (!found || compareVersions(found.entry.version, rec.version) <= 0) throw new Error(`no newer version of ${rec.id} than ${rec.version}`);
       const { manifest, bytes } = await this.repos.manifest(found.repo, found.entry);
-      const granted = new Set([...rec.permissions, ...(input.grant ?? [])]);
-      const more = (manifest.permissions ?? []).filter((p) => !granted.has(p));
-      if (more.length) throw new GrantNeeded(more, `${rec.id} ${manifest.version}`);
+      const what = `${rec.id} ${manifest.version}`;
+      const wasm = isWasmManifest(manifest);
+      let grantPart: Pick<InstalledRecord, 'permissions' | 'kind' | 'signer' | 'grant'>;
+      if (wasm) {
+        // WASM: a new grant only when the admin gives one; else the old grant stays and fits only
+        // when the module and the signer are the same (a changed module has no grant)
+        const requested = manifest.permissions ?? [];
+        const bad = requested.filter((x) => !isWasmPermission(x));
+        if (bad.length) throw new Error(`${what} asks for ${bad.join(', ')}: a WASM bundle can have engine:emit, engine:outside, log and ddsr:invoke:<provider>/<contract> in this step`);
+        const extra = (input.grant ?? []).filter((p) => !requested.includes(p));
+        if (extra.length) throw new GrantRefused(extra, what);
+        const signer = await this.repos.signerOf(found.repo);
+        const grant = input.grant !== undefined
+          ? { sha256: moduleDigest(manifest), signer, requested: [...requested], granted: requested.filter((p) => input.grant!.includes(p)), approvedAt: new Date().toISOString(), approvedBy: 'admin' }
+          : rec.grant;
+        grantPart = { kind: 'wasm', signer, grant, permissions: grantProblem(grant, moduleDigest(manifest), signer) ? [] : grant!.granted };
+      } else {
+        if (found.repo.trust === 'restricted') throw new Error(`${what} ${JS_RESTRICTED}`);
+        const granted = new Set([...rec.permissions, ...(input.grant ?? [])]);
+        const more = (manifest.permissions ?? []).filter((p) => !granted.has(p));
+        if (more.length) throw new GrantNeeded(more, what);
+        grantPart = { kind: undefined, signer: undefined, grant: undefined, permissions: [...new Set([...rec.permissions, ...(manifest.permissions ?? [])])] };
+      }
       const unmet = unmetRequirements(manifest.requires, sharedVersions());
       if (unmet.length) throw new Error(`${rec.id} ${manifest.version}: the shared libraries do not fit: ${unmet.join('; ')}`);
       await this.download(found.repo, found.entry, manifest, bytes);
       const wasActive = this.runtime.get(rec.id)?.status === 'active';
       const old = this.runtime.get(rec.id);
-      if (wasActive) await this.o.bundles.stop(rec.id).catch(() => false);
+      if (wasActive) {
+        await this.o.bundles.stop(rec.id).catch(() => false);
+        this.unloadWasm(old?.manifest);
+      }
       const next: InstalledRecord = {
         ...rec, version: manifest.version, manifestSha256: found.entry.sha256, repository: found.repo.id, active: true,
-        permissions: [...new Set([...rec.permissions, ...(manifest.permissions ?? [])])], previous: { version: rec.version, manifestSha256: rec.manifestSha256 },
+        ...grantPart, previous: { version: rec.version, manifestSha256: rec.manifestSha256 },
       };
+      if (!next.kind) delete next.kind;
+      if (!next.signer) delete next.signer;
+      if (!next.grant) delete next.grant;
       try {
         if (old?.models) unregisterModels(old.models);
         await this.startInstalled(next);
@@ -403,6 +588,46 @@ export class BundleStore {
     });
   }
 
+  /**
+   * Grants permissions to an installed WASM bundle: a part of its requested ones (one that it did not
+   * ask for: GrantRefused, 409). The grant is bound to its module and signer now. The next call links
+   * the host functions of the new grant.
+   */
+  grant(id: string, permissions: string[], by = 'admin'): Promise<BundleStatus[]> {
+    return this.serial(async () => {
+      const rec = this.record(id);
+      if (!rec) throw new Error(`${id} is not installed`);
+      const manifest = this.runtime.get(id)?.manifest ?? await this.verifyOnDisk(rec);
+      if (!isWasmManifest(manifest)) throw new Error(`${id} is a JavaScript bundle: its permissions are granted at install and update (they are not enforced)`);
+      const requested = manifest.permissions ?? [];
+      const extra = permissions.filter((p) => !requested.includes(p));
+      if (extra.length) throw new GrantRefused(extra, `${id} ${rec.version}`);
+      const signer = rec.signer ?? (this.repos.get(rec.repository) ? await this.repos.signerOf(this.repos.get(rec.repository)!) : undefined);
+      if (!signer) throw new Error(`${id}: its signer is not known (its repository is gone): install it again`);
+      const grant: WasmGrant = { sha256: moduleDigest(manifest), signer, requested: [...requested], granted: requested.filter((p) => permissions.includes(p)), approvedAt: new Date().toISOString(), approvedBy: by };
+      this.put({ ...rec, signer, grant, permissions: grant.granted });
+      const g = this.wasmGrants.get(id);
+      if (g) this.wasmGrants.set(id, { ...g, signer, grant });
+      this.log(`granted ${id} ${rec.version}: ${grant.granted.join(', ') || '(nothing)'}`);
+      return this.statuses();
+    });
+  }
+
+  /** Revokes the grant of a WASM bundle: its elements fail (kind bundle) until the admin grants again. */
+  revoke(id: string): Promise<BundleStatus[]> {
+    return this.serial(async () => {
+      const rec = this.record(id);
+      if (!rec) throw new Error(`${id} is not installed`);
+      if (rec.kind !== 'wasm') throw new Error(`${id} is a JavaScript bundle: its permissions cannot be revoked (uninstall it)`);
+      const { grant: _, ...rest } = rec;
+      this.put({ ...rest, permissions: [] });
+      const g = this.wasmGrants.get(id);
+      if (g) this.wasmGrants.set(id, { sha256: g.sha256, signer: g.signer });
+      this.log(`revoked the grant of ${id} ${rec.version}`);
+      return this.statuses();
+    });
+  }
+
   /** The built-in and the installed bundles with their state. */
   async statuses(): Promise<BundleStatus[]> {
     const active = new Set((await this.o.bundles.info()).map((b) => b.id));
@@ -419,11 +644,19 @@ export class BundleStore {
     for (const rec of this.records()) {
       const rt = this.runtime.get(rec.id);
       const m = rt?.manifest ?? this.readManifest(rec);
+      const wasm = !!m && isWasmManifest(m);
+      const problem = wasm ? grantProblem(rec.grant, moduleDigest(m!), rec.signer) : undefined;
       out.push({
         id: rec.id, version: rec.version, name: m?.name, description: m?.description, builtin: false,
         status: rt?.status ?? (rec.active ? 'error' : 'stopped'), ...(rt?.reason ? { reason: rt.reason } : {}),
-        repository: rec.repository, trust: rec.trust, permissions: m?.permissions ?? [], granted: rec.permissions,
+        repository: rec.repository, trust: rec.trust, permissions: m?.permissions ?? [],
+        granted: wasm ? (problem ? [] : rec.grant!.granted) : rec.permissions,
         dependencies: m?.dependencies ?? [], ...(rec.previous ? { previous: rec.previous.version } : {}),
+        kind: wasm ? 'wasm' : 'js', enforced: wasm,
+        ...(wasm ? {
+          classKey: m!.classKey, ports: m!.ports ?? [], moduleSha256: moduleDigest(m!), signer: rec.signer,
+          grantValid: !problem, ...(problem ? { grantReason: problem } : {}),
+        } : {}),
       });
     }
     return out;
@@ -446,16 +679,23 @@ export class BundleStore {
    * (the editor checks it against editorSha256 and imports it from a Blob URL), their models, and
    * the shared libraries with their versions (the editor registers its instances with them).
    */
-  decorate(bundles: BundleInfo[]): Array<BundleInfo & { installed?: boolean; editorSha256?: string; models?: Array<{ url: string; sha256: string }> }> {
+  decorate(bundles: BundleInfo[]): Array<BundleInfo & { installed?: boolean; editorSha256?: string; models?: Array<{ url: string; sha256: string }>; wasm?: WasmEditorInfo }> {
     return bundles.map((b) => {
       const rec = this.record(b.id);
       const rt = this.runtime.get(b.id);
       if (!rec || rt?.status !== 'active' || !rt.manifest) return b;
       const m = rt.manifest;
       const url = (p: string) => `/api/bundles/files/${m.id}/${m.version}/${normalPath(p)}`;
+      // a WASM bundle brings no editor code: the editor builds palette entry, inspector and shape
+      // from these data and the Ecore of its class (editor: a name, not a URL)
+      const wasm: WasmEditorInfo | undefined = isWasmManifest(m) ? {
+        classKey: m.classKey!, ports: m.ports ?? [], description: m.description, palette: m.palette,
+        moduleSha256: moduleDigest(m), granted: rec.grant && !grantProblem(rec.grant, moduleDigest(m), rec.signer) ? rec.grant.granted : [],
+      } : undefined;
       return {
         ...b, version: m.version, name: m.name, installed: true,
         ...(m.editor ? { editor: url(m.editor), editorSha256: m.files[normalPath(m.editor)] } : {}),
+        ...(wasm ? { editor: `wasm:${m.id}@${m.version}`, wasm } : {}),
         ...(m.models?.length ? { models: m.models.map((p) => ({ url: url(p), sha256: m.files[normalPath(p)] })) } : {}),
         ...(m.dependencies?.length ? { requires: m.dependencies } : {}),
       };
@@ -473,7 +713,7 @@ export class BundleStore {
         const file = join(this.dir(rec.id, version), p);
         const m = this.readManifest({ id: rec.id, version });
         if (!m || !(p in m.files) || !existsSync(file)) return undefined;
-        const type = p.endsWith('.js') ? 'text/javascript; charset=utf-8' : p.endsWith('.ecore') ? 'application/xml; charset=utf-8' : 'application/octet-stream';
+        const type = p.endsWith('.js') ? 'text/javascript; charset=utf-8' : p.endsWith('.ecore') ? 'application/xml; charset=utf-8' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
         return { bytes: readFileSync(file), type };
       }
     }

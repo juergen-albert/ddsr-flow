@@ -1,0 +1,14 @@
+{
+  "id": "@example/threshold",
+  "name": "Threshold (WASM)",
+  "version": "1.0.0",
+  "description": "Value in, token out on port above or below (WAT, from the prototype ddsr-bundles).",
+  "source": "threshold.wat",
+  "build": "wat",
+  "classKey": "http://example.org/flow/threshold/1.0#ThresholdTask",
+  "ports": ["above", "below"],
+  "permissions": ["engine:emit", "log"],
+  "memoryMaxPages": 2,
+  "model": "threshold.ecore",
+  "palette": { "label": "Threshold", "hint": "payload.value > threshold: port above, else below (WebAssembly bundle)" }
+}

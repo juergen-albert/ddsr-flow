@@ -50,6 +50,7 @@
     <eLiterals name="CAST" value="6" literal="cast"/>
     <eLiterals name="SERIALIZE" value="7" literal="serialize"/>
     <eLiterals name="PATH" value="8" literal="path"/>
+    <eLiterals name="BUNDLE" value="9" literal="bundle"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="TokenEndReason">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

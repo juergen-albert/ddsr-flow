@@ -10,8 +10,11 @@
 //   GET    /api/bundles/available             the bundles of all enabled repositories (checked), and the repositories
 //   GET    /api/bundles/installed             built-in and installed bundles with their state
 //   GET    /api/bundles/updates               newer versions of the installed bundles
-//   POST   /api/bundles/install               { id, version?, repository?, grant: [permissions] }; 409 { needs } without grant
+//   POST   /api/bundles/install               { id, version?, repository?, grant: [permissions] }; 409 { needs } without grant;
+//                                              409 { notRequested } for a permission the bundle did not ask for
 //   POST   /api/bundles/:id/update            { version?, grant? }; on a failed start back to the old version (500 with reason)
+//   POST   /api/bundles/:id/grant             { permissions } a WASM bundle: a part of its requested permissions (409 { notRequested })
+//   POST   /api/bundles/:id/revoke            a WASM bundle: no grant (its elements fail with kind bundle)
 //   POST   /api/bundles/:id/stop, /:id/start
 //   DELETE /api/bundles/:id                   uninstall
 //   GET    /api/bundles/files/<id>/<version>/<file>  a checked file of an installed bundle (the editor part, models)
@@ -24,7 +27,7 @@
 // answer everybody (the store page shows the state; the buttons are off without admin rights).
 import { timingSafeEqual } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
-import { GrantNeeded, type BundleStore } from './store.js';
+import { GrantNeeded, GrantRefused, type BundleStore } from './store.js';
 
 const loopback = (req: Request) => /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '');
 
@@ -51,13 +54,17 @@ export function storeRoutes(app: Express, store: () => BundleStore | undefined, 
     } catch (err) {
       if (res.headersSent) return;
       if (err instanceof GrantNeeded) return res.status(409).json({ error: err.message, needs: err.needs });
+      if (err instanceof GrantRefused) return res.status(409).json({ error: err.message, notRequested: err.notRequested });
       res.status(400).json({ error: (err as Error).message });
     }
   };
   const id = (req: Request) => String(req.params.id);
+  /** The grant of a request: undefined when the body has none (install: 409 with the requested permissions). */
+  const grantOf = (req: Request) => (Array.isArray(req.body?.grant) ? (req.body.grant as unknown[]).map(String) : undefined);
 
   app.get('/api/bundles/store', (req, res) => {
-    res.json({ available: !!store(), admin: isAdmin(req), trust: info().trust, ...(info().reason ? { reason: info().reason } : {}), enforced: false });
+    // enforced: false for JavaScript bundles (SES is not built); WASM bundles: enforced (wasm)
+    res.json({ available: !!store(), admin: isAdmin(req), trust: info().trust, ...(info().reason ? { reason: info().reason } : {}), enforced: false, wasm: { enforced: true } });
   });
   app.get('/api/bundles/repositories', handle(false, (s) => s.repos.list()));
   app.post('/api/bundles/repositories', handle(true, (s, req) => s.repos.add(req.body ?? {})));
@@ -72,7 +79,7 @@ export function storeRoutes(app: Express, store: () => BundleStore | undefined, 
   app.get('/api/bundles/updates', handle(false, (s) => s.updates()));
   app.post('/api/bundles/install', handle(true, (s, req) => s.install({
     id: String(req.body?.id ?? ''), version: req.body?.version || undefined, repository: req.body?.repository || undefined,
-    grant: Array.isArray(req.body?.grant) ? req.body.grant.map(String) : [],
+    grant: grantOf(req),
   })));
   app.get(/^\/api\/bundles\/files\/(.+)$/, (req, res) => {
     const s = store();
@@ -80,7 +87,9 @@ export function storeRoutes(app: Express, store: () => BundleStore | undefined, 
     if (!f) return res.status(404).json({ error: 'no such file of an installed bundle' });
     res.type(f.type).set('Cache-Control', 'no-cache').send(f.bytes);
   });
-  app.post('/api/bundles/:id/update', handle(true, (s, req) => s.update({ id: id(req), version: req.body?.version || undefined, grant: Array.isArray(req.body?.grant) ? req.body.grant.map(String) : [] })));
+  app.post('/api/bundles/:id/update', handle(true, (s, req) => s.update({ id: id(req), version: req.body?.version || undefined, grant: grantOf(req) })));
+  app.post('/api/bundles/:id/grant', handle(true, (s, req) => s.grant(id(req), Array.isArray(req.body?.permissions) ? (req.body.permissions as unknown[]).map(String) : [])));
+  app.post('/api/bundles/:id/revoke', handle(true, (s, req) => s.revoke(id(req))));
   app.post('/api/bundles/:id/stop', handle(true, (s, req) => s.stop(id(req))));
   app.post('/api/bundles/:id/start', handle(true, (s, req) => s.start(id(req))));
   app.delete('/api/bundles/:id', handle(true, (s, req) => s.uninstall(id(req))));

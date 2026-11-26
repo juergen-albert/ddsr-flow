@@ -99,7 +99,7 @@ export interface ServerOptions {
   /** Payload models (Ecore files or directories) for GET /api/models; default: env DDSR_FLOW_MODELS. */
   modelPaths?: string[];
   /** The bundle store (docs/bundle-store.md): trust (env FLOW_BUNDLES_TRUST=builtin), the built-in repositories file, fetch (tests). */
-  store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now'>;
+  store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now' | 'wasm'>;
 }
 
 /** A request from this host (loopback); the payload models go only there. */
@@ -348,7 +348,7 @@ export class FlowServer {
   }
 
   /** The options of the bundle store: FLOW_BUNDLES_TRUST=builtin allows only the built-in repositories. */
-  private storeOptions(): Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now'> & { trust: 'all' | 'builtin' } {
+  private storeOptions(): Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now' | 'wasm'> & { trust: 'all' | 'builtin' } {
     return { ...this.options.store, trust: this.options.store?.trust ?? (process.env.FLOW_BUNDLES_TRUST === 'builtin' ? 'builtin' : 'all') };
   }
 
@@ -400,6 +400,7 @@ export class FlowServer {
     await this.bundleWork;
     await this.engine.close();
     await this.bundles?.close();
+    await this.store?.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
     this.clients.clear();
     await this.runtime.stop();
@@ -446,9 +447,13 @@ export class FlowServer {
     return this.engine.deploy(files.defs as never, name, bindingResolver(files.binding));
   }
 
-  /** True when the stored model has instance sources or boxes: the engine runs it. */
+  /** True when the stored model has instance sources or boxes, or an element of a WASM bundle: the engine runs it. */
   isEngineModel(name: string): boolean {
-    return usesEngine(this.model(name));
+    const model = this.model(name);
+    if (usesEngine(model)) return true;
+    const wasm = this.store?.wasmClasses();
+    if (!wasm?.size) return false;
+    return [model, ...model.eAllContents()].some((o) => wasm.has(`${o.eClass().getEPackage()?.getNsURI() ?? ''}#${o.eClass().getName() ?? ''}`));
   }
 
   private engineEvent(event: EngineEvent): void {

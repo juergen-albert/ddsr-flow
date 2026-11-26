@@ -1,0 +1,14 @@
+{
+  "id": "@example/scale-rs",
+  "name": "Scale (WASM, Rust)",
+  "version": "1.0.0",
+  "description": "Written in Rust (no_std): value × factor, emits {\"value\": …} on port out and logs; not a number: port error.",
+  "source": "scale.rs",
+  "build": "rustc",
+  "classKey": "http://example.org/flow/scale/1.0#ScaleTask",
+  "ports": ["out", "error"],
+  "permissions": ["engine:emit", "log"],
+  "memoryMaxPages": 2,
+  "model": "scale.ecore",
+  "palette": { "label": "Scale", "hint": "payload.value × factor on port out (WebAssembly bundle in Rust)" }
+}

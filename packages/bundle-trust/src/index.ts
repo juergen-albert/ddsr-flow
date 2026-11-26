@@ -72,7 +72,25 @@ export interface BundleManifestFile {
   permissions?: string[];
   /** Digest of each file, by path relative to the manifest. */
   files: Record<string, string>;
+  /**
+   * The kind of the engine part (docs/bundle-store.md §11): js (default: entry is an ESM file) or
+   * wasm (entry is the WebAssembly module, ./module.wasm; it runs in the WASM runtime of the server).
+   */
+  kind?: 'js' | 'wasm';
+  /** wasm: the contract the module serves (flow.bundles.ElementHandler). */
+  contract?: string;
+  /** wasm: the class of its elements, nsURI#Name (its EPackage is one of models). */
+  classKey?: string;
+  /** wasm: the output ports of its elements (sourcePort of the wires). */
+  ports?: string[];
+  /** wasm: the highest memory the module declares (64 KiB pages). */
+  memoryMaxPages?: number;
+  /** wasm: the palette entry of its class in the editor. */
+  palette?: { label?: string; hint?: string; group?: string };
 }
+
+/** True when a manifest is of a WASM bundle. */
+export const isWasmManifest = (m: Pick<BundleManifestFile, 'kind'>): boolean => m.kind === 'wasm';
 
 /** What the application keeps of a repository between two checks (state.json). */
 export interface TrustState {
@@ -246,6 +264,13 @@ export async function verifyManifest(entry: IndexEntry, data: Uint8Array | strin
   if (!manifest.files || typeof manifest.files !== 'object') throw new TrustError('format', `the manifest of ${entry.id} has no files`);
   for (const path of manifestPaths(manifest)) {
     if (!manifest.files[path]) throw new TrustError('format', `the manifest of ${entry.id} names ${path}, but files has no digest for it`);
+  }
+  if (manifest.kind !== undefined && manifest.kind !== 'js' && manifest.kind !== 'wasm') throw new TrustError('format', `the manifest of ${entry.id} has the unknown kind ${manifest.kind}`);
+  if (isWasmManifest(manifest)) {
+    if (!/\.wasm$/.test(manifest.entry ?? '')) throw new TrustError('format', `the WASM bundle ${entry.id} has no module (entry ./module.wasm)`);
+    if (!/^[^#\s]+#\w+$/.test(manifest.classKey ?? '')) throw new TrustError('format', `the WASM bundle ${entry.id} has no classKey (nsURI#Name)`);
+    if (!Number.isInteger(manifest.memoryMaxPages) || manifest.memoryMaxPages! < 1) throw new TrustError('format', `the WASM bundle ${entry.id} has no memoryMaxPages`);
+    if (manifest.editor) throw new TrustError('format', `the WASM bundle ${entry.id} has an editor part: a WASM bundle brings no editor code (the editor builds palette and inspector from its manifest and Ecore)`);
   }
   return manifest;
 }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The contract between the engine and a WASM bundle of the bundle store (docs/bundle-store.md §11;
+  concept ~/dev2/ddsr-bundles/docs/konzept.md §3, §5.4): what a bundle serves (ElementHandler) and
+  what the main application (the ddsr-flow server) offers back to it during a call (Context).
+  No generated classes: this file is the source of truth of the host-function table
+  (packages/engine-wasm/src/contract.ts) and of contract/contract.rs (Rust). Both are copied from the
+  generator of the prototype (tools/gen-contract.ts); the test packages/engine-wasm/test/contract.test.ts
+  checks that the table and this file agree (no generator in packages/m2t in this step).
+  Annotation "permission" on a Context operation: the grant a call needs ("" = always allowed, it
+  reads only the bundle's own input; {target} = filled in from the argument of that name).
+-->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="bundles" nsURI="http://eclipse.org/fennec/flow/bundles/1.0"
+    nsPrefix="bundles">
+  <eClassifiers xsi:type="ecore:EClass" name="ElementHandler" abstract="true" interface="true">
+    <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+      <details key="service" value="flow.bundles.ElementHandler"/>
+      <details key="version" value="1.0.0"/>
+      <details key="documentation" value="Served by a bundle: one call per token that arrives at an element of a class the bundle serves."/>
+    </eAnnotations>
+    <eOperations name="execute" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="documentation" value="Runs the element for one token. Outputs go through Context.emit during the call. Result 0 = done; another value = failure code (goes to the exception output)."/>
+      </eAnnotations>
+      <eParameters name="element" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="token" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Context" abstract="true" interface="true">
+    <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+      <details key="service" value="flow.bundles.Context"/>
+      <details key="version" value="1.0.0"/>
+      <details key="documentation" value="Offered by the main application to a bundle during a call; every operation is checked against the grants of the bundle."/>
+    </eAnnotations>
+    <eOperations name="emit">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value="engine:emit"/>
+        <details key="documentation" value="Sends the current token on a port of the element; payload empty = unchanged."/>
+      </eAnnotations>
+      <eParameters name="port" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="payload" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="outside">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value="engine:outside"/>
+        <details key="documentation" value="Starts a new token from outside (no origin)."/>
+      </eAnnotations>
+      <eParameters name="payload" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="log">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value="log"/>
+        <details key="documentation" value="A log line (level 0 debug, 1 info, 2 warn, 3 error)."/>
+      </eAnnotations>
+      <eParameters name="level" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eParameters name="message" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="invoke" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value="ddsr:invoke:{target}"/>
+        <details key="documentation" value="Calls an operation of a DDSR service (target = provider/contract). Result 0 = done, -1 = refused (no grant), -2 = failed."/>
+      </eAnnotations>
+      <eParameters name="target" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="operation" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+      <eParameters name="args" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="number" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value=""/>
+        <details key="documentation" value="A number from the payload of the current token (dotted path); NaN if missing."/>
+      </eAnnotations>
+      <eParameters name="path" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+    <eOperations name="config" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble">
+      <eAnnotations source="http://eclipse.org/fennec/flow/bundles/contract">
+        <details key="permission" value=""/>
+        <details key="documentation" value="A number from the attributes of the element (dotted path); NaN if missing."/>
+      </eAnnotations>
+      <eParameters name="path" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    </eOperations>
+  </eClassifiers>
+</ecore:EPackage>

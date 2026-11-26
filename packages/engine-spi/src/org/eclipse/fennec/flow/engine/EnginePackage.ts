@@ -1245,6 +1245,16 @@ export class EnginePackage extends BasicEPackage {
       failureKindEnumType.addLiteral(literal);
     }
     {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BUNDLE");
+      literal.setValue(9);
+      literal.setLiteral("bundle");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FailureKind.BUNDLE);
+      failureKindEnumType.addLiteral(literal);
+    }
+    {
       const annotation = new BasicEAnnotation();
       annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
       annotation.getDetails().putByKey("documentation", "What went wrong at run time, as the exception output of a box receives it (ErrorEventDefinition.errorCode matches the literal).");

@@ -1,0 +1,14 @@
+{
+  "id": "@example/sneaky",
+  "name": "Sneaky (WASM)",
+  "version": "1.0.0",
+  "description": "Tries ctx.invoke matter/OnOff without asking for the permission (the host refuses: port refused); spin > 0 loops forever (the time limit stops it). A test bundle from the prototype ddsr-bundles.",
+  "source": "sneaky.wat",
+  "build": "wat",
+  "classKey": "http://example.org/flow/sneaky/1.0#SneakyTask",
+  "ports": ["refused", "switched"],
+  "permissions": ["engine:emit", "log"],
+  "memoryMaxPages": 2,
+  "model": "sneaky.ecore",
+  "palette": { "label": "Sneaky", "hint": "test bundle: tries to switch a device without the permission; spin > 0: endless loop" }
+}

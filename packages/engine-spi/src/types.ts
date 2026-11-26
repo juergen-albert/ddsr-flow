@@ -84,7 +84,12 @@ export type FailureKind =
   /** a serializer could not turn the value into text (codecs.ts) */
   | 'serialize'
   /** a get or set node found no value on its path (operators, onMissing EXCEPTION) */
-  | 'path';
+  | 'path'
+  /**
+   * a bundle of the bundle store failed (docs/bundle-store.md §11): a WASM bundle answered with a
+   * failure code, trapped, took longer than its time limit, or has no valid grant
+   */
+  | 'bundle';
 
 export class FlowFailure extends Error {
   constructor(

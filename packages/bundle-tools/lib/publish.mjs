@@ -108,35 +108,45 @@ export async function publishBundle(options) {
       copyFileSync(join(work, p), join(out, p));
     }
     writeFileSync(join(out, 'manifest.json'), manifestText);
-
-    // the index: revision + 1, this version added (a published version never changes: same version = replaced only here, at the source)
-    const indexFile = join(repo, 'index.json');
-    const old = existsSync(indexFile) ? readJson(indexFile) : undefined;
-    const repository = old?.repository ?? options.repository;
-    if (!repository) throw new Error('a new repository needs its id (--repository)');
-    const entries = (old?.entries ?? []).filter((e) => !(e.id === id && e.version === version));
-    entries.push({ id, version, manifest: `${id}/${version}/manifest.json`, sha256: await sha256(manifestText) });
-    entries.sort((a, b) => a.id.localeCompare(b.id) || compareVersions(a.version, b.version));
-    const newest = entries.filter((e) => e.id === id).at(-1);
-    if (newest.version === version) writeFileSync(join(repo, id, 'manifest.json'), manifestText);
-    const now = options.now ?? new Date();
-    const index = {
-      name: old?.name ?? options.name ?? repository,
-      ...(old?.description ? { description: old.description } : {}),
-      repository,
-      revision: (old?.revision ?? 0) + 1,
-      updatedAt: now.toISOString(),
-      expires: new Date(now.getTime() + (options.expiresDays ?? 90) * 86_400_000).toISOString(),
-      modules: [...new Set(entries.map((e) => e.id))],
-      entries,
-      nextKey: options.nextKey ?? null,
-    };
-    const indexText = `${JSON.stringify(index, null, 2)}\n`;
-    writeFileSync(indexFile, indexText);
-    writeFileSync(join(repo, 'index.json.sig'), `${await sign(keyText, indexText)}\n`);
-    writeFileSync(join(repo, 'repository.pub'), `${await publicKeyOf(keyText)}\n`);
-    return { id, version, revision: index.revision, dir: out, manifest };
+    const revision = await addToIndex({ ...options, keyText, repo, id, version, manifestText });
+    return { id, version, revision, dir: out, manifest };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/**
+ * Adds a version to the index of a repository directory and signs it: revision + 1, this version
+ * added (a published version never changes: same version = replaced only here, at the source);
+ * <id>/manifest.json is the newest version. options: keyText, repo, id, version, manifestText,
+ * repository (id of a new repository), name, expiresDays, nextKey, now. Returns the new revision.
+ */
+export async function addToIndex(options) {
+  const { keyText, repo, id, version, manifestText } = options;
+  const indexFile = join(repo, 'index.json');
+  const old = existsSync(indexFile) ? readJson(indexFile) : undefined;
+  const repository = old?.repository ?? options.repository;
+  if (!repository) throw new Error('a new repository needs its id (--repository)');
+  const entries = (old?.entries ?? []).filter((e) => !(e.id === id && e.version === version));
+  entries.push({ id, version, manifest: `${id}/${version}/manifest.json`, sha256: await sha256(manifestText) });
+  entries.sort((a, b) => a.id.localeCompare(b.id) || compareVersions(a.version, b.version));
+  const newest = entries.filter((e) => e.id === id).at(-1);
+  if (newest.version === version) writeFileSync(join(repo, id, 'manifest.json'), manifestText);
+  const now = options.now ?? new Date();
+  const index = {
+    name: old?.name ?? options.name ?? repository,
+    ...(old?.description ? { description: old.description } : {}),
+    repository,
+    revision: (old?.revision ?? 0) + 1,
+    updatedAt: now.toISOString(),
+    expires: new Date(now.getTime() + (options.expiresDays ?? 90) * 86_400_000).toISOString(),
+    modules: [...new Set(entries.map((e) => e.id))],
+    entries,
+    nextKey: options.nextKey ?? null,
+  };
+  const indexText = `${JSON.stringify(index, null, 2)}\n`;
+  writeFileSync(indexFile, indexText);
+  writeFileSync(join(repo, 'index.json.sig'), `${await sign(keyText, indexText)}\n`);
+  writeFileSync(join(repo, 'repository.pub'), `${await publicKeyOf(keyText)}\n`);
+  return index.revision;
 }
