@@ -1,8 +1,28 @@
 // Client of the bundle store of the server (packages/server/src/store/routes.ts).
 export type TrustLevel = 'core' | 'trusted' | 'restricted';
 
-/** enforced: false for JavaScript bundles (SES is not built); wasm.enforced: the grants of WASM bundles are enforced (docs/bundle-store.md §11). */
-export interface StoreInfo { available: boolean; admin: boolean; trust: 'all' | 'builtin'; reason?: string; enforced: boolean; wasm?: { enforced: boolean } }
+/**
+ * enforced: false for core JavaScript bundles (server process); wasm.enforced: the grants of WASM bundles are enforced
+ * (docs/bundle-store.md §11); ses: the server is locked down, trusted JavaScript bundles run in SES compartments with
+ * enforced grants (§12).
+ */
+export interface StoreInfo { available: boolean; admin: boolean; trust: 'all' | 'builtin'; reason?: string; enforced: boolean; wasm?: { enforced: boolean }; ses?: { lockdown: boolean; enforced: boolean } }
+
+/** Where a bundle runs (docs/bundle-store.md §5.4, §12). */
+export type RunMode = 'wasm' | 'core' | 'compartment' | 'refused';
+
+/** The mode of a bundle of this kind from a repository of this trust level (the rule of the server, store.ts modeOf). */
+export function modeOf(kind: 'js' | 'wasm' | undefined, trust: TrustLevel | undefined): RunMode {
+  if (kind === 'wasm') return 'wasm';
+  if (trust === 'core') return 'core';
+  if (trust === 'trusted') return 'compartment';
+  return 'refused';
+}
+
+/** The text of a mode, for the tables. */
+export const MODE_TEXT: Record<RunMode, string> = {
+  wasm: 'WASM runtime', core: 'server process', compartment: 'SES compartment', refused: 'does not install (restricted JavaScript)',
+};
 
 export interface RepositoryStatus {
   id: string; name: string; url: string; publicKey: string; trust: TrustLevel; enabled: boolean; builtin?: boolean;
@@ -14,6 +34,20 @@ export interface AvailableBundle {
   id: string; version: string; versions: string[]; name: string; description?: string; repository: string;
   dependencies: string[]; permissions: string[]; requires: Record<string, string>; models: string[]; editor: boolean;
   kind?: 'js' | 'wasm'; classKey?: string; ports?: string[]; moduleSha256?: string;
+  /** The trust level of its repository. */
+  trust?: TrustLevel;
+}
+
+/** A feature of a repository (docs/bundle-store.md §12): several bundles as one package, one consent. */
+export interface AvailableFeature {
+  id: string; name: string; version: string; title?: string; description?: string; repository: string; trust: TrustLevel;
+  bundles: Array<{ id: string; version: string; kind: 'js' | 'wasm'; permissions: string[]; dependencies: string[] }>;
+  /** The union of the permissions of its bundles. */
+  permissions: string[];
+  problems: string[];
+  /** The installed version of the feature, and its installed bundles. */
+  installed?: string;
+  installedBundles: string[];
 }
 
 export interface BundleStatus {
@@ -23,6 +57,10 @@ export interface BundleStatus {
   /** WASM bundles (docs/bundle-store.md §11): kind, class, ports, module digest, signer, whether the grant fits the module. */
   kind?: 'js' | 'wasm'; classKey?: string; ports?: string[]; moduleSha256?: string; signer?: string;
   grantValid?: boolean; grantReason?: string; enforced?: boolean;
+  /** Where it runs (step 5): wasm, core, compartment; compartment: true in its own SES compartment; codeSha256: its server.js. */
+  mode?: RunMode; compartment?: boolean; codeSha256?: string;
+  /** The feature (name@version) it belongs to. */
+  feature?: string;
 }
 
 export interface BundleUpdate { id: string; installed: string; version: string; repository: string; permissions: string[]; newPermissions: string[] }
@@ -70,9 +108,13 @@ export const storeApi = {
   stop: (id: string) => post<BundleStatus[]>(`/${enc(id)}/stop`),
   start: (id: string) => post<BundleStatus[]>(`/${enc(id)}/start`),
   uninstall: (id: string) => call<BundleStatus[]>(`/${enc(id)}`, { method: 'DELETE' }),
-  /** A WASM bundle: a part of its requested permissions (more: 409). */
+  /** An enforced bundle (WASM, compartment): a part of its requested permissions (more: 409). */
   grant: (id: string, permissions: string[]) => post<BundleStatus[]>(`/${enc(id)}/grant`, { permissions }),
   revoke: (id: string) => post<BundleStatus[]>(`/${enc(id)}/revoke`),
+  features: () => call<AvailableFeature[]>('/features'),
+  installFeature: (id: string, grant: string[], repository?: string) => post<BundleStatus[]>('/features/install', { id, grant, repository }),
+  updateFeature: (name: string, grant?: string[], version?: string) => post<BundleStatus[]>(`/features/${enc(name)}/update`, { ...(grant ? { grant } : {}), ...(version ? { version } : {}) }),
+  uninstallFeature: (name: string) => call<BundleStatus[]>(`/features/${enc(name)}`, { method: 'DELETE' }),
 };
 
 /** What a permission means (docs/bundle-store.md §5.1), for the dialog. */

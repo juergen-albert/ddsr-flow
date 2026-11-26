@@ -1,13 +1,15 @@
 <script setup lang="ts">
-// The store page (docs/bundle-store.md §7): repositories, available bundles, installed bundles.
+// The store page (docs/bundle-store.md §7, §12): repositories, features, available bundles, installed bundles.
+// Each bundle shows where it runs (mode: WASM runtime, server process, SES compartment) from its kind and the
+// trust level of its repository.
 // Changes go to the server (store-api.ts); they need admin rights there (this host, or the admin
 // token). After each change of the bundles the editor loads or drops their editor parts (event
 // changed: App.vue syncs them).
 import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import {
-  GrantNeeded, adminToken, permissionText, setAdminToken, storeApi,
-  type AvailableBundle, type BundleStatus, type BundleUpdate, type RepositoryStatus, type StoreInfo, type TrustLevel,
+  GrantNeeded, MODE_TEXT, adminToken, modeOf, permissionText, setAdminToken, storeApi,
+  type AvailableBundle, type AvailableFeature, type BundleStatus, type BundleUpdate, type RepositoryStatus, type RunMode, type StoreInfo, type TrustLevel,
 } from './store-api';
 
 const emit = defineEmits<{ changed: [] }>();
@@ -17,6 +19,7 @@ const repos = ref<RepositoryStatus[]>([]);
 const available = ref<AvailableBundle[]>([]);
 const installed = ref<BundleStatus[]>([]);
 const updates = ref<BundleUpdate[]>([]);
+const features = ref<AvailableFeature[]>([]);
 const error = ref('');
 const busy = ref('');
 const token = ref(adminToken());
@@ -24,8 +27,16 @@ const canChange = computed(() => !!info.value?.available && !!info.value?.admin)
 
 const newRepo = ref({ url: '', publicKey: '', name: '', trust: 'restricted' as TrustLevel });
 
-/** The permission dialog: install (with the bundle's permissions) or update (with the new ones). */
-const dialog = ref<{ kind: 'install' | 'update' | 'grant'; id: string; version: string; name: string; permissions: string[]; checked: string[]; wasm: boolean }>();
+/**
+ * The permission dialog: install (with the bundle's permissions), update (with the new ones), grant, and the same
+ * for a feature (the union of the permissions of its bundles). required: the permissions that must be checked (those
+ * of bundles in the server process: not enforced, all or nothing); the others may be left out (enforced: the
+ * endowment or host function is then not there).
+ */
+const dialog = ref<{
+  kind: 'install' | 'update' | 'grant' | 'feature' | 'feature-update'; id: string; version: string; name: string;
+  permissions: string[]; checked: string[]; required: string[]; mode: RunMode | 'mixed'; repository?: string;
+}>();
 
 async function load(all = true) {
   error.value = '';
@@ -38,6 +49,7 @@ async function load(all = true) {
       available.value = a.bundles;
       repos.value = a.repositories;
       updates.value = a.updates;
+      features.value = await storeApi.features().catch(() => []);
     }
   } catch (err) {
     error.value = (err as Error).message;
@@ -73,29 +85,53 @@ const addRepo = () => act('add', async () => {
 const installedOf = (id: string) => installed.value.find((b) => b.id === id);
 const updateOf = (id: string) => updates.value.find((u) => u.id === id);
 
+const enforced = (mode: RunMode | 'mixed') => mode === 'wasm' || mode === 'compartment';
+const modeOfAvailable = (b: AvailableBundle) => modeOf(b.kind, b.trust ?? repos.value.find((r) => r.id === b.repository)?.trust);
+
 function askInstall(b: AvailableBundle) {
-  const wasm = b.kind === 'wasm';
-  dialog.value = { kind: 'install', id: b.id, version: b.version, name: b.name, permissions: b.permissions, checked: wasm ? [...b.permissions] : [], wasm };
+  const mode = modeOfAvailable(b);
+  dialog.value = {
+    kind: 'install', id: b.id, version: b.version, name: b.name, permissions: b.permissions, checked: [...b.permissions],
+    required: enforced(mode) ? [] : b.permissions, mode,
+  };
 }
-/** A WASM bundle: grant a part of its requested permissions (bound to its module and signer). */
+/** An enforced bundle (WASM, compartment): grant a part of its requested permissions (bound to its code and signer). */
 function askGrant(b: BundleStatus) {
-  dialog.value = { kind: 'grant', id: b.id, version: b.version, name: b.name ?? b.id, permissions: b.permissions ?? [], checked: [...(b.granted ?? [])], wasm: true };
+  dialog.value = { kind: 'grant', id: b.id, version: b.version, name: b.name ?? b.id, permissions: b.permissions ?? [], checked: [...(b.granted ?? [])], required: [], mode: b.mode ?? 'wasm' };
 }
 function askUpdate(u: BundleUpdate) {
   if (!u.newPermissions.length) return void act(`update ${u.id}`, () => storeApi.update(u.id));
   const b = available.value.find((x) => x.id === u.id);
-  dialog.value = { kind: 'update', id: u.id, version: u.version, name: b?.name ?? u.id, permissions: u.newPermissions, checked: [], wasm: b?.kind === 'wasm' };
+  const mode = b ? modeOfAvailable(b) : 'core';
+  dialog.value = { kind: 'update', id: u.id, version: u.version, name: b?.name ?? u.id, permissions: u.newPermissions, checked: [...u.newPermissions], required: enforced(mode) ? [] : u.newPermissions, mode };
 }
-// JavaScript: every permission must be granted (not enforced); WASM: any part of them (enforced)
-const allChecked = computed(() => !!dialog.value && (dialog.value.wasm || dialog.value.permissions.every((p) => dialog.value!.checked.includes(p))));
+/** The mode of the bundles of a feature: one mode, or mixed. */
+function featureMode(f: AvailableFeature): RunMode | 'mixed' {
+  const modes = new Set(f.bundles.map((b) => modeOf(b.kind, f.trust)));
+  return modes.size === 1 ? [...modes][0] : 'mixed';
+}
+/** The permissions of the bundles of a feature that run in the server process (not enforced: all must be granted). */
+const featureRequired = (f: AvailableFeature) => [...new Set(f.bundles.filter((b) => modeOf(b.kind, f.trust) === 'core').flatMap((b) => b.permissions))];
+function askFeature(f: AvailableFeature) {
+  dialog.value = {
+    kind: f.installed ? 'feature-update' : 'feature', id: f.name, version: f.version, name: f.title ?? f.name,
+    permissions: f.permissions, checked: [...f.permissions], required: featureRequired(f), mode: featureMode(f), repository: f.repository,
+  };
+}
+const allChecked = computed(() => !!dialog.value && dialog.value.required.every((p) => dialog.value!.checked.includes(p)));
 function confirm() {
   const d = dialog.value!;
   dialog.value = undefined;
-  const grant = d.wasm ? d.permissions.filter((p) => d.checked.includes(p)) : d.permissions;
+  const grant = d.permissions.filter((p) => d.checked.includes(p));
   if (d.kind === 'install') void act(`install ${d.id}`, () => storeApi.install(d.id, grant, d.version));
   else if (d.kind === 'grant') void act(`grant ${d.id}`, () => storeApi.grant(d.id, grant));
+  else if (d.kind === 'feature') void act(`install the feature ${d.id}`, () => storeApi.installFeature(`${d.id}@${d.version}`, grant, d.repository));
+  else if (d.kind === 'feature-update') void act(`update the feature ${d.id}`, () => storeApi.updateFeature(d.id, grant, d.version));
   else void act(`update ${d.id}`, () => storeApi.update(d.id, grant));
 }
+const DIALOG_TITLE = { install: 'Install', update: 'Update to', grant: 'Grant to', feature: 'Install the feature', 'feature-update': 'Update the feature to' } as const;
+const newer = (f: AvailableFeature) => !!f.installed && f.installed !== f.version;
+const modeText = (m: RunMode | 'mixed') => (m === 'mixed' ? 'mixed' : MODE_TEXT[m]);
 const sha = (s?: string) => (s ? s.slice(7, 19) : '');
 
 const short = (id: string) => id.replace('@ddsr-flow/engine-', '');
@@ -108,9 +144,10 @@ const STATE_TEXT: Record<BundleStatus['status'], string> = {
   <div class="bundle-store">
     <p class="notice" role="note">
       <Icon name="warning" /><span><b>WASM bundles</b> run in the WASM runtime of the server: only the granted permissions are linked and checked,
-      with a time limit per call. <b>JavaScript bundles</b> run in the server process with all rights: their permissions are shown and granted, but
-      <b>not enforced</b> (SES comes in a later step); from a repository with trust <i>restricted</i> they do not install (no sandbox process).
-      Install JavaScript bundles only from repositories you trust.</span>
+      with a time limit per call. <b>JavaScript bundles</b> run by the trust level of their repository: <i>trusted</i> in their own
+      <b>SES compartment</b> (only the granted permissions are there{{ info?.ses?.lockdown === false ? '; this server runs without lockdown (FLOW_SES=0): they do not start' : '' }}),
+      <i>core</i> in the server process with all rights (permissions shown, <b>not enforced</b>), <i>restricted</i> not at all (no sandbox process).
+      A compartment does not stop endless loops or high memory use.</span>
     </p>
     <p v-if="info && !info.available" class="err">The bundle store is not available{{ info.reason ? `: ${info.reason}` : '' }}.</p>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
@@ -172,44 +209,83 @@ const STATE_TEXT: Record<BundleStatus['status'], string> = {
       </form>
     </section>
 
+    <section v-if="features.length">
+      <header class="section-head"><h3><Icon name="inventory_2" /> Features</h3><span class="muted">several bundles as one package: installed, updated and removed together, one consent for all permissions</span></header>
+      <div class="table-wrap">
+        <table class="grid">
+          <thead><tr><th>Feature</th><th>Version</th><th>Repository</th><th>Bundles</th><th>Permissions (all bundles)</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="f in features" :key="f.repository + f.id">
+              <td><b>{{ f.title ?? f.name }}</b> <small>{{ f.name }}</small><div class="muted">{{ f.description }}</div>
+                <div v-for="p in f.problems" :key="p" class="err">{{ p }}</div></td>
+              <td>{{ f.version }}<small v-if="f.installed"> (installed: {{ f.installed }})</small></td>
+              <td>{{ f.repository }} <span class="trust" :class="f.trust">{{ f.trust }}</span></td>
+              <td>
+                <div v-for="b in f.bundles" :key="b.id" class="fb">
+                  <span class="kind" :class="b.kind">{{ b.kind === 'wasm' ? 'WASM' : 'JS' }}</span> {{ short(b.id) }} <small>{{ b.version }}</small>
+                  <span class="mode" :class="modeOf(b.kind, f.trust)">{{ MODE_TEXT[modeOf(b.kind, f.trust)] }}</span>
+                </div>
+              </td>
+              <td><span v-for="p in f.permissions" :key="p" class="perm" :title="permissionText(p)">{{ p }}</span><span v-if="!f.permissions.length" class="muted">–</span></td>
+              <td class="actions">
+                <template v-if="f.installed">
+                  <button v-if="newer(f)" class="primary" :disabled="!canChange || !!busy || f.problems.length > 0" @click="askFeature(f)"><Icon name="upgrade" />Update to {{ f.version }}</button>
+                  <button class="danger" :disabled="!canChange || !!busy" @click="act(`uninstall the feature ${f.name}`, () => storeApi.uninstallFeature(f.name))"><Icon name="delete" />Uninstall</button>
+                </template>
+                <button v-else class="primary" :disabled="!canChange || !!busy || f.problems.length > 0" @click="askFeature(f)"><Icon name="download" />Install</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section>
       <header class="section-head"><h3><Icon name="extension" /> Available</h3><span class="muted">newest version of each bundle in the enabled repositories</span></header>
-      <table class="grid">
-        <thead><tr><th>Bundle</th><th>Kind</th><th>Version</th><th>Repository</th><th>Needs</th><th>Permissions</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="b in available" :key="b.repository + b.id">
-            <td><b>{{ b.name }}</b> <small>{{ b.id }}</small><div class="muted">{{ b.description }}</div></td>
-            <td><span class="kind" :class="b.kind">{{ b.kind === 'wasm' ? 'WASM' : 'JS' }}</span>
-              <div v-if="b.moduleSha256"><code :title="b.moduleSha256">{{ sha(b.moduleSha256) }}</code></div></td>
-            <td>{{ b.version }}</td>
-            <td>{{ b.repository }}</td>
-            <td><small>{{ b.dependencies.map(short).join(', ') || '–' }}</small></td>
-            <td><span v-for="p in b.permissions" :key="p" class="perm" :title="permissionText(p)">{{ p }}</span></td>
-            <td class="actions">
-              <span v-if="installedOf(b.id)?.builtin" class="muted">built in</span>
-              <span v-else-if="installedOf(b.id)" class="muted">installed {{ installedOf(b.id)!.version }}</span>
-              <button v-else class="primary" :disabled="!canChange || !!busy" @click="askInstall(b)"><Icon name="download" />Install</button>
-            </td>
-          </tr>
-          <tr v-if="!available.length"><td colspan="7" class="muted">Nothing available (add a repository).</td></tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="grid">
+          <thead><tr><th>Bundle</th><th>Kind</th><th>Version</th><th>Repository</th><th>Runs in</th><th>Needs</th><th>Permissions</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="b in available" :key="b.repository + b.id">
+              <td><b>{{ b.name }}</b> <small>{{ b.id }}</small><div class="muted">{{ b.description }}</div></td>
+              <td><span class="kind" :class="b.kind">{{ b.kind === 'wasm' ? 'WASM' : 'JS' }}</span>
+                <div v-if="b.moduleSha256"><code :title="b.moduleSha256">{{ sha(b.moduleSha256) }}</code></div></td>
+              <td>{{ b.version }}</td>
+              <td>{{ b.repository }} <span v-if="b.trust" class="trust" :class="b.trust">{{ b.trust }}</span></td>
+              <td><span class="mode" :class="modeOfAvailable(b)">{{ MODE_TEXT[modeOfAvailable(b)] }}</span></td>
+              <td><small>{{ b.dependencies.map(short).join(', ') || '–' }}</small></td>
+              <td class="perms"><span v-for="p in b.permissions" :key="p" class="perm" :title="permissionText(p)">{{ p }}</span></td>
+              <td class="actions">
+                <span v-if="installedOf(b.id)?.builtin" class="muted">built in</span>
+                <span v-else-if="installedOf(b.id)" class="muted">installed {{ installedOf(b.id)!.version }}</span>
+                <button v-else class="primary" :disabled="!canChange || !!busy || modeOfAvailable(b) === 'refused'" @click="askInstall(b)"><Icon name="download" />Install</button>
+              </td>
+            </tr>
+            <tr v-if="!available.length"><td colspan="8" class="muted">Nothing available (add a repository).</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <header class="section-head"><h3><Icon name="deployed_code" /> Installed</h3><span class="muted">built-in and installed bundles of the server</span></header>
+      <div class="table-wrap">
       <table class="grid">
-        <thead><tr><th>Bundle</th><th>Kind</th><th>Version</th><th>State</th><th>Source</th><th>Permissions</th><th /></tr></thead>
+        <thead><tr><th>Bundle</th><th>Kind</th><th>Version</th><th>State</th><th>Source</th><th>Runs in</th><th>Permissions</th><th /></tr></thead>
         <tbody>
           <tr v-for="b in installed" :key="b.id">
-            <td><b>{{ b.name ?? short(b.id) }}</b> <small>{{ b.id }}</small></td>
+            <td><b>{{ b.name ?? short(b.id) }}</b> <small>{{ b.id }}</small>
+              <div v-if="b.feature"><small class="tag" title="installed with this feature: update and uninstall it there">feature {{ b.feature }}</small></div></td>
             <td><span class="kind" :class="b.kind ?? 'js'">{{ b.kind === 'wasm' ? 'WASM' : 'JS' }}</span>
               <div v-if="b.moduleSha256"><code :title="`module ${b.moduleSha256}`">{{ sha(b.moduleSha256) }}</code></div>
+              <div v-if="b.codeSha256"><code :title="`server.js ${b.codeSha256}`">{{ sha(b.codeSha256) }}</code></div>
               <div v-if="b.signer"><small :title="'signer: fingerprint of the repository key'">signer {{ b.signer.slice(0, 9) }}</small></div></td>
             <td>{{ b.version }}<small v-if="b.previous"> (before: {{ b.previous }})</small></td>
             <td><span class="state" :class="b.status">{{ STATE_TEXT[b.status] }}</span><div v-if="b.reason" class="err">{{ b.reason }}</div></td>
-            <td>{{ b.builtin ? 'built in' : b.repository }} <small v-if="b.trust">({{ b.trust }})</small></td>
-            <td v-if="b.kind === 'wasm'">
+            <td>{{ b.builtin ? 'built in' : b.repository }} <span v-if="b.trust" class="trust" :class="b.trust">{{ b.trust }}</span></td>
+            <td><span class="mode" :class="b.mode ?? 'core'">{{ MODE_TEXT[b.mode ?? 'core'] }}</span>
+              <div><small>compartment: {{ b.compartment ? 'yes' : 'no' }}</small></div></td>
+            <td v-if="b.enforced">
               <div v-for="p in b.permissions ?? []" :key="p" class="req">
                 <span class="perm" :class="{ granted: b.granted?.includes(p), refused: !b.granted?.includes(p) }" :title="permissionText(p)">{{ p }}</span>
                 <small>{{ b.granted?.includes(p) ? 'granted' : 'not granted' }}</small>
@@ -222,33 +298,41 @@ const STATE_TEXT: Record<BundleStatus['status'], string> = {
                       @click="askUpdate(updateOf(b.id)!)"><Icon name="upgrade" />Update to {{ updateOf(b.id)!.version }}</button>
               <button v-if="b.status === 'active'" :disabled="!canChange || !!busy" @click="act(`stop ${b.id}`, () => storeApi.stop(b.id))"><Icon name="stop_circle" />Stop</button>
               <button v-else-if="b.status !== 'not-loaded'" :disabled="!canChange || !!busy" @click="act(`start ${b.id}`, () => storeApi.start(b.id))"><Icon name="play_circle" />Start</button>
-              <template v-if="b.kind === 'wasm'">
-                <button :disabled="!canChange || !!busy" title="Grant a part of the requested permissions (bound to this module and signer)" @click="askGrant(b)"><Icon name="verified_user" />Grant…</button>
-                <button :disabled="!canChange || !!busy || !b.grantValid" title="Revoke the grant: its elements fail (kind bundle)" @click="act(`revoke ${b.id}`, () => storeApi.revoke(b.id))"><Icon name="remove_moderator" />Revoke</button>
+              <template v-if="b.enforced">
+                <button :disabled="!canChange || !!busy" title="Grant a part of the requested permissions (bound to this code file and signer)" @click="askGrant(b)"><Icon name="verified_user" />Grant…</button>
+                <button :disabled="!canChange || !!busy || !b.grantValid"
+                        :title="b.mode === 'compartment' ? 'Revoke the grant: the bundle stops until a new grant' : 'Revoke the grant: its elements fail (kind bundle)'"
+                        @click="act(`revoke ${b.id}`, () => storeApi.revoke(b.id))"><Icon name="remove_moderator" />Revoke</button>
               </template>
               <button v-if="!b.builtin" class="danger" :disabled="!canChange || !!busy" @click="act(`uninstall ${b.id}`, () => storeApi.uninstall(b.id))"><Icon name="delete" />Uninstall</button>
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
     </section>
     <p v-if="busy" class="muted" role="status">{{ busy }} …</p>
 
     <div v-if="dialog" class="dialog-back" @click.self="dialog = undefined">
-      <div class="dialog" role="dialog" aria-modal="true" :aria-label="dialog.kind === 'install' ? 'Install' : 'Update'">
-        <h3>{{ dialog.kind === 'install' ? 'Install' : dialog.kind === 'grant' ? 'Grant to' : 'Update to' }} {{ dialog.name }} {{ dialog.version }}</h3>
-        <p>{{ dialog.kind === 'update' ? 'The new version asks for more permissions:' : 'The bundle asks for these permissions:' }}</p>
+      <div class="dialog" role="dialog" aria-modal="true" :aria-label="DIALOG_TITLE[dialog.kind]">
+        <h3>{{ DIALOG_TITLE[dialog.kind] }} {{ dialog.name }} {{ dialog.version }}</h3>
+        <p>{{ dialog.kind === 'update' ? 'The new version asks for more permissions:' : dialog.kind.startsWith('feature') ? 'The bundles of the feature ask for these permissions (one consent for all):' : 'The bundle asks for these permissions:' }}</p>
         <label v-for="p in dialog.permissions" :key="p" class="grant">
-          <input v-model="dialog.checked" type="checkbox" :value="p" />
+          <input v-model="dialog.checked" type="checkbox" :value="p" :disabled="dialog.required.includes(p)" />
           <code>{{ p }}</code> <span class="muted">{{ permissionText(p) }}</span>
         </label>
         <p v-if="!dialog.permissions.length" class="muted">No permissions.</p>
-        <p v-if="dialog.wasm" class="muted">WebAssembly bundle: grant any part of them. Only the granted host functions are linked; a call without the
+        <p class="muted">Runs in: <b>{{ modeText(dialog.mode) }}</b></p>
+        <p v-if="dialog.mode === 'wasm'" class="muted">WebAssembly bundle: grant any part of them. Only the granted host functions are linked; a call without the
           permission is refused. The grant is bound to this module (SHA-256) and its signer: a changed module needs a new grant.</p>
-        <p v-else class="notice small"><Icon name="warning" /><span>JavaScript bundle: not enforced, the bundle runs in the server process with all rights.</span></p>
+        <p v-else-if="dialog.mode === 'compartment'" class="muted">Trusted JavaScript bundle in its own SES compartment: grant any part of them. A permission
+          that is not granted is not there (no fetch, no storage, no registration of that kind). No node:* modules, no process, frozen built-ins.
+          The grant is bound to its server.js (SHA-256) and its signer.</p>
+        <p v-else-if="dialog.mode === 'mixed'" class="muted">The bundles run in different places; the permissions of bundles in the server process must all be granted.</p>
+        <p v-if="dialog.required.length" class="notice small"><Icon name="warning" /><span>Server process (trust core): not enforced, the bundle runs with all rights; its permissions must all be granted.</span></p>
         <div class="dialog-actions">
           <button @click="dialog = undefined">Cancel</button>
-          <button class="primary" :disabled="!allChecked" @click="confirm"><Icon name="check" />{{ dialog.kind === 'grant' ? 'Grant' : `Grant and ${dialog.kind === 'install' ? 'install' : 'update'}` }}</button>
+          <button class="primary" :disabled="!allChecked" @click="confirm"><Icon name="check" />{{ dialog.kind === 'grant' ? 'Grant' : `Grant and ${dialog.kind.endsWith('update') ? 'update' : 'install'}` }}</button>
         </div>
       </div>
     </div>
@@ -263,8 +347,21 @@ const STATE_TEXT: Record<BundleStatus['status'], string> = {
 .section-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 .section-head h3 { margin: 0; font-size: var(--text-base); display: inline-flex; align-items: center; gap: 4px; }
 .section-head .muted { flex: 1; }
+/* the layout: a section never grows wider than the panel; long ids, URLs and permissions wrap; a table that is
+   still too wide scrolls inside its own box (before: the right column with the Install button was cut off) */
+section { min-width: 0; }
+.table-wrap { max-width: 100%; overflow-x: auto; }
 .grid { border-collapse: collapse; width: 100%; }
-.grid th, .grid td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid th, .grid td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.grid .perms { min-width: 140px; }
+.trust { font-size: var(--text-xs); padding: 0 4px; border-radius: var(--radius-sm); border: 1px solid var(--outline); }
+.trust.core { border-color: var(--warning); }
+.trust.trusted { border-color: var(--start); }
+.mode { font-size: var(--text-xs); white-space: nowrap; }
+.mode.compartment, .mode.wasm { color: var(--start); }
+.mode.core { color: var(--warning); }
+.mode.refused { color: var(--error); white-space: normal; }
+.fb { display: flex; gap: 4px; align-items: baseline; flex-wrap: wrap; }
 .grid th { color: var(--muted); font-weight: 600; }
 .grid tr.off { opacity: 0.6; }
 .grid .url { overflow-wrap: anywhere; max-width: 280px; }

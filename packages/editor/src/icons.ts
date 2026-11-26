@@ -79,6 +79,7 @@ import check from '@material-symbols/svg-400/outlined/check.svg?raw';
 import account_tree from '@material-symbols/svg-400/outlined/account_tree.svg?raw';
 
 import extension from '@material-symbols/svg-400/outlined/extension.svg?raw';
+import inventory_2 from '@material-symbols/svg-400/outlined/inventory_2.svg?raw';
 import upgrade from '@material-symbols/svg-400/outlined/upgrade.svg?raw';
 import verified from '@material-symbols/svg-400/outlined/verified.svg?raw';
 import gpp_bad from '@material-symbols/svg-400/outlined/gpp_bad.svg?raw';
@@ -160,6 +161,7 @@ const RAW = {
   check,
   account_tree,
   extension,
+  inventory_2,
   upgrade,
   verified,
   gpp_bad,
