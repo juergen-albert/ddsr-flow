@@ -240,7 +240,8 @@ async function loadWithTsm(registry: EngineRegistry, own: Record<string, unknown
     async start(bundle, container) {
       const manifest = typeof bundle === 'string' ? known.get(bundle) : bundle;
       if (!manifest) throw new Error(`unknown bundle ${String(bundle)}`);
-      if (!known.has(manifest.id)) {
+      // a new manifest (also a new version of an installed bundle, docs/bundle-store.md) replaces the known one
+      if (known.get(manifest.id) !== manifest) {
         known.set(manifest.id, manifest);
         loader.register([manifest] as never);
       }

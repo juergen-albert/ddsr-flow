@@ -28,6 +28,36 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))
 
+  packages/bundle-tools:
+    dependencies:
+      '@ddsr-flow/bundle-trust':
+        specifier: workspace:*
+        version: link:../bundle-trust
+      '@eclipse-daanse/tsm':
+        specifier: 0.1.0-next.1
+        version: 0.1.0-next.1
+      '@vitejs/plugin-vue':
+        specifier: 6.0.11
+        version: 6.0.11(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))(vue@3.5.45(typescript@5.8.3))
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)
+      vue:
+        specifier: 3.5.45
+        version: 3.5.45(typescript@5.8.3)
+
+  packages/bundle-trust:
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ~5.8.0
+        version: 5.8.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@22.15.3)(vite@8.3.8(@types/node@22.15.3)(esbuild@0.28.2))
+
   packages/catalog:
     dependencies:
       '@emfts/core':
@@ -567,6 +597,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@ddsr-flow/bundle-trust':
+        specifier: workspace:*
+        version: link:../bundle-trust
       '@ddsr-flow/catalog':
         specifier: workspace:*
         version: link:../catalog

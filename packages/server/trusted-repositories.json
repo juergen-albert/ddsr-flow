@@ -1,0 +1,4 @@
+{
+  "$comment": "Built-in trusted bundle repositories (docs/bundle-store.md §3, 'Woher die Schlüssel kommen'): id (= repository in its index.json), name, url, publicKey (raw Ed25519, base64), trust (core | trusted | restricted; stored, not enforced yet). Read-only in the store page. Our own repository is not decided yet (open question to Markus), so the list is empty.",
+  "repositories": []
+}

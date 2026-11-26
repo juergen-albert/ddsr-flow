@@ -9,5 +9,7 @@
     {
       "id": "flow.engine.ElementHandler"
     }
-  ]
+  ],
+  "models": ["@ddsr-flow/model/model/states.ecore"],
+  "permissions": ["engine:handler", "storage:own", "editor:ui"]
 }

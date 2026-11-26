@@ -34,6 +34,19 @@ export function registerModelPackages(list: EPackage[], factories: unknown[] = [
   }
 }
 
+/**
+ * Removes packages a bundle added (an installed bundle that is uninstalled; docs/bundle-store.md):
+ * resource sets made from now on do not know their classes. Only the given objects go.
+ */
+export function unregisterModelPackages(list: EPackage[]): void {
+  for (const p of list) {
+    const i = packages.indexOf(p);
+    if (i < 0) continue;
+    packages.splice(i, 1);
+    if (EPackageRegistry.INSTANCE.get(p.getNsURI()!) === p) EPackageRegistry.INSTANCE.delete(p.getNsURI()!);
+  }
+}
+
 /** The packages the flow models know now (core and the registered bundle packages), in their order. */
 export const modelPackages = (): readonly EPackage[] => packages;
 

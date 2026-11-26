@@ -21,6 +21,9 @@
 //   GET    /api/flows/:name/preview      the generated flows.json (Node-RED models only)
 //   POST   /api/flows/:name/deploy       validates and deploys -> { problems, nodes }
 //   DELETE /api/flows/:name/deploy       undeploys
+//   /api/bundles/...                     the bundle store: repositories, available, installed, install, update, stop,
+//                                        start, uninstall, files (store/routes.ts; changes only from localhost or with
+//                                        DDSR_FLOW_ADMIN_TOKEN)
 //   GET    /api/palette                  node types of the runtime with their definitions (red-defs.ts)
 //   GET    /api/red/icon?module=&icon=   the icon of a Node-RED node type
 //   POST   /api/red/:deployment/inject/:element  the button of an inject node of a deployed engine model
@@ -65,6 +68,9 @@ import { Engine, EngineValidationError, TriggerError, applyLive, coreRegistry, e
 import { STATE_STORE } from '@ddsr-flow/engine-states';
 import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
 import { loadBundles, type LoadedBundles } from './bundles.js';
+import { BundleStore, type StoreOptions } from './store/store.js';
+import { storeRoutes } from './store/routes.js';
+import { sharedVersions } from './store/shared.js';
 import { checkAgainstCatalog } from './catalog-check.js';
 import { NodeRedRuntime, type RuntimeOptions } from './runtime.js';
 import { NodeRedAdapter, redProblems } from './red-adapter.js';
@@ -88,6 +94,8 @@ export interface ServerOptions {
   without?: string[];
   /** Payload models (Ecore files or directories) for GET /api/models; default: env DDSR_FLOW_MODELS. */
   modelPaths?: string[];
+  /** The bundle store (docs/bundle-store.md): trust (env FLOW_BUNDLES_TRUST=builtin), the built-in repositories file, fetch (tests). */
+  store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now'>;
 }
 
 /** A request from this host (loopback); the payload models go only there. */
@@ -125,6 +133,8 @@ export class FlowServer {
   readonly engineRegistry = coreRegistry();
   /** The bundles, once loaded (start): TSM modules or plain. */
   bundles?: LoadedBundles;
+  /** Bundles installed at runtime from signed repositories (docs/bundle-store.md); only with TSM. */
+  store?: BundleStore;
   /** The current states of the state machines (bundle states): one JSON file per deployment in <dataDir>/states. */
   get states(): FileStateStore { return (this.stateStore ??= new FileStateStore(join(this.options.dataDir, 'states'))); }
   private stateStore?: FileStateStore;
@@ -324,6 +334,11 @@ export class FlowServer {
     return c;
   }
 
+  /** The options of the bundle store: FLOW_BUNDLES_TRUST=builtin allows only the built-in repositories. */
+  private storeOptions(): Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now'> & { trust: 'all' | 'builtin' } {
+    return { ...this.options.store, trust: this.options.store?.trust ?? (process.env.FLOW_BUNDLES_TRUST === 'builtin' ? 'builtin' : 'all') };
+  }
+
   async start(): Promise<{ port: number }> {
     mkdirSync(this.flowsDir, { recursive: true });
     const app = express();
@@ -340,6 +355,10 @@ export class FlowServer {
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     for (const b of this.bundles.skipped) console.warn(b.reason);
     this.bundles.onChange(() => this.bundlesChanged());
+    if (this.bundles.mode === 'tsm') {
+      this.store = new BundleStore({ dataDir: this.options.dataDir, bundles: this.bundles, followed: () => this.bundlesFollowed(), ...this.storeOptions() });
+      await this.store.init().catch((err) => console.error(`bundle store: ${(err as Error).message}`));
+    }
     // The deployed state lives next to each model (flows/<name>.deployed.json) and is changed only
     // by deploy, undeploy and delete; a model that does not start stays deployed and is tried again.
     this.migrateDeployedList();
@@ -537,11 +556,15 @@ export class FlowServer {
     };
 
     app.get('/api/health', (_req, res) => { res.json({ ok: true }); });
+    // the bundle store (docs/bundle-store.md): repositories, install, stop, start, uninstall, update
+    storeRoutes(app, () => this.store, () => ({ trust: this.storeOptions().trust, reason: this.bundles && this.bundles.mode !== 'tsm' ? 'the server loads its bundles without TSM' : undefined }));
     // the engine bundles the server has: the editor loads their editor parts (palette, inspector, validation)
     app.get('/api/bundles', async (_req, res) => {
       try {
         // skipped: bundles not loaded because a bundle they need is missing (with the reason)
-        res.json({ mode: this.bundles?.mode ?? 'plain', bundles: (await this.bundles?.info()) ?? [], skipped: this.bundles?.skipped ?? [] });
+        // installed bundles (store): their editor part as a checked file of this server, and the shared libraries
+        const bundles = (await this.bundles?.info()) ?? [];
+        res.json({ mode: this.bundles?.mode ?? 'plain', bundles: this.store?.decorate(bundles) ?? bundles, skipped: this.bundles?.skipped ?? [], ...(this.store ? { shared: sharedVersions() } : {}) });
       } catch (err) { res.status(500).json({ error: (err as Error).message }); }
     });
     app.get('/api/flows', (_req, res) => {

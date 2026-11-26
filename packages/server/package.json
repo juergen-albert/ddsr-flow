@@ -21,6 +21,7 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@ddsr-flow/bundle-trust": "workspace:*",
     "@ddsr-flow/catalog": "workspace:*",
     "@ddsr-flow/editor": "workspace:*",
     "@ddsr-flow/engine": "workspace:*",
