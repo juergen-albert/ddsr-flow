@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="reltasks" nsURI="http://eclipse.org/fennec/flow/relational/tasks/1.0" nsPrefix="reltasks">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Elements of the relational mapping in a flow (prototype, 2026-11-27, docs/relational-mapping.md §7): object to rows and rows to object, pure transformations without a database. Engine bundle @ddsr-flow/engine-relational; the mapping model itself is relational-mapping.ecore of that bundle. Depends on flow."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="MappingTask" abstract="true" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A task that uses a mapping set (EntityMappings of relational-mapping.ecore)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mapping" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The location of the mapping set (an .orm.xmi file). The service flow.relational.mappings of the engine loads it (the server: relative to its folder of mappings)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="entity" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The entity (its name, or the key nsURI#//Name of its class). ObjectToRows: the class of the objects that come in (not set: any mapped class). RowsToObject: the class of the root objects that go out (not set: all objects without a container)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ObjectToRowsTask" eSuperTypes="#//MappingTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Object to rows: the value of the token (an object in EMF JSON or an EObject, or a list of them) and all objects that it contains become rows: a list of { table, schema, values } with the column names as keys. Cross references give the foreign key values only. Executed by the engine (@ddsr-flow/engine-relational)."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RowsToObjectTask" eSuperTypes="#//MappingTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Rows to object: the value of the token (a list of rows { table, schema, values }) becomes the object graph: a list of the root objects in EMF JSON. A foreign key to an object that is not in the rows gives an object with its id only. Executed by the engine (@ddsr-flow/engine-relational)."/>
+    </eAnnotations>
+  </eClassifiers>
+</ecore:EPackage>
