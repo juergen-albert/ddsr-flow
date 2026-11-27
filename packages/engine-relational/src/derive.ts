@@ -65,6 +65,19 @@ export function idFeaturesOf(c: EClass): EStructuralFeature[] {
   return id ? [id] : [];
 }
 
+/** The generation strategies that the annotation "generated" of an id feature can name. */
+export type GeneratedKind = 'IDENTITY' | 'SEQUENCE' | 'UUID';
+
+/**
+ * How the value of an id feature is made: the detail "generated" (IDENTITY, SEQUENCE, UUID) of the
+ * annotation http://eclipse.org/fennec/persistence/1.0 on the feature. Not set: the application
+ * sets the value (no generator).
+ */
+export function generatedOf(f: EStructuralFeature): GeneratedKind | undefined {
+  const v = f.getEAnnotation(PERSISTENCE_ANNOTATION)?.getDetails().getByKey('generated')?.trim().toUpperCase();
+  return v === 'IDENTITY' || v === 'SEQUENCE' || v === 'UUID' ? v : undefined;
+}
+
 const isRef = (f: EStructuralFeature): f is EReference => f.eClass().getName() === 'EReference';
 const isContainerRef = (f: EStructuralFeature): boolean => isRef(f) && !!f.getEOpposite()?.isContainment();
 const ownFeatures = (c: EClass): EStructuralFeature[] => arr<EStructuralFeature>(c.getEStructuralFeatures());
@@ -221,15 +234,21 @@ export function derive(ePackage: EPackage, options: DeriveOptions = {}): DeriveR
         if (holder !== e && declaring !== root) notes.push(`${root.getName()}: id feature ${f.getName()} comes from ${declaring.getName()}`);
         const id = make(orm, 'Id', { name: f.getName(), ecoreFeature: f });
         set(id, 'column', make(orm, 'Column', { name: nameOf(col), cwmColumn: col }));
-        if (ids.length === 1) {
+        // a generator only when the model says so (annotation "generated" on the id feature): an id
+        // that the application sets (a customer number, a supplier id) has no generator
+        const generated = generatedOf(f);
+        if (generated && ids.length > 1) notes.push(`${root.getName()}: ${f.getName()} is generated, but the class has more than one id feature (no generator)`);
+        else if (generated) {
           const kind = kindOf(f.getEType());
-          if (kind === 'string') set(id, 'generatedValue', make(orm, 'GeneratedValue', { strategy: 'UUID' }));
-          else if (['int', 'long', 'short'].includes(kind)) {
+          const integer = ['int', 'long', 'short'].includes(kind);
+          if (generated === 'UUID' && kind === 'string') set(id, 'generatedValue', make(orm, 'GeneratedValue', { strategy: 'UUID' }));
+          else if (generated === 'IDENTITY' && integer) set(id, 'generatedValue', make(orm, 'GeneratedValue', { strategy: 'IDENTITY' }));
+          else if (generated === 'SEQUENCE' && integer) {
             const g = make(orm, 'SequenceGenerator', { name: `${nameOf(t)}_seq`, sequenceName: `${nameOf(t)}_seq`, cwmSchema: schema, initialValue: 1, allocationSize: 50 });
             set(mapping, 'generator', g);
             mappingResource.setID(g, `generator.${nameOf(t)}_seq`);
             set(id, 'generatedValue', make(orm, 'GeneratedValue', { strategy: 'SEQUENCE', generator: g }));
-          }
+          } else notes.push(`${root.getName()}: ${f.getName()} has generated=${generated}, which does not fit its type ${kind} (no generator)`);
         }
         set(holder, 'id', id);
       }

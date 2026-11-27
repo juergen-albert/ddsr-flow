@@ -43,7 +43,11 @@
     <eLiterals name="GELIEFERT" value="2"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Bestellung">
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="nummer" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong" iD="true"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="nummer" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//ELong" iD="true">
+      <eAnnotations source="http://eclipse.org/fennec/persistence/1.0">
+        <details key="generated" value="IDENTITY"/>
+      </eAnnotations>
+    </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="datum" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDate"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="status" lowerBound="1" eType="#//Bestellstatus"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="version" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>

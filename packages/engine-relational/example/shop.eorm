@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <eorm:EntityMappings xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" xmlns:eorm="https://eclipse.org/fennec/persistence/eorm/1.0.0" package="http://example.org/ddsr-flow/shop/1.0" schema="shop" access="FIELD" name="shop">
-  <sequenceGenerator allocationSize="50" initialValue="1" name="lieferant_seq" schema="shop" sequenceName="lieferant_seq"/>
-  <sequenceGenerator allocationSize="50" initialValue="1" name="besteller_seq" schema="shop" sequenceName="besteller_seq"/>
-  <sequenceGenerator allocationSize="50" initialValue="1" name="bestellung_seq" schema="shop" sequenceName="bestellung_seq"/>
   <entity access="FIELD" name="Kunde">
     <accessibleObject xsi:type="eorm:EClassObject" name="Kunde">
       <eclass href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
@@ -14,7 +11,6 @@
           <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/kundennummer"/>
         </accessibleObject>
         <column insertable="true" name="kundennummer" nullable="false" updatable="true" length="255"/>
-        <generatedValue strategy="UUID"/>
       </id>
       <basic name="name" fetch="EAGER" optional="false">
         <accessibleObject xsi:type="eorm:EFeatureObject" name="name">
@@ -97,7 +93,6 @@
           <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/lieferantenId"/>
         </accessibleObject>
         <column insertable="true" name="lieferanten_id" nullable="false" updatable="true"/>
-        <generatedValue generator="lieferant_seq" strategy="SEQUENCE"/>
       </id>
       <basic name="firma" fetch="EAGER" optional="false">
         <accessibleObject xsi:type="eorm:EFeatureObject" name="firma">
@@ -120,7 +115,6 @@
           <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/personalnummer"/>
         </accessibleObject>
         <column insertable="true" name="personalnummer" nullable="false" updatable="true"/>
-        <generatedValue generator="besteller_seq" strategy="SEQUENCE"/>
       </id>
       <basic name="vorname" fetch="EAGER" optional="true">
         <accessibleObject xsi:type="eorm:EFeatureObject" name="vorname">
@@ -148,7 +142,7 @@
           <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
         </accessibleObject>
         <column insertable="true" name="nummer" nullable="false" updatable="true"/>
-        <generatedValue generator="bestellung_seq" strategy="SEQUENCE"/>
+        <generatedValue strategy="IDENTITY"/>
       </id>
       <basic name="datum" fetch="EAGER" optional="false">
         <accessibleObject xsi:type="eorm:EFeatureObject" name="datum">

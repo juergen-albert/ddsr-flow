@@ -1,14 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <orm:EntityMappings xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:orm="http://eclipse.org/fennec/flow/relational/1.0" xmlns:relational="http://www.omg.org/spec/CWM/1.1/resource/relational" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="shop" access="FIELD">
-  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.lieferant_seq" name="lieferant_seq" initialValue="1" allocationSize="50" sequenceName="lieferant_seq">
-    <cwmSchema href="shop.schema.xmi#shop"/>
-  </generator>
-  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.besteller_seq" name="besteller_seq" initialValue="1" allocationSize="50" sequenceName="besteller_seq">
-    <cwmSchema href="shop.schema.xmi#shop"/>
-  </generator>
-  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.bestellung_seq" name="bestellung_seq" initialValue="1" allocationSize="50" sequenceName="bestellung_seq">
-    <cwmSchema href="shop.schema.xmi#shop"/>
-  </generator>
   <entity xmi:id="Kunde" name="Kunde" access="FIELD">
     <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
     <basic name="name" fetch="EAGER">
@@ -45,7 +36,6 @@
       <column name="kundennummer">
         <cwmColumn href="shop.schema.xmi#shop.kunde.kundennummer"/>
       </column>
-      <generatedValue strategy="UUID"/>
     </id>
     <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.kunde"/>
   </entity>
@@ -99,7 +89,6 @@
       <column name="lieferanten_id">
         <cwmColumn href="shop.schema.xmi#shop.lieferant.lieferanten_id"/>
       </column>
-      <generatedValue strategy="SEQUENCE" generator="generator.lieferant_seq"/>
     </id>
     <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.lieferant"/>
   </entity>
@@ -122,7 +111,6 @@
       <column name="personalnummer">
         <cwmColumn href="shop.schema.xmi#shop.besteller.personalnummer"/>
       </column>
-      <generatedValue strategy="SEQUENCE" generator="generator.besteller_seq"/>
     </id>
     <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.besteller"/>
   </entity>
@@ -175,7 +163,7 @@
       <column name="nummer">
         <cwmColumn href="shop.schema.xmi#shop.bestellung.nummer"/>
       </column>
-      <generatedValue strategy="SEQUENCE" generator="generator.bestellung_seq"/>
+      <generatedValue strategy="IDENTITY"/>
     </id>
     <version name="version">
       <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>

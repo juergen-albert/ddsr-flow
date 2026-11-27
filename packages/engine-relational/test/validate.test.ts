@@ -123,7 +123,7 @@ describe('broken mappings', () => {
     const id = list(besteller, 'id')[0];
     set(get(id, 'column')!, 'cwmColumn', column(r.schema, 'besteller', 'nachname'));
     set(get(id, 'column')!, 'name', 'nachname');
-    unset(get(list(entity(r.mapping, 'Bestellung'), 'id')[0], 'generatedValue')!, 'generator');
+    set(list(entity(r.mapping, 'Bestellung'), 'id')[0], 'generatedValue', make(pkg('orm'), 'GeneratedValue', { strategy: 'SEQUENCE' }));
     const errors = validate(r.mapping);
     expect(errors).toContain('E8 shop/entity:Besteller: The id columns (nachname) are not the primary key of shop.besteller (personalnummer)');
     expect(errors).toContain('E9 shop/entity:Bestellung/id:nummer/generatedValue: SEQUENCE needs a sequence generator');

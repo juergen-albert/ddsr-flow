@@ -41,7 +41,7 @@ CREATE TABLE kunde_bevorzugte_lieferanten (
 );
 
 CREATE TABLE bestellung (
-  nummer INTEGER NOT NULL,
+  nummer INTEGER PRIMARY KEY AUTOINCREMENT,
   datum TEXT NOT NULL,
   status TEXT NOT NULL,
   version INTEGER,
@@ -49,7 +49,6 @@ CREATE TABLE bestellung (
   lieferant_lieferanten_id INTEGER,
   besteller_personalnummer INTEGER,
   lieferadresse_id INTEGER,
-  CONSTRAINT pk_bestellung PRIMARY KEY (nummer),
   CONSTRAINT fk_bestellung_kunde_kundennummer FOREIGN KEY (kunde_kundennummer) REFERENCES kunde (kundennummer),
   CONSTRAINT fk_bestellung_lieferant_lieferanten_id FOREIGN KEY (lieferant_lieferanten_id) REFERENCES lieferant (lieferanten_id),
   CONSTRAINT fk_bestellung_besteller_personalnummer FOREIGN KEY (besteller_personalnummer) REFERENCES besteller (personalnummer),

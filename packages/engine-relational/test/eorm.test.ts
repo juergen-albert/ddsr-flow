@@ -26,9 +26,9 @@ describe('export to eorm', () => {
   shop();
   const root = load(toEorm(derive(shop()).mapping));
 
-  it('the mapping set: package, schema, sequence generators', () => {
+  it('the mapping set: package, schema, no sequence generators (no id of the example is a sequence)', () => {
     expect([get(root, 'package'), get(root, 'schema'), get(root, 'name')]).toEqual(['http://example.org/ddsr-flow/shop/1.0', 'shop', 'shop']);
-    expect(list(root, 'sequenceGenerator').map((g) => get(g, 'sequenceName'))).toEqual(['lieferant_seq', 'besteller_seq', 'bestellung_seq']);
+    expect(list(root, 'sequenceGenerator')).toEqual([]);
     expect(list(root, 'entity').map((e) => get(e, 'name'))).toEqual(['Kunde', 'Adresse', 'Lieferant', 'Besteller', 'Bestellung', 'Bestellposition']);
   });
 
@@ -40,7 +40,7 @@ describe('export to eorm', () => {
     expect([get(get(b, 'table'), 'name'), get(get(b, 'table'), 'schema')]).toEqual(['bestellung', 'shop']);
     const id = list(attrs(b), 'id')[0];
     expect([get(id, 'name'), get(get(id, 'column'), 'name'), get(get(id, 'column'), 'nullable')]).toEqual(['nummer', 'nummer', false]);
-    expect([literal(get(id, 'generatedValue'), 'strategy'), get(get(id, 'generatedValue'), 'generator')]).toEqual(['SEQUENCE', 'bestellung_seq']);
+    expect([literal(get(id, 'generatedValue'), 'strategy'), get(get(id, 'generatedValue'), 'generator')]).toEqual(['IDENTITY', undefined]);
     const feature = resolve<EStructuralFeature>(get(get(id, 'accessibleObject'), 'feature'), id);
     expect(`${feature.getEContainingClass()?.getName()}.${feature.getName()}`).toBe('Bestellung.nummer');
   });

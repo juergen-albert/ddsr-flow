@@ -10,7 +10,21 @@ import { get, list, literal, nameOf } from '../src/emf.js';
 import { columnsOf, mappingsOf, nullable, primaryKeyOf, sqlTypeOf } from '../src/model.js';
 import { toDdl } from '../src/ddl.js';
 import { toEorm } from '../src/eorm.js';
+import { loadEcore } from '../src/metamodel.js';
 import { exampleFile, exampleText, fleet, shop } from './shop.js';
+
+const GEN = (cls: string, type: string, kind: string) => `<eClassifiers xsi:type="ecore:EClass" name="${cls}">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="id" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//${type}" iD="true">
+      <eAnnotations source="http://eclipse.org/fennec/persistence/1.0"><details key="generated" value="${kind}"/></eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>`;
+const GENERATED = `<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="gen" nsURI="http://example.org/ddsr-flow/gen/1.0" nsPrefix="gen">
+  ${GEN('Zaehler', 'ELong', 'SEQUENCE')}
+  ${GEN('Ticket', 'EString', 'UUID')}
+  ${GEN('Falsch', 'ELong', 'UUID')}
+</ecore:EPackage>`;
 
 const tables = (schema: EObject) => list(schema, 'ownedElement').filter((t) => t.eClass().getName() === 'Table');
 const table = (schema: EObject, name: string) => tables(schema).find((t) => nameOf(t) === name)!;
@@ -64,11 +78,19 @@ describe('derivation of the example', () => {
     expect(literal(list(entity(r.mapping, 'Bestellung'), 'basic')[1], 'enumerated')).toBe('STRING');
   });
 
-  it('generated values: SEQUENCE for a number id, UUID for a text id, IDENTITY for a surrogate key', () => {
+  it('generated values: only as the annotation generated says (IDENTITY for Bestellung.nummer), none for an id the application sets, IDENTITY for a surrogate key', () => {
     const gv = (e: string) => get<EObject>(list(entity(r.mapping, e), 'id')[0], 'generatedValue');
-    expect(['Bestellung', 'Kunde', 'Adresse'].map((e) => literal(gv(e), 'strategy'))).toEqual(['SEQUENCE', 'UUID', 'IDENTITY']);
-    expect(nameOf(get(gv('Bestellung'), 'generator'))).toBe('bestellung_seq');
-    expect(list(r.mapping, 'generator').map(nameOf)).toEqual(['lieferant_seq', 'besteller_seq', 'bestellung_seq']);
+    expect(['Bestellung', 'Kunde', 'Lieferant', 'Besteller', 'Adresse'].map((e) => literal(gv(e), 'strategy'))).toEqual(['IDENTITY', undefined, undefined, undefined, 'IDENTITY']);
+    expect(list(r.mapping, 'generator')).toEqual([]);
+  });
+
+  it('generated values: SEQUENCE with a sequence generator, UUID for a text id; a kind that does not fit gives a note', () => {
+    const p = loadEcore(GENERATED);
+    const g = derive(p);
+    const gv = (e: string) => get<EObject>(list(entity(g.mapping, e), 'id')[0], 'generatedValue');
+    expect(['Zaehler', 'Ticket', 'Falsch'].map((e) => literal(gv(e), 'strategy'))).toEqual(['SEQUENCE', 'UUID', undefined]);
+    expect(nameOf(get(gv('Zaehler'), 'generator'))).toBe('zaehler_seq');
+    expect(g.notes).toEqual(['Falsch: id has generated=UUID, which does not fit its type long (no generator)']);
   });
 
   it('the example files are up to date (schema, mapping, eorm, DDL)', () => {
