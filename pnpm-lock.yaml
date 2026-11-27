@@ -133,6 +133,9 @@ importers:
       '@ddsr-flow/engine-relational':
         specifier: workspace:*
         version: link:../engine-relational
+      '@ddsr-flow/engine-rest':
+        specifier: workspace:*
+        version: link:../engine-rest
       '@ddsr-flow/engine-signals':
         specifier: workspace:*
         version: link:../engine-signals
