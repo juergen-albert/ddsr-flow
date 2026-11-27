@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Engine bundle relational (prototype): the object/relational mapping on EMF (model/relational-mapping.ecore: Ecore classes on CWM resource.relational tables), its validator, the default derivation from an EPackage, the export to Fennec eorm, the DDL text, and the handlers of reltasks:ObjectToRowsTask and reltasks:RowsToObjectTask (pure transformations, no database); TSM module entry dist/tsm.js, manifest tsm.json",
+  "description": "Engine bundle relational (prototype): the object/relational mapping on EMF (model/relational-mapping.ecore: Ecore classes on CWM resource.relational tables), its validator, the default derivation from an EPackage, the export to Fennec eorm, the DDL text, the handlers of reltasks:ObjectToRowsTask and reltasks:RowsToObjectTask (pure transformations), reltasks:DbWriteTask and reltasks:DbQueryTask (SQLite through node:sqlite), the masks (model/mask.ecore) with masktasks:DomainToMaskTask and masktasks:MaskToDomainTask; TSM module entry dist/tsm.js, manifest tsm.json",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

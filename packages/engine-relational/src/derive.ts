@@ -8,11 +8,11 @@
 // generated id column. The result is a proposal: a person can change it, the validator checks it.
 import { EResourceSetImpl, type EAttribute, type EClass, type EObject, type EPackage, type EReference, type EStructuralFeature, type ResourceSet } from '@emfts/core';
 import { arr, get, list, make, nameOf, set } from './emf.js';
+import { generatedOf, idFeaturesOf } from './ids.js';
 import { metamodel, newResource, pkg, type XmiResource } from './metamodel.js';
 import { defaultSqlType, kindOf, SQL_TYPES, type ValueKind } from './sqltypes.js';
 
-/** Source of the annotation with the id features of a class (Fennec persistence). */
-export const PERSISTENCE_ANNOTATION = 'http://eclipse.org/fennec/persistence/1.0';
+export { PERSISTENCE_ANNOTATION, idFeaturesOf, generatedOf, type GeneratedKind } from './ids.js';
 
 export interface DeriveOptions {
   /** Name of the schema (default: the package name in snake_case). */
@@ -49,34 +49,6 @@ export function snake(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').replace(/[^A-Za-z0-9_]/g, '_').toLowerCase();
 }
 
-/** The id features of a class: the annotation idFeatures (on the class or a supertype), else the eIDAttribute. */
-export function idFeaturesOf(c: EClass): EStructuralFeature[] {
-  for (const k of [c, ...arr<EClass>(c.getEAllSuperTypes()).reverse()]) {
-    const names = k.getEAnnotation(PERSISTENCE_ANNOTATION)?.getDetails().getByKey('idFeatures');
-    if (names) {
-      return names.split(/[\s,]+/).filter(Boolean).map((n) => {
-        const f = c.getEStructuralFeature(n);
-        if (!f) throw new Error(`${c.getName()}: idFeatures names ${n}, but the class has no such feature`);
-        return f;
-      });
-    }
-  }
-  const id = c.getEIDAttribute();
-  return id ? [id] : [];
-}
-
-/** The generation strategies that the annotation "generated" of an id feature can name. */
-export type GeneratedKind = 'IDENTITY' | 'SEQUENCE' | 'UUID';
-
-/**
- * How the value of an id feature is made: the detail "generated" (IDENTITY, SEQUENCE, UUID) of the
- * annotation http://eclipse.org/fennec/persistence/1.0 on the feature. Not set: the application
- * sets the value (no generator).
- */
-export function generatedOf(f: EStructuralFeature): GeneratedKind | undefined {
-  const v = f.getEAnnotation(PERSISTENCE_ANNOTATION)?.getDetails().getByKey('generated')?.trim().toUpperCase();
-  return v === 'IDENTITY' || v === 'SEQUENCE' || v === 'UUID' ? v : undefined;
-}
 
 const isRef = (f: EStructuralFeature): f is EReference => f.eClass().getName() === 'EReference';
 const isContainerRef = (f: EStructuralFeature): boolean => isRef(f) && !!f.getEOpposite()?.isContainment();

@@ -16,6 +16,8 @@ export interface DdlOptions {
   dialect?: Dialect;
   /** The mapping set: identity columns and sequences. */
   mapping?: EObject;
+  /** CREATE TABLE IF NOT EXISTS (a database that has the tables keeps them; no migration). */
+  ifNotExists?: boolean;
 }
 
 const RESERVED = new Set([
@@ -116,7 +118,7 @@ export function toDdl(root: EObject, options: DdlOptions = {}): string {
       if (pg) foreignKeys.push(`ALTER TABLE ${q(t)} ADD ${fkText(fk)};`);
       else lines.push(fkText(fk));
     }
-    out.push(`CREATE TABLE ${q(t)} (`, lines.map((l) => `  ${l}`).join(',\n'), ');', '');
+    out.push(`CREATE TABLE ${options.ifNotExists ? 'IF NOT EXISTS ' : ''}${q(t)} (`, lines.map((l) => `  ${l}`).join(',\n'), ');', '');
   }
   if (foreignKeys.length) out.push(...foreignKeys, '');
   return out.join('\n');

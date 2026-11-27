@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The masks of the contract shop.Bestellservice@1.0 (docs/shop-service.md): domain classes of shop.ecore to the wire types
+     of shop-api.ecore. Mode KEY: the reference by its id (a stub back to the domain); EMBED: a sub mask; OMIT: not in the
+     contract, on purpose. -->
+<mask:MaskSet xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:mask="http://eclipse.org/fennec/flow/mask/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="shop.Bestellservice@1.0">
+  <masks xmi:id="BestellAnfrage" name="BestellAnfrage" description="Input of bestellungAnlegen: customer, supplier and orderer by their keys; the database gives the number, the flow sets date and status.">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage"/>
+    <features name="kunde" mode="KEY">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage/kundennummer"/>
+    </features>
+    <features name="lieferant" mode="KEY">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage/lieferantId"/>
+    </features>
+    <features name="besteller" mode="KEY">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage/personalnummer"/>
+    </features>
+    <features name="lieferadresse" mode="EMBED" mask="AdresseDaten">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage/lieferadresse"/>
+    </features>
+    <features name="positionen" mode="EMBED" mask="PositionDaten">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage/positionen"/>
+    </features>
+    <features name="nummer" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+    </features>
+    <features name="datum" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+    </features>
+    <features name="status" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+    </features>
+    <features name="version" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>
+    </features>
+    <features name="summe" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/summe"/>
+    </features>
+  </masks>
+  <masks xmi:id="AdresseDaten" name="AdresseDaten">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Adresse"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//AdresseDaten"/>
+    <features name="strasse">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/strasse"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//AdresseDaten/strasse"/>
+    </features>
+    <features name="plz">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/plz"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//AdresseDaten/plz"/>
+    </features>
+    <features name="ort">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/ort"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//AdresseDaten/ort"/>
+    </features>
+    <features name="land">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/land"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//AdresseDaten/land"/>
+    </features>
+  </masks>
+  <masks xmi:id="PositionDaten" name="PositionDaten">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//PositionDaten"/>
+    <features name="artikel">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/artikel"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//PositionDaten/artikel"/>
+    </features>
+    <features name="menge">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/menge"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//PositionDaten/menge"/>
+    </features>
+    <features name="einzelpreis">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/einzelpreis"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//PositionDaten/einzelpreis"/>
+    </features>
+  </masks>
+  <masks xmi:id="BestellBestaetigung" name="BestellBestaetigung" description="Output of bestellungAnlegen.">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung"/>
+    <features name="nummer">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung/nummer"/>
+    </features>
+    <features name="datum">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung/datum"/>
+    </features>
+    <features name="summe">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/summe"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung/summe"/>
+    </features>
+    <features name="status">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung/status"/>
+    </features>
+    <features name="version" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>
+    </features>
+    <features name="kunde" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+    </features>
+    <features name="lieferant" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+    </features>
+    <features name="besteller" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+    </features>
+    <features name="lieferadresse" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+    </features>
+    <features name="positionen" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+    </features>
+  </masks>
+  <masks xmi:id="BestellUebersicht" name="BestellUebersicht" description="Output of bestellungLesen.">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht"/>
+    <features name="nummer">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/nummer"/>
+    </features>
+    <features name="datum">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/datum"/>
+    </features>
+    <features name="status">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/status"/>
+    </features>
+    <features name="summe">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/summe"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/summe"/>
+    </features>
+    <features name="kunde" mode="EMBED" mask="KundeKurz">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/kunde"/>
+    </features>
+    <features name="positionen" mode="EMBED" mask="PositionDaten">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht/positionen"/>
+    </features>
+    <features name="version" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>
+    </features>
+    <features name="lieferant" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+    </features>
+    <features name="besteller" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+    </features>
+    <features name="lieferadresse" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+    </features>
+  </masks>
+  <masks xmi:id="KundeKurz" name="KundeKurz">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//KundeKurz"/>
+    <features name="name">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/name"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//KundeKurz/name"/>
+    </features>
+    <features name="kundennummer" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/kundennummer"/>
+    </features>
+    <features name="email" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/email"/>
+    </features>
+    <features name="adressen" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/adressen"/>
+    </features>
+    <features name="bevorzugteLieferanten" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/bevorzugteLieferanten"/>
+    </features>
+  </masks>
+  <masks xmi:id="BestellungFuerLieferant" name="BestellungFuerLieferant" description="Output of offeneBestellungen: no customer, no orderer, no prices.">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant"/>
+    <features name="nummer">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant/nummer"/>
+    </features>
+    <features name="datum">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant/datum"/>
+    </features>
+    <features name="positionen" mode="EMBED" mask="PositionLieferant">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant/positionen"/>
+    </features>
+    <features name="lieferadresse" mode="EMBED" mask="AdresseDaten">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+      <target xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant/lieferadresse"/>
+    </features>
+    <features name="status" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+    </features>
+    <features name="version" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>
+    </features>
+    <features name="summe" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/summe"/>
+    </features>
+    <features name="kunde" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+    </features>
+    <features name="lieferant" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+    </features>
+    <features name="besteller" mode="OMIT">
+      <path xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+    </features>
+  </masks>
+  <masks xmi:id="PositionLieferant" name="PositionLieferant">
+    <domainClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition"/>
+    <targetClass href="http://example.org/ddsr-flow/shop-api/1.0#//PositionLieferant"/>
+    <features name="artikel">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/artikel"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//PositionLieferant/artikel"/>
+    </features>
+    <features name="menge">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/menge"/>
+      <target xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop-api/1.0#//PositionLieferant/menge"/>
+    </features>
+    <features name="einzelpreis" mode="OMIT">
+      <path xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/einzelpreis"/>
+    </features>
+  </masks>
+</mask:MaskSet>

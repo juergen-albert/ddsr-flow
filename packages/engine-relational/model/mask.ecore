@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The masks (prototype, 2026-11-27, docs/shop-service.md): a mask maps a domain class (Ecore) to a
+     target class of a contract (the wire type of a REST route, also Ecore). Same pattern as the
+     relational mapping: two models, a mapping model with anchors on both sides, a validator
+     (checkMasks), a runtime that reads only the mask (DomainToMask, MaskToDomain). -->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="mask" nsURI="http://eclipse.org/fennec/flow/mask/1.0" nsPrefix="mask">
+  <eClassifiers xsi:type="ecore:EEnum" name="MaskMode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="VALUE: the value at the end of the path is the value of the target feature (an enum becomes the name of its literal when the target is text). EMBED: the path ends at a reference; each referenced object goes through the sub mask (mask) into the target feature (a containment of the target class). KEY: the path ends at a single reference; the target attribute holds the id of the referenced object; back to the domain it gives an object with the id only (a stub). OMIT: the domain feature (path) is not in the contract, on purpose; no target."/>
+    </eAnnotations>
+    <eLiterals name="VALUE"/>
+    <eLiterals name="EMBED" value="1"/>
+    <eLiterals name="KEY" value="2"/>
+    <eLiterals name="OMIT" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="MaskElement" abstract="true">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="description" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="MaskSet" eSuperTypes="#//MaskElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The root: the masks of a contract."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="masks" upperBound="-1" eType="#//Mask" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Mask" eSuperTypes="#//MaskElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A mask: which features of the domain class go into which features of the target class. A feature of the target class that no mask feature names stays empty; a feature of the domain class that no path starts with is a warning (name it with OMIT)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="domainClass" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EClass"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="targetClass" lowerBound="1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EClass"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="features" upperBound="-1" eType="#//MaskFeature" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="MaskFeature" eSuperTypes="#//MaskElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One feature of a mask: a path of domain features (from the domain class of the mask; every step but the last a single reference) and the target feature (a feature of the target class; its name is the name in the contract, so a rename is a target feature with another name)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="path" upperBound="-1" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EStructuralFeature"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="target" eType="ecore:EClass http://www.eclipse.org/emf/2002/Ecore#//EStructuralFeature"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mode" eType="#//MaskMode"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="mask" eType="#//Mask">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The sub mask of EMBED: its domain class is the type of the last reference of the path, its target class the type of the target feature."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+</ecore:EPackage>

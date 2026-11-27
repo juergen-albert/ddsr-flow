@@ -3,6 +3,7 @@
 | Datei | Herkunft | Lizenz |
 |-------|----------|--------|
 | `relational-mapping.ecore` | **neu** (dieses Repo): O/R-Mapping, Objektseite Ecore, Tabellenseite CWM; Aufbau nach daanse `mapping.relational/model/orm.ecore` (siehe `docs/relational-mapping.md`) | EPL-2.0 |
+| `mask.ecore` | **neu** (dieses Repo): Masken Domäne ↔ Vertrag (siehe `docs/shop-service.md`) | EPL-2.0 |
 | `cwm/core.ecore` | `org.eclipse.daanse.cwm` `model/cwm/objectmodel.core/model/core.ecore` | EPL-2.0 |
 | `cwm/datatypes.ecore` | `model/cwm/foundation.datatypes/model/datatypes.ecore` | EPL-2.0 |
 | `cwm/keysindexes.ecore` | `model/cwm/foundation.keysindexes/model/keysindexes.ecore` | EPL-2.0 |

@@ -12,6 +12,17 @@ export interface Row {
   table: string;
   schema?: string;
   values: Record<string, unknown>;
+  /**
+   * The columns whose values are numbers of this call for keys that the database gives (a
+   * surrogate key, an id with a generator that is not set), also in foreign keys: a writer
+   * (DbWriteTask) replaces them by the keys of the database. Not there when there are none.
+   */
+  generated?: string[];
+}
+
+/** A key that the database gives: a number of one call of ObjectToRows. */
+class Placeholder {
+  constructor(readonly n: number) {}
 }
 
 /** The result of RowsToObject. */
@@ -77,11 +88,11 @@ export class RowMapper {
     const visited = new Set<EObject>();
 
     const idValue = (o: EObject, entry: AttributeEntry): unknown => {
-      if (!entry.feature) {
+      if (this.isNew(o, entry)) {
         if (!surrogate.has(o)) surrogate.set(o, surrogate.size + 1);
-        return surrogate.get(o);
+        return new Placeholder(surrogate.get(o)!);
       }
-      return this.valueOf(o, entry.feature, entry.mapping);
+      return this.valueOf(o, entry.feature!, entry.mapping);
     };
     /** The value of a key column (a primary key column of any table of the hierarchy of the object). */
     const keyValue = (o: EObject, column: EObject): unknown => {
@@ -120,6 +131,12 @@ export class RowMapper {
       for (const m of this.entriesOf(c)) this.writeEntry(o, m, { put, keyValue, visit, joinRow: (t) => { const r: Row = { table: nameOf(t), ...schemaOf(t), values: {} }; rows.push({ row: r, table: t }); return r; } });
     };
     for (const o of roots) visit(o);
+    // the keys that the database gives: numbers, and their columns in "generated"
+    for (const { row: r } of rows) {
+      const generated = Object.keys(r.values).filter((k) => r.values[k] instanceof Placeholder);
+      for (const k of generated) r.values[k] = (r.values[k] as Placeholder).n;
+      if (generated.length) r.generated = generated;
+    }
 
     const rank = tableRanks(rows.map((r) => r.table));
     return rows
@@ -189,7 +206,23 @@ export class RowMapper {
       return;
     }
     const t = targets()[0];
+    // a new object (no container, a key that the database gives) that only this reference holds: it gets rows too
+    if (t && !t.eContainer() && this.isNewObject(t)) ctx.visit(t);
     for (const p of pairs) ctx.put(o, p.column, t ? ctx.keyValue(t, p.referenced) : null);
+  }
+
+  /** True when the key of the id entry is given by the database: a surrogate key, or an id with a generator that is not set. */
+  private isNew(o: EObject, entry: AttributeEntry): boolean {
+    if (!entry.feature) return true;
+    if (!get(entry.mapping, 'generatedValue')) return false;
+    const v = o.eGet(entry.feature);
+    return !o.eIsSet(entry.feature) || v === null || v === undefined || v === 0;
+  }
+
+  /** True when an object is new: one of its id entries is given by the database and not known. */
+  private isNewObject(o: EObject): boolean {
+    const e = this.index.entityOf(o.eClass());
+    return !!e && this.idColumns(e).some((x) => this.isNew(o, x.entry));
   }
 
   /** The row value of a value feature: an enum by its mapping (STRING: name, ORDINAL: value), the others by their kind. */

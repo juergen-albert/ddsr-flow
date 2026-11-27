@@ -2,7 +2,7 @@
 // packages that resource.relational needs (core, datatypes, keysindexes, behavioral, instance,
 // relational; copied from org.eclipse.daanse.cwm, model/cwm/README.md), our mapping model
 // (model/relational-mapping.ecore, nsURI http://eclipse.org/fennec/flow/relational/1.0) and Fennec
-// eorm (model/fennec/eorm.ecore, only to load and check an export). Loaded once from the files of
+// eorm (model/fennec/eorm.ecore, only to load and check an export) and the masks (model/mask.ecore). Loaded once from the files of
 // the package and registered by nsURI in EPackageRegistry.INSTANCE.
 import { readFileSync } from 'node:fs';
 import {
@@ -18,6 +18,7 @@ export const NS = {
   relational: 'http://www.omg.org/spec/CWM/1.1/resource/relational',
   orm: 'http://eclipse.org/fennec/flow/relational/1.0',
   eorm: 'https://eclipse.org/fennec/persistence/eorm/1.0.0',
+  mask: 'http://eclipse.org/fennec/flow/mask/1.0',
 } as const;
 
 export type Pkg = keyof typeof NS;
@@ -26,7 +27,7 @@ export type Pkg = keyof typeof NS;
 const FILES: [Pkg, string][] = [
   ['core', 'cwm/core.ecore'], ['datatypes', 'cwm/datatypes.ecore'], ['keysindexes', 'cwm/keysindexes.ecore'],
   ['behavioral', 'cwm/behavioral.ecore'], ['instance', 'cwm/instance.ecore'], ['relational', 'cwm/relational.ecore'],
-  ['orm', 'relational-mapping.ecore'], ['eorm', 'fennec/eorm.ecore'],
+  ['orm', 'relational-mapping.ecore'], ['eorm', 'fennec/eorm.ecore'], ['mask', 'mask.ecore'],
 ];
 
 /** The folder model/ of the package (from src/ and from dist/). */

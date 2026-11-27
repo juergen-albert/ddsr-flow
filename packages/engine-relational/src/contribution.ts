@@ -1,12 +1,15 @@
 // The editor contribution of the bundle relational (data; its editor part src/editor gives the
-// EPackage). Palette entries for object to rows and rows to object; the inspector shows the generic
-// form (mapping, entity). No Node imports.
+// EPackages). Palette entries for object to rows, rows to object, the database tasks and the mask
+// tasks; the inspector shows the generic form. No Node imports.
 import type { EditorContribution } from '@ddsr-flow/engine';
-import { RELTASKS_NS, relationalValidation } from './handlers.js';
+import { MASKTASKS_NS, RELTASKS_NS, relationalValidation } from './handlers.js';
 
 export const contribution: EditorContribution = {
   bundle: relationalValidation.id,
-  packages: [{ nsURI: RELTASKS_NS, prefix: 'reltasks', classes: ['ObjectToRowsTask', 'RowsToObjectTask'] }],
+  packages: [
+    { nsURI: RELTASKS_NS, prefix: 'reltasks', classes: ['ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask'] },
+    { nsURI: MASKTASKS_NS, prefix: 'masktasks', classes: ['DomainToMaskTask', 'MaskToDomainTask'] },
+  ],
   palette: [
     {
       key: 'objectToRows', group: 'Flow', order: 192, label: 'Object → rows', hint: 'object → rows of tables (relational mapping)',
@@ -15,6 +18,22 @@ export const contribution: EditorContribution = {
     {
       key: 'rowsToObject', group: 'Flow', order: 194, label: 'Rows → object', hint: 'rows of tables → object (relational mapping)',
       classKey: `${RELTASKS_NS}#RowsToObjectTask`, id: 'toObject', name: 'Rows to object', attributes: { mapping: '' },
+    },
+    {
+      key: 'dbWrite', group: 'Flow', order: 196, label: 'Write to DB', hint: 'rows → database in one transaction; gives the objects with the keys of the database',
+      classKey: `${RELTASKS_NS}#DbWriteTask`, id: 'dbWrite', name: 'Write', attributes: { mapping: '', database: '' },
+    },
+    {
+      key: 'dbQuery', group: 'Flow', order: 198, label: 'Query DB', hint: 'objects of an entity from the database (condition with parameters, no SQL)',
+      classKey: `${RELTASKS_NS}#DbQueryTask`, id: 'dbQuery', name: 'Query', attributes: { mapping: '', database: '', entity: '' },
+    },
+    {
+      key: 'domainToMask', group: 'Flow', order: 186, label: 'Domain → mask', hint: 'domain object → object of a contract class (mask)',
+      classKey: `${MASKTASKS_NS}#DomainToMaskTask`, id: 'toMask', name: 'Domain to mask', attributes: { masks: '', mask: '' },
+    },
+    {
+      key: 'maskToDomain', group: 'Flow', order: 188, label: 'Mask → domain', hint: 'object of a contract class → domain object (mask)',
+      classKey: `${MASKTASKS_NS}#MaskToDomainTask`, id: 'toDomain', name: 'Mask to domain', attributes: { masks: '', mask: '' },
     },
   ],
   inspector: [],

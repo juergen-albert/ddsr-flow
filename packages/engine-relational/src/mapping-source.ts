@@ -22,21 +22,31 @@ const hrefBases = (text: string): string[] => [...new Set([...text.matchAll(/hre
  * The URIs are the names that the hrefs use (e.g. shop.schema.xmi).
  */
 export function loadMappingTexts(mappingUri: string, texts: Record<string, string>): LoadedMapping {
+  return loadModelTexts(mappingUri, texts, 'EntityMappings');
+}
+
+/** Loads texts of a model (URI → text) whose main resource has a root of the class rootClass (EntityMappings, MaskSet). */
+export function loadModelTexts(mainUri: string, texts: Record<string, string>, rootClass: string): LoadedMapping {
   const entries = Object.entries(texts);
   const ordered = [
     ...entries.filter(([u]) => u.endsWith('.ecore')),
-    ...entries.filter(([u]) => !u.endsWith('.ecore') && u !== mappingUri),
-    ...entries.filter(([u]) => u === mappingUri),
+    ...entries.filter(([u]) => !u.endsWith('.ecore') && u !== mainUri),
+    ...entries.filter(([u]) => u === mainUri),
   ];
   const { resources } = loadResources(ordered);
   const main = resources[resources.length - 1];
   const mapping = main.getContents().get(0) as EObject | undefined;
-  if (!mapping || mapping.eClass().getName() !== 'EntityMappings') throw new Error(`${mappingUri} has no EntityMappings`);
+  if (!mapping || mapping.eClass().getName() !== rootClass) throw new Error(`${mainUri} has no ${rootClass}`);
   return { mapping, resources };
 }
 
 /** Loads a mapping set from a file: the files it refers to in its folder, and the .ecore files of the folder that it needs. */
 export function loadMappingFile(file: string): LoadedMapping {
+  return loadModelFile(file, 'EntityMappings');
+}
+
+/** Loads a model file (mapping set, mask set) with the files it refers to in its folder and the .ecore files of the folder that it needs. */
+export function loadModelFile(file: string, rootClass: string): LoadedMapping {
   const dir = dirname(file);
   const text = readFileSync(file, 'utf8');
   const texts: Record<string, string> = {};
@@ -52,22 +62,29 @@ export function loadMappingFile(file: string): LoadedMapping {
     if (ns && wanted.has(ns)) texts[f] = t;
   }
   texts[basename(file)] = text;
-  return loadMappingTexts(basename(file), texts);
+  return loadModelTexts(basename(file), texts, rootClass);
 }
 
 /** Mapping sets from files below a folder (a location is a path relative to it, or absolute); each file is loaded once. */
 export class FileMappingSource implements MappingSource {
   private readonly cache = new Map<string, EObject>();
 
-  constructor(readonly baseDir: string = process.env.FLOW_RELATIONAL_DIR ?? process.cwd()) {}
+  constructor(readonly baseDir: string = process.env.FLOW_RELATIONAL_DIR ?? process.cwd(), private readonly rootClass = 'EntityMappings') {}
 
   load(location: string): EObject {
     const file = isAbsolute(location) ? location : resolve(this.baseDir, location);
     let m = this.cache.get(file);
     if (!m) {
-      m = loadMappingFile(file).mapping;
+      m = loadModelFile(file, this.rootClass).mapping;
       this.cache.set(file, m);
     }
     return m;
+  }
+}
+
+/** Mask sets from files below a folder (as FileMappingSource; the root of a file is a MaskSet). */
+export class FileMaskSource extends FileMappingSource {
+  constructor(baseDir?: string) {
+    super(baseDir, 'MaskSet');
   }
 }
