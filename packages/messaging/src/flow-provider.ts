@@ -178,7 +178,8 @@ export class FlowProvider {
     }
     if (!this.options.contract) throw new Error('a provider needs a contract or an ownContract');
     // A fresh, private copy of the catalog: the contract is moved into the published document.
-    const registry = await new Messaging({ brokerUrl: this.options.brokerUrl }).registry(true);
+    const messaging = new Messaging({ brokerUrl: this.options.brokerUrl, catalogStore: 'private' });
+    const registry = await messaging.registry(true).finally(() => messaging.close());
     const found = toArray<ServiceInterface>(registry.catalog).find((c) => c.name === this.options.contract);
     if (!found) throw new Error(`contract ${this.options.contract} is not in the catalog of ${this.options.brokerUrl}`);
     return found;

@@ -59,7 +59,9 @@ describe.skipIf(!up)('FlowProvider against the local stack', () => {
 
   it('withdraws on stop', async () => {
     await provider.stop();
-    await until('the withdrawal', () => false, 0).catch(() => undefined);
+    // The UNREGISTERING event reloads the catalog in the background; until then reads get the old one.
+    const end = Date.now() + 8000;
+    while ((await consumer.messaging.implementations(C, id)).length && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
     expect(await consumer.messaging.implementations(C, id)).toEqual([]);
   });
 });

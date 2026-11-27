@@ -2,7 +2,7 @@
 // BROADCAST/STREAM return values as subscriptions, and registry events over SSE or MQTT.
 // The wire is the DDSR TS client's (@ddsr/client, @ddsr/transport-mqtt); this module only
 // finds the implementation, operation and flavor a flow names.
-import '@ddsr/model';
+import { DDSRPackage } from '@ddsr/model';
 import { EPackageRegistry, type EObject } from '@emfts/core';
 import {
   RestEventSource, decodeResult, declaredByCode, deserializeFromXmi, toArray, type DdsrEventSource, type EventSubscription,
@@ -12,7 +12,9 @@ import type {
   ServiceOperation, ServiceOperationFlavor,
 } from '@ddsr/model';
 import { MqttEventSource, MqttFlavorPlugin } from '@ddsr/transport-mqtt';
-import { buildRequest, idMatcher, operationCallsVia, quietUnresolved } from '@ddsr-flow/catalog';
+import {
+  CatalogStore, buildRequest, idMatcher, operationCallsVia, quietUnresolved, sharedCatalogStore, type Catalog,
+} from '@ddsr-flow/catalog';
 import { PayloadModels } from './payload-models.js';
 import { classifierAt, toPlain, typeNamespaces, withLiterals, xmiToPlain } from './plain-values.js';
 import { RestStream, readEvent, type Decoded } from './rest-stream.js';
@@ -41,7 +43,14 @@ export interface MessagingOptions {
   originLabel?: string;
   /** Reply wait for calls, in ms (default 10 s). */
   timeoutMs?: number;
+  /** Without registry events: after this time (ms) a read starts a background reload (default 30 s). */
   catalogTtlMs?: number;
+  /**
+   * The catalog cache. Default: the shared store of brokerUrl (sharedCatalogStore), released on
+   * close. A given store is not released here. 'private': an own store, not shared (a caller that
+   * changes the registry it gets).
+   */
+  catalogStore?: CatalogStore | 'private';
   fetcher?: typeof fetch;
   log?: (message: string) => void;
 }
@@ -80,8 +89,10 @@ interface Resolved {
 const className = (o: unknown) => (o as EObject | undefined)?.eClass?.().getName();
 
 export class Messaging {
-  private cached?: { at: number; registry: RemoteServiceRegistry };
-  private loading?: Promise<RemoteServiceRegistry>;
+  /** The catalog cache (shared per broker URL unless the options say otherwise). */
+  readonly catalogStore: CatalogStore;
+  private ownsStore: boolean;
+  private releaseEvents?: () => void;
   private readonly fetcher: typeof fetch;
   private readonly log: (message: string) => void;
   private plugin?: MqttFlavorPlugin;
@@ -92,6 +103,12 @@ export class Messaging {
   constructor(readonly options: MessagingOptions) {
     this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
     this.log = options.log ?? (() => undefined);
+    const given = options.catalogStore;
+    this.ownsStore = !(given instanceof CatalogStore);
+    this.catalogStore = given instanceof CatalogStore ? given
+      : given === 'private'
+        ? new CatalogStore({ url: options.brokerUrl, fetcher: options.fetcher, ttlMs: options.catalogTtlMs, log: this.log }).acquire()
+        : sharedCatalogStore({ url: options.brokerUrl, fetcher: options.fetcher, ttlMs: options.catalogTtlMs, log: this.log });
     this.models = new PayloadModels({
       paths: options.modelPaths,
       log: this.log,
@@ -103,31 +120,18 @@ export class Messaging {
     });
   }
 
-  /** The broker's registry, typed (cached; dropped on every registry event). */
+  /**
+   * The broker's registry, typed. From the catalog store: the cached one, also an old one while a
+   * reload runs; force waits for a fresh load. A registry event starts a reload in the background.
+   */
   async registry(force = false): Promise<RemoteServiceRegistry> {
-    const ttl = this.options.catalogTtlMs ?? 30_000;
-    if (!force && this.cached && Date.now() - this.cached.at < ttl) return this.cached.registry;
-    this.loading ??= (async () => {
-      try {
-        const url = `${this.options.brokerUrl.replace(/\/+$/, '')}/catalog/`;
-        const response = await this.fetcher(url, { headers: { accept: 'application/xml' } });
-        if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
-        const text = await response.text();
-        const read = quietUnresolved(url, () => deserializeFromXmi(text, 'services:registry'));
-        const roots = (Array.isArray(read) ? read : [read]) as EObject[];
-        const registry = roots.find((r) => className(r) === 'RemoteServiceRegistry') as unknown as RemoteServiceRegistry | undefined;
-        if (!registry) throw new Error(`${url} holds no RemoteServiceRegistry`);
-        this.cached = { at: Date.now(), registry };
-        return registry;
-      } finally {
-        this.loading = undefined;
-      }
-    })();
-    return this.loading;
+    const { document, catalog } = await this.catalogStore.get(force, this.options.catalogTtlMs);
+    return typedRegistry(catalog, document, this.options.brokerUrl);
   }
 
+  /** The catalog changed: a reload in the background (the old registry stays until it is ready). */
   invalidate(): void {
-    this.cached = undefined;
+    void this.catalogStore.refresh();
   }
 
   /** Implementations of the contract whose id matches the selector (glob, comma separated). */
@@ -272,6 +276,8 @@ export class Messaging {
       if (!this.listeners.size && this.source) {
         const s = this.source;
         this.source = undefined;
+        this.releaseEvents?.();
+        this.releaseEvents = undefined;
         void s.close();
       }
     };
@@ -281,6 +287,12 @@ export class Messaging {
     this.listeners.clear();
     await this.source?.close().catch(() => undefined);
     this.source = undefined;
+    this.releaseEvents?.();
+    this.releaseEvents = undefined;
+    if (this.ownsStore) {
+      this.ownsStore = false;
+      this.catalogStore.release();
+    }
     await this.plugin?.close();
     this.plugin = undefined;
   }
@@ -391,16 +403,45 @@ export class Messaging {
         recent.push(key);
         if (recent.length > 64) recent.shift();
       }
-      this.invalidate();
-      for (const l of this.listeners) {
-        try { l(event); } catch (err) { this.log(`registry listener: ${String(err)}`); }
-      }
+      // RESYNC too: events can be lost while the stream was down. The listeners get the event when
+      // the reload is done (also when it failed), so a read in a listener sees the new catalog.
+      // Other readers do not wait: they get the old catalog until then.
+      void this.catalogStore.refresh().then(() => {
+        for (const l of this.listeners) {
+          try { l(event); } catch (err) { this.log(`registry listener: ${String(err)}`); }
+        }
+      });
     };
+    this.releaseEvents?.();
+    this.releaseEvents = this.catalogStore.holdEvents();
     this.source = source.open({
       onEvent: (e) => emit(toRegistryEvent(e)),
       onStreamEstablished: () => emit({ type: 'RESYNC', implementationIds: [], contracts: [] }),
     });
   }
+}
+
+// The typed registry of a catalog. readCatalog reads with the generated DDSR package when it is
+// registered (@ddsr/client registers it on import), so the registry of the catalog is typed already
+// and the document is parsed once. Else (another package was registered first) one more parse,
+// kept per catalog.
+const typedRegistries = new WeakMap<Catalog, RemoteServiceRegistry>();
+
+function typedRegistry(catalog: Catalog, document: string, brokerUrl: string): RemoteServiceRegistry {
+  const known = typedRegistries.get(catalog);
+  if (known) return known;
+  let registry: RemoteServiceRegistry | undefined;
+  if (className(catalog.registry) === 'RemoteServiceRegistry' && catalog.registry.eClass().getEPackage() === DDSRPackage.eINSTANCE) {
+    registry = catalog.registry as unknown as RemoteServiceRegistry;
+  } else {
+    const url = `${brokerUrl.replace(/\/+$/, '')}/catalog/`;
+    const read = quietUnresolved(url, () => deserializeFromXmi(document, 'services:registry'));
+    const roots = (Array.isArray(read) ? read : [read]) as EObject[];
+    registry = roots.find((r) => className(r) === 'RemoteServiceRegistry') as unknown as RemoteServiceRegistry | undefined;
+    if (!registry) throw new Error(`${url} holds no RemoteServiceRegistry`);
+  }
+  typedRegistries.set(catalog, registry);
+  return registry;
 }
 
 function findOperationFlavor(flavor: ServiceFlavor, op: ServiceOperation): ServiceOperationFlavor | undefined {

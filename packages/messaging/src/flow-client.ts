@@ -1,7 +1,7 @@
 // What a flow needs from one DDSR broker: calls that go over REST or messaging, whichever the
 // implementation offers; observation of state that is pushed where a contract broadcasts and
 // polled where not; registry events. Used by the Node-RED nodes (one per ddsr-broker).
-import { Broker, all, contractNamed, get, idMatcher } from '@ddsr-flow/catalog';
+import { Broker, all, contractNamed, get, idMatcher, sharedCatalogStore, type CatalogStore } from '@ddsr-flow/catalog';
 import { Messaging, type EventTransport, type RegistryEvent } from './messaging.js';
 
 export interface FlowClientOptions {
@@ -47,16 +47,21 @@ type Result = Array<{ implementationId: string; result: unknown }>;
 export class FlowClient {
   readonly rest: Broker;
   readonly messaging: Messaging;
+  /** The catalog of the broker URL, shared by rest, messaging and every other FlowClient of the URL. */
+  readonly catalogStore: CatalogStore;
+  private released = false;
 
   constructor(readonly options: FlowClientOptions) {
-    this.rest = new Broker({ url: options.url, callBase: options.callBase, fetcher: options.fetcher });
+    this.catalogStore = sharedCatalogStore({ url: options.url, fetcher: options.fetcher, log: options.log });
+    this.rest = new Broker({ url: options.url, callBase: options.callBase, fetcher: options.fetcher, store: this.catalogStore });
     this.messaging = new Messaging({
       brokerUrl: options.url, events: options.events ?? 'none', mqttUrl: options.mqttUrl,
       callBrokerUrl: options.callBrokerUrl, originLabel: options.originLabel, fetcher: options.fetcher, log: options.log,
-      callBase: options.callBase, modelPaths: options.modelPaths,
+      callBase: options.callBase, modelPaths: options.modelPaths, catalogStore: this.catalogStore,
     });
-    // Every registry event drops both cached catalogs.
-    if ((options.events ?? 'none') !== 'none') this.messaging.watch(() => this.rest.invalidate());
+    // The event stream is open from the start: each registry event (and RESYNC) starts a reload of
+    // the shared catalog in the background (Messaging); while it is open the catalog has no TTL.
+    if ((options.events ?? 'none') !== 'none') this.messaging.watch(() => undefined);
   }
 
   /** Calls contract.operation on every matching implementation, each over what it offers. */
@@ -206,6 +211,10 @@ export class FlowClient {
 
   async close(): Promise<void> {
     await this.messaging.close();
+    if (!this.released) {
+      this.released = true;
+      this.catalogStore.release();
+    }
   }
 
   /**
