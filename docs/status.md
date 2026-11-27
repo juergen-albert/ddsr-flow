@@ -559,3 +559,21 @@ Cube-Metadaten im Board).
   `~/backup-2026-11-24-matter-model-pins`, Image-Tag `matter-runtime:backup-2026-11-24-vor-model-pins`.
 - Laptop: Deploy-Markierungen liegen in `packages/server/data/deployed-moved-to-pi-2026-11-24/`; der Laptop-Server
   startet keine Flows mehr. Backup Pi `~/backup-2026-11-24-vor-flow-engine`, Laptop `~/dev2/backup/ddsr-flow-server-data-2026-11-24-vor-pi.tgz`.
+
+**27.11. Katalog-Cache (Tastendruck 1–3 s auf dem Pi).** Ursache: der Katalog des Brokers (XMI, 237 KB) wurde
+alle 30 s und bei jedem Registry-Ereignis neu geholt und geparst, in `Broker` und `Messaging` je einmal, je
+FlowClient; ein Parse blockiert den Event-Loop auf dem Pi ~1 s, ein Befehl wartete darauf. Neu: `CatalogStore`
+(`packages/catalog/src/catalog-store.ts`), **ein Cache je Broker-URL** im Prozess (`sharedCatalogStore`, Zählung der
+Nutzer, freigegeben bei `close`), gemeinsam für `Broker`, `Messaging` und alle FlowClients/Deployments; der Editor-
+Server nutzt denselben. **Ein Parse je Änderung:** `Messaging.registry()` nimmt die typisierte Registry aus dem
+geparsten Katalog (beide Wege lesen mit dem generierten Paket aus `@ddsr/model`); ein unveränderter Text wird nicht
+neu geparst. **Mit Ereignissen (SSE/MQTT) kein TTL;** ein Ereignis und `RESYNC` starten ein Nachladen im Hintergrund
+(Entprellung 300 ms, `debounceMs`; Ereignis während des Ladens → genau ein weiteres Laden danach). Bis dahin liefert
+der Cache den alten Katalog (stale-while-revalidate); nur das erste Laden und `force` (`?refresh` im Editor) warten.
+Die Zuhörer von `watch()` bekommen das Ereignis erst nach dem Nachladen (sie lesen dann den neuen Katalog). Ohne
+Ereignisse: TTL (`catalogTtlMs`, Vorgabe 30 s) startet das Nachladen im Hintergrund, kein Warten. Fehlgeschlagenes
+Nachladen: alter Katalog bleibt, eine Log-Zeile. `DdsrConnector` liest ohne `registry(true)`; Abfrage und die
+Nachlese 500/2000 ms nach einem Ereignis holen nur den Text, geparst wird nur bei Änderung. `FlowProvider` nimmt
+einen eigenen Cache (`catalogStore: 'private'`), weil er den Vertrag aus der Registry herausnimmt. Tests **544 grün,
+1 übersprungen** (neu: `catalog-store.test.ts`, `catalog-sharing.test.ts`, `connector-catalog.test.ts`; sie zählen
+Abrufe und Parses). Auf dem Pi noch nicht eingespielt.
