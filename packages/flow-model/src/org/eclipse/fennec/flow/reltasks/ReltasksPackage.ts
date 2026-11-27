@@ -5,9 +5,10 @@
  * @generated
  */
 
-import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage } from '@emfts/core';
+import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage, BasicEEnum, BasicEEnumLiteral, BasicEAnnotation } from '@emfts/core';
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { ReltasksFactory } from './ReltasksFactory.js';
+import { ResultKind } from './ResultKind.js';
 
 /**
  * Resolve a dependency package from the registry, failing with an actionable
@@ -50,6 +51,17 @@ export class ReltasksPackage extends BasicEPackage {
     MAPPING_TASK__ENTITY: null as unknown as EAttribute | EReference,
     OBJECT_TO_ROWS_TASK: null as unknown as EClass,
     ROWS_TO_OBJECT_TASK: null as unknown as EClass,
+    DATABASE_TASK: null as unknown as EClass,
+    DATABASE_TASK__DATABASE: null as unknown as EAttribute | EReference,
+    DATABASE_TASK__RESULT: null as unknown as EAttribute | EReference,
+    DB_WRITE_TASK: null as unknown as EClass,
+    DB_QUERY_TASK: null as unknown as EClass,
+    DB_QUERY_TASK__CONDITION: null as unknown as EAttribute | EReference,
+    DB_QUERY_TASK__FETCH: null as unknown as EAttribute | EReference,
+    DB_QUERY_TASK__ORDER_BY: null as unknown as EAttribute | EReference,
+    DB_QUERY_TASK__DESCENDING: null as unknown as EAttribute | EReference,
+    DB_QUERY_TASK__LIMIT: null as unknown as EAttribute | EReference,
+    RESULT_KIND: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -113,6 +125,132 @@ export class ReltasksPackage extends BasicEPackage {
     rowsToObjectTaskClass.setEPackage(this);
     ReltasksPackage.Literals.ROWS_TO_OBJECT_TASK = rowsToObjectTaskClass;
 
+    // Create DatabaseTask class
+    const databaseTaskClass = new BasicEClass();
+    databaseTaskClass.setName('DatabaseTask');
+    databaseTaskClass.setAbstract(true);
+    databaseTaskClass.setInterface(false);
+    this.getEClassifiers().push(databaseTaskClass);
+    databaseTaskClass.setEPackage(this);
+    ReltasksPackage.Literals.DATABASE_TASK = databaseTaskClass;
+
+    // Create database feature
+    const databaseTask_database = new BasicEAttribute();
+    databaseTask_database.setName('database');
+    databaseTask_database.setLowerBound(1);
+    databaseTask_database.setUpperBound(1);
+    databaseTaskClass.getEStructuralFeatures().push(databaseTask_database);
+    ReltasksPackage.Literals.DATABASE_TASK__DATABASE = databaseTask_database;
+
+    // Create result feature
+    const databaseTask_result = new BasicEAttribute();
+    databaseTask_result.setName('result');
+    databaseTask_result.setLowerBound(0);
+    databaseTask_result.setUpperBound(1);
+    databaseTask_result.setDefaultValueLiteral("LIST");
+    databaseTaskClass.getEStructuralFeatures().push(databaseTask_result);
+    ReltasksPackage.Literals.DATABASE_TASK__RESULT = databaseTask_result;
+
+    // Create DbWriteTask class
+    const dbWriteTaskClass = new BasicEClass();
+    dbWriteTaskClass.setName('DbWriteTask');
+    dbWriteTaskClass.setAbstract(false);
+    dbWriteTaskClass.setInterface(false);
+    this.getEClassifiers().push(dbWriteTaskClass);
+    dbWriteTaskClass.setEPackage(this);
+    ReltasksPackage.Literals.DB_WRITE_TASK = dbWriteTaskClass;
+
+    // Create DbQueryTask class
+    const dbQueryTaskClass = new BasicEClass();
+    dbQueryTaskClass.setName('DbQueryTask');
+    dbQueryTaskClass.setAbstract(false);
+    dbQueryTaskClass.setInterface(false);
+    this.getEClassifiers().push(dbQueryTaskClass);
+    dbQueryTaskClass.setEPackage(this);
+    ReltasksPackage.Literals.DB_QUERY_TASK = dbQueryTaskClass;
+
+    // Create condition feature
+    const dbQueryTask_condition = new BasicEAttribute();
+    dbQueryTask_condition.setName('condition');
+    dbQueryTask_condition.setLowerBound(0);
+    dbQueryTask_condition.setUpperBound(1);
+    dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_condition);
+    ReltasksPackage.Literals.DB_QUERY_TASK__CONDITION = dbQueryTask_condition;
+
+    // Create fetch feature
+    const dbQueryTask_fetch = new BasicEAttribute();
+    dbQueryTask_fetch.setName('fetch');
+    dbQueryTask_fetch.setLowerBound(0);
+    dbQueryTask_fetch.setUpperBound(1);
+    dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_fetch);
+    ReltasksPackage.Literals.DB_QUERY_TASK__FETCH = dbQueryTask_fetch;
+
+    // Create orderBy feature
+    const dbQueryTask_orderBy = new BasicEAttribute();
+    dbQueryTask_orderBy.setName('orderBy');
+    dbQueryTask_orderBy.setLowerBound(0);
+    dbQueryTask_orderBy.setUpperBound(1);
+    dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_orderBy);
+    ReltasksPackage.Literals.DB_QUERY_TASK__ORDER_BY = dbQueryTask_orderBy;
+
+    // Create descending feature
+    const dbQueryTask_descending = new BasicEAttribute();
+    dbQueryTask_descending.setName('descending');
+    dbQueryTask_descending.setLowerBound(0);
+    dbQueryTask_descending.setUpperBound(1);
+    dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_descending);
+    ReltasksPackage.Literals.DB_QUERY_TASK__DESCENDING = dbQueryTask_descending;
+
+    // Create limit feature
+    const dbQueryTask_limit = new BasicEAttribute();
+    dbQueryTask_limit.setName('limit');
+    dbQueryTask_limit.setLowerBound(0);
+    dbQueryTask_limit.setUpperBound(1);
+    dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_limit);
+    ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT = dbQueryTask_limit;
+
+    // Create ResultKind enum
+    const resultKindEnumType = new BasicEEnum();
+    resultKindEnumType.setName('ResultKind');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LIST");
+      literal.setValue(0);
+      literal.setLiteral("LIST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResultKind.LIST);
+      resultKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FIRST");
+      literal.setValue(1);
+      literal.setLiteral("FIRST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResultKind.FIRST);
+      resultKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EXISTS");
+      literal.setValue(2);
+      literal.setLiteral("EXISTS");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResultKind.EXISTS);
+      resultKindEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "What a database task gives: LIST (a list of the root objects), FIRST (the first root object, or null), EXISTS (DbQueryTask only: the value of the token goes on unchanged when the query finds a row, else a failure of kind persistence with the code NotFound).");
+      resultKindEnumType.getEAnnotations().push(annotation);
+    }
+    ReltasksPackage.Literals.RESULT_KIND = resultKindEnumType;
+    this.getEClassifiers().push(resultKindEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -120,6 +258,9 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.MAPPING_TASK as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Task')! as EClass);
     (ReltasksPackage.Literals.OBJECT_TO_ROWS_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.MAPPING_TASK);
     (ReltasksPackage.Literals.ROWS_TO_OBJECT_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.MAPPING_TASK);
+    (ReltasksPackage.Literals.DATABASE_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.MAPPING_TASK);
+    (ReltasksPackage.Literals.DB_WRITE_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.DATABASE_TASK);
+    (ReltasksPackage.Literals.DB_QUERY_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.DATABASE_TASK);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -128,6 +269,13 @@ export class ReltasksPackage extends BasicEPackage {
     // ============================================
     (ReltasksPackage.Literals.MAPPING_TASK__MAPPING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.MAPPING_TASK__ENTITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DATABASE_TASK__DATABASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DATABASE_TASK__RESULT as BasicEAttribute).setEType(ReltasksPackage.Literals.RESULT_KIND);
+    (ReltasksPackage.Literals.DB_QUERY_TASK__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_QUERY_TASK__FETCH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_QUERY_TASK__ORDER_BY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_QUERY_TASK__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

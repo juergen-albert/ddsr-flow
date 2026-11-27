@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="masktasks" nsURI="http://eclipse.org/fennec/flow/mask/tasks/1.0" nsPrefix="masktasks">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Elements of the masks in a flow (prototype, 2026-11-27, docs/shop-service.md): domain object to mask object and back. A mask (mask.ecore of the bundle relational) maps the features of a domain class to a target class of a contract (the wire type of a REST route). Engine bundle @ddsr-flow/engine-relational. Depends on flow."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="MaskTask" abstract="true" eSuperTypes="flow.ecore#//Task">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A task that uses a mask of a mask set (MaskSet of mask.ecore)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="masks" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The location of the mask set (a .masks.xmi file). The service flow.relational.masks of the engine loads it (the server: relative to its folder of mappings)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mask" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The name of the mask in the mask set."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DomainToMaskTask" eSuperTypes="#//MaskTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Domain to mask: the value of the token (an object of the domain class of the mask, or a list of them) becomes an object of the target class (or a list). Only the features of the mask go out. Executed by the engine (@ddsr-flow/engine-relational)."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="MaskToDomainTask" eSuperTypes="#//MaskTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Mask to domain: the value of the token (an object of the target class of the mask, or a list) becomes an object of the domain class (or a list). A feature in mode KEY gives a referenced object with its id only (a stub); a database task finds or writes its foreign key. Executed by the engine (@ddsr-flow/engine-relational)."/>
+    </eAnnotations>
+  </eClassifiers>
+</ecore:EPackage>

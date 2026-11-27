@@ -29,4 +29,62 @@
       <details key="documentation" value="Rows to object: the value of the token (a list of rows { table, schema, values }) becomes the object graph: a list of the root objects in EMF JSON. A foreign key to an object that is not in the rows gives an object with its id only. Executed by the engine (@ddsr-flow/engine-relational)."/>
     </eAnnotations>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="ResultKind">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What a database task gives: LIST (a list of the root objects), FIRST (the first root object, or null), EXISTS (DbQueryTask only: the value of the token goes on unchanged when the query finds a row, else a failure of kind persistence with the code NotFound)."/>
+    </eAnnotations>
+    <eLiterals name="LIST"/>
+    <eLiterals name="FIRST" value="1"/>
+    <eLiterals name="EXISTS" value="2"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DatabaseTask" abstract="true" eSuperTypes="#//MappingTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A task that reads or writes a database with a mapping set (prototype, docs/shop-service.md). The service flow.relational.databases of the engine opens the database (the server: SQLite through node:sqlite, the file &lt;data&gt;/relational/&lt;database&gt;.sqlite or FLOW_RELATIONAL_DB). A failure is of kind persistence (code NotFound, Constraint, InvalidQuery, Unavailable); it goes to an error boundary event of the task, else to the exception output of the box the token came out of last."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="database" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The logical name of the database. Required."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="result" eType="#//ResultKind" defaultValueLiteral="LIST">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="What the task gives (default LIST)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DbWriteTask" eSuperTypes="#//DatabaseTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Writes rows (the output of ObjectToRowsTask) in one transaction: a row of a table with an application key is inserted or updated (upsert), a row with a generated key (IDENTITY) is inserted and the database gives the key. The numbers that ObjectToRows gives for generated keys are replaced by the keys of the database, also in the foreign keys of the later rows. Gives the written objects with their real keys (RowsToObject of the written rows; entity: the class of the root objects). An error rolls back all rows."/>
+    </eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DbQueryTask" eSuperTypes="#//DatabaseTask">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Reads the objects of an entity (required) from the database: the rows of its table that fit the condition, the rows of the objects they contain (by foreign key, all levels) and of the references in fetch; then RowsToObject. No free SQL: the condition is compiled to SQL with bound parameters."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="condition" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The condition: comparisons joined with 'and'. A comparison is 'feature op operand': feature = an attribute of the entity (also an id) or a many-to-one reference (its foreign key; also 'reference.idFeature'); op = = &lt;&gt; &lt; &lt;= &gt; &gt;=; operand = a parameter ':path' (a value of the token; dots go into objects), an optional parameter ':path?' (the comparison is left out when the value is null or missing), or a literal ('text', a number, true, false). Empty: all rows."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fetch" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Cross references of the entity whose objects the task loads too (names, separated by commas), e.g. 'kunde, lieferadresse'. Their contained objects come with them."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="orderBy" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="An attribute of the entity to sort by. Empty: by the primary key."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="descending" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sort in descending order."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="limit" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The most root objects (default 100, at most 1000)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
 </ecore:EPackage>

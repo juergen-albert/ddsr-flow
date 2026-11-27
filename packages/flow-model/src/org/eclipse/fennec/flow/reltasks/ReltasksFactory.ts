@@ -12,6 +12,10 @@ import type { ObjectToRowsTask } from './ObjectToRowsTask.js';
 import { ObjectToRowsTaskImpl } from './ObjectToRowsTaskImpl.js';
 import type { RowsToObjectTask } from './RowsToObjectTask.js';
 import { RowsToObjectTaskImpl } from './RowsToObjectTaskImpl.js';
+import type { DbWriteTask } from './DbWriteTask.js';
+import { DbWriteTaskImpl } from './DbWriteTaskImpl.js';
+import type { DbQueryTask } from './DbQueryTask.js';
+import { DbQueryTaskImpl } from './DbQueryTaskImpl.js';
 
 /**
  * Factory for creating Reltasks model objects
@@ -48,6 +52,20 @@ export class ReltasksFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new DbWriteTask instance
+   */
+  createDbWriteTask(): DbWriteTask {
+    return new DbWriteTaskImpl();
+  }
+
+  /**
+   * Create a new DbQueryTask instance
+   */
+  createDbQueryTask(): DbQueryTask {
+    return new DbQueryTaskImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -56,6 +74,10 @@ export class ReltasksFactory extends BasicEFactory {
         return this.createObjectToRowsTask();
       case 'RowsToObjectTask':
         return this.createRowsToObjectTask();
+      case 'DbWriteTask':
+        return this.createDbWriteTask();
+      case 'DbQueryTask':
+        return this.createDbQueryTask();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

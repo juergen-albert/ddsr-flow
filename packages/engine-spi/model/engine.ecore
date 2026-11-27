@@ -51,6 +51,7 @@
     <eLiterals name="SERIALIZE" value="7" literal="serialize"/>
     <eLiterals name="PATH" value="8" literal="path"/>
     <eLiterals name="BUNDLE" value="9" literal="bundle"/>
+    <eLiterals name="PERSISTENCE" value="10" literal="persistence"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="TokenEndReason">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

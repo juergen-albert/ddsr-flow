@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Flow metamodels, generated with emfts-codegen: the core (flow, flowdi, flowbind; entry ./core) and the packages of the bundles (entries ./instances, ./operators, ./codecs, ./ddsr with ddsrbind, ./red, ./states, ./forms, ./reltasks); the main entry has all",
+  "description": "Flow metamodels, generated with emfts-codegen: the core (flow, flowdi, flowbind; entry ./core) and the packages of the bundles (entries ./instances, ./operators, ./codecs, ./ddsr with ddsrbind, ./red, ./states, ./forms, ./reltasks, ./masktasks, ./rest); the main entry has all",
   "license": "EPL-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -48,10 +48,18 @@
       "types": "./dist/bundles/reltasks.d.ts",
       "import": "./dist/bundles/reltasks.js"
     },
+    "./masktasks": {
+      "types": "./dist/bundles/masktasks.d.ts",
+      "import": "./dist/bundles/masktasks.js"
+    },
+    "./rest": {
+      "types": "./dist/bundles/rest.d.ts",
+      "import": "./dist/bundles/rest.js"
+    },
     "./model/*": "./model/*"
   },
   "scripts": {
-    "generate": "pnpm generate:flow && pnpm generate:instances && pnpm generate:operators && pnpm generate:codecs && pnpm generate:ddsr && pnpm generate:red && pnpm generate:states && pnpm generate:forms && pnpm generate:reltasks && pnpm generate:flowdi && pnpm generate:flowbind && pnpm generate:ddsrbind",
+    "generate": "pnpm generate:flow && pnpm generate:instances && pnpm generate:operators && pnpm generate:codecs && pnpm generate:ddsr && pnpm generate:red && pnpm generate:states && pnpm generate:forms && pnpm generate:reltasks && pnpm generate:masktasks && pnpm generate:rest && pnpm generate:flowdi && pnpm generate:flowbind && pnpm generate:ddsrbind",
     "generate:flow": "emfts-codegen generate -m model/flow.ecore -c model/flow.genconfig.xmi -o src",
     "generate:instances": "emfts-codegen generate -m model/instances.ecore -c model/instances.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:operators": "emfts-codegen generate -m model/operators.ecore -c model/operators.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
@@ -61,6 +69,8 @@
     "generate:states": "emfts-codegen generate -m model/states.ecore -c model/states.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:forms": "emfts-codegen generate -m model/forms.ecore -c model/forms.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:reltasks": "emfts-codegen generate -m model/reltasks.ecore -c model/reltasks.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:masktasks": "emfts-codegen generate -m model/masktasks.ecore -c model/masktasks.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
+    "generate:rest": "emfts-codegen generate -m model/rest.ecore -c model/rest.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:flowdi": "emfts-codegen generate -m model/flowdi.ecore -c model/flowdi.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:flowbind": "emfts-codegen generate -m model/flowbind.ecore -c model/flowbind.genconfig.xmi -d model/flow.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../index.js -o src",
     "generate:ddsrbind": "emfts-codegen generate -m model/ddsrbind.ecore -c model/ddsrbind.genconfig.xmi -d model/flow.ecore -d model/flowbind.ecore --import-mapping http://eclipse.org/fennec/flow/1.0=../../index.js http://eclipse.org/fennec/flow/bind/1.0=../../bind/index.js -o src",

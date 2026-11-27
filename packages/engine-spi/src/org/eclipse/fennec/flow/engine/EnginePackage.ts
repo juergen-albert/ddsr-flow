@@ -1255,6 +1255,14 @@ export class EnginePackage extends BasicEPackage {
       failureKindEnumType.addLiteral(literal);
     }
     {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PERSISTENCE");
+      literal.setValue(10);
+      literal.setLiteral("persistence");
+      literal.setInstance(FailureKind.PERSISTENCE);
+      failureKindEnumType.addLiteral(literal);
+    }
+    {
       const annotation = new BasicEAnnotation();
       annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
       annotation.getDetails().putByKey("documentation", "What went wrong at run time, as the exception output of a box receives it (ErrorEventDefinition.errorCode matches the literal).");

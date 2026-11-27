@@ -19,7 +19,8 @@ export const FailureKind = {
   CAST: 'CAST',
   SERIALIZE: 'SERIALIZE',
   PATH: 'PATH',
-  BUNDLE: 'BUNDLE'
+  BUNDLE: 'BUNDLE',
+  PERSISTENCE: 'PERSISTENCE'
 } as const;
 
 export type FailureKind = typeof FailureKind[keyof typeof FailureKind];
@@ -45,5 +46,6 @@ export function getFailureKindByLiteral(literal: string): FailureKind | undefine
   if (literal === 'serialize') return FailureKind.SERIALIZE;
   if (literal === 'path') return FailureKind.PATH;
   if (literal === 'bundle') return FailureKind.BUNDLE;
+  if (literal === 'persistence') return FailureKind.PERSISTENCE;
   return undefined;
 }

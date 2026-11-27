@@ -89,7 +89,12 @@ export type FailureKind =
    * a bundle of the bundle store failed (docs/bundle-store.md §11): a WASM bundle answered with a
    * failure code, trapped, took longer than its time limit, or has no valid grant
    */
-  | 'bundle';
+  | 'bundle'
+  /**
+   * a database task failed (bundle relational, docs/shop-service.md): details.exception is the code
+   * NotFound, Constraint, InvalidQuery or Unavailable
+   */
+  | 'persistence';
 
 export class FlowFailure extends Error {
   constructor(
