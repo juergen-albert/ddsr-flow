@@ -1,0 +1,41 @@
+{
+  "name": "@ddsr-flow/engine-rest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine bundle rest (prototype, docs/shop-service.md, docs/persistence-and-rest.md §3.3): REST routes of a flow. A start event with frest:RestRequestEventDefinition is a route of the server under /rest; each request starts a token; an end event with frest:RestResponseEventDefinition answers. The service flow.rest.routes (RestHub: routes, access with a bearer token, input checks, timeouts, OpenAPI 3.1) connects the runtimes with the routes of the server; TSM module entry dist/tsm.js, manifest tsm.json",
+  "license": "EPL-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contribution": {
+      "types": "./dist/contribution.d.ts",
+      "import": "./dist/contribution.js"
+    },
+    "./editor": "./src/editor/index.ts",
+    "./tsm": {
+      "types": "./dist/tsm.d.ts",
+      "import": "./dist/tsm.js"
+    },
+    "./tsm.json": "./tsm.json"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@ddsr-flow/engine": "workspace:*",
+    "@ddsr-flow/engine-codecs": "workspace:*",
+    "@ddsr-flow/engine-spi": "workspace:*",
+    "@ddsr-flow/model": "workspace:*",
+    "@emfts/core": "0.3.0-next.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "~5.8.0",
+    "vitest": "^4.1.11"
+  }
+}

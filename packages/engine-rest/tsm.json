@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-rest",
+  "name": "Flow engine: REST routes (prototype)",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/rest/1.0#RestRequestEventDefinition and #RestResponseEventDefinition",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    }
+  ]
+}
