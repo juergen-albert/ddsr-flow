@@ -12,6 +12,7 @@ export {
   valueKey, readingCalls, readingCallsVia, implementationFilter, readImplementation, readImplementations, liveOperations, type Readings,
 } from './readings.js';
 export { Broker, type BrokerOptions } from './broker.js';
+export { CatalogStore, sharedCatalogStore, type CatalogSnapshot, type CatalogStoreOptions, type CatalogStoreStats } from './catalog-store.js';
 export {
   catalogModel, packagesModel,
   type CatalogModel, type ContractInfo, type OperationInfo, type ParameterInfo, type ExceptionInfo, type ImplementationInfo,
