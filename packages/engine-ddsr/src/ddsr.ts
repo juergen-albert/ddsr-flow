@@ -86,7 +86,7 @@ export class DdsrConnector implements Connector {
     const syncOnce = async () => {
       if (closed) return;
       try {
-        await this.client.messaging.registry(true);
+        // The current catalog of the shared store (no wait for a reload); a new one calls sync again.
         const impls = await this.client.messaging.implementations(this.contract, '*');
         if (closed) return;
         const now = new Map<string, Instance>();
@@ -113,10 +113,13 @@ export class DdsrConnector implements Connector {
     };
     // Serialised: one catalog read at a time, in order.
     const sync = () => (running = running.then(syncOnce));
-    const later = (ms: number) => {
-      const t = setTimeout(() => { timers.delete(t); void sync(); }, ms);
+    const store = this.client.messaging.catalogStore;
+    // A reload of the catalog later (in the background); a changed catalog calls sync (onUpdate).
+    const reloadLater = (ms: number) => {
+      const t = setTimeout(() => { timers.delete(t); void store.refresh(); }, ms);
       timers.add(t);
     };
+    const unUpdate = store.onUpdate(() => void sync());
 
     const events = (this.client.options.events ?? 'none') !== 'none';
     const unwatch = events ? this.client.watch((e: RegistryEvent) => {
@@ -127,18 +130,23 @@ export class DdsrConnector implements Connector {
         for (const id of e.implementationIds) withdrawn.delete(id);
       }
       void sync();
-      // The catalog may lag behind the event: read it again shortly after.
-      later(500);
-      later(2000);
+      // Messaging gives the event after the reload it started. The catalog may lag behind the event: read it again
+      // shortly after. An unchanged document is not parsed again.
+      reloadLater(500);
+      reloadLater(2000);
     }) : undefined;
-    // Without events: poll. With events: a change of only the tags makes no registry event, so read
-    // again once in the tag TTL.
-    const poll = setInterval(() => void sync(), events ? (this.options.tagTtlMs ?? 60_000) : (this.options.pollMs ?? 5000));
+    // Without events: poll (a background reload of the shared catalog, and a sync for the tags). With events:
+    // a change of only the tags makes no registry event, so sync again once in the tag TTL (the catalog of
+    // the store, no reload).
+    const poll = events
+      ? setInterval(() => void sync(), this.options.tagTtlMs ?? 60_000)
+      : setInterval(() => { void store.refresh(); void sync(); }, this.options.pollMs ?? 5000);
     await sync();
     return {
       close: () => {
         closed = true;
         unwatch?.();
+        unUpdate();
         if (poll) clearInterval(poll);
         for (const t of timers) clearTimeout(t);
         timers.clear();

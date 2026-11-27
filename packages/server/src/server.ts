@@ -891,8 +891,8 @@ export class FlowServer {
       if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });
       try {
         const broker = this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined);
-        if (req.query.refresh) broker.invalidate();
-        res.type('application/xml').send(await broker.document());
+        // ?refresh waits for a fresh catalog; else the cached one (also an old one while a reload runs)
+        res.type('application/xml').send(await broker.document(Boolean(req.query.refresh)));
       } catch (err) {
         res.status(502).json({ error: (err as Error).message });
       }
@@ -928,8 +928,7 @@ export class FlowServer {
       if (!/^https?:\/\//.test(url)) return res.status(400).json({ error: 'url must be an http(s) broker URL' });
       try {
         const broker = this.broker(url, req.query.callBase ? String(req.query.callBase) : undefined);
-        if (req.query.refresh) broker.invalidate();
-        res.json(catalogModel(await broker.catalog()));
+        res.json(catalogModel(await broker.catalog(Boolean(req.query.refresh))));
       } catch (err) {
         res.status(502).json({ error: (err as Error).message });
       }
