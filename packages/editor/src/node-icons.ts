@@ -14,6 +14,7 @@ const BY_KEY: Record<string, IconName> = {
   gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt', 'state-machine': 'account_tree',
   'form-start': 'dynamic_form', 'form-result': 'assignment_turned_in', page: 'web',
   script: 'code', get: 'download', set: 'edit', new: 'add_box', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
+  objectToRows: 'table_rows', rowsToObject: 'data_object',
   'instance-source': 'database', provide: 'call_received', reply: 'reply', broadcast: 'podcasts',
 };
 
@@ -33,6 +34,7 @@ export function groupIcon(group: string): IconName | undefined {
 
 const TASKS: Record<string, IconName> = {
   ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub', StateMachineTask: 'account_tree', PageTask: 'web',
+  ObjectToRowsTask: 'table_rows', RowsToObjectTask: 'data_object',
 };
 
 /**

@@ -49,6 +49,7 @@ import data_object from '@material-symbols/svg-400/outlined/data_object.svg?raw'
 import transform from '@material-symbols/svg-400/outlined/transform.svg?raw';
 import rule from '@material-symbols/svg-400/outlined/rule.svg?raw';
 import database from '@material-symbols/svg-400/outlined/database.svg?raw';
+import table_rows from '@material-symbols/svg-400/outlined/table_rows.svg?raw';
 import call_received from '@material-symbols/svg-400/outlined/call_received.svg?raw';
 import reply from '@material-symbols/svg-400/outlined/reply.svg?raw';
 import dynamic_form from '@material-symbols/svg-400/outlined/dynamic_form.svg?raw';
@@ -135,6 +136,7 @@ const RAW = {
   transform,
   rule,
   database,
+  table_rows,
   call_received,
   reply,
   podcasts,
