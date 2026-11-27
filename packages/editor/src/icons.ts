@@ -50,6 +50,9 @@ import transform from '@material-symbols/svg-400/outlined/transform.svg?raw';
 import rule from '@material-symbols/svg-400/outlined/rule.svg?raw';
 import database from '@material-symbols/svg-400/outlined/database.svg?raw';
 import table_rows from '@material-symbols/svg-400/outlined/table_rows.svg?raw';
+import input from '@material-symbols/svg-400/outlined/input.svg?raw';
+import output from '@material-symbols/svg-400/outlined/output.svg?raw';
+import http from '@material-symbols/svg-400/outlined/http.svg?raw';
 import call_received from '@material-symbols/svg-400/outlined/call_received.svg?raw';
 import reply from '@material-symbols/svg-400/outlined/reply.svg?raw';
 import dynamic_form from '@material-symbols/svg-400/outlined/dynamic_form.svg?raw';
@@ -137,6 +140,9 @@ const RAW = {
   rule,
   database,
   table_rows,
+  input,
+  output,
+  http,
   call_received,
   reply,
   podcasts,

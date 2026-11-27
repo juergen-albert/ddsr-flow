@@ -52,7 +52,7 @@ export const BUILT_EDITORS: Readonly<Record<string, () => Promise<EditorModule>>
 
 /** The editor parts of all workspace bundles, in the order of the server (tests; the plain fallback of a server without /api/bundles). */
 export const WORKSPACE_BUNDLES: readonly ServerBundle[] = [
-  'instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'forms', 'relational', 'ddsr', 'red',
+  'instances', 'operators', 'codecs', 'lang-ocl', 'lang-js', 'signals', 'states', 'forms', 'relational', 'rest', 'ddsr', 'red',
 ].map((x) => ({
   id: `@ddsr-flow/engine-${x}`, version: '0.0.0', editor: `@ddsr-flow/engine-${x}/editor`,
   // ddsr needs instances (its classes extend inst:InstanceSource; its source has the shape of instances)

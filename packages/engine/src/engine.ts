@@ -79,9 +79,10 @@ export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
 
 /**
  * Elements that only the engine executes (by class name, also subclasses): the classes of the
- * bundles instances, operators, codecs, signals, states and forms, and the extensions of flow.ecore.
+ * bundles instances, operators, codecs, signals, states, forms, relational and rest, and the extensions of flow.ecore.
  */
-export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition', 'AggregateTask', 'EventBasedGateway', 'StateMachineTask', 'FormEventDefinition', 'FormResultEventDefinition', 'PageTask'];
+export const ENGINE_ONLY = ['InstanceSource', 'InstanceBox', 'LogTask', 'FilterTask', 'ManualEventDefinition', 'SerializeTask', 'CastTask', 'SignalEventDefinition', 'AggregateTask', 'EventBasedGateway', 'StateMachineTask', 'FormEventDefinition', 'FormResultEventDefinition', 'PageTask',
+  'ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask', 'DomainToMaskTask', 'MaskToDomainTask', 'RestRequestEventDefinition', 'RestResponseEventDefinition'];
 
 /**
  * True when the model has elements that only the engine executes (instance sources, instance

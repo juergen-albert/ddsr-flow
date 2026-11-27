@@ -30,6 +30,7 @@
     "@ddsr-flow/engine-operators": "workspace:*",
     "@ddsr-flow/engine-red": "workspace:*",
     "@ddsr-flow/engine-relational": "workspace:*",
+    "@ddsr-flow/engine-rest": "workspace:*",
     "@ddsr-flow/engine-signals": "workspace:*",
     "@ddsr-flow/engine-spi": "workspace:*",
     "@ddsr-flow/engine-states": "workspace:*",

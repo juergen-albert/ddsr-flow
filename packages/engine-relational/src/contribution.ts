@@ -28,11 +28,11 @@ export const contribution: EditorContribution = {
       classKey: `${RELTASKS_NS}#DbQueryTask`, id: 'dbQuery', name: 'Query', attributes: { mapping: '', database: '', entity: '' },
     },
     {
-      key: 'domainToMask', group: 'Flow', order: 186, label: 'Domain → mask', hint: 'domain object → object of a contract class (mask)',
+      key: 'domainToMask', group: 'Flow', order: 191, label: 'Domain → mask', hint: 'domain object → object of a contract class (mask)',
       classKey: `${MASKTASKS_NS}#DomainToMaskTask`, id: 'toMask', name: 'Domain to mask', attributes: { masks: '', mask: '' },
     },
     {
-      key: 'maskToDomain', group: 'Flow', order: 188, label: 'Mask → domain', hint: 'object of a contract class → domain object (mask)',
+      key: 'maskToDomain', group: 'Flow', order: 191.5, label: 'Mask → domain', hint: 'object of a contract class → domain object (mask)',
       classKey: `${MASKTASKS_NS}#MaskToDomainTask`, id: 'toDomain', name: 'Mask to domain', attributes: { masks: '', mask: '' },
     },
   ],

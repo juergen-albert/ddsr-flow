@@ -27,7 +27,7 @@ const classOf = (key: string) => {
 };
 
 /** The palette before the split (key, group, class of the new element), in its order. */
-// get and set (bundle operators, 2026-11-18), start-clock and wait-until (timers at times of day) the state machine (bundle states, 2026-11-25) and the forms (bundle forms, 2026-11-26) and the relational mapping (bundle relational, 2026-11-27) are new; the other entries are those of before the split
+// get and set (bundle operators, 2026-11-18), start-clock and wait-until (timers at times of day) the state machine (bundle states, 2026-11-25) and the forms (bundle forms, 2026-11-26) and the relational mapping, the database and mask tasks (bundle relational) and the REST events (bundle rest, 2026-11-27) are new; the other entries are those of before the split
 const BEFORE: Array<[string, string, string]> = [
   ['start', 'Events', 'StartEvent'], ['start-timer', 'Events', 'StartEvent'], ['start-clock', 'Events', 'StartEvent'], ['trigger', 'Events', 'StartEvent'],
   ['wait', 'Events', 'IntermediateCatchEvent'], ['wait-until', 'Events', 'IntermediateCatchEvent'], ['debounce', 'Events', 'IntermediateCatchEvent'], ['throttle', 'Events', 'IntermediateCatchEvent'],
@@ -35,9 +35,11 @@ const BEFORE: Array<[string, string, string]> = [
   ['signal-wait', 'Events', 'IntermediateCatchEvent'], ['gateway', 'Flow', 'ExclusiveGateway'], ['event-gateway', 'Flow', 'EventBasedGateway'],
   ['aggregate', 'Flow', 'AggregateTask'], ['parallel', 'Flow', 'ParallelGateway'], ['state-machine', 'Flow', 'StateMachineTask'], ['filter', 'Flow', 'FilterTask'], ['script', 'Flow', 'ScriptTask'],
   ['get', 'Flow', 'GetTask'], ['set', 'Flow', 'SetTask'], ['new', 'Flow', 'NewTask'], ['log', 'Flow', 'LogTask'], ['serialize', 'Flow', 'SerializeTask'], ['cast', 'Flow', 'CastTask'],
-  ['objectToRows', 'Flow', 'ObjectToRowsTask'], ['rowsToObject', 'Flow', 'RowsToObjectTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
+  ['domainToMask', 'Flow', 'DomainToMaskTask'], ['maskToDomain', 'Flow', 'MaskToDomainTask'], ['objectToRows', 'Flow', 'ObjectToRowsTask'], ['rowsToObject', 'Flow', 'RowsToObjectTask'],
+  ['dbWrite', 'Flow', 'DbWriteTask'], ['dbQuery', 'Flow', 'DbQueryTask'], ['instance-source', 'Instances', 'DdsrInstanceSource'],
   ['rule', 'Flow', 'Rule'], ['provide', 'Provider', 'StartEvent'], ['reply', 'Provider', 'EndEvent'], ['broadcast', 'Provider', 'IntermediateThrowEvent'],
   ['form-start', 'Formulare', 'StartEvent'], ['form-result', 'Formulare', 'EndEvent'], ['page', 'Formulare', 'PageTask'],
+  ['rest-request', 'REST', 'StartEvent'], ['rest-response', 'REST', 'EndEvent'],
 ];
 
 /** A model with start → Filter → end (the filter: a class of the bundle operators). */
@@ -65,7 +67,7 @@ describe('editor parts of the bundles', () => {
     expect(packages.map((p) => [p.nsURI, p.prefix])).toEqual([
       ...Object.values(SPLIT_PACKAGES).map((p) => [p.nsURI, p.prefix]),
       ['http://eclipse.org/fennec/flow/states/1.0', 'states'], ['http://eclipse.org/fennec/flow/forms/1.0', 'forms'],
-      ['http://eclipse.org/fennec/flow/relational/tasks/1.0', 'reltasks'], ['http://eclipse.org/fennec/flow/ddsr/1.0', 'ddsr'], ['http://eclipse.org/fennec/flow/red/1.0', 'red'],
+      ['http://eclipse.org/fennec/flow/relational/tasks/1.0', 'reltasks'], ['http://eclipse.org/fennec/flow/mask/tasks/1.0', 'masktasks'], ['http://eclipse.org/fennec/flow/rest/1.0', 'frest'], ['http://eclipse.org/fennec/flow/ddsr/1.0', 'ddsr'], ['http://eclipse.org/fennec/flow/red/1.0', 'red'],
     ]);
     for (const p of packages) {
       expect(isKnownNamespace(p.nsURI), p.nsURI).toBe(true);

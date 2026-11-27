@@ -55,6 +55,9 @@
 //                                        no such element, 409 not a manual start, 422 the value does not fit its type
 //   /api/forms…, /api/pages…, /forms/…, /pages/…  forms and pages of the bundle forms (forms.ts): only from this
 //                                        host unless DDSR_FLOW_FORMS_LAN=1
+//   /rest/…, GET /rest/openapi.json      the REST routes of the running flows (bundle rest, rest.ts): bearer token
+//                                        DDSR_FLOW_REST_TOKEN; models of the bundle relational below FLOW_RELATIONAL_DIR
+//                                        (default <data>/relational), databases <data>/relational/<name>.sqlite
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -71,6 +74,9 @@ import { STATE_STORE } from '@ddsr-flow/engine-states';
 import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
 import { FORMS_HUB, FormsHub, formClassKeys } from '@ddsr-flow/engine-forms';
 import { formsRoutes } from './forms.js';
+import { REST_HUB, RestHub } from '@ddsr-flow/engine-rest';
+import { DATABASES, FileMappingSource, FileMaskSource, MAPPING_SOURCE, MASK_SOURCE, SqliteDatabases } from '@ddsr-flow/engine-relational';
+import { restRoutes } from './rest.js';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { BundleStore, type StoreOptions } from './store/store.js';
 import { storeRoutes } from './store/routes.js';
@@ -100,6 +106,10 @@ export interface ServerOptions {
   modelPaths?: string[];
   /** The bundle store (docs/bundle-store.md): trust (env FLOW_BUNDLES_TRUST=builtin), the built-in repositories file, fetch (tests), ses (default: the process is locked down), bundleFetch and log (tests). */
   store?: Pick<StoreOptions, 'trust' | 'builtinFile' | 'fetch' | 'now' | 'wasm' | 'ses' | 'bundleFetch' | 'log'>;
+  /** The folder of the models of the bundle relational (mapping sets, mask sets, their Ecore files, seed scripts); default env FLOW_RELATIONAL_DIR, else <dataDir>/relational. */
+  relationalDir?: string;
+  /** The bearer token of the REST routes; default env DDSR_FLOW_REST_TOKEN (none: AUTHENTICATED routes answer 503). */
+  restToken?: string;
 }
 
 /** A request from this host (loopback); the payload models go only there. */
@@ -151,6 +161,16 @@ export class FlowServer {
     ensure: (ns) => new PayloadModels({ paths: this.modelPaths() }).ensure(ns),
   });
   private modelPaths(): string[] { return this.options.modelPaths ?? modelPathsFromEnv(); }
+  /** The REST routes of the running flows (bundle rest; rest.ts mounts them under /rest). */
+  readonly rest = new RestHub({
+    token: () => this.options.restToken ?? process.env.DDSR_FLOW_REST_TOKEN,
+    ensure: (ns) => new PayloadModels({ paths: this.modelPaths() }).ensure(ns),
+  });
+  /** The folder of the models of the bundle relational. */
+  get relationalDir(): string { return this.options.relationalDir ?? process.env.FLOW_RELATIONAL_DIR ?? join(this.options.dataDir, 'relational'); }
+  /** The databases of the bundle relational: SQLite files <dataDir>/relational/<name>.sqlite (or FLOW_RELATIONAL_DB). */
+  get databases(): SqliteDatabases { return (this.sqlite ??= new SqliteDatabases({ dir: join(this.options.dataDir, 'relational'), seedDir: this.relationalDir })); }
+  private sqlite?: SqliteDatabases;
   readonly engine = new Engine({
     registry: this.engineRegistry, onEvent: (e) => this.engineEvent(e), services: (id) => this.bundles?.service(id),
   });
@@ -358,6 +378,8 @@ export class FlowServer {
     const editor = this.options.editorDir === false ? undefined : this.options.editorDir ?? defaultEditorDir();
     // before the other body parsers: the forms have their own limit
     formsRoutes(app, { hub: () => this.forms, editorDir: () => editor, modelPaths: () => this.modelPaths() });
+    // the REST routes of the flows: own limit, the body is read after the access check
+    restRoutes(app, { hub: () => this.rest });
     app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
     app.use(express.json({ limit: '1mb' }));
     this.routes(app);
@@ -366,7 +388,13 @@ export class FlowServer {
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');
     const without = this.options.without ?? process.env.FLOW_BUNDLES_WITHOUT?.split(',') ?? [];
-    this.bundles = await loadBundles(this.engineRegistry, { mode, red: this.red, without, services: { [STATE_STORE]: this.states, [FORMS_HUB]: this.forms } });
+    const relational = this.relationalDir;
+    this.bundles = await loadBundles(this.engineRegistry, {
+      mode, red: this.red, without, services: {
+        [STATE_STORE]: this.states, [FORMS_HUB]: this.forms, [REST_HUB]: this.rest,
+        [MAPPING_SOURCE]: new FileMappingSource(relational), [MASK_SOURCE]: new FileMaskSource(relational), [DATABASES]: this.databases,
+      },
+    });
     if (this.bundles.reason) console.warn(`engine bundles without TSM (${this.bundles.reason})`);
     for (const b of this.bundles.skipped) console.warn(b.reason);
     this.bundles.onChange(() => this.bundlesChanged());
@@ -399,6 +427,7 @@ export class FlowServer {
     this.bundleTimer = undefined;
     await this.bundleWork;
     await this.engine.close();
+    await this.sqlite?.close();
     await this.bundles?.close();
     await this.store?.close();
     for (const c of this.clients.values()) await c.close().catch(() => undefined);
@@ -463,6 +492,8 @@ export class FlowServer {
     if (e.type === 'undeployed') this.live.delete(e.deployment);
     // a failure of a token that a form started ends the wait of its submitter
     this.forms.engineEvent(e);
+    // the same for a token of a REST request (failure, end without an answer, undeploy)
+    this.rest.engineEvent(e);
     // the tokens are many: not buffered (the live view starts from GET /api/engine/live)
     if (!LIVE_ONLY.has(e.type)) this.engineEvents.push(e);
     if (this.engineEvents.length > ENGINE_EVENTS) this.engineEvents.splice(0, this.engineEvents.length - ENGINE_EVENTS);

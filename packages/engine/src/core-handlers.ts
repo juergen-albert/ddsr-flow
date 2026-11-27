@@ -242,7 +242,7 @@ const boundaryEvent: ElementHandler = {
     const defs = definitionsOf(n);
     const at = b.attachedToRef as unknown as EObject | null | undefined;
     // the activity it is attached to runs it: the exception output and the deadline of a box (bundle instances)
-    if (!at || !((ctx as CoreValidationContext).handlerFor?.(at) as ActivityHandler | undefined)?.boundaryEvents) ctx.error(n, 'The engine supports boundary events only on instance boxes (the exception output)');
+    if (!at || !((ctx as CoreValidationContext).handlerFor?.(at) as ActivityHandler | undefined)?.boundaryEvents) ctx.error(n, 'The engine supports boundary events only on instance boxes and on tasks with an exception output (database and mask tasks)');
     if (defs.length === 1 && kind(defs[0]) === 'TimerEventDefinition') {
       // a deadline for each call into the box
       const t = defs[0] as TimerEventDefinition;
