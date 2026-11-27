@@ -95,7 +95,11 @@ describe('tags of an implementation', () => {
     // a client without a broker: the catalog is the fixture, the tags come from the fake fetch
     const client = Object.assign(Object.create(FlowClient.prototype) as FlowClient, {
       options: { url: BROKER, fetcher: b.fetcher },
-      messaging: { registry: async () => undefined, implementations: async () => [impl] },
+      messaging: {
+        registry: async () => undefined, implementations: async () => [impl],
+        // the catalog store: the fixture catalog does not change (no reload, no update)
+        catalogStore: { refresh: async () => undefined, onUpdate: () => () => undefined },
+      },
     });
     const connector = new DdsrConnector(client, { contract: 'BrokerCatalog', pollMs: 10, tagTtlMs: 0 });
     const events: InstanceEvent[] = [];

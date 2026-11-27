@@ -28,6 +28,8 @@ export interface CatalogStoreOptions {
   log?: (message: string) => void;
   /** The clock (tests). */
   now?: () => number;
+  /** The timer of the debounce (tests; fake timers of vitest do not work under lockdown()). */
+  timers?: { set(run: () => void, ms: number): unknown; clear(handle: unknown): void };
   /** The parse of a document (tests count it); default readCatalog. */
   parse?: (document: string) => Catalog;
 }
@@ -48,7 +50,7 @@ export class CatalogStore {
   private loading?: Promise<CatalogSnapshot>;
   /** A refresh came during a reload: one more reload after it. */
   private again = false;
-  private timer?: ReturnType<typeof setTimeout>;
+  private timer?: unknown;
   /** Callers of refresh that wait for the next reload that starts. */
   private waiters: Array<() => void> = [];
   private eventHolders = 0;
@@ -94,10 +96,12 @@ export class CatalogStore {
   refresh(): Promise<void> {
     const done = new Promise<void>((resolve) => this.waiters.push(resolve));
     if (!this.timer) {
-      this.timer = setTimeout(() => {
+      const run = () => {
         this.timer = undefined;
         this.revalidate();
-      }, this.options.debounceMs ?? 300);
+      };
+      const ms = this.options.debounceMs ?? 300;
+      this.timer = this.options.timers ? this.options.timers.set(run, ms) : setTimeout(run, ms);
       (this.timer as { unref?: () => void }).unref?.();
     }
     return done;
@@ -130,7 +134,8 @@ export class CatalogStore {
   release(): void {
     if (this.users <= 0) return;
     if (--this.users === 0) {
-      clearTimeout(this.timer);
+      if (this.options.timers) this.options.timers.clear(this.timer);
+      else clearTimeout(this.timer as ReturnType<typeof setTimeout>);
       this.timer = undefined;
       for (const w of this.waiters.splice(0)) w();
       this.onUnused?.();
@@ -194,7 +199,7 @@ const shared = new WeakMap<object, Map<string, CatalogStore>>();
  * The one store of a broker URL in this process (with this fetcher). The caller acquires it and
  * releases it when done; the last release removes it.
  */
-export function sharedCatalogStore(options: Omit<CatalogStoreOptions, 'parse' | 'now'>): CatalogStore {
+export function sharedCatalogStore(options: Omit<CatalogStoreOptions, 'parse' | 'now' | 'timers'>): CatalogStore {
   const key = options.fetcher ?? DEFAULT_FETCHER;
   let byUrl = shared.get(key);
   if (!byUrl) shared.set(key, (byUrl = new Map()));

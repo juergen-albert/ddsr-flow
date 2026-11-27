@@ -1,7 +1,7 @@
 // The shared catalog cache: no TTL while events come, a reload in the background on an event,
 // stale-while-revalidate, one reload for a burst, the old catalog on a failed reload.
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Broker, CatalogStore, readCatalog, sharedCatalogStore, type Catalog } from '../src/index.js';
 
 const xmi = readFileSync(new URL('./fixtures/pi-catalog.xmi', import.meta.url), 'utf8');
@@ -38,17 +38,51 @@ function countingParse() {
 
 const docOf = (c: Catalog) => c.registry as unknown as string;
 
+/**
+ * A manual timer and clock: the fake timers of vitest replace Date, which lockdown() (SES, the test
+ * setup) froze. advance(ms) runs the due timers and lets the promises settle.
+ */
+function manualTime() {
+  let now = 1_000_000;
+  let next = 0;
+  const due = new Map<number, { at: number; run: () => void }>();
+  const settle = () => new Promise<void>((r) => setImmediate(r));
+  return {
+    now: () => now,
+    forward(ms: number) { now += ms; },
+    timers: {
+      set(run: () => void, ms: number) { const id = ++next; due.set(id, { at: now + ms, run }); return id; },
+      clear(handle: unknown) { due.delete(handle as number); },
+    },
+    async advance(ms: number) {
+      const end = now + ms;
+      await settle();
+      for (;;) {
+        const first = [...due.entries()].filter(([, t]) => t.at <= end).sort((x, y) => x[1].at - y[1].at)[0];
+        if (!first) break;
+        due.delete(first[0]);
+        now = Math.max(now, first[1].at);
+        first[1].run();
+        await settle();
+      }
+      now = end;
+      await settle();
+    },
+  };
+}
+
 describe('CatalogStore', () => {
+  let time = manualTime();
   let clock = 0;
+  const advance = (ms: number) => time.advance(ms);
   beforeEach(() => {
-    vi.useFakeTimers();
+    time = manualTime();
     clock = 1_000_000;
   });
-  afterEach(() => vi.useRealTimers());
 
   const make = (broker: ReturnType<typeof fakeBroker>, log = vi.fn()) => {
     const { parsed, parse } = countingParse();
-    const store = new CatalogStore({ url: 'http://broker', fetcher: broker.fetcher, parse, now: () => clock, debounceMs: 300, log });
+    const store = new CatalogStore({ url: 'http://broker', fetcher: broker.fetcher, parse, now: () => clock, timers: time.timers, debounceMs: 300, log });
     return { store, parsed, log };
   };
 
@@ -60,7 +94,7 @@ describe('CatalogStore', () => {
     broker.change();
     for (let i = 0; i < 10; i++) {
       clock += 60_000;
-      await vi.advanceTimersByTimeAsync(60_000);
+      await advance(60_000);
       expect(docOf((await store.get()).catalog)).toBe('<v1/>');
     }
     expect(store.stats).toEqual({ fetches: 1, parses: 1 });
@@ -75,11 +109,11 @@ describe('CatalogStore', () => {
     broker.change();
     broker.hold();
     const reloaded = store.refresh();
-    await vi.advanceTimersByTimeAsync(300); // the debounce: the GET is now on the way and waits
+    await advance(300); // the debounce: the GET is now on the way and waits
     expect(store.stats.fetches).toBe(2);
     let answered = false;
     const read = store.get().then((s) => { answered = true; return s; });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(answered).toBe(true); // no wait for the reload
     expect(docOf((await read).catalog)).toBe('<v1/>');
     broker.release();
@@ -96,26 +130,26 @@ describe('CatalogStore', () => {
     broker.change();
     for (let i = 0; i < 20; i++) {
       void store.refresh();
-      await vi.advanceTimersByTimeAsync(10);
+      await advance(10);
     }
-    await vi.advanceTimersByTimeAsync(300);
+    await advance(300);
     expect(store.stats).toEqual({ fetches: 2, parses: 2 });
 
     // events during a reload: one reload after it, not one per event and none in parallel
     broker.hold();
     void store.refresh();
-    await vi.advanceTimersByTimeAsync(300);
+    await advance(300);
     expect(store.stats.fetches).toBe(3);
     broker.change();
     for (let i = 0; i < 5; i++) {
       void store.refresh();
-      await vi.advanceTimersByTimeAsync(300);
+      await advance(300);
     }
     expect(store.stats.fetches).toBe(3); // still the one on the way
     broker.release();
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(store.stats.fetches).toBe(4);
-    await vi.advanceTimersByTimeAsync(1000);
+    await advance(1000);
     expect(store.stats.fetches).toBe(4);
     expect(docOf((await store.get()).catalog)).toBe('<v3/>');
   });
@@ -126,12 +160,12 @@ describe('CatalogStore', () => {
     await store.get();
     for (let i = 0; i < 5; i++) {
       void store.refresh();
-      await vi.advanceTimersByTimeAsync(400);
+      await advance(400);
     }
     expect(store.stats).toEqual({ fetches: 6, parses: 1 });
     broker.change();
     const reloaded = store.refresh();
-    await vi.advanceTimersByTimeAsync(300);
+    await advance(300);
     await reloaded;
     expect(parsed).toEqual(['<v1/>', '<v2/>']);
   });
@@ -142,14 +176,14 @@ describe('CatalogStore', () => {
     await store.get();
     broker.fail(true);
     const reloaded = store.refresh();
-    await vi.advanceTimersByTimeAsync(300);
+    await advance(300);
     await reloaded; // resolves, does not reject
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/reload failed, the old catalog stays: .*HTTP 503/));
     expect(docOf((await store.get()).catalog)).toBe('<v1/>');
     // the TTL path too: an old catalog, no error to the caller
     clock += 31_000;
     expect(docOf((await store.get()).catalog)).toBe('<v1/>');
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(log).toHaveBeenCalledTimes(2);
     broker.fail(false);
   });
@@ -166,14 +200,14 @@ describe('CatalogStore', () => {
     broker.hold();
     let answered = false;
     const read = store.get().then((s) => { answered = true; return s; });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(answered).toBe(true);
     expect(docOf((await read).catalog)).toBe('<v1/>');
     expect(store.stats.fetches).toBe(2);
     await store.get(); // the reload is on the way: no second one
     expect(store.stats.fetches).toBe(2);
     broker.release();
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(docOf((await store.get()).catalog)).toBe('<v2/>');
   });
 
@@ -183,7 +217,7 @@ describe('CatalogStore', () => {
     broker.hold();
     let first = false;
     const read = store.get().then(() => { first = true; });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(first).toBe(false);
     broker.release();
     await read;
@@ -192,7 +226,7 @@ describe('CatalogStore', () => {
     broker.hold();
     let forced = false;
     const fresh = store.get(true).then((s) => { forced = true; return s; });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(forced).toBe(false);
     broker.release();
     expect(docOf((await fresh).catalog)).toBe('<v2/>');

@@ -1,7 +1,7 @@
 // One catalog per broker URL for Broker, Messaging and every FlowClient: one GET and one parse per
 // change; registry events (RESYNC too) reload it in the background, without a TTL.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FlowClient, type RegistryEvent } from '../src/index.js';
 
 const piCatalog = readFileSync(new URL('../../catalog/test/fixtures/pi-catalog.xmi', import.meta.url), 'utf8');
@@ -66,7 +66,7 @@ describe('the shared catalog of a broker URL', () => {
     await b.close();
   });
 
-  it('with events: no reload without an event (also after 30 s), a reload on RESYNC, one parse per change', async () => {
+  it('with events: no reload without an event (also with a TTL of 0), a reload on RESYNC, one parse per change', async () => {
     const broker = fakeBroker();
     const log: string[] = [];
     const a = new FlowClient({ url: 'http://broker', events: 'sse', fetcher: broker.fetcher, modelPaths: [], log: (m) => log.push(m) });
@@ -83,14 +83,16 @@ describe('the shared catalog of a broker URL', () => {
       const fetches = a.catalogStore.stats.fetches;
       expect(fetches).toBeLessThanOrEqual(2);
 
-      // no TTL while the events come: two minutes later the reads still use the cache
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(Date.now() + 120_000);
+      // No TTL while the events come: a read with a TTL of 0 ms still uses the cache (Date is frozen by
+      // lockdown(), so the test gives the TTL, not the time).
+      await a.catalogStore.get(false, 0);
       await a.rest.implementations('matter.OnOff', 'matter:2/1');
       await b.messaging.implementations('matter.OnOff', 'matter:2/1');
       await a.parameters('matter.OnOff', 'toggle');
-      vi.useRealTimers();
+      await new Promise((r) => setTimeout(r, 50));
       expect(a.catalogStore.stats.fetches).toBe(fetches);
+      // the open event streams hold the store (store test: without them a TTL of 0 ms reloads)
+      expect(a.catalogStore.eventsActive).toBe(true);
 
       // The broker drops the streams: on the reconnect both say RESYNC, the catalog is read again.
       broker.change();
