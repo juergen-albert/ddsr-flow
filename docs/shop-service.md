@@ -1,0 +1,197 @@
+# Shop-Dienst Ende zu Ende (Prototyp, Stand 2026-11-27)
+
+Ein Dienst über dem Shop-Beispiel mit **Schreibzugriff auf eine Datenbank** und einer **Schnittstelle
+nach außen**. Entscheidungen Markus: Datenbank **SQLite eingebettet über `node:sqlite`** (keine
+npm-Abhängigkeit), Schnittstelle **REST-Routen im Flow-Server** (noch nicht DDSR), Masken als **kleines
+eigenes Modell**, die Beispielmasken als XMI (noch keine Editor-Form). Grundlage: `relational-mapping.md`
+(O/R-Mapping), `persistence-and-rest.md` (Konzept, §3.3 Route/Antwort, §6 Sicherheit), `engine-spi.md`.
+
+## 1. Das Bild
+
+```
+ außen                     Flow-Server (Port 1890)                                     SQLite
+ ─────   POST /rest/…   ┌──────────────────────────────────────────────────────────┐
+ curl ──────────────▶   │ /rest (rest.ts) → RestHub: Route? Zugriff? Rumpf? Klasse?  │
+        ◀──────────────  │   │ Token mit Antwort-Griff                    ▲ Antwort │
+         201 JSON        │   ▼                                            │          │
+                         │ Anfrage ─▶ Maske→Domäne ─▶ Prüfen ─▶ Objekt→Zeilen ─▶ DB schreiben ─┼─▶ shop.sqlite
+                         │                         (DB lesen: existiert?)        Domäne→Maske ─┘
+                         └──────────────────────────────────────────────────────────┘
+   Vertrag (shop-api.ecore)  ⇄  Masken (shop.masks.xmi)  ⇄  Domäne (shop.ecore)  ⇄  Mapping (shop.orm.xmi)  ⇄  Tabellen
+```
+
+Drei Abbildungen der Transformationsschicht arbeiten hintereinander: **Maske** (Vertrag ↔ Domäne),
+**relationales Mapping** (Domäne ↔ Zeilen), **Datenbankzugriff** (Zeilen ↔ SQLite). Jede hat ihr
+Modell, ihren Prüfer und eine Laufzeit, die nur das Modell liest.
+
+## 2. Der Vertrag `shop.Bestellservice@1.0`
+
+Bezeichner in Code und Modellen ohne Umlaute: `BestellBestaetigung`, `BestellUebersicht`,
+`BestellungFuerLieferant` (Klassen in `packages/engine-relational/example/shop-api.ecore`).
+
+| Operation | Eingabe | Ausgabe | REST |
+|---|---|---|---|
+| `bestellungAnlegen` | `BestellAnfrage { kundennummer, lieferantId, personalnummer, lieferadresse{strasse, plz, ort, land}, positionen[{artikel, menge, einzelpreis}] }` | `BestellBestaetigung { nummer, datum, summe, status }` | `POST /rest/shop/bestellungen` → 201 |
+| `bestellungLesen` | `nummer` (Pfad) | `BestellUebersicht { nummer, datum, status, summe, kunde{name}, positionen[{artikel, menge, einzelpreis}] }` | `GET /rest/shop/bestellungen/{nummer}` → 200 / 404 |
+| `offeneBestellungen` | `id` (Pfad), `seit` (Query, optional) | `BestellungFuerLieferant[*] { nummer, datum, positionen[{artikel, menge}], lieferadresse{…} }` – kein Kunde, kein Besteller, keine Preise | `GET /rest/shop/lieferanten/{id}/bestellungen?seit=…` → 200 / 404 |
+
+## 3. Masken (`model/mask.ecore`)
+
+nsURI `http://eclipse.org/fennec/flow/mask/1.0`, dynamisches EMF wie das Mapping.
+
+| Klasse | Inhalt |
+|---|---|
+| `MaskSet` | Wurzel, `masks` |
+| `Mask` | `name`, `domainClass` (EClass der Domäne), `targetClass` (EClass des Vertrags), `features` |
+| `MaskFeature` | `path` (Folge von Domänen-Features, jeder Schritt außer dem letzten eine einwertige Referenz), `target` (Feature der Zielklasse; ein anderer Name = Umbenennung), `mode`, `mask` (Untermaske) |
+| `MaskMode` | `VALUE` (Wert; Enum → Text des Literals), `EMBED` (Referenz über Untermaske in ein Containment), `KEY` (Referenz als Id; zurück ein Stub mit nur der Id), `OMIT` (bewusst nicht im Vertrag) |
+
+**Zielklassen:** als kleines Ecore geschrieben (`shop-api.ecore`), nicht beim Laden erzeugt. Grund:
+die Vertragstypen sind echte EClasses mit Pflichtfeldern und Dokumentation; daraus kommen die
+Prüfung der Rümpfe und das OpenAPI-Dokument ohne Sonderweg.
+
+**Prüfer** `checkMasks`: Anker vorhanden, Pfad passt zur Domänenklasse, Modus passt (VALUE:
+Attribut → Attribut mit verträglichem Typ; EMBED: Untermaske mit passenden Klassen; KEY: Zielklasse
+der Referenz hat genau eine Id), **Warnung** für jedes Domänen-Feature ohne Pfad (dafür `OMIT`),
+**Fehler** für ein Pflicht-Feature der Zielklasse ohne Wert. Die Beispielmasken sind ohne Befund.
+
+Flow-Elemente (`masktasks.ecore`, nsURI `http://eclipse.org/fennec/flow/mask/tasks/1.0`, generiert):
+`DomainToMaskTask`, `MaskToDomainTask` (`masks` = Ort der Maskendatei, `mask` = Name). Liste rein →
+Liste raus. Fehler: Art `cast` an das Fehler-Randereignis der Aufgabe.
+
+**MaskToDomain für `BestellAnfrage`:** gibt eine `Bestellung` mit Positionen und Lieferadresse;
+Kunde, Lieferant, Besteller sind **Stubs** mit nur der Id (`KEY`). `DbWrite` schreibt dafür nur die
+Fremdschlüssel; der Flow prüft vorher mit `DbQuery` (EXISTS), dass es sie gibt.
+
+## 4. Werte auf den Drähten: Graph-JSON
+
+EMF JSON von EMFTs (`JSONSave`) schreibt eine Querreferenz nur als `href` in eine Resource; ein Stub
+oder ein neues Objekt ohne Resource ginge verloren. Darum schreibt das Bündel Objekte als
+**Graph-JSON** (`graph-json.ts`): EMF JSON mit `eClass`, dazu Querreferenzen – auf ein Objekt im
+Baum als `{"$ref": id}` (das Ziel trägt `"$id"`), auf ein Objekt außerhalb an Ort und Stelle (mit
+`eClass`, beim zweiten Verweis `$ref`). Der Leser nimmt diese Form und einfaches EMF JSON. Eine
+Antwort nach außen ist JSON ohne `eClass`/`$id`; ein Rumpf mit einem Schlüssel `$…` ist 400.
+
+## 5. Datenbank
+
+**Dienst `flow.relational.databases`** (`SqliteDatabases`, `sqlite.ts`): eine Verbindung je logischem
+Namen (Attribut `database` der Aufgabe). Datei `<Datenordner>/relational/<name>.sqlite`, oder
+`FLOW_RELATIONAL_DB` (eine Datei für alle, oder `name=datei;name2=datei2`). Beim ersten Öffnen:
+`PRAGMA foreign_keys=ON`, WAL, die Tabellen aus der DDL des Mappings mit `CREATE TABLE IF NOT EXISTS`
+(keine Migration); eine **neue** Datei bekommt danach `<Modellordner>/<name>.seed.sql`. `node:sqlite`
+lädt erst beim ersten Öffnen (die `ExperimentalWarning` kommt nur dann). Modellordner des Servers
+(Mapping, Masken, Ecore, Seed): `FLOW_RELATIONAL_DIR`, Vorgabe `<Datenordner>/relational`.
+
+**`DbWriteTask`** (Zeilen aus ObjectToRows → eine Transaktion):
+- ObjectToRows nennt in `Row.generated` die Spalten mit **Nummern dieses Aufrufs** für Schlüssel, die
+  die Datenbank gibt (Ersatzschlüssel, Id mit Generator ohne Wert), auch in Fremdschlüsseln.
+- Eine Zeile mit erzeugtem Schlüssel wird eingefügt (IDENTITY: ohne die Spalte, der Wert kommt aus
+  `lastInsertRowid`; UUID: `randomUUID`); die Nummer wird in den Fremdschlüsseln der späteren Zeilen
+  durch den echten Wert ersetzt. Andere Zeilen: `INSERT … ON CONFLICT (pk) DO UPDATE` (Upsert).
+- Ausgabe: RowsToObject der geschriebenen Zeilen, also die Objekte mit den echten Schlüsseln
+  (`result` LIST oder FIRST). Fehler → alles zurückgerollt.
+
+**`DbQueryTask`** (Abfrage und RowsToObject in **einer** Aufgabe; so braucht der Flow keine Zeilen zu
+sehen): `entity`, `condition`, `fetch`, `orderBy`, `descending`, `limit` (Vorgabe 100, höchstens
+1000), `result` LIST, FIRST (oder `null`), EXISTS (Wert des Tokens geht unverändert weiter; keine
+Zeile → `NotFound`). Die Bedingung ist eine **kleine Sprache, kein SQL**:
+`feature op operand (and …)*`; `feature` = Attribut der Entität (auch Id, auch eingebettet
+`kontakt.email`), einwertige Referenz (ihr Fremdschlüssel) oder `referenz.id`; `op` = `= <> < <= > >=`;
+`operand` = Parameter `:pfad` aus dem Wert des Tokens, optional `:pfad?` (ohne Wert entfällt der
+Vergleich), oder Literal (`'Text'`, Zahl, `true`/`false`). Enum und Datum werden nach dem Mapping
+gewandelt; alle Werte als gebundene Parameter. Enthaltene Objekte kommen über ihre Fremdschlüssel mit
+(alle Ebenen), die Referenzen in `fetch` samt ihrem Inhalt. Grenze: keine Vererbung, kein ODER.
+
+Fehler beider Aufgaben: `FlowFailure` Art **`persistence`** (neu in `FailureKind`), Code in
+`exception`: `NotFound`, `Constraint`, `InvalidQuery`, `Unavailable`. Sie gehen an ein
+**Fehler-Randereignis** der Aufgabe (`errorCode` = Art oder Code, z. B. `NotFound`), sonst an den
+Exception-Ausgang der Box, sonst `unhandled`.
+
+### Ids und Generator (geänderte Ableitungsregel)
+
+Vorher gab die Ableitung jeder Zahl-Id eine SEQUENCE und jeder Text-Id eine UUID – falsch für Ids,
+die die Anwendung setzt. **Jetzt:** ein Generator nur, wenn das Id-Feature die Annotation
+`http://eclipse.org/fennec/persistence/1.0` mit `generated` = `IDENTITY` | `SEQUENCE` | `UUID` trägt;
+ohne sie hat die Id keinen Generator (Kundennummer, Lieferanten-Id, Personalnummer). Ein
+Ersatzschlüssel bleibt IDENTITY. Im Beispiel trägt `Bestellung.nummer` `generated=IDENTITY`: in SQLite
+`nummer INTEGER PRIMARY KEY AUTOINCREMENT`, in PostgreSQL `GENERATED BY DEFAULT AS IDENTITY`. Die
+Datenbank vergibt die Bestellnummer (Seed 1000, 1001 → die nächste ist 1002).
+
+### `summe`
+
+`summe` ist in der Domäne `transient` (nicht gespeichert). Den Wert rechnet der **Flow** aus: eine
+Script-Aufgabe „Summe“ (JavaScript, Σ menge × einzelpreis, auf Cent gerundet) vor `DomainToMask`.
+Warum nicht ein abgeleitetes Feature: EMFTs hat keine Ableitung über Ausdrücke im Modell; im Flow ist
+die Regel sichtbar und änderbar.
+
+## 6. REST-Routen (Bündel `@ddsr-flow/engine-rest`)
+
+EPackage `rest` (Präfix `frest`, `packages/flow-model/model/rest.ecore`, generiert).
+
+| Klasse | Inhalt |
+|---|---|
+| `RestRequestEventDefinition` („Anfrage“, am Start-Ereignis) | `method`, `path` (Vorlage unter `/rest`, `{param}`), `inputClass`, `parameters` (`RestParameter`: `name`, `in` PATH/QUERY, `type` STRING/INTEGER/NUMBER/BOOLEAN/DATE, `required`), `access` (AUTHENTICATED, PUBLIC), `timeout` (Vorgabe PT10S, höchstens PT60S), `summary`, `operationId` |
+| `RestResponseEventDefinition` („Antwort“, am End-Ereignis) | `status` (Vorgabe 200), `outputClass`, `many`, `errorCode`, `message` |
+
+Ablauf (`RestHub`, Dienst `flow.rest.routes`; der Server hängt `/rest` vor die anderen Parser,
+`packages/server/src/rest.ts`): Route suchen (404, 405) → **Zugriff** (vor dem Lesen des Rumpfs) →
+Rumpf lesen (nur JSON 415, höchstens 256 KB 413, gültiges JSON 400) → Parameter wandeln und
+Rumpf gegen die Eingabeklasse prüfen (unbekannte Felder, Typen, Pflichtfelder: 400) → Token von außen
+mit Antwort-Griff (`msg.restReply`). **Genau eine Antwort:** die erste „Antwort“ gewinnt; ein Fehler
+im Flow ohne Randereignis → 500 `the flow failed`; Token endet ohne Antwort → 500; Zeitlimit → 504;
+Undeploy → 503. Fehlerantworten immer `{ "error": code, "message": text }`, ab 500 ohne Text des
+Fehlers. Wert des Tokens: der Rumpf (EMF JSON mit `eClass`) oder, ohne Eingabeklasse, ein Objekt mit
+den Parametern (Prototyp: nicht beides).
+
+Deploy/Undeploy registriert bzw. entfernt die Routen; gleiche Methode und gleiche Pfadform in zwei
+Deploys → das zweite Deploy scheitert; zweimal im selben Modell → Prüffehler.
+
+**Sicherheit (§6 des Konzepts, Stufe 1):** Vorgabe `AUTHENTICATED` mit **einem** Bearer-Token aus
+`DDSR_FLOW_REST_TOKEN` (Vergleich mit gleicher Laufzeit). Kein Token konfiguriert → 503 für jede nicht
+öffentliche Route. `PUBLIC` nur ausdrücklich, mit Warnung der Prüfung. Keine Interna in Antworten,
+kein CORS. `GET /rest/openapi.json` braucht ebenfalls das Token.
+
+**OpenAPI 3.1** (`GET /rest/openapi.json`): Pfade, Parameter, `requestBody` aus der Eingabeklasse,
+Antworten aus den „Antwort“-Ereignissen, die von der Anfrage aus erreichbar sind (über Drähte und
+Randereignisse), dazu 400/401/500/504; Schemas aus den EClasses (Attribute nach Typ, Containments
+als `$ref`, `required`, `additionalProperties: false`); Sicherheitsschema `bearer`.
+
+## 7. Die drei Flows
+
+`packages/engine-relational/example/service/` (XMI + `.flowdi`, links nach rechts; `try.sh`, `README.md`):
+
+1. **`shop-bestellung-anlegen`**: Anfrage POST → Maske→Domäne (`BestellAnfrage`) → Weiche
+   „Positionen gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → Kunde vorhanden? (EXISTS;
+   NotFound → 404) → Lieferant vorhanden? / Besteller vorhanden? (NotFound → 422) → Script „Status,
+   Datum“ (Status `OFFEN` – das Enum kennt kein `NEU` –, Datum jetzt) → Objekt→Zeilen → Schreiben
+   (FIRST; `Constraint` → 409) → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201.
+   Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); ObjectToRows
+   schreibt sie mit (neues Objekt mit Ersatzschlüssel), DbWrite setzt ihren Schlüssel in `lieferadresse_id`.
+2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Bestellung lesen (`nummer = :nummer`,
+   `fetch` kunde, FIRST) → gefunden? (`null` → 404) → Summe → Domäne→Maske (`BestellUebersicht`) → 200.
+3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Lieferant vorhanden? (404) →
+   offene Bestellungen (`lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch`
+   lieferadresse, nach Datum) → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
+
+Testdaten `shop.seed.sql`: 3 Kunden mit 4 Adressen, 2 Lieferanten, 2 Besteller, 2 Bestellungen (1000
+bestätigt, 1001 geliefert). Tests: `engine-relational/test/database.test.ts` (temporäre SQLite-Datei:
+Schema, Schreiben, Zurücklesen gleich, Upsert, erzeugte Nummer, Constraint mit Rollback, Bedingungen,
+Seed), `masks.test.ts`, `flow.test.ts`, `engine-rest/test/rest.test.ts`,
+`server/test/shop-service.test.ts` (die Aufrufe von `try.sh` gegen einen Server mit leerem Datenordner).
+
+## 8. Offen
+
+- **DDSR statt REST:** der Vertrag als DDSR-Provider (Flavor REST/MQTT, `restDispatcher`), Eintrag im
+  Broker-Katalog; die Routen hier sind die freie Variante.
+- **PostgreSQL** (und andere Backends): `SqlConnection` ist eine Schnittstelle, die SQL ist aber SQLite
+  (`ON CONFLICT`, keine Schemanamen, `lastInsertRowid`); SEQUENCE wird in SQLite abgelehnt.
+- **Masken-Editor:** keine eigene Form; Masken und REST-Definitionen nur als XMI bzw. generisches Formular.
+- **Migrationen:** nur `CREATE TABLE IF NOT EXISTS`; eine geänderte Spalte braucht eine neue Datei.
+- Optimistisches Sperren (`version`) wird nur geschrieben, nicht geprüft; kein Update/Löschen über
+  REST; Objekte mit Ersatzschlüssel tragen ihren Schlüssel nicht (ein gelesenes, nicht enthaltenes
+  Objekt mit Ersatzschlüssel gälte beim Zurückschreiben als neu).
+- Abfragen: kein ODER, keine Vererbung, `fetch` nur eine Ebene, keine Join-Tabellen (n:m).
+- REST: ein Token ohne Rollen; keine Ratenbegrenzung; Antwort-Typ wird nicht gegen `outputClass`
+  geprüft; eine Route mit Rumpf hat keine Parameter; mit einer parallelen Weiche kann ein Zweig ohne
+  Antwort die Anfrage zu früh mit 500 beenden (der Griff hängt an der Token-ID).
+- Typen der Drähte für die neuen Elemente: `any`.

@@ -265,6 +265,14 @@ Gene-eorm-Assistenten; SINGLE_TABLE, JOINED), Export nach eorm, DDL PostgreSQL/S
 `reltasks:ObjectToRowsTask` und `RowsToObjectTask` (rein, ohne Datenbank; Palette „Flow“). Beispiel Kunde/Bestellung
 in `packages/engine-relational/example/`. Doku `relational-mapping.md` (mit offenen Punkten). Nicht am Pi.
 
+**27.11. (shop-service): Ende-zu-Ende-Prototyp `shop.Bestellservice@1.0`.** Entscheidung Markus: SQLite über
+`node:sqlite`, REST-Routen im Flow-Server, Masken als eigenes kleines Modell. Neu: Masken (`mask.ecore`,
+`DomainToMaskTask`/`MaskToDomainTask`), `DbWriteTask`/`DbQueryTask` (eine Transaktion, erzeugte Schlüssel der
+Datenbank, Bedingungssprache ohne SQL, Fehlerart `persistence`), Bündel `@ddsr-flow/engine-rest` (Anfrage/Antwort,
+ein Bearer-Token `DDSR_FLOW_REST_TOKEN`, Prüfung der Rümpfe, 256 KB, Zeitlimit, OpenAPI 3.1 unter
+`/rest/openapi.json`). Ableitung: Generator nur mit Annotation `generated`. Drei Beispiel-Flows mit `try.sh` in
+`packages/engine-relational/example/service/`. Doku `shop-service.md` (mit offenen Punkten). Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

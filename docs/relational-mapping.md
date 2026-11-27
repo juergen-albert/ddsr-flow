@@ -21,7 +21,7 @@ Aus dem Mapping-Modell entstehen:
 | Abbildung | zwischen | Ort |
 |---|---|---|
 | **Relationales Mapping** | Domäne ↔ Datenbank | dieses Bündel |
-| Masken | Domäne ↔ Vertrag (DDSR-Schnittstelle) | später |
+| Masken | Domäne ↔ Vertrag (REST-Route, später DDSR) | dieses Bündel, `model/mask.ecore` (`shop-service.md`) |
 | Geräte-Mapping | Gerät (Matter) ↔ Vertrag | Matter-Bridge (`mapping.matter`) |
 
 Alle drei folgen demselben Muster: zwei Modelle, ein Mapping-Modell mit Ankern auf beide Seiten,
@@ -138,8 +138,10 @@ Unique-Schlüsseln, SQL-Typen (`SQLSimpleType` im Katalog) – und das Mapping. 
 eorm-Assistent von Gene (README „Ableitungsregeln“, nach dem `MappingProcessor` von Fennec):
 
 - **Id:** Annotation `http://eclipse.org/fennec/persistence/1.0` `idFeatures` (Klasse oder Oberklasse),
-  sonst `eIDAttribute`, sonst Ersatzschlüssel `id BIGINT` mit IDENTITY. Erzeugung wie Gene: Zahl →
-  SEQUENCE mit `SequenceGenerator` `<tabelle>_seq`, Text → UUID.
+  sonst `eIDAttribute`, sonst Ersatzschlüssel `id BIGINT` mit IDENTITY. **Erzeugung nur auf Ansage**
+  (geändert 27.11., `shop-service.md` §5): Detail `generated` (IDENTITY, SEQUENCE mit
+  `SequenceGenerator` `<tabelle>_seq`, UUID) derselben Annotation am Id-Feature; ohne es setzt die
+  Anwendung die Id (kein Generator). Passt die Art nicht zum Typ: kein Generator, Hinweis.
 - **Tabelle** je Entität (SINGLE_TABLE: nur die Wurzel der Hierarchie), Name in snake_case.
 - **Attribut** → Basic (Spalte nullbar, wenn Untergrenze 0; in SINGLE_TABLE immer für Unterklassen);
   `EEnum` → `enumerated` STRING, `VARCHAR(64)`; Attribut `version` mit Ganzzahl-/Datumstyp → Version;
@@ -198,7 +200,9 @@ EPackage `reltasks` (`http://eclipse.org/fennec/flow/relational/tasks/1.0`), abs
   Containments über die Fremdschlüssel, Querreferenzen über die Schlüssel. Ein Fremdschlüssel auf ein
   Objekt, das nicht in den Zeilen ist, gibt einen **Stub** mit nur der Id (nicht bei Ersatzschlüssel).
 
-Beide sind rein: kein SQL, keine Datenbank. Der Mapping-Satz kommt vom Dienst
+Beide sind rein: kein SQL, keine Datenbank. Objekte auf den Drähten sind Graph-JSON (`shop-service.md` §4):
+Querverweise auf Stubs und neue Objekte bleiben erhalten. ObjectToRows schreibt ein neues Objekt mit
+erzeugtem Schlüssel, das nur eine Querreferenz hält (kein Container), mit. Der Mapping-Satz kommt vom Dienst
 `flow.relational.mappings` (`MappingSource`) des Hosts, sonst lädt das Bündel Dateien
 (`FileMappingSource`, relativ zu `FLOW_RELATIONAL_DIR` oder dem Arbeitsordner; `.orm.xmi`, die
 Dateien seiner relativen `href`s und die `.ecore`-Dateien des Ordners, deren nsURI es nutzt; eine
@@ -229,6 +233,6 @@ Lieferant, Besteller und Lieferadresse als Querreferenzen, Status als `EEnum`, `
 - EmbeddedId: im Metamodell und im Validator, nicht in der Ableitung und nicht in RowsToObject getestet.
 - Editor: kein eigenes Panel für `mapping`/`entity` (generisches Formular), keine Typen der Drähte
   (Ausgang `any`).
-- Ersatzschlüssel: ObjectToRows vergibt Nummern je Aufruf; ein späterer Schreiber in die Datenbank
-  muss sie durch die echten Werte ersetzen.
-- Datenbankzugriff selbst (Lesen/Schreiben, Transaktionen) gehört nicht in diese Elemente.
+- Ersatzschlüssel: ObjectToRows vergibt Nummern je Aufruf und nennt ihre Spalten in `Row.generated`;
+  `DbWriteTask` ersetzt sie durch die Werte der Datenbank.
+- Datenbankzugriff (SQLite, `DbWriteTask`, `DbQueryTask`), Masken und REST-Routen: `shop-service.md`.
