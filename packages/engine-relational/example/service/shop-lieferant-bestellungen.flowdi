@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" id="shop-lieferant-bestellungen-diagram" name="Offene Bestellungen eines Lieferanten">
+  <element xsi:type="flow:Definitions" href="shop-lieferant-bestellungen.xmi#shop-lieferant-bestellungen"/>
+  <shapes x="0" y="200">
+    <element xsi:type="flow:StartEvent" href="shop-lieferant-bestellungen.xmi#anfrage"/>
+  </shapes>
+  <shapes x="170" y="200">
+    <element xsi:type="reltasks:DbQueryTask" href="shop-lieferant-bestellungen.xmi#lieferantDa"/>
+  </shapes>
+  <shapes x="170" y="300">
+    <element xsi:type="flow:BoundaryEvent" href="shop-lieferant-bestellungen.xmi#lieferantFehlt"/>
+  </shapes>
+  <shapes x="170" y="400">
+    <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort404"/>
+  </shapes>
+  <shapes x="340" y="200">
+    <element xsi:type="reltasks:DbQueryTask" href="shop-lieferant-bestellungen.xmi#offen"/>
+  </shapes>
+  <shapes x="510" y="200">
+    <element xsi:type="masktasks:DomainToMaskTask" href="shop-lieferant-bestellungen.xmi#zuMaske"/>
+  </shapes>
+  <shapes x="680" y="200">
+    <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort200"/>
+  </shapes>
+</flowdi:FlowDiagram>

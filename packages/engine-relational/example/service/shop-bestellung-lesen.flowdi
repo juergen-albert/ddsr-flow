@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" id="shop-bestellung-lesen-diagram" name="Bestellung lesen">
+  <element xsi:type="flow:Definitions" href="shop-bestellung-lesen.xmi#shop-bestellung-lesen"/>
+  <shapes x="0" y="200">
+    <element xsi:type="flow:StartEvent" href="shop-bestellung-lesen.xmi#anfrage"/>
+  </shapes>
+  <shapes x="170" y="200">
+    <element xsi:type="reltasks:DbQueryTask" href="shop-bestellung-lesen.xmi#lesen"/>
+  </shapes>
+  <shapes x="340" y="200">
+    <element xsi:type="flow:ExclusiveGateway" href="shop-bestellung-lesen.xmi#gefunden"/>
+  </shapes>
+  <shapes x="340" y="400">
+    <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort404"/>
+  </shapes>
+  <shapes x="510" y="200">
+    <element xsi:type="flow:ScriptTask" href="shop-bestellung-lesen.xmi#summe"/>
+  </shapes>
+  <shapes x="680" y="200">
+    <element xsi:type="masktasks:DomainToMaskTask" href="shop-bestellung-lesen.xmi#zuMaske"/>
+  </shapes>
+  <shapes x="850" y="200">
+    <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort200"/>
+  </shapes>
+</flowdi:FlowDiagram>

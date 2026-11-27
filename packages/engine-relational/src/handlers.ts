@@ -101,7 +101,7 @@ function mappingHandler(name: 'ObjectToRowsTask' | 'RowsToObjectTask', fallback:
           const value = token.msg.payload;
           let out: unknown;
           if (toRows) {
-            const objects = (Array.isArray(value) ? value : [value]).map(toEObject);
+            const objects = Array.isArray(value) ? (value.every(isEObject) ? value as EObject[] : fromGraphJson(value) as EObject[]) : [toEObject(value)];
             const want = entity ? mapper.classByName(entity) : undefined;
             if (entity && !want) throw new Error(`The entity ${entity} is not in the mapping`);
             for (const o of objects) {
@@ -244,11 +244,10 @@ function maskHandler(name: 'DomainToMaskTask' | 'MaskToDomainTask', fallback: Re
           const value = token.msg.payload;
           let out: unknown;
           try {
-            const one = (v: unknown) => {
-              const o = fromGraphJson(v) as EObject;
-              return toMask ? domainToMask(mask, o) : maskToDomain(mask, o);
-            };
-            out = Array.isArray(value) ? toGraphJson(value.map(one)) : value === null || value === undefined ? null : toGraphJson(one(value));
+            const one = (o: EObject) => (toMask ? domainToMask(mask, o) : maskToDomain(mask, o));
+            // a list is read at once: its objects share the ids of their references
+            out = Array.isArray(value) ? toGraphJson((fromGraphJson(value) as EObject[]).map(one))
+              : value === null || value === undefined ? null : toGraphJson(one(fromGraphJson(value) as EObject));
           } catch (err) {
             return raiseAt(ctx, e, token as never, new FlowFailure('cast', `${label} (${(e as unknown as Task).mask}): ${(err as Error).message}`, { element: (e as unknown as Task).id }));
           }

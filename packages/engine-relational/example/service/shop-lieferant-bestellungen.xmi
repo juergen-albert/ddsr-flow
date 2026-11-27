@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. -->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-lieferant-bestellungen" name="Offene Bestellungen eines Lieferanten">
+  <rootElements xsi:type="flow:Process" id="shop-lieferant-bestellungen-process" name="Offene Bestellungen eines Lieferanten">
+    <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
+      <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="GET" path="/shop/lieferanten/{id}/bestellungen" operationId="offeneBestellungen" summary="Offene Bestellungen eines Lieferanten"><parameters name="id" in="PATH" type="INTEGER" required="true" description="die Lieferanten-Id"/><parameters name="seit" in="QUERY" type="DATE" description="nur Bestellungen ab diesem Datum"/></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="reltasks:DbQueryTask" id="lieferantDa" name="Lieferant vorhanden?" entity="Lieferant" condition="lieferantenId = :id" result="EXISTS" mapping="shop.orm.xmi" database="shop"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="lieferantFehlt" name="Lieferant fehlt" attachedToRef="lieferantDa" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="lieferantFehlt-def" errorCode="NotFound"/>
+    </flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
+      <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404"></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="reltasks:DbQueryTask" id="offen" name="Offene Bestellungen" entity="Bestellung" condition="lieferant = :id and datum &gt;= :seit? and status &lt;&gt; &#x27;GELIEFERT&#x27;" fetch="lieferadresse" orderBy="datum" mapping="shop.orm.xmi" database="shop"/>
+    <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellungen → Liste" masks="shop.masks.xmi" mask="BestellungFuerLieferant"/>
+    <flowElements xsi:type="flow:EndEvent" id="antwort200" name="Antwort 200">
+      <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort200-def" status="200" many="true"><outputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant"/></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="lieferantDa"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="lieferantDa" targetRef="offen"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="lieferantFehlt" targetRef="antwort404"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w4" sourceRef="offen" targetRef="zuMaske"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="zuMaske" targetRef="antwort200"></flowElements>
+  </rootElements>
+</flow:Definitions>

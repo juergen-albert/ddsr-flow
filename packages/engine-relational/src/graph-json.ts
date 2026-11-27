@@ -61,8 +61,18 @@ export function toGraphJson(value: EObject | EObject[]): unknown {
   const seen = new Set<EObject>();
   for (const r of roots) scan(r, seen);
   const ids = new Map<EObject, string>();
+  /** The JSON of each written object: an object that gets its id after it was written gets the "$id" there. */
+  const nodes = new Map<EObject, Json>();
   let next = 0;
-  const idOf = (o: EObject) => { let id = ids.get(o); if (!id) ids.set(o, (id = String(++next))); return id; };
+  const idOf = (o: EObject) => {
+    let id = ids.get(o);
+    if (!id) {
+      ids.set(o, (id = String(++next)));
+      const n = nodes.get(o);
+      if (n) n.$id = id;
+    }
+    return id;
+  };
   // an "$id" for a target in the trees, and for an object outside the trees with more than one reference
   for (const [t, n] of counts) if (inTrees.has(t) || n > 1) idOf(t);
   const done = new Set<EObject>();
@@ -70,6 +80,7 @@ export function toGraphJson(value: EObject | EObject[]): unknown {
   const write = (o: EObject, expected?: EClass): Json => {
     done.add(o);
     const out: Json = {};
+    nodes.set(o, out);
     const c = o.eClass();
     if (!expected || classKey(expected) !== classKey(c)) out.eClass = classKey(c);
     if (ids.has(o)) out.$id = ids.get(o);

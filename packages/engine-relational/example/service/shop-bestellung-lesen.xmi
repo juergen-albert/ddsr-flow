@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contract shop.Bestellservice@1.0, operation bestellungLesen (docs/shop-service.md): GET /rest/shop/bestellungen/{nummer} -> 200 BestellUebersicht, 404. -->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-lesen" name="Bestellung lesen">
+  <rootElements xsi:type="flow:Process" id="shop-bestellung-lesen-process" name="Bestellung lesen">
+    <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
+      <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="GET" path="/shop/bestellungen/{nummer}" operationId="bestellungLesen" summary="Eine Bestellung lesen"><parameters name="nummer" in="PATH" type="INTEGER" required="true" description="die Bestellnummer"/></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="reltasks:DbQueryTask" id="lesen" name="Bestellung lesen" entity="Bestellung" condition="nummer = :nummer" fetch="kunde" result="FIRST" mapping="shop.orm.xmi" database="shop"/>
+    <flowElements xsi:type="flow:ExclusiveGateway" id="gefunden" name="gefunden?" default="w-ja"/>
+    <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
+      <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404" message="no order with this number"></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="summe" name="Summe" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, summe: Math.round((payload.positionen ?? []).reduce((s, p) =&gt; s + p.menge * (p.einzelpreis ?? 0), 0) * 100) / 100 })"/>
+    <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellung → Übersicht" masks="shop.masks.xmi" mask="BestellUebersicht"/>
+    <flowElements xsi:type="flow:EndEvent" id="antwort200" name="Antwort 200">
+      <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort200-def" status="200"><outputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht"/></eventDefinitions>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="lesen"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="lesen" targetRef="gefunden"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-ja" name="ja" sourceRef="gefunden" targetRef="summe"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w4" name="nein" sourceRef="gefunden" targetRef="antwort404">
+      <conditionExpression language="http://ecma-international.org/ecma-262" body="payload === null"/>
+    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="summe" targetRef="zuMaske"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w6" sourceRef="zuMaske" targetRef="antwort200"></flowElements>
+  </rootElements>
+</flow:Definitions>
