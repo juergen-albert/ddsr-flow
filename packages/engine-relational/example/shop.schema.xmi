@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<relational:Catalog xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:relational="http://www.omg.org/spec/CWM/1.1/resource/relational" xmi:id="catalog" name="shop">
+  <ownedElement xsi:type="relational:Schema" xmi:id="shop" name="shop">
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.kunde" name="kunde">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.kunde.pk" name="pk_kunde" feature="shop.kunde.kundennummer"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.kunde.kundennummer" name="kundennummer" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.kunde.name" name="name" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.kunde.email" name="email" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.adresse" name="adresse">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.adresse.pk" name="pk_adresse" feature="shop.adresse.id"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.adresse.fk_adresse_kunde_kundennummer" name="fk_adresse_kunde_kundennummer" feature="shop.adresse.kunde_kundennummer" uniqueKey="shop.kunde.pk" deleteRule="importedKeyCascade" updateRule="importedKeyNoAction"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.id" name="id" type="type.BIGINT" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.kunde_kundennummer" name="kunde_kundennummer" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.strasse" name="strasse" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.plz" name="plz" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.ort" name="ort" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.adresse.land" name="land" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.lieferant" name="lieferant">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.lieferant.pk" name="pk_lieferant" feature="shop.lieferant.lieferanten_id"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.lieferant.lieferanten_id" name="lieferanten_id" type="type.BIGINT" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.lieferant.firma" name="firma" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.lieferant.kontakt_telefon" name="kontakt_telefon" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.lieferant.kontakt_email" name="kontakt_email" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.besteller" name="besteller">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.besteller.pk" name="pk_besteller" feature="shop.besteller.personalnummer"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.besteller.personalnummer" name="personalnummer" type="type.INTEGER" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.besteller.vorname" name="vorname" type="type.VARCHAR" isNullable="columnNullable" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.besteller.nachname" name="nachname" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.bestellung" name="bestellung">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.bestellung.pk" name="pk_bestellung" feature="shop.bestellung.nummer"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.bestellung.fk_bestellung_kunde_kundennummer" name="fk_bestellung_kunde_kundennummer" feature="shop.bestellung.kunde_kundennummer" uniqueKey="shop.kunde.pk" deleteRule="importedKeyNoAction" updateRule="importedKeyNoAction"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.bestellung.fk_bestellung_lieferant_lieferanten_id" name="fk_bestellung_lieferant_lieferanten_id" feature="shop.bestellung.lieferant_lieferanten_id" uniqueKey="shop.lieferant.pk" deleteRule="importedKeyNoAction" updateRule="importedKeyNoAction"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.bestellung.fk_bestellung_besteller_personalnummer" name="fk_bestellung_besteller_personalnummer" feature="shop.bestellung.besteller_personalnummer" uniqueKey="shop.besteller.pk" deleteRule="importedKeyNoAction" updateRule="importedKeyNoAction"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.bestellung.fk_bestellung_lieferadresse_id" name="fk_bestellung_lieferadresse_id" feature="shop.bestellung.lieferadresse_id" uniqueKey="shop.adresse.pk" deleteRule="importedKeyNoAction" updateRule="importedKeyNoAction"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.nummer" name="nummer" type="type.BIGINT" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.datum" name="datum" type="type.TIMESTAMP" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.status" name="status" type="type.VARCHAR" isNullable="columnNoNulls" length="64"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.version" name="version" type="type.INTEGER" isNullable="columnNullable"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.kunde_kundennummer" name="kunde_kundennummer" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.lieferant_lieferanten_id" name="lieferant_lieferanten_id" type="type.BIGINT" isNullable="columnNullable"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.besteller_personalnummer" name="besteller_personalnummer" type="type.INTEGER" isNullable="columnNullable"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellung.lieferadresse_id" name="lieferadresse_id" type="type.BIGINT" isNullable="columnNullable"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.bestellposition" name="bestellposition">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.bestellposition.pk" name="pk_bestellposition" feature="shop.bestellposition.id"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.bestellposition.fk_bestellposition_bestellung_nummer" name="fk_bestellposition_bestellung_nummer" feature="shop.bestellposition.bestellung_nummer" uniqueKey="shop.bestellung.pk" deleteRule="importedKeyCascade" updateRule="importedKeyNoAction"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellposition.id" name="id" type="type.BIGINT" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellposition.artikel" name="artikel" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellposition.menge" name="menge" type="type.INTEGER" isNullable="columnNoNulls"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellposition.einzelpreis" name="einzelpreis" type="type.DOUBLE" isNullable="columnNullable"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.bestellposition.bestellung_nummer" name="bestellung_nummer" type="type.BIGINT" isNullable="columnNullable"/>
+    </ownedElement>
+    <ownedElement xsi:type="relational:Table" xmi:id="shop.kunde_bevorzugte_lieferanten" name="kunde_bevorzugte_lieferanten">
+      <ownedElement xsi:type="relational:PrimaryKey" xmi:id="shop.kunde_bevorzugte_lieferanten.pk" name="pk_kunde_bevorzugte_lieferanten" feature="shop.kunde_bevorzugte_lieferanten.kunde_kundennummer shop.kunde_bevorzugte_lieferanten.lieferant_lieferanten_id"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.kunde_bevorzugte_lieferanten.fk_kunde_bevorzugte_lieferanten_kunde_kundennummer" name="fk_kunde_bevorzugte_lieferanten_kunde_kundennummer" feature="shop.kunde_bevorzugte_lieferanten.kunde_kundennummer" uniqueKey="shop.kunde.pk" deleteRule="importedKeyCascade" updateRule="importedKeyNoAction"/>
+      <ownedElement xsi:type="relational:ForeignKey" xmi:id="shop.kunde_bevorzugte_lieferanten.fk_kunde_bevorzugte_lieferanten_lieferant_lieferanten_id" name="fk_kunde_bevorzugte_lieferanten_lieferant_lieferanten_id" feature="shop.kunde_bevorzugte_lieferanten.lieferant_lieferanten_id" uniqueKey="shop.lieferant.pk" deleteRule="importedKeyCascade" updateRule="importedKeyNoAction"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.kunde_bevorzugte_lieferanten.kunde_kundennummer" name="kunde_kundennummer" type="type.VARCHAR" isNullable="columnNoNulls" length="255"/>
+      <feature xsi:type="relational:Column" xmi:id="shop.kunde_bevorzugte_lieferanten.lieferant_lieferanten_id" name="lieferant_lieferanten_id" type="type.BIGINT" isNullable="columnNoNulls"/>
+    </ownedElement>
+  </ownedElement>
+  <ownedElement xsi:type="relational:SQLSimpleType" xmi:id="type.VARCHAR" name="VARCHAR" typeNumber="12"/>
+  <ownedElement xsi:type="relational:SQLSimpleType" xmi:id="type.BIGINT" name="BIGINT" typeNumber="-5"/>
+  <ownedElement xsi:type="relational:SQLSimpleType" xmi:id="type.INTEGER" name="INTEGER" typeNumber="4"/>
+  <ownedElement xsi:type="relational:SQLSimpleType" xmi:id="type.TIMESTAMP" name="TIMESTAMP" typeNumber="93"/>
+  <ownedElement xsi:type="relational:SQLSimpleType" xmi:id="type.DOUBLE" name="DOUBLE" typeNumber="8"/>
+</relational:Catalog>

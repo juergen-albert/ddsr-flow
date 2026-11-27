@@ -1,0 +1,13 @@
+{
+  "id": "@ddsr-flow/engine-relational",
+  "name": "Flow engine: relational mapping (prototype)",
+  "version": "0.0.0",
+  "description": "Handlers of http://eclipse.org/fennec/flow/relational/tasks/1.0#ObjectToRowsTask, #RowsToObjectTask; mapping sets from files (FLOW_RELATIONAL_DIR)",
+  "entry": "./dist/tsm.js",
+  "exports": {},
+  "provides": [
+    {
+      "id": "flow.engine.ElementHandler"
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<orm:EntityMappings xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:orm="http://eclipse.org/fennec/flow/relational/1.0" xmlns:relational="http://www.omg.org/spec/CWM/1.1/resource/relational" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="shop" access="FIELD">
+  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.lieferant_seq" name="lieferant_seq" initialValue="1" allocationSize="50" sequenceName="lieferant_seq">
+    <cwmSchema href="shop.schema.xmi#shop"/>
+  </generator>
+  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.besteller_seq" name="besteller_seq" initialValue="1" allocationSize="50" sequenceName="besteller_seq">
+    <cwmSchema href="shop.schema.xmi#shop"/>
+  </generator>
+  <generator xsi:type="orm:SequenceGenerator" xmi:id="generator.bestellung_seq" name="bestellung_seq" initialValue="1" allocationSize="50" sequenceName="bestellung_seq">
+    <cwmSchema href="shop.schema.xmi#shop"/>
+  </generator>
+  <entity xmi:id="Kunde" name="Kunde" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
+    <basic name="name" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/name"/>
+      <column name="name">
+        <cwmColumn href="shop.schema.xmi#shop.kunde.name"/>
+      </column>
+    </basic>
+    <basic name="email" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/email"/>
+      <column name="email">
+        <cwmColumn href="shop.schema.xmi#shop.kunde.email"/>
+      </column>
+    </basic>
+    <oneToMany name="adressen" fetch="EAGER" cascade="ALL" owningSide="true" orphanRemoval="true">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Kunde/adressen"/>
+      <join name="fk_adresse_kunde_kundennummer">
+        <cwmForeignKey href="shop.schema.xmi#shop.adresse.fk_adresse_kunde_kundennummer"/>
+      </join>
+    </oneToMany>
+    <manyToMany name="bevorzugteLieferanten" fetch="LAZY" cascade="" owningSide="true">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Kunde/bevorzugteLieferanten"/>
+      <joinTable name="kunde_bevorzugte_lieferanten">
+        <join name="fk_kunde_bevorzugte_lieferanten_kunde_kundennummer">
+          <cwmForeignKey href="shop.schema.xmi#shop.kunde_bevorzugte_lieferanten.fk_kunde_bevorzugte_lieferanten_kunde_kundennummer"/>
+        </join>
+        <inverseJoin name="fk_kunde_bevorzugte_lieferanten_lieferant_lieferanten_id">
+          <cwmForeignKey href="shop.schema.xmi#shop.kunde_bevorzugte_lieferanten.fk_kunde_bevorzugte_lieferanten_lieferant_lieferanten_id"/>
+        </inverseJoin>
+      </joinTable>
+    </manyToMany>
+    <id name="kundennummer">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/kundennummer"/>
+      <column name="kundennummer">
+        <cwmColumn href="shop.schema.xmi#shop.kunde.kundennummer"/>
+      </column>
+      <generatedValue strategy="UUID"/>
+    </id>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.kunde"/>
+  </entity>
+  <entity xmi:id="Adresse" name="Adresse" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Adresse"/>
+    <basic name="strasse" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/strasse"/>
+      <column name="strasse">
+        <cwmColumn href="shop.schema.xmi#shop.adresse.strasse"/>
+      </column>
+    </basic>
+    <basic name="plz" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/plz"/>
+      <column name="plz">
+        <cwmColumn href="shop.schema.xmi#shop.adresse.plz"/>
+      </column>
+    </basic>
+    <basic name="ort" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/ort"/>
+      <column name="ort">
+        <cwmColumn href="shop.schema.xmi#shop.adresse.ort"/>
+      </column>
+    </basic>
+    <basic name="land" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/land"/>
+      <column name="land">
+        <cwmColumn href="shop.schema.xmi#shop.adresse.land"/>
+      </column>
+    </basic>
+    <id name="id" description="Surrogate key: the class has no eIDAttribute and no idFeatures annotation.">
+      <column name="id">
+        <cwmColumn href="shop.schema.xmi#shop.adresse.id"/>
+      </column>
+      <generatedValue strategy="IDENTITY"/>
+    </id>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.adresse"/>
+  </entity>
+  <entity xmi:id="Lieferant" name="Lieferant" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Lieferant"/>
+    <basic name="firma" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/firma"/>
+      <column name="firma">
+        <cwmColumn href="shop.schema.xmi#shop.lieferant.firma"/>
+      </column>
+    </basic>
+    <embedded name="kontakt">
+      <ecoreFeature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/kontakt"/>
+    </embedded>
+    <id name="lieferantenId">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/lieferantenId"/>
+      <column name="lieferanten_id">
+        <cwmColumn href="shop.schema.xmi#shop.lieferant.lieferanten_id"/>
+      </column>
+      <generatedValue strategy="SEQUENCE" generator="generator.lieferant_seq"/>
+    </id>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.lieferant"/>
+  </entity>
+  <entity xmi:id="Besteller" name="Besteller" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Besteller"/>
+    <basic name="vorname" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/vorname"/>
+      <column name="vorname">
+        <cwmColumn href="shop.schema.xmi#shop.besteller.vorname"/>
+      </column>
+    </basic>
+    <basic name="nachname" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/nachname"/>
+      <column name="nachname">
+        <cwmColumn href="shop.schema.xmi#shop.besteller.nachname"/>
+      </column>
+    </basic>
+    <id name="personalnummer">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/personalnummer"/>
+      <column name="personalnummer">
+        <cwmColumn href="shop.schema.xmi#shop.besteller.personalnummer"/>
+      </column>
+      <generatedValue strategy="SEQUENCE" generator="generator.besteller_seq"/>
+    </id>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.besteller"/>
+  </entity>
+  <entity xmi:id="Bestellung" name="Bestellung" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    <basic name="datum" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+      <column name="datum">
+        <cwmColumn href="shop.schema.xmi#shop.bestellung.datum"/>
+      </column>
+    </basic>
+    <basic name="status" fetch="EAGER" enumerated="STRING">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+      <column name="status">
+        <cwmColumn href="shop.schema.xmi#shop.bestellung.status"/>
+      </column>
+    </basic>
+    <transient name="summe" description="transient, derived or volatile in Ecore">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/summe"/>
+    </transient>
+    <manyToOne name="kunde" fetch="LAZY" cascade="">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+      <join name="fk_bestellung_kunde_kundennummer">
+        <cwmForeignKey href="shop.schema.xmi#shop.bestellung.fk_bestellung_kunde_kundennummer"/>
+      </join>
+    </manyToOne>
+    <manyToOne name="lieferant" fetch="LAZY" cascade="">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+      <join name="fk_bestellung_lieferant_lieferanten_id">
+        <cwmForeignKey href="shop.schema.xmi#shop.bestellung.fk_bestellung_lieferant_lieferanten_id"/>
+      </join>
+    </manyToOne>
+    <manyToOne name="besteller" fetch="LAZY" cascade="">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+      <join name="fk_bestellung_besteller_personalnummer">
+        <cwmForeignKey href="shop.schema.xmi#shop.bestellung.fk_bestellung_besteller_personalnummer"/>
+      </join>
+    </manyToOne>
+    <manyToOne name="lieferadresse" fetch="LAZY" cascade="">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+      <join name="fk_bestellung_lieferadresse_id">
+        <cwmForeignKey href="shop.schema.xmi#shop.bestellung.fk_bestellung_lieferadresse_id"/>
+      </join>
+    </manyToOne>
+    <oneToMany name="positionen" fetch="EAGER" cascade="ALL" owningSide="false" orphanRemoval="true">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+    </oneToMany>
+    <id name="nummer">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+      <column name="nummer">
+        <cwmColumn href="shop.schema.xmi#shop.bestellung.nummer"/>
+      </column>
+      <generatedValue strategy="SEQUENCE" generator="generator.bestellung_seq"/>
+    </id>
+    <version name="version">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/version"/>
+      <column name="version">
+        <cwmColumn href="shop.schema.xmi#shop.bestellung.version"/>
+      </column>
+    </version>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.bestellung"/>
+  </entity>
+  <entity xmi:id="Bestellposition" name="Bestellposition" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition"/>
+    <basic name="artikel" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/artikel"/>
+      <column name="artikel">
+        <cwmColumn href="shop.schema.xmi#shop.bestellposition.artikel"/>
+      </column>
+    </basic>
+    <basic name="menge" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/menge"/>
+      <column name="menge">
+        <cwmColumn href="shop.schema.xmi#shop.bestellposition.menge"/>
+      </column>
+    </basic>
+    <basic name="einzelpreis" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/einzelpreis"/>
+      <column name="einzelpreis">
+        <cwmColumn href="shop.schema.xmi#shop.bestellposition.einzelpreis"/>
+      </column>
+    </basic>
+    <manyToOne name="bestellung" fetch="LAZY" cascade="">
+      <ecoreReference href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/bestellung"/>
+      <join name="fk_bestellposition_bestellung_nummer">
+        <cwmForeignKey href="shop.schema.xmi#shop.bestellposition.fk_bestellposition_bestellung_nummer"/>
+      </join>
+    </manyToOne>
+    <id name="id" description="Surrogate key: the class has no eIDAttribute and no idFeatures annotation.">
+      <column name="id">
+        <cwmColumn href="shop.schema.xmi#shop.bestellposition.id"/>
+      </column>
+      <generatedValue strategy="IDENTITY"/>
+    </id>
+    <cwmTable xsi:type="relational:Table" href="shop.schema.xmi#shop.bestellposition"/>
+  </entity>
+  <embeddable xmi:id="Kontakt" name="Kontakt" access="FIELD">
+    <ecoreClass href="http://example.org/ddsr-flow/shop/1.0#//Kontakt"/>
+    <basic name="telefon" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kontakt/telefon"/>
+      <column name="kontakt_telefon">
+        <cwmColumn href="shop.schema.xmi#shop.lieferant.kontakt_telefon"/>
+      </column>
+    </basic>
+    <basic name="email" fetch="EAGER">
+      <ecoreFeature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kontakt/email"/>
+      <column name="kontakt_email">
+        <cwmColumn href="shop.schema.xmi#shop.lieferant.kontakt_email"/>
+      </column>
+    </basic>
+  </embeddable>
+</orm:EntityMappings>

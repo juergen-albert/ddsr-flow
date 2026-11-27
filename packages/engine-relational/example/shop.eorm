@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<eorm:EntityMappings xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" xmlns:eorm="https://eclipse.org/fennec/persistence/eorm/1.0.0" package="http://example.org/ddsr-flow/shop/1.0" schema="shop" access="FIELD" name="shop">
+  <sequenceGenerator allocationSize="50" initialValue="1" name="lieferant_seq" schema="shop" sequenceName="lieferant_seq"/>
+  <sequenceGenerator allocationSize="50" initialValue="1" name="besteller_seq" schema="shop" sequenceName="besteller_seq"/>
+  <sequenceGenerator allocationSize="50" initialValue="1" name="bestellung_seq" schema="shop" sequenceName="bestellung_seq"/>
+  <entity access="FIELD" name="Kunde">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Kunde">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
+    </accessibleObject>
+    <table name="kunde" schema="shop"/>
+    <attributes>
+      <id name="kundennummer">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="kundennummer">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/kundennummer"/>
+        </accessibleObject>
+        <column insertable="true" name="kundennummer" nullable="false" updatable="true" length="255"/>
+        <generatedValue strategy="UUID"/>
+      </id>
+      <basic name="name" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="name">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/name"/>
+        </accessibleObject>
+        <column insertable="true" name="name" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <basic name="email" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="email">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/email"/>
+        </accessibleObject>
+        <column insertable="true" name="email" nullable="true" updatable="true" length="255"/>
+      </basic>
+      <oneToMany name="adressen" fetch="EAGER" orphanRemoval="true" targetEntity="Adresse">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="adressen">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/adressen"/>
+        </accessibleObject>
+        <cascade>
+          <cascadeAll/>
+        </cascade>
+        <joinColumn name="kunde_kundennummer" nullable="true" referencedColumnName="kundennummer"/>
+      </oneToMany>
+      <manyToMany name="bevorzugteLieferanten" fetch="LAZY" targetEntity="Lieferant">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="bevorzugteLieferanten">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/bevorzugteLieferanten"/>
+        </accessibleObject>
+        <joinTable name="kunde_bevorzugte_lieferanten" schema="shop">
+          <joinColumn name="kunde_kundennummer" nullable="false" referencedColumnName="kundennummer"/>
+          <inverseJoinColumn name="lieferant_lieferanten_id" nullable="false" referencedColumnName="lieferanten_id"/>
+        </joinTable>
+      </manyToMany>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Kunde"/>
+  </entity>
+  <entity access="FIELD" name="Adresse">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Adresse">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Adresse"/>
+    </accessibleObject>
+    <table name="adresse" schema="shop"/>
+    <attributes>
+      <id name="id">
+        <column insertable="true" name="id" nullable="false" updatable="true"/>
+        <generatedValue strategy="IDENTITY"/>
+      </id>
+      <basic name="strasse" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="strasse">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/strasse"/>
+        </accessibleObject>
+        <column insertable="true" name="strasse" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <basic name="plz" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="plz">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/plz"/>
+        </accessibleObject>
+        <column insertable="true" name="plz" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <basic name="ort" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="ort">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/ort"/>
+        </accessibleObject>
+        <column insertable="true" name="ort" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <basic name="land" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="land">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Adresse/land"/>
+        </accessibleObject>
+        <column insertable="true" name="land" nullable="true" updatable="true" length="255"/>
+      </basic>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Adresse"/>
+  </entity>
+  <entity access="FIELD" name="Lieferant">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Lieferant">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Lieferant"/>
+    </accessibleObject>
+    <table name="lieferant" schema="shop"/>
+    <attributes>
+      <id name="lieferantenId">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="lieferantenId">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/lieferantenId"/>
+        </accessibleObject>
+        <column insertable="true" name="lieferanten_id" nullable="false" updatable="true"/>
+        <generatedValue generator="lieferant_seq" strategy="SEQUENCE"/>
+      </id>
+      <basic name="firma" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="firma">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/firma"/>
+        </accessibleObject>
+        <column insertable="true" name="firma" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <embedded name="kontakt"/>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant"/>
+  </entity>
+  <entity access="FIELD" name="Besteller">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Besteller">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Besteller"/>
+    </accessibleObject>
+    <table name="besteller" schema="shop"/>
+    <attributes>
+      <id name="personalnummer">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="personalnummer">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/personalnummer"/>
+        </accessibleObject>
+        <column insertable="true" name="personalnummer" nullable="false" updatable="true"/>
+        <generatedValue generator="besteller_seq" strategy="SEQUENCE"/>
+      </id>
+      <basic name="vorname" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="vorname">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/vorname"/>
+        </accessibleObject>
+        <column insertable="true" name="vorname" nullable="true" updatable="true" length="255"/>
+      </basic>
+      <basic name="nachname" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="nachname">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/nachname"/>
+        </accessibleObject>
+        <column insertable="true" name="nachname" nullable="false" updatable="true" length="255"/>
+      </basic>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Besteller"/>
+  </entity>
+  <entity access="FIELD" name="Bestellung">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Bestellung">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+    </accessibleObject>
+    <table name="bestellung" schema="shop"/>
+    <attributes>
+      <id name="nummer">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="nummer">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/>
+        </accessibleObject>
+        <column insertable="true" name="nummer" nullable="false" updatable="true"/>
+        <generatedValue generator="bestellung_seq" strategy="SEQUENCE"/>
+      </id>
+      <basic name="datum" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="datum">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/>
+        </accessibleObject>
+        <column insertable="true" name="datum" nullable="false" updatable="true"/>
+      </basic>
+      <basic name="status" fetch="EAGER" optional="false" enumerated="STRING">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="status">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/>
+        </accessibleObject>
+        <column insertable="true" name="status" nullable="false" updatable="true" length="64"/>
+      </basic>
+      <version name="version">
+        <column insertable="true" name="version" nullable="true" updatable="true"/>
+      </version>
+      <manyToOne name="kunde" fetch="LAZY" optional="false" targetEntity="Kunde">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="kunde">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/>
+        </accessibleObject>
+        <joinColumn name="kunde_kundennummer" nullable="false" referencedColumnName="kundennummer"/>
+      </manyToOne>
+      <manyToOne name="lieferant" fetch="LAZY" optional="true" targetEntity="Lieferant">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="lieferant">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/>
+        </accessibleObject>
+        <joinColumn name="lieferant_lieferanten_id" nullable="true" referencedColumnName="lieferanten_id"/>
+      </manyToOne>
+      <manyToOne name="besteller" fetch="LAZY" optional="true" targetEntity="Besteller">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="besteller">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/>
+        </accessibleObject>
+        <joinColumn name="besteller_personalnummer" nullable="true" referencedColumnName="personalnummer"/>
+      </manyToOne>
+      <manyToOne name="lieferadresse" fetch="LAZY" optional="true" targetEntity="Adresse">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="lieferadresse">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/>
+        </accessibleObject>
+        <joinColumn name="lieferadresse_id" nullable="true" referencedColumnName="id"/>
+      </manyToOne>
+      <oneToMany name="positionen" fetch="EAGER" mappedBy="bestellung" orphanRemoval="true" targetEntity="Bestellposition">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="positionen">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/>
+        </accessibleObject>
+        <cascade>
+          <cascadeAll/>
+        </cascade>
+      </oneToMany>
+      <transient name="summe"/>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+  </entity>
+  <entity access="FIELD" name="Bestellposition">
+    <accessibleObject xsi:type="eorm:EClassObject" name="Bestellposition">
+      <eclass href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition"/>
+    </accessibleObject>
+    <table name="bestellposition" schema="shop"/>
+    <attributes>
+      <id name="id">
+        <column insertable="true" name="id" nullable="false" updatable="true"/>
+        <generatedValue strategy="IDENTITY"/>
+      </id>
+      <basic name="artikel" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="artikel">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/artikel"/>
+        </accessibleObject>
+        <column insertable="true" name="artikel" nullable="false" updatable="true" length="255"/>
+      </basic>
+      <basic name="menge" fetch="EAGER" optional="false">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="menge">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/menge"/>
+        </accessibleObject>
+        <column insertable="true" name="menge" nullable="false" updatable="true"/>
+      </basic>
+      <basic name="einzelpreis" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="einzelpreis">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/einzelpreis"/>
+        </accessibleObject>
+        <column insertable="true" name="einzelpreis" nullable="true" updatable="true"/>
+      </basic>
+      <manyToOne name="bestellung" fetch="LAZY" optional="true" targetEntity="Bestellung">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="bestellung">
+          <feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition/bestellung"/>
+        </accessibleObject>
+        <joinColumn name="bestellung_nummer" nullable="true" referencedColumnName="nummer"/>
+      </manyToOne>
+    </attributes>
+    <class xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Bestellposition"/>
+  </entity>
+  <embeddable access="FIELD">
+    <attributes>
+      <basic name="telefon" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="telefon">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kontakt/telefon"/>
+        </accessibleObject>
+        <column insertable="true" name="kontakt_telefon" nullable="true" updatable="true" length="255"/>
+      </basic>
+      <basic name="email" fetch="EAGER" optional="true">
+        <accessibleObject xsi:type="eorm:EFeatureObject" name="email">
+          <feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kontakt/email"/>
+        </accessibleObject>
+        <column insertable="true" name="kontakt_email" nullable="true" updatable="true" length="255"/>
+      </basic>
+    </attributes>
+    <class href="http://example.org/ddsr-flow/shop/1.0#//Kontakt"/>
+  </embeddable>
+</eorm:EntityMappings>
