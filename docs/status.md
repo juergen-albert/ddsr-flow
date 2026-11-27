@@ -256,6 +256,15 @@ in engine-codecs, neu mit `upperBound`), 422 mit Fehlern am Feld. Nur von diesem
 `docs/examples/formular-bestellung.xmi`. Doku `forms-bundle.md` §12. Tests und Browser (headless Chrome) geprüft;
 nicht am Pi.
 
+**27.11. (relational): Prototyp O/R-Mapping auf EMF, Bündel `@ddsr-flow/engine-relational`.** Entscheidung
+Markus: in ddsr-flow, Teil der Transformationsschicht. Metamodell `relational-mapping.ecore` (nsURI
+`http://eclipse.org/fennec/flow/relational/1.0`, Aufbau nach daanse `orm.ecore`, Objektseite Ecore statt CWM core,
+Tabellenseite CWM `resource.relational`; CWM-Kopien aus daanse-cwm `6344838`, `eorm.ecore` aus Fennec), dynamisches
+EMF. Validator (Regeln E1–E11, TYPE, mit Pfad), Ableitung Schema + Mapping aus einem EPackage (Regeln des
+Gene-eorm-Assistenten; SINGLE_TABLE, JOINED), Export nach eorm, DDL PostgreSQL/SQLite, Flow-Elemente
+`reltasks:ObjectToRowsTask` und `RowsToObjectTask` (rein, ohne Datenbank; Palette „Flow“). Beispiel Kunde/Bestellung
+in `packages/engine-relational/example/`. Doku `relational-mapping.md` (mit offenen Punkten). Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

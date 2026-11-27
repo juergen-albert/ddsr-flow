@@ -12,7 +12,7 @@ EPackages plus Engine-Bündel**, Regeln laufen in **unserer Flow-Engine**.
 | TS-Bindung (was die TS-Engine und TS-Bündel nutzen) | `packages/engine-spi/src/types.ts`, `spi.ts` |
 | Spurmodell (Konformität) | `engine.ecore` (`Trace`, `EngineEvent` und Unterklassen), `trace.ts` (`toTrace`) |
 | Kern der TS-Engine | `packages/engine` (Token, Routing, Postfächer, Timer, Join, Clock, Registry, Prüfrahmen; BPMN-Grundlagen) |
-| Bündel der Engine | `packages/engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`, `engine-signals`, `engine-states`, `engine-forms` (§6) |
+| Bündel der Engine | `packages/engine-instances`, `engine-operators`, `engine-codecs`, `engine-lang-ocl`, `engine-lang-js`, `engine-signals`, `engine-states`, `engine-forms`, `engine-relational` (Prototyp) (§6) |
 | Bündel DDSR | `packages/engine-ddsr` |
 | Bündel Node-RED | `packages/engine-red` |
 
@@ -288,6 +288,7 @@ nennt in `GET /api/bundles` die Bündel, die es braucht (`requires`). Die Elemen
 | `@ddsr-flow/engine-signals` | – (BPMN-Klassen in `flow`) | Handler `flow:SignalEventDefinition`; `SignalTransport` LOCAL | – |
 | `@ddsr-flow/engine-states` | `states` | Handler `states:StateMachineTask` (Zustandsautomat, `states.md`) | Sprache der Guards; Dienst `flow.states.store` (optional, der Server: Dateien im Datenordner); für Signal-Übergänge das Bündel signals |
 | `@ddsr-flow/engine-forms` | `forms` | Handler `forms:FormEventDefinition` (Formular-Start), `forms:FormResultEventDefinition` (Formular-Ergebnis), `forms:PageTask` (Seite); `forms-bundle.md` §12 | Dienst `flow.forms.registry` (der Server); Sprache eines `prefill` |
+| `@ddsr-flow/engine-relational` (Prototyp) | `reltasks` | Handler `reltasks:ObjectToRowsTask`, `reltasks:RowsToObjectTask` (rein, ohne Datenbank; `relational-mapping.md`) | Dienst `flow.relational.mappings` (optional; sonst Dateien unter `FLOW_RELATIONAL_DIR`) |
 | `@ddsr-flow/engine-ddsr` | `ddsr`, `ddsrbind` | `InstanceSourceConnector` für `ddsr:DdsrInstanceSource` | Bündel instances; Broker aus der Bindung (`brokerOf`) |
 | `@ddsr-flow/engine-red` | `red` | `ElementHandler` für `red:RedTask` | Dienst `flow.red.adapter` (zum Deploy) |
 
