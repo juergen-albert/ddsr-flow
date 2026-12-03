@@ -146,6 +146,11 @@ export interface EventDefinitionHandler extends ElementHandler {
 /** An ElementHandler of an activity that runs the boundary events attached to it (the instance box). */
 export interface ActivityHandler extends ElementHandler {
   readonly boundaryEvents?: boolean;
+  /**
+   * The element has ports of its own (a DB box): the flows at it name a port in sourceElement and
+   * targetElement, and the handler checks them. The rule of the instance boxes leaves them alone.
+   */
+  readonly ports?: boolean;
 }
 
 /** The validation context of the core: the SPI one and what the bundles of the engine use. */

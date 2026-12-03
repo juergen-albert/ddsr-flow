@@ -1,16 +1,25 @@
 // The editor contribution of the bundle relational (data; its editor part src/editor gives the
-// EPackages). Palette entries for object to rows, rows to object, the database tasks and the mask
-// tasks; the inspector shows the generic form. No Node imports.
+// EPackages). Palette entries for the ORM mapping node and the DB box (group Database; own inspector
+// panels), object to rows, rows to object, the database tasks and the mask tasks (the generic form).
+// No Node imports.
 import type { EditorContribution } from '@ddsr-flow/engine';
 import { MASKTASKS_NS, RELTASKS_NS, relationalValidation } from './handlers.js';
 
 export const contribution: EditorContribution = {
   bundle: relationalValidation.id,
   packages: [
-    { nsURI: RELTASKS_NS, prefix: 'reltasks', classes: ['ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask'] },
+    { nsURI: RELTASKS_NS, prefix: 'reltasks', classes: ['ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask', 'OrmMappingNode', 'DbBox'] },
     { nsURI: MASKTASKS_NS, prefix: 'masktasks', classes: ['DomainToMaskTask', 'MaskToDomainTask'] },
   ],
   palette: [
+    {
+      key: 'ormMapping', group: 'Database', order: 186, label: 'ORM mapping', hint: 'a mapping set (.orm.xmi): domain classes ↔ tables; double-click: the mapping view',
+      classKey: `${RELTASKS_NS}#OrmMappingNode`, id: 'mapping', name: 'Mapping', attributes: { location: '' },
+    },
+    {
+      key: 'dbBox', group: 'Database', order: 187, label: 'DB box', hint: 'the database as a component: ports class × create, read, update, delete (⚙)',
+      classKey: `${RELTASKS_NS}#DbBox`, id: 'db', name: 'Database', attributes: { database: '' },
+    },
     {
       key: 'objectToRows', group: 'Flow', order: 192, label: 'Object → rows', hint: 'object → rows of tables (relational mapping)',
       classKey: `${RELTASKS_NS}#ObjectToRowsTask`, id: 'toRows', name: 'Object to rows', attributes: { mapping: '' },
@@ -36,6 +45,9 @@ export const contribution: EditorContribution = {
       classKey: `${MASKTASKS_NS}#MaskToDomainTask`, id: 'toDomain', name: 'Mask to domain', attributes: { masks: '', mask: '' },
     },
   ],
-  inspector: [],
+  inspector: [
+    { classKey: `${RELTASKS_NS}#OrmMappingNode`, panel: 'ormMapping' },
+    { classKey: `${RELTASKS_NS}#DbBox`, panel: 'dbBox' },
+  ],
   validation: relationalValidation,
 };

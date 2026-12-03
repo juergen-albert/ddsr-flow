@@ -60,14 +60,14 @@ describe('flow elements', () => {
     }]);
   });
 
-  it('validation: a task needs a mapping; the bundle gives two palette entries', () => {
+  it('validation: a task needs a mapping; the palette entries of the bundle', () => {
     const problems = validate(model(flow('')), { registry }).filter((p) => p.severity === 'error').map((p) => `${p.element}: ${p.message}`);
     expect(problems).toEqual([
       'toRows: Object to rows needs a mapping (the location of a mapping set, .orm.xmi)',
       'toObject: Rows to object needs a mapping (the location of a mapping set, .orm.xmi)',
     ]);
     expect(contribution.palette.map((p) => p.classKey.split('#')[1])).toEqual([
-      'ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask', 'DomainToMaskTask', 'MaskToDomainTask',
+      'OrmMappingNode', 'DbBox', 'ObjectToRowsTask', 'RowsToObjectTask', 'DbWriteTask', 'DbQueryTask', 'DomainToMaskTask', 'MaskToDomainTask',
     ]);
   });
 });

@@ -9,6 +9,7 @@ import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageR
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { ReltasksFactory } from './ReltasksFactory.js';
 import { ResultKind } from './ResultKind.js';
+import { DbOperation } from './DbOperation.js';
 
 /**
  * Resolve a dependency package from the registry, failing with an actionable
@@ -61,7 +62,23 @@ export class ReltasksPackage extends BasicEPackage {
     DB_QUERY_TASK__ORDER_BY: null as unknown as EAttribute | EReference,
     DB_QUERY_TASK__DESCENDING: null as unknown as EAttribute | EReference,
     DB_QUERY_TASK__LIMIT: null as unknown as EAttribute | EReference,
+    ORM_MAPPING_NODE: null as unknown as EClass,
+    ORM_MAPPING_NODE__LOCATION: null as unknown as EAttribute | EReference,
+    DB_BOX: null as unknown as EClass,
+    DB_BOX__MAPPING: null as unknown as EAttribute | EReference,
+    DB_BOX__DATABASE: null as unknown as EAttribute | EReference,
+    DB_BOX__PORTS: null as unknown as EAttribute | EReference,
+    DB_PORT: null as unknown as EClass,
+    DB_PORT__ENTITY: null as unknown as EAttribute | EReference,
+    DB_PORT__OPERATION: null as unknown as EAttribute | EReference,
+    DB_PORT__CONDITION: null as unknown as EAttribute | EReference,
+    DB_PORT__FETCH: null as unknown as EAttribute | EReference,
+    DB_PORT__ORDER_BY: null as unknown as EAttribute | EReference,
+    DB_PORT__DESCENDING: null as unknown as EAttribute | EReference,
+    DB_PORT__LIMIT: null as unknown as EAttribute | EReference,
+    DB_PORT__RESULT: null as unknown as EAttribute | EReference,
     RESULT_KIND: null as unknown as EEnum,
+    DB_OPERATION: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -209,6 +226,133 @@ export class ReltasksPackage extends BasicEPackage {
     dbQueryTaskClass.getEStructuralFeatures().push(dbQueryTask_limit);
     ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT = dbQueryTask_limit;
 
+    // Create OrmMappingNode class
+    const ormMappingNodeClass = new BasicEClass();
+    ormMappingNodeClass.setName('OrmMappingNode');
+    ormMappingNodeClass.setAbstract(false);
+    ormMappingNodeClass.setInterface(false);
+    this.getEClassifiers().push(ormMappingNodeClass);
+    ormMappingNodeClass.setEPackage(this);
+    ReltasksPackage.Literals.ORM_MAPPING_NODE = ormMappingNodeClass;
+
+    // Create location feature
+    const ormMappingNode_location = new BasicEAttribute();
+    ormMappingNode_location.setName('location');
+    ormMappingNode_location.setLowerBound(1);
+    ormMappingNode_location.setUpperBound(1);
+    ormMappingNodeClass.getEStructuralFeatures().push(ormMappingNode_location);
+    ReltasksPackage.Literals.ORM_MAPPING_NODE__LOCATION = ormMappingNode_location;
+
+    // Create DbBox class
+    const dbBoxClass = new BasicEClass();
+    dbBoxClass.setName('DbBox');
+    dbBoxClass.setAbstract(false);
+    dbBoxClass.setInterface(false);
+    this.getEClassifiers().push(dbBoxClass);
+    dbBoxClass.setEPackage(this);
+    ReltasksPackage.Literals.DB_BOX = dbBoxClass;
+
+    // Create mapping feature
+    const dbBox_mapping = new BasicEReference();
+    dbBox_mapping.setContainment(false);
+    dbBox_mapping.setName('mapping');
+    dbBox_mapping.setLowerBound(1);
+    dbBox_mapping.setUpperBound(1);
+    dbBoxClass.getEStructuralFeatures().push(dbBox_mapping);
+    ReltasksPackage.Literals.DB_BOX__MAPPING = dbBox_mapping;
+
+    // Create database feature
+    const dbBox_database = new BasicEAttribute();
+    dbBox_database.setName('database');
+    dbBox_database.setLowerBound(1);
+    dbBox_database.setUpperBound(1);
+    dbBoxClass.getEStructuralFeatures().push(dbBox_database);
+    ReltasksPackage.Literals.DB_BOX__DATABASE = dbBox_database;
+
+    // Create ports feature
+    const dbBox_ports = new BasicEReference();
+    dbBox_ports.setContainment(true);
+    dbBox_ports.setName('ports');
+    dbBox_ports.setLowerBound(0);
+    dbBox_ports.setUpperBound(-1);
+    dbBoxClass.getEStructuralFeatures().push(dbBox_ports);
+    ReltasksPackage.Literals.DB_BOX__PORTS = dbBox_ports;
+
+    // Create DbPort class
+    const dbPortClass = new BasicEClass();
+    dbPortClass.setName('DbPort');
+    dbPortClass.setAbstract(false);
+    dbPortClass.setInterface(false);
+    this.getEClassifiers().push(dbPortClass);
+    dbPortClass.setEPackage(this);
+    ReltasksPackage.Literals.DB_PORT = dbPortClass;
+
+    // Create entity feature
+    const dbPort_entity = new BasicEAttribute();
+    dbPort_entity.setName('entity');
+    dbPort_entity.setLowerBound(1);
+    dbPort_entity.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_entity);
+    ReltasksPackage.Literals.DB_PORT__ENTITY = dbPort_entity;
+
+    // Create operation feature
+    const dbPort_operation = new BasicEAttribute();
+    dbPort_operation.setName('operation');
+    dbPort_operation.setLowerBound(0);
+    dbPort_operation.setUpperBound(1);
+    dbPort_operation.setDefaultValueLiteral("CREATE");
+    dbPortClass.getEStructuralFeatures().push(dbPort_operation);
+    ReltasksPackage.Literals.DB_PORT__OPERATION = dbPort_operation;
+
+    // Create condition feature
+    const dbPort_condition = new BasicEAttribute();
+    dbPort_condition.setName('condition');
+    dbPort_condition.setLowerBound(0);
+    dbPort_condition.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_condition);
+    ReltasksPackage.Literals.DB_PORT__CONDITION = dbPort_condition;
+
+    // Create fetch feature
+    const dbPort_fetch = new BasicEAttribute();
+    dbPort_fetch.setName('fetch');
+    dbPort_fetch.setLowerBound(0);
+    dbPort_fetch.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_fetch);
+    ReltasksPackage.Literals.DB_PORT__FETCH = dbPort_fetch;
+
+    // Create orderBy feature
+    const dbPort_orderBy = new BasicEAttribute();
+    dbPort_orderBy.setName('orderBy');
+    dbPort_orderBy.setLowerBound(0);
+    dbPort_orderBy.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_orderBy);
+    ReltasksPackage.Literals.DB_PORT__ORDER_BY = dbPort_orderBy;
+
+    // Create descending feature
+    const dbPort_descending = new BasicEAttribute();
+    dbPort_descending.setName('descending');
+    dbPort_descending.setLowerBound(0);
+    dbPort_descending.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_descending);
+    ReltasksPackage.Literals.DB_PORT__DESCENDING = dbPort_descending;
+
+    // Create limit feature
+    const dbPort_limit = new BasicEAttribute();
+    dbPort_limit.setName('limit');
+    dbPort_limit.setLowerBound(0);
+    dbPort_limit.setUpperBound(1);
+    dbPortClass.getEStructuralFeatures().push(dbPort_limit);
+    ReltasksPackage.Literals.DB_PORT__LIMIT = dbPort_limit;
+
+    // Create result feature
+    const dbPort_result = new BasicEAttribute();
+    dbPort_result.setName('result');
+    dbPort_result.setLowerBound(0);
+    dbPort_result.setUpperBound(1);
+    dbPort_result.setDefaultValueLiteral("LIST");
+    dbPortClass.getEStructuralFeatures().push(dbPort_result);
+    ReltasksPackage.Literals.DB_PORT__RESULT = dbPort_result;
+
     // Create ResultKind enum
     const resultKindEnumType = new BasicEEnum();
     resultKindEnumType.setName('ResultKind');
@@ -251,6 +395,58 @@ export class ReltasksPackage extends BasicEPackage {
     ReltasksPackage.Literals.RESULT_KIND = resultKindEnumType;
     this.getEClassifiers().push(resultKindEnumType);
 
+    // Create DbOperation enum
+    const dbOperationEnumType = new BasicEEnum();
+    dbOperationEnumType.setName('DbOperation');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("CREATE");
+      literal.setValue(0);
+      literal.setLiteral("CREATE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DbOperation.CREATE);
+      dbOperationEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("READ");
+      literal.setValue(1);
+      literal.setLiteral("READ");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DbOperation.READ);
+      dbOperationEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("UPDATE");
+      literal.setValue(2);
+      literal.setLiteral("UPDATE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DbOperation.UPDATE);
+      dbOperationEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DELETE");
+      literal.setValue(3);
+      literal.setLiteral("DELETE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DbOperation.DELETE);
+      dbOperationEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST, FIRST or EXISTS). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key.");
+      dbOperationEnumType.getEAnnotations().push(annotation);
+    }
+    ReltasksPackage.Literals.DB_OPERATION = dbOperationEnumType;
+    this.getEClassifiers().push(dbOperationEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -261,6 +457,9 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.DATABASE_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.MAPPING_TASK);
     (ReltasksPackage.Literals.DB_WRITE_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.DATABASE_TASK);
     (ReltasksPackage.Literals.DB_QUERY_TASK as BasicEClass).getESuperTypes().push(ReltasksPackage.Literals.DATABASE_TASK);
+    (ReltasksPackage.Literals.ORM_MAPPING_NODE as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('FlowNode')! as EClass);
+    (ReltasksPackage.Literals.DB_BOX as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('Activity')! as EClass);
+    (ReltasksPackage.Literals.DB_PORT as BasicEClass).getESuperTypes().push(requireEPackage('http://eclipse.org/fennec/flow/1.0').getEClassifier('BaseElement')! as EClass);
 
     // ============================================
     // Set ETypes for all features (must be done after all classes are created).
@@ -276,6 +475,18 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.DB_QUERY_TASK__ORDER_BY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_QUERY_TASK__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (ReltasksPackage.Literals.ORM_MAPPING_NODE__LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_BOX__MAPPING as BasicEReference).setEType(ReltasksPackage.Literals.ORM_MAPPING_NODE);
+    (ReltasksPackage.Literals.DB_BOX__DATABASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_BOX__PORTS as BasicEReference).setEType(ReltasksPackage.Literals.DB_PORT);
+    (ReltasksPackage.Literals.DB_PORT__ENTITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_PORT__OPERATION as BasicEAttribute).setEType(ReltasksPackage.Literals.DB_OPERATION);
+    (ReltasksPackage.Literals.DB_PORT__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_PORT__FETCH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_PORT__ORDER_BY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_PORT__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (ReltasksPackage.Literals.DB_PORT__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (ReltasksPackage.Literals.DB_PORT__RESULT as BasicEAttribute).setEType(ReltasksPackage.Literals.RESULT_KIND);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

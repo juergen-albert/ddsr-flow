@@ -3,7 +3,8 @@
 // validator, default derivation from an EPackage, export to Fennec eorm, DDL text, and the flow
 // elements ObjectToRows and RowsToObject (pure transformations); the masks (model/mask.ecore) with
 // DomainToMask and MaskToDomain; the database tasks DbWrite and DbQuery (SQLite through node:sqlite,
-// docs/shop-service.md). This entry is for Node: the bundle loads mapping and mask sets from files
+// docs/shop-service.md); the ORM mapping node and the DB box (db-box.ts). This entry is for Node:
+// the bundle loads mapping and mask sets from files
 // and opens SQLite files when the host has no services.
 import { createRelationalBundle } from './handlers.js';
 import { FileMappingSource, FileMaskSource } from './mapping-source.js';
@@ -25,6 +26,10 @@ export { SqliteDatabases, parseDbEnv, DB_ENV, type SqliteOptions } from './sqlit
 export { MASK_SOURCE, checkMasks, domainToMask, maskToDomain, maskByName, masksOf, type MaskSource, type MaskFinding, type MaskMode } from './masks.js';
 export { toGraphJson, fromGraphJson, plainJson, classOfKey } from './graph-json.js';
 export { generatedOf, type GeneratedKind } from './ids.js';
+export {
+  DB_OPERATIONS, describeMapping, rootEntities, offeredPorts, rememberMapping, knownMapping, runPort, portName, operationOf, mappingNodeHandler, dbBoxHandler,
+  type DbOperationName, type MappingInfo, type ClassInfo, type FeatureInfo, type FindingInfo, type DbPortLike,
+} from './db-box.js';
 export { contribution } from './contribution.js';
 
 /**

@@ -16,6 +16,12 @@ import type { DbWriteTask } from './DbWriteTask.js';
 import { DbWriteTaskImpl } from './DbWriteTaskImpl.js';
 import type { DbQueryTask } from './DbQueryTask.js';
 import { DbQueryTaskImpl } from './DbQueryTaskImpl.js';
+import type { OrmMappingNode } from './OrmMappingNode.js';
+import { OrmMappingNodeImpl } from './OrmMappingNodeImpl.js';
+import type { DbBox } from './DbBox.js';
+import { DbBoxImpl } from './DbBoxImpl.js';
+import type { DbPort } from './DbPort.js';
+import { DbPortImpl } from './DbPortImpl.js';
 
 /**
  * Factory for creating Reltasks model objects
@@ -66,6 +72,27 @@ export class ReltasksFactory extends BasicEFactory {
   }
 
   /**
+   * Create a new OrmMappingNode instance
+   */
+  createOrmMappingNode(): OrmMappingNode {
+    return new OrmMappingNodeImpl();
+  }
+
+  /**
+   * Create a new DbBox instance
+   */
+  createDbBox(): DbBox {
+    return new DbBoxImpl();
+  }
+
+  /**
+   * Create a new DbPort instance
+   */
+  createDbPort(): DbPort {
+    return new DbPortImpl();
+  }
+
+  /**
    * Create an instance of the given class
    */
   override create(eClass: EClass): EObject {
@@ -78,6 +105,12 @@ export class ReltasksFactory extends BasicEFactory {
         return this.createDbWriteTask();
       case 'DbQueryTask':
         return this.createDbQueryTask();
+      case 'OrmMappingNode':
+        return this.createOrmMappingNode();
+      case 'DbBox':
+        return this.createDbBox();
+      case 'DbPort':
+        return this.createDbPort();
       default:
         throw new Error(`Unknown class: ${eClass.getName()}`);
     }

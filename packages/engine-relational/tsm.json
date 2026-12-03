@@ -2,7 +2,7 @@
   "id": "@ddsr-flow/engine-relational",
   "name": "Flow engine: relational mapping (prototype)",
   "version": "0.0.0",
-  "description": "Handlers of http://eclipse.org/fennec/flow/relational/tasks/1.0#ObjectToRowsTask, #RowsToObjectTask, #DbWriteTask, #DbQueryTask and http://eclipse.org/fennec/flow/mask/tasks/1.0#DomainToMaskTask, #MaskToDomainTask; mapping and mask sets from files (FLOW_RELATIONAL_DIR), SQLite databases (FLOW_RELATIONAL_DB)",
+  "description": "Handlers of http://eclipse.org/fennec/flow/relational/tasks/1.0#ObjectToRowsTask, #RowsToObjectTask, #DbWriteTask, #DbQueryTask, #OrmMappingNode, #DbBox and http://eclipse.org/fennec/flow/mask/tasks/1.0#DomainToMaskTask, #MaskToDomainTask; mapping and mask sets from files (FLOW_RELATIONAL_DIR), SQLite databases (FLOW_RELATIONAL_DB)",
   "entry": "./dist/tsm.js",
   "exports": {},
   "provides": [

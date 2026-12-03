@@ -16,6 +16,9 @@ export type { RowsToObjectTask } from './RowsToObjectTask.js';
 export type { DatabaseTask } from './DatabaseTask.js';
 export type { DbWriteTask } from './DbWriteTask.js';
 export type { DbQueryTask } from './DbQueryTask.js';
+export type { OrmMappingNode } from './OrmMappingNode.js';
+export type { DbBox } from './DbBox.js';
+export type { DbPort } from './DbPort.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { MappingTaskImpl } from './MappingTaskImpl.js';
@@ -24,6 +27,10 @@ export { RowsToObjectTaskImpl } from './RowsToObjectTaskImpl.js';
 export { DatabaseTaskImpl } from './DatabaseTaskImpl.js';
 export { DbWriteTaskImpl } from './DbWriteTaskImpl.js';
 export { DbQueryTaskImpl } from './DbQueryTaskImpl.js';
+export { OrmMappingNodeImpl } from './OrmMappingNodeImpl.js';
+export { DbBoxImpl } from './DbBoxImpl.js';
+export { DbPortImpl } from './DbPortImpl.js';
 
 // Enums
 export { ResultKind, getResultKind, getResultKindByLiteral } from './ResultKind.js';
+export { DbOperation, getDbOperation, getDbOperationByLiteral } from './DbOperation.js';

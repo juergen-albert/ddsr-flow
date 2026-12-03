@@ -124,8 +124,10 @@ function port(f: SequenceFlow, element: EObject | null | undefined, side: 'sourc
 /**
  * The ports exist only at instance boxes (rule for every element): sourceElement and
  * targetElement of a wire at another element, and sourceFeature without sourceElement, are errors.
+ * An element whose handler has ports of its own (ActivityHandler.ports: a DB box) checks them itself.
  */
 export function validatePortsElsewhere(n: EObject, ctx: ValidationContext): void {
+  if (((ctx as CoreValidationContext).handlerFor?.(n) as { ports?: boolean } | undefined)?.ports) return;
   const isBox = isA(n, 'InstanceBox');
   for (const f of ctx.outgoing(n)) {
     if (f.sourceElement && !isBox) ctx.error(f, 'sourceElement is possible only on the ports of an instance box');

@@ -13,30 +13,20 @@
 // token came out of last. No Node imports here: the editor uses the validation in the browser.
 import type { EObject } from '@emfts/core';
 import {
-  ANY, FlowFailure, SERVICE, definitionsOf, kind, type ActivityHandler, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type FailurePlace,
+  ANY, FlowFailure, SERVICE, type ActivityHandler, type DeploymentContext, type ElementHandler, type EngineBundle,
 } from '@ddsr-flow/engine';
 import { DATABASES, PersistenceError, parseCondition, queryRows, writeRows, type Databases } from './database.js';
 import { fromGraphJson, toGraphJson } from './graph-json.js';
+import { MAPPING_SOURCE, persistence, raiseAt, type MappingSource, type RelationalSources } from './shared.js';
+import { dbBoxHandler, mappingNodeHandler } from './db-box.js';
 import { MASK_SOURCE, checkMasks, domainToMask, maskByName, maskToDomain, type MaskSource } from './masks.js';
 import { RowMapper, type Row } from './rows.js';
 
-export const RELTASKS_NS = 'http://eclipse.org/fennec/flow/relational/tasks/1.0';
+import { RELTASKS_NS } from './shared.js';
+export { RELTASKS_NS };
 export const MASKTASKS_NS = 'http://eclipse.org/fennec/flow/mask/tasks/1.0';
 
-/** Service id of the source of the mapping sets. */
-export const MAPPING_SOURCE = 'flow.relational.mappings';
-
-/** Gives the mapping set (the root EntityMappings) of a location (the attribute mapping of a task). */
-export interface MappingSource {
-  load(location: string): Promise<EObject> | EObject;
-}
-
-/** The sources of the bundle, used when the host has no service of that id. */
-export interface RelationalSources {
-  mappings?: MappingSource;
-  masks?: MaskSource;
-  databases?: Databases;
-}
+export { MAPPING_SOURCE, type MappingSource, type RelationalSources } from './shared.js';
 
 interface Task {
   id?: string; name?: string; mapping?: string | null; entity?: string | null; database?: string | null; result?: unknown;
@@ -63,25 +53,6 @@ const resultOf = (t: Task): string => {
 };
 
 const fetchOf = (t: Task): string[] => (t.fetch ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-
-/** The error boundary events attached to an element (its exception outputs). */
-function boundaryOf(ctx: DeploymentContext, e: EObject): EObject[] {
-  return [...ctx.definitions.eAllContents()].filter((o: EObject) => kind(o) === 'BoundaryEvent'
-    && (o as unknown as { attachedToRef?: unknown }).attachedToRef === e
-    && definitionsOf(o).some((d) => kind(d) === 'ErrorEventDefinition'));
-}
-
-/** A failure of an element: to its error boundary events, else to the exception output of the box the token came out of last. */
-function raiseAt(ctx: DeploymentContext, e: EObject, token: Parameters<CoreHost['raise']>[1], failure: FlowFailure): void {
-  const host = ctx as CoreHost;
-  const outputs = boundaryOf(ctx, e);
-  const place: FailurePlace | undefined = outputs.length ? { node: e as { id?: string }, exceptionOutputs: () => outputs } : undefined;
-  host.raise(failure, token, place);
-}
-
-/** A PersistenceError as a FlowFailure of kind persistence (the code in details.exception). */
-const persistence = (e: EObject, err: PersistenceError) =>
-  new FlowFailure('persistence', err.message, { element: (e as unknown as Task).id, exception: err.code });
 
 function mappingHandler(name: 'ObjectToRowsTask' | 'RowsToObjectTask', fallback: RelationalSources): ElementHandler {
   const toRows = name === 'ObjectToRowsTask';
@@ -276,6 +247,8 @@ export function createRelationalBundle(sources: RelationalSources | MappingSourc
       sink.register(SERVICE.handler, databaseHandler('DbQueryTask', s));
       sink.register(SERVICE.handler, maskHandler('DomainToMaskTask', s));
       sink.register(SERVICE.handler, maskHandler('MaskToDomainTask', s));
+      sink.register(SERVICE.handler, mappingNodeHandler());
+      sink.register(SERVICE.handler, dbBoxHandler(s));
     },
   };
 }

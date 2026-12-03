@@ -2,7 +2,7 @@
 <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="reltasks" nsURI="http://eclipse.org/fennec/flow/relational/tasks/1.0" nsPrefix="reltasks">
   <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-    <details key="documentation" value="Elements of the relational mapping in a flow (prototype, 2026-11-27, docs/relational-mapping.md §7): object to rows and rows to object, pure transformations without a database. Engine bundle @ddsr-flow/engine-relational; the mapping model itself is relational-mapping.ecore of that bundle. Depends on flow."/>
+    <details key="documentation" value="Elements of the relational mapping in a flow (prototype, 2026-11-27, docs/relational-mapping.md §7): object to rows and rows to object, pure transformations without a database; the database tasks; the ORM mapping node and the DB box (2026-12-03). Engine bundle @ddsr-flow/engine-relational; the mapping model itself is relational-mapping.ecore of that bundle. Depends on flow."/>
   </eAnnotations>
   <eClassifiers xsi:type="ecore:EClass" name="MappingTask" abstract="true" eSuperTypes="flow.ecore#//Task">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
@@ -84,6 +84,86 @@
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="limit" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="The most root objects (default 100, at most 1000)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="OrmMappingNode" eSuperTypes="flow.ecore#//FlowNode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The ORM mapping on the canvas (2026-12-03, docs/relational-mapping.md §9): a node that refers to a mapping set (an .orm.xmi file: EntityMappings of relational-mapping.ecore). The mapping set refers to the domain package (Ecore) and to the relational schema (CWM). The node has no inputs and no outputs; a DbBox refers to it (a line on the canvas). The mapping set gives the ports that a DbBox can have. Double click: the mapping view (class and feature against table and column, the findings of the validator, the proposal from the domain)."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="location" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The location of the mapping set (an .orm.xmi file). The service flow.relational.mappings of the engine loads it (the server: relative to its folder of mappings)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="DbOperation">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST, FIRST or EXISTS). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key."/>
+    </eAnnotations>
+    <eLiterals name="CREATE"/>
+    <eLiterals name="READ" value="1"/>
+    <eLiterals name="UPDATE" value="2"/>
+    <eLiterals name="DELETE" value="3"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DbBox" eSuperTypes="flow.ecore#//Activity">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The database as a component on the canvas (2026-12-03, as the instance boxes): no logic inside, the flows are wired to its ports. A port is a pair of class and operation (DbPort): the input on the left border, the output on the right border. The ports come from the mapping set of the mapping node: each root class of the mapping (an entity that no other mapped class contains) with CREATE, READ, UPDATE, DELETE. A new box has no ports, only the exception output (bottom border: an error boundary event attached to the box). A failure is of kind persistence (code NotFound, Constraint, InvalidQuery, Unavailable; operation: Class.OPERATION). Executed by the engine (@ddsr-flow/engine-relational); the service flow.relational.databases opens the database."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="mapping" lowerBound="1" eType="#//OrmMappingNode">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The mapping node whose mapping set the box uses (a node in the same process). Required."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="database" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The logical name of the database (the server: SQLite, the file &lt;data&gt;/relational/&lt;database&gt;.sqlite or FLOW_RELATIONAL_DB). Required."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="ports" upperBound="-1" eType="#//DbPort" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The chosen ports (⚙ in the head of the box), one per pair of class and operation. A flow into the box has targetElement = the port, a flow out of the box has sourceElement = the port."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DbPort" eSuperTypes="flow.ecore#//BaseElement">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A chosen port of a DbBox: a class of the mapping set and an operation. The read configuration (condition, fetch, orderBy, descending, limit, result) applies to READ only; as DbQueryTask."/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="entity" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The class (the name of its entity in the mapping set). It must be a root class of the mapping."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="operation" eType="#//DbOperation" defaultValueLiteral="CREATE"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="condition" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: the condition, as DbQueryTask.condition (comparisons joined with 'and'; operands ':path', ':path?' or literals). Empty: all rows."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fetch" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: cross references whose objects come too (names, separated by commas)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="orderBy" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: an attribute to sort by. Empty: by the primary key."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="descending" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: sort in descending order."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="limit" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: the most root objects (default 100, at most 1000)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="result" eType="#//ResultKind" defaultValueLiteral="LIST">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="READ: LIST (default), FIRST (the first object, or null) or EXISTS (the value of the token goes on unchanged when a row is found, else a failure NotFound)."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
