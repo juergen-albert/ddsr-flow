@@ -273,6 +273,14 @@ ein Bearer-Token `DDSR_FLOW_REST_TOKEN`, Prüfung der Rümpfe, 256 KB, Zeitlimit
 `/rest/openapi.json`). Ableitung: Generator nur mit Annotation `generated`. Drei Beispiel-Flows mit `try.sh` in
 `packages/engine-relational/example/service/`. Doku `shop-service.md` (mit offenen Punkten). Nicht am Pi.
 
+**03.12. (relational-mapping): ORM-Mapping-Knoten und DB-Box.** Neu in `reltasks`: `OrmMappingNode` (verweist auf
+eine `.orm.xmi`; Doppelklick → Mapping-Ansicht mit Klassen/Features ↔ Tabellen/Spalten, Meldungen des Validators und
+„Proposal from domain“, nur lesend) und `DbBox` (Komponente wie die Instanz-Box: `mapping`, `database`, Ports
+Wurzelklasse × CREATE/READ/UPDATE/DELETE mit Eingang links und Ausgang rechts, Exception-Ausgang; ⚙ wählt die Ports;
+die Prüfung meldet Ports, die das Mapping nicht anbietet). Server: `/api/relational/mapping(s)`, `/proposal`. Die drei
+Shop-Flows nutzen die Box; `shop-service.test.ts` unverändert grün, `try.sh` gibt dieselben Antworten. Alte Aufgaben
+bleiben. Doku `relational-mapping.md` §9.1, `shop-service.md` §5/§7. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

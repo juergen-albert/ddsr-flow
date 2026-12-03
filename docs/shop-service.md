@@ -1,4 +1,4 @@
-# Shop-Dienst Ende zu Ende (Prototyp, Stand 2026-11-27)
+# Shop-Dienst Ende zu Ende (Prototyp, Stand 2026-12-03)
 
 Ein Dienst über dem Shop-Beispiel mit **Schreibzugriff auf eine Datenbank** und einer **Schnittstelle
 nach außen**. Entscheidungen Markus: Datenbank **SQLite eingebettet über `node:sqlite`** (keine
@@ -107,6 +107,28 @@ Fehler beider Aufgaben: `FlowFailure` Art **`persistence`** (neu in `FailureKind
 **Fehler-Randereignis** der Aufgabe (`errorCode` = Art oder Code, z. B. `NotFound`), sonst an den
 Exception-Ausgang der Box, sonst `unhandled`.
 
+**ORM-Mapping-Knoten und DB-Box (seit 03.12., die Beispiel-Flows nutzen sie):** Der Knoten
+**`OrmMappingNode`** (`location`: die `.orm.xmi`) steht für einen Mapping-Satz; er hat keine Drähte.
+Die **`DbBox`** ist die Datenbank als Komponente wie eine Instanz-Box: `mapping` (Referenz auf den
+Knoten, auf der Fläche eine gestrichelte Linie), `database` (logischer Name wie oben) und die gewählten
+**Ports** `DbPort` (Wurzelklasse × `CREATE`/`READ`/`UPDATE`/`DELETE`; Eingang links, Ausgang rechts) und
+der Exception-Ausgang unten. Ein Draht endet an `targetElement` = Port und beginnt an
+`sourceElement` = Port. Wurzelklassen sind die Entitäten, die kein Containment der Domäne hält
+(Shop: `Bestellung`, `Besteller`, `Kunde`, `Lieferant`); enthaltene Klassen (Positionen, Adressen)
+gehen mit ihrem Container.
+- `READ`: wie `DbQueryTask` (Konfiguration am Port: `condition`, `fetch`, `orderBy`, `descending`,
+  `limit`, `result` LIST/FIRST/EXISTS).
+- `CREATE`: ein Objekt der Klasse → das gespeicherte Objekt (mit den Schlüsseln der Datenbank).
+  Gibt es den Schlüssel schon → `Constraint`.
+- `UPDATE`: ein Objekt mit Schlüssel → das gespeicherte Objekt; ohne Schlüssel → `InvalidQuery`,
+  Zeile fehlt → `NotFound`.
+- `DELETE`: der Schlüssel (Wert oder Objekt mit den Id-Features) → der Schlüssel; die enthaltenen
+  Objekte gehen mit (Fremdschlüssel `ON DELETE CASCADE`); keine Zeile → `NotFound`.
+
+Fehler wie oben (Art `persistence`, `details.operation` = `Klasse.OPERATION`). Die Prüfung meldet
+Ports, die das Mapping nicht anbietet (im Editor, sobald das Mapping geladen ist; im Server beim
+Deploy). Die alten Aufgaben (`ObjectToRows`, `DbWrite`, `DbQuery`, `RowsToObject`) bleiben und laufen weiter.
+
 ### Ids und Generator (geänderte Ableitungsregel)
 
 Vorher gab die Ableitung jeder Zahl-Id eine SEQUENCE und jeder Text-Id eine UUID – falsch für Ids,
@@ -160,18 +182,25 @@ als `$ref`, `required`, `additionalProperties: false`); Sicherheitsschema `beare
 
 `packages/engine-relational/example/service/` (XMI + `.flowdi`, links nach rechts; `try.sh`, `README.md`):
 
+Jeder Flow hat einen ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`) und DB-Boxen (Datenbank
+`shop`), die auf ihn verweisen (§5). Eine Box hat **einen** Exception-Ausgang; wo zwei Prüfungen
+verschiedene Antworten geben, sind es deshalb zwei Boxen.
+
 1. **`shop-bestellung-anlegen`**: Anfrage POST → Maske→Domäne (`BestellAnfrage`) → Weiche
-   „Positionen gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → Kunde vorhanden? (EXISTS;
-   NotFound → 404) → Lieferant vorhanden? / Besteller vorhanden? (NotFound → 422) → Script „Status,
-   Datum“ (Status `OFFEN` – das Enum kennt kein `NEU` –, Datum jetzt) → Objekt→Zeilen → Schreiben
-   (FIRST; `Constraint` → 409) → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201.
-   Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); ObjectToRows
-   schreibt sie mit (neues Objekt mit Ersatzschlüssel), DbWrite setzt ihren Schlüssel in `lieferadresse_id`.
-2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Bestellung lesen (`nummer = :nummer`,
-   `fetch` kunde, FIRST) → gefunden? (`null` → 404) → Summe → Domäne→Maske (`BestellUebersicht`) → 200.
-3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Lieferant vorhanden? (404) →
-   offene Bestellungen (`lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch`
-   lieferadresse, nach Datum) → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
+   „Positionen gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → Box **Kunden**
+   (`Kunde.READ`, EXISTS; NotFound → 404) → Box **Lieferanten** (`Lieferant.READ`, EXISTS) → Box
+   **Besteller** (`Besteller.READ`, EXISTS; beide NotFound → 422) → Script „Status, Datum“ (Status
+   `OFFEN` – das Enum kennt kein `NEU` –, Datum jetzt) → Box **Bestellungen** (`Bestellung.CREATE`;
+   `Constraint` → 409) → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201.
+   Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); CREATE
+   schreibt sie mit (neues Objekt mit Ersatzschlüssel) und setzt ihren Schlüssel in `lieferadresse_id`.
+2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Box **Bestellungen** (`Bestellung.READ`,
+   `nummer = :nummer`, `fetch` kunde, FIRST) → gefunden? (`null` → 404) → Summe → Domäne→Maske
+   (`BestellUebersicht`) → 200.
+3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Box **Lieferanten**
+   (`Lieferant.READ`, EXISTS; NotFound → 404) → Box **Bestellungen** (`Bestellung.READ`:
+   `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch` lieferadresse, nach Datum)
+   → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
 
 Testdaten `shop.seed.sql`: 3 Kunden mit 4 Adressen, 2 Lieferanten, 2 Besteller, 2 Bestellungen (1000
 bestätigt, 1001 geliefert). Tests: `engine-relational/test/database.test.ts` (temporäre SQLite-Datei:
@@ -195,3 +224,7 @@ Seed), `masks.test.ts`, `flow.test.ts`, `engine-rest/test/rest.test.ts`,
   geprüft; eine Route mit Rumpf hat keine Parameter; mit einer parallelen Weiche kann ein Zweig ohne
   Antwort die Anfrage zu früh mit 500 beenden (der Griff hängt an der Token-ID).
 - Typen der Drähte für die neuen Elemente: `any`.
+- DB-Box: ein Exception-Ausgang je Box (verschiedene Antworten → mehrere Boxen); `UPDATE` löscht
+  entfernte enthaltene Objekte nicht (kein Orphan-Removal); die Prüfung der Ports im Server braucht
+  den Deploy (das Mapping wird erst dann geladen); `FileMappingSource` hält das Mapping nach dem
+  ersten Laden (eine geänderte Datei braucht einen Neustart).

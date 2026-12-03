@@ -1,4 +1,4 @@
-# Relationales Mapping (Prototyp, Stand 2026-11-27)
+# Relationales Mapping (Prototyp, Stand 2026-12-03)
 
 Bündel `@ddsr-flow/engine-relational` (`packages/engine-relational`). Entscheidung Markus: das
 O/R-Mapping lebt in ddsr-flow (nicht in daanse, nicht in Gene), als Teil der Transformationsschicht.
@@ -211,6 +211,38 @@ schon registrierte EPackage wird nicht neu geladen). Server und Editor laden das
 `Entität · Mapping`). Bibliothek: `RowMapper.objectToRows`, `rowsToObject`, `difference` (Vergleich
 zweier Objektgraphen wie `EcoreUtil.EqualityHelper`).
 
+### 9.1 ORM-Mapping-Knoten und DB-Box (03.12.)
+
+Zwei weitere Klassen in `reltasks` (generiert aus `packages/flow-model/model/reltasks.ecore`), Palette
+„Database“:
+
+- **`OrmMappingNode`** („ORM mapping“, `FlowNode`): `location` = die `.orm.xmi` (relativ zum Modellordner
+  des Servers). Keine Drähte. Auf der Fläche: Name, Datei, Domäne ↔ Schema, Zahl der Fehler des
+  Validators. **Doppelklick** oder „⇄ Mapping view“ im Inspektor öffnet die **Mapping-Ansicht** in der
+  Mitte: je Klasse die Features mit Typ, Art des Mappings und Spalten (Klasse.Feature ↔
+  Tabelle.Spalte), die Meldungen des Validators (§5) und der Knopf **„Proposal from domain“**: die
+  Ableitung (§6) aus dem Domänen-Paket, nur lesend; Zeilen, die vom Mapping abweichen, sind mit ≠ markiert.
+- **`DbBox`** („DB box“, `Activity`): `mapping` → `OrmMappingNode` (gestrichelte Linie), `database`,
+  `ports` (Containment `DbPort`: `entity`, `operation` CREATE/READ/UPDATE/DELETE, für READ `condition`,
+  `fetch`, `orderBy`, `descending`, `limit`, `result`). Eine neue Box hat nur den Exception-Ausgang;
+  **⚙** zeigt die Wurzelklassen × Operationen zur Auswahl (ein Port mit Drähten geht erst nach
+  Rückfrage). Wurzelklassen: die Entitäten, die kein Containment der Domäne hält. Semantik der Ports:
+  `shop-service.md` §5. Doppelklick öffnet ebenfalls die Mapping-Ansicht.
+
+Handler (`db-box.ts`): `mappingNodeHandler` (prüft `location`, keine Drähte) und `dbBoxHandler`
+(`ports: true` im `ActivityHandler`: die Box hat eigene Ports, die Port-Regel der Instanz-Boxen gilt
+nicht). `compile` lädt das Mapping und lehnt Ports ab, die es nicht anbietet; `arrive` führt den Port aus
+(`runPort`, eine Transaktion). Die Prüfung im Editor kennt ein Mapping, sobald es geladen ist
+(`rememberMapping`), und meldet dann fehlende Ports als Fehler.
+
+Server: `GET /api/relational/mappings` (die `.orm.xmi` des Modellordners), `GET
+/api/relational/mapping?location=` (Beschreibung: Domäne, Schema, Klassen, Features, Meldungen),
+`GET /api/relational/proposal?location=` (Ableitung). `location` muss relativ sein, auf `.orm.xmi` enden
+und im Ordner bleiben (sonst 400); fehlt die Datei → 404.
+
+Editor-SDK (neu): `EditorBundle.links` (Linien zu anderen Knoten), `EditorBundle.view` (eine Ansicht
+in der Mitte für `open` und `ports`), `revalidate()`.
+
 ## 10. Beispiel
 
 `packages/engine-relational/example/`: `shop.ecore` (Kunde mit Adressen als Containment und
@@ -231,8 +263,10 @@ Lieferant, Besteller und Lieferadresse als Querreferenzen, Status als `EEnum`, `
   mehreren Entitäten braucht ebenso Overrides. Die Ableitung erzeugt keine MappedSuperclass.
 - Mehrfachvererbung: nur die erste Oberklasse im Paket bildet die Hierarchie (Hinweis der Ableitung).
 - EmbeddedId: im Metamodell und im Validator, nicht in der Ableitung und nicht in RowsToObject getestet.
-- Editor: kein eigenes Panel für `mapping`/`entity` (generisches Formular), keine Typen der Drähte
-  (Ausgang `any`).
+- Editor: kein eigenes Panel für `mapping`/`entity` der alten Aufgaben (generisches Formular),
+  keine Typen der Drähte (Ausgang `any`, auch an den Ports der DB-Box).
+- DB-Box: `UPDATE` ohne Orphan-Removal; ein Exception-Ausgang je Box; Mapping-Ansicht nur lesend (kein
+  Editor für das Mapping; der Vorschlag wird nicht geschrieben).
 - Ersatzschlüssel: ObjectToRows vergibt Nummern je Aufruf und nennt ihre Spalten in `Row.generated`;
   `DbWriteTask` ersetzt sie durch die Werte der Datenbank.
 - Datenbankzugriff (SQLite, `DbWriteTask`, `DbQueryTask`), Masken und REST-Routen: `shop-service.md`.
