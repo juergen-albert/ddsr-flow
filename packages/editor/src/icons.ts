@@ -50,6 +50,7 @@ import transform from '@material-symbols/svg-400/outlined/transform.svg?raw';
 import rule from '@material-symbols/svg-400/outlined/rule.svg?raw';
 import database from '@material-symbols/svg-400/outlined/database.svg?raw';
 import table_rows from '@material-symbols/svg-400/outlined/table_rows.svg?raw';
+import schema from '@material-symbols/svg-400/outlined/schema.svg?raw';
 import input from '@material-symbols/svg-400/outlined/input.svg?raw';
 import output from '@material-symbols/svg-400/outlined/output.svg?raw';
 import http from '@material-symbols/svg-400/outlined/http.svg?raw';
@@ -140,6 +141,7 @@ const RAW = {
   rule,
   database,
   table_rows,
+  schema,
   input,
   output,
   http,

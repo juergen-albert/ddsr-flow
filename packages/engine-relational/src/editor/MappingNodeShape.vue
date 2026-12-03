@@ -1,0 +1,44 @@
+<script setup lang="ts">
+// The shape of an ORM mapping node on the canvas: the name of the mapping, the file, and the
+// domain package and the relational schema it connects. No inputs, no outputs: the DB boxes refer to
+// it (dashed lines). Double click: the mapping view.
+import { computed } from 'vue';
+import type { FlowNode } from '@ddsr-flow/model/core';
+import type { Box, ShapeCanvas } from '@ddsr-flow/editor/sdk';
+import { mappingState } from './mappings';
+
+const props = defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();
+const c = props.canvas;
+const location = computed(() => { void props.rev; return (props.node as unknown as { location?: string }).location ?? ''; });
+const state = computed(() => mappingState(location.value));
+const errors = computed(() => state.value?.info?.findings.filter((f) => f.severity === 'error').length ?? 0);
+const sides = computed(() => {
+  const i = state.value?.info;
+  if (!location.value) return 'no mapping file';
+  if (state.value?.error) return state.value.error;
+  if (!i) return 'loading …';
+  return `${i.domain?.name ?? '?'} ↔ ${i.schema?.resource ?? i.schema?.name ?? '?'}`;
+});
+const cut = (t: string, max: number) => (t.length > max ? t.slice(0, max - 1) + '…' : t);
+</script>
+
+<template>
+  <g class="node ormmapping" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)" @dblclick.stop="c.emit('open', node)">
+    <rect class="body" :width="box.w" :height="box.h" rx="8" @mousedown.stop="c.nodeDown(node, $event)">
+      <title>{{ c.tooltip(node) || 'ORM mapping: domain classes ↔ tables. Double click: the mapping view' }}</title>
+    </rect>
+    <text class="icon" x="10" y="21">⇄</text>
+    <text class="name" x="28" y="20" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(node.name || node.id || 'Mapping', 24) }}</text>
+    <text class="sub" x="28" y="36" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(location || '(no file)', 30) }}</text>
+    <text class="sub sides" :class="{ bad: !!state?.error || errors > 0 }" x="28" y="51" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(sides, 30) }}<tspan v-if="errors"> · {{ errors }} errors</tspan></text>
+  </g>
+</template>
+
+<style scoped>
+.node.ormmapping .body { fill: var(--node); stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 6 3; cursor: grab; }
+.node.ormmapping.selected .body { stroke-width: 3; stroke-dasharray: none; }
+.node.ormmapping.error .body { stroke: var(--error); }
+.icon { font: 15px system-ui, sans-serif; fill: var(--accent); pointer-events: none; }
+.sides { font-style: italic; }
+.sides.bad { fill: var(--error); }
+</style>

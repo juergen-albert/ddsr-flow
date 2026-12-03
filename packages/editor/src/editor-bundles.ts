@@ -171,6 +171,18 @@ export interface ShapeDef {
   inject?(node: FlowNode): boolean;
 }
 
+/**
+ * A view in the center instead of the canvas (over it, Esc closes it), e.g. the mapping view of an
+ * ORM mapping node or the choice of the ports of a DB box. The component gets the props, node, doc
+ * and rev; it may emit close.
+ */
+export interface CenterView {
+  title: string;
+  hint?: string;
+  component: ShapeComponent;
+  props?: Record<string, unknown>;
+}
+
 /** The editor part of a bundle. */
 export interface EditorBundle {
   contribution: EditorContribution;
@@ -190,6 +202,35 @@ export interface EditorBundle {
   shapes?: Record<string, ShapeDef>;
   /** The types of the ports of its nodes and the rules of connect() for them. */
   wires?: WireContribution;
+  /**
+   * Lines from a node to other nodes that are not wires: a reference of the model (a DB box to its
+   * ORM mapping node). The canvas draws them dashed, below the nodes.
+   */
+  links?(node: FlowNode): FlowNode[];
+  /** The view in the center for a node: on a double click (open) or on ⚙ of a box (ports); undefined: not mine. */
+  view?(event: 'open' | 'ports', node: FlowNode): CenterView | undefined;
+}
+
+/**
+ * Changes when a bundle knows more than before without a change of the model (e.g. the description
+ * of a mapping set came from the server): the editor validates the model again. Reactive.
+ */
+export const editorRevision = shallowRef(0);
+/** Tells the editor to validate the model again (see editorRevision). */
+export function revalidate(): void { editorRevision.value++; }
+
+/** The lines of a node from the bundles (EditorBundle.links). */
+export function bundleLinks(node: FlowNode): FlowNode[] {
+  return loaded.value.flatMap((b) => b.links?.(node) ?? []);
+}
+
+/** The center view of a node from the bundles, or undefined. */
+export function bundleView(event: 'open' | 'ports', node: FlowNode): CenterView | undefined {
+  for (const b of loaded.value) {
+    const v = b.view?.(event, node);
+    if (v) return v;
+  }
+  return undefined;
 }
 
 /** The core editor (BPMN): its own panels, by the same rules as the bundles. */

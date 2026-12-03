@@ -1,0 +1,91 @@
+<script setup lang="ts">
+// The shape of a DB box on the canvas (as the instance box, docs/editor-boxes.md): the head with the
+// name, the database and ⚙ (choose the ports); one row per port (class × operation): the input on
+// the left border, the output on the right border; the exception output on the bottom border. A
+// port that the mapping does not offer (any more) is red. The core gives the gestures.
+import { computed } from 'vue';
+import type { EObject } from '@emfts/core';
+import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
+import { containerOf, exceptionOf, flowsOf, nodesOf, type Box, type ShapeCanvas } from '@ddsr-flow/editor/sdk';
+import { locationOf, offeredPorts, portName } from '../db-box.js';
+import { DB_HEAD, EXCEPTION_X, dbRows, type DbRow } from './geometry';
+import { mappingState } from './mappings';
+
+const props = defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();
+const c = props.canvas;
+const n = () => props.node;
+
+const container = () => containerOf(props.node as unknown as EObject) as FlowElementsContainer | undefined;
+const rows = computed(() => { void props.rev; return dbRows(props.node); });
+const database = computed(() => { void props.rev; return (props.node as unknown as { database?: string }).database; });
+const state = computed(() => { void props.rev; return mappingState(locationOf(props.node as unknown as EObject)); });
+const offered = computed(() => (state.value?.info ? new Set(offeredPorts(state.value.info).map((p) => `${p.entity}.${p.operation}`)) : undefined));
+const missing = (r: DbRow) => !!offered.value && !offered.value.has(portName(r.port));
+const exceptionNode = computed(() => { void props.rev; const k = container(); return exceptionOf(props.node, k ? nodesOf(k) : []); });
+function wired(r: DbRow, side: 'in' | 'out'): boolean {
+  void props.rev;
+  const k = container();
+  return !!k && flowsOf(k).some((f) => (side === 'in' ? f.targetRef === props.node && (f.targetElement as unknown) === r.port : f.sourceRef === props.node && (f.sourceElement as unknown) === r.port));
+}
+const cut = (t: string, max = 30) => (t.length > max ? t.slice(0, max - 1) + '…' : t);
+
+function outDown(r: DbRow, e: MouseEvent) { c.startWire(n(), { sourceElement: r.port as unknown as EObject }, e); }
+function inUp(r: DbRow) { c.endWire(n(), { targetElement: r.port as unknown as EObject }); }
+function exceptionDown(e: MouseEvent) {
+  if (exceptionNode.value) c.select(exceptionNode.value as unknown as EObject);
+  c.startWire(n(), { exception: true }, e);
+}
+</script>
+
+<template>
+  <g class="node dbbox" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)" @dblclick.stop="c.emit('open', node)">
+    <rect class="body" :width="box.w" :height="box.h" rx="8" @mousedown.stop="c.nodeDown(node, $event)">
+      <title>{{ c.tooltip(node) || 'DB box: the database as a component; ports class × operation (⚙), the logic is outside' }}</title>
+    </rect>
+    <rect class="head" :width="box.w" height="34" rx="8" @mousedown.stop="c.nodeDown(node, $event)" />
+    <text class="db-icon" x="10" y="23">⛁</text>
+    <text class="box-title" x="28" y="22" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(node.name || node.id || 'DB', 22) }}<tspan class="sub"> · DB {{ database || '?' }}</tspan></text>
+    <g class="gear" :transform="`translate(${box.w - 17},17)`" @mousedown.stop @click.stop="c.emit('ports', node)">
+      <circle r="10" />
+      <text y="5">⚙</text>
+      <title>Select ports: the root classes of the mapping with create, read, update, delete</title>
+    </g>
+    <text v-if="!rows.length" class="hint" :x="box.w / 2" :y="DB_HEAD + 14">⚙ Select ports</text>
+    <g v-for="r in rows" :key="r.key" class="bport" :class="{ missing: missing(r) }">
+      <title>{{ missing(r) ? `${r.title} – not in the mapping (choose the ports again)` : r.title }}</title>
+      <text x="12" :y="r.y + 4" class="bport-label">{{ r.input }}</text>
+      <line class="pair-line" :x1="12 + r.input.length * 6.6 + 8" :x2="box.w - 12 - r.output.length * 6.6 - 8" :y1="r.y" :y2="r.y" />
+      <text :x="box.w - 12" :y="r.y + 4" class="bport-label right">{{ r.output }}</text>
+      <circle class="port in t-any" :class="{ wired: wired(r, 'in') }" cx="0" :cy="r.y" r="5" @mouseup.stop="inUp(r)" />
+      <circle class="port out t-any" :class="{ wired: wired(r, 'out') }" :cx="box.w" :cy="r.y" r="5" @mousedown.stop="outDown(r, $event)" />
+    </g>
+    <g class="bport exception" :class="{ selected: !!exceptionNode && c.selected === (exceptionNode as unknown) }">
+      <text :x="EXCEPTION_X + 10" :y="box.h - 7" class="bport-label">Exception</text>
+      <circle class="port out t-exception" :class="{ wired: !!exceptionNode }" :cx="EXCEPTION_X" :cy="box.h" r="6" @mousedown.stop="exceptionDown($event)">
+        <title>Exception output: failures of kind persistence (NotFound, Constraint, InvalidQuery, Unavailable){{ exceptionNode ? '' : ' – drag to connect' }}</title>
+      </circle>
+    </g>
+  </g>
+</template>
+
+<style scoped>
+.node.dbbox .body { fill: var(--node); stroke: var(--accent); stroke-width: 1.6; }
+.node.dbbox.selected .body { stroke-width: 3; }
+.node.dbbox.error .body { stroke: var(--error); }
+.node.dbbox .head { fill: var(--frame, var(--panel)); stroke: none; cursor: grab; }
+.db-icon { font: 14px system-ui, sans-serif; fill: var(--accent); pointer-events: none; }
+.box-title { font: 600 13px system-ui, sans-serif; fill: var(--text); cursor: grab; }
+.box-title .sub { font-weight: 400; fill: var(--muted); }
+.gear { cursor: pointer; }
+.gear circle { fill: var(--panel); stroke: var(--accent); stroke-width: 1.2; }
+.gear text { font: 14px system-ui, sans-serif; fill: var(--accent); text-anchor: middle; }
+.gear:hover circle { stroke-width: 2.4; }
+.hint { font: italic 11px system-ui, sans-serif; fill: var(--muted); text-anchor: middle; pointer-events: none; }
+.bport-label { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); pointer-events: none; }
+.bport-label.right { text-anchor: end; fill: var(--muted); }
+.pair-line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
+.bport.missing .bport-label { fill: var(--error); text-decoration: line-through; }
+.bport.missing .port { stroke: var(--error); }
+.bport.exception .bport-label { fill: var(--error); }
+.bport.exception.selected .port { stroke: var(--accent); stroke-width: 3; }
+</style>

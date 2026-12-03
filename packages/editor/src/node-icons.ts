@@ -14,7 +14,7 @@ const BY_KEY: Record<string, IconName> = {
   gateway: 'alt_route', 'event-gateway': 'call_split', parallel: 'fork_right', aggregate: 'stacks', filter: 'filter_alt', 'state-machine': 'account_tree',
   'form-start': 'dynamic_form', 'form-result': 'assignment_turned_in', page: 'web',
   script: 'code', get: 'download', set: 'edit', new: 'add_box', log: 'list_alt', serialize: 'data_object', cast: 'transform', rule: 'rule',
-  objectToRows: 'table_rows', rowsToObject: 'data_object', dbWrite: 'save', dbQuery: 'search', domainToMask: 'output', maskToDomain: 'input',
+  ormMapping: 'schema', dbBox: 'database', objectToRows: 'table_rows', rowsToObject: 'data_object', dbWrite: 'save', dbQuery: 'search', domainToMask: 'output', maskToDomain: 'input',
   'rest-request': 'http', 'rest-response': 'reply',
   'instance-source': 'database', provide: 'call_received', reply: 'reply', broadcast: 'podcasts',
 };
@@ -30,12 +30,12 @@ export function paletteIcon(key: string): IconName | undefined {
 /** The icon of a palette group (the head of the group). */
 export function groupIcon(group: string): IconName | undefined {
   if (group.startsWith('Node-RED')) return 'hub';
-  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received', Formulare: 'dynamic_form', REST: 'http', Bundles: 'extension' } as Record<string, IconName>)[group];
+  return ({ Events: 'bolt', Flow: 'alt_route', Instances: 'database', Provider: 'call_received', Formulare: 'dynamic_form', REST: 'http', Database: 'database', Bundles: 'extension' } as Record<string, IconName>)[group];
 }
 
 const TASKS: Record<string, IconName> = {
   ScriptTask: 'code', GetTask: 'download', SetTask: 'edit', NewTask: 'add_box', SerializeTask: 'data_object', CastTask: 'transform', AggregateTask: 'stacks', RedTask: 'hub', StateMachineTask: 'account_tree', PageTask: 'web',
-  ObjectToRowsTask: 'table_rows', RowsToObjectTask: 'data_object', DbWriteTask: 'save', DbQueryTask: 'search', DomainToMaskTask: 'output', MaskToDomainTask: 'input',
+  OrmMappingNode: 'schema', ObjectToRowsTask: 'table_rows', RowsToObjectTask: 'data_object', DbWriteTask: 'save', DbQueryTask: 'search', DomainToMaskTask: 'output', MaskToDomainTask: 'input',
 };
 
 /**

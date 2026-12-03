@@ -16,7 +16,7 @@ import TriggerButton from './TriggerButton.vue';
 import { isInstance } from '../instance';
 import { isManualStart, triggerText } from '../trigger';
 import { conditionLabel, isDefault, placeLabels, wirePoint } from '../wire-labels';
-import { bundleDefinitionText, bundleSubtitle, editorBundles, shapeOf, type ShapeCanvas, type ShapeComponent, type ShapeDef } from '../editor-bundles';
+import { bundleDefinitionText, bundleLinks, bundleSubtitle, editorBundles, shapeOf, type ShapeCanvas, type ShapeComponent, type ShapeDef } from '../editor-bundles';
 import { operatorText } from '../operators';
 import { FAMILY_LABEL, familyOf, outputType, text as typeText, wireType, type TypeFamily } from '../types';
 import LiveOverlay from './LiveOverlay.vue';
@@ -141,6 +141,19 @@ const edges = computed(() => {
   );
   labelled.forEach((e, i) => { e.ly = ys[i]; });
   return out;
+});
+
+/** Lines of the bundles between nodes that are not wires (a DB box to its ORM mapping node): dashed, below the nodes. */
+const links = computed(() => {
+  void props.rev;
+  void editorBundles.value;
+  const at = new Map(shapes.value.map((s) => [s.node, s.box]));
+  return shapes.value.flatMap((s) => bundleLinks(s.node).flatMap((t) => {
+    const b = at.get(t);
+    if (!b) return [];
+    const a = s.box;
+    return [{ key: `${s.node.id}>${t.id}`, x1: a.x + a.w / 2, y1: a.y + a.h / 2, x2: b.x + b.w / 2, y2: b.y + b.h / 2 }];
+  }));
 });
 
 /** Width of a type pill (as drawn below). */
@@ -498,6 +511,10 @@ defineExpose({
         <text :x="s.box.x + 10" :y="s.box.y + 16" class="frame-label" @mousedown.stop="onNodeDown(s.node, $event)">⚡ {{ s.node.name || s.node.id }}</text>
       </g>
 
+      <g class="links">
+        <line v-for="l in links" :key="l.key" class="link" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" />
+      </g>
+
       <g class="edges">
         <g v-for="e in edges" :key="e.flow.id" class="edge" :class="['t-' + e.family, liveWire(e.flow), { selected: selected === (e.flow as unknown), exception: e.exception, bad: e.problem }]"
            @mousedown.stop="onEdgeDown(e, $event)" @dblclick.stop="onEdgeDouble(e, $event)">
@@ -666,5 +683,6 @@ Drag or double-click: insert a bend point</title>
 .flow-canvas .node-icon { fill: var(--muted); pointer-events: none; }
 .flow-canvas .node.selected .node-icon { fill: var(--accent); }
 .flow-canvas .band { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 1; pointer-events: none; }
+.flow-canvas .link { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 5 4; pointer-events: none; }
 .flow-canvas .pending { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; stroke-width: 2; pointer-events: none; }
 </style>

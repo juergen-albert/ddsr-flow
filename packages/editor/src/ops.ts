@@ -170,7 +170,8 @@ export function connect(doc: FlowDocument, from: FlowNode, to: FlowNode, ports: 
   const same = (a: EObject | undefined, b: EObject | undefined, fa?: EObject, fb?: EObject) => (!a && !b) || (!!a && !!b && portKey(a, fa) === portKey(b, fb));
   const atOutputs = stage('outputs');
   if (atOutputs) return atOutputs;
-  if (handlesOf(from).length === 0) return 'this node has no output';
+  // a wire from a port of the model (sourceElement: a DB box) needs no generic output handle
+  if (!ports.sourceElement && handlesOf(from).length === 0) return 'this node has no output';
   if (flowsOf(c).some((f) => f.sourceRef === from && f.targetRef === to && (f.sourcePort || '0') === (ports.sourcePort || '0') && (f.targetPort || '') === (ports.targetPort || '')
     && same(f.sourceElement, ports.sourceElement, f.sourceFeature, ports.sourceFeature) && same(f.targetElement, ports.targetElement))) return 'this connection exists already';
   const s = FlowFactory.eINSTANCE.createSequenceFlow();

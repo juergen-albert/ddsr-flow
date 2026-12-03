@@ -66,6 +66,9 @@ export function portFlows(n: FlowNode): SequenceFlow[] {
  */
 export function portKey(element: EObject | undefined, feature?: EObject): string {
   const r = refName(element);
+  // a port of the model itself (a port of a DB box): its id
+  const own = !r && element ? (element as unknown as { id?: string | null }).id : undefined;
+  if (own) return `port:${own}`;
   if (r?.parameter) return `op:${r.operation}(${r.parameter})`;
   const e = refName(feature)?.exception;
   if (e) return `op:${r?.operation ?? '?'}!${e}`;

@@ -35,7 +35,7 @@ import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
 import { loadPayloadModels, payloadMisses } from './models';
-import { editorBundles, panelsFor, type PanelDef } from './editor-bundles';
+import { bundleView, editorBundles, editorRevision, panelsFor, type CenterView, type PanelDef } from './editor-bundles';
 import { loadEditorBundles, syncEditorBundles, WORKSPACE_BUNDLES, type LoadResult } from './bundle-loader';
 import BundleStore from './store/BundleStore.vue';
 import { CODE_FIELD, OBJECT_EDITOR } from './sdk';
@@ -138,7 +138,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const oracle = computed(() => (contracts.value ? oracleFromCatalog(contracts.value) : undefined));
 watch(rev, () => { serverProblems.value = []; });
 // doc too: another model may open with the same rev (0) and no catalog
-watch([doc, rev, oracle], () => {
+watch([doc, rev, oracle, editorRevision], () => {
   clearTimeout(timer);
   timer = setTimeout(() => { problems.value = doc.value?.problems(oracle.value) ?? []; }, 250);
 }, { immediate: true });
@@ -335,11 +335,40 @@ const wireEnds = computed(() => {
     const name = (n as unknown as { name?: string; id?: string } | undefined);
     const who = isInstance(n) ? instanceTitle(n!) : name?.name || name?.id || '?';
     if (!op) return who;
+    // a port of the model itself (a DB box): class and operation
+    const own = op as unknown as { entity?: string; operation?: { getName?(): string } | string };
+    if (kind(op) === 'DbPort') return `${who} · ${own.entity ?? '?'}.${typeof own.operation === 'string' ? own.operation : own.operation?.getName?.() ?? 'CREATE'}`;
     const attr = feature ? portKey(op, feature).split('/')[1] : undefined;
     return `${who} · ${labelOfRef(resolveRef(f as unknown as EObject, op))}${attr ? ` → .${attr}` : ''}`;
   };
   return { from: end(f.sourceRef, f.sourceElement, f.sourceFeature), to: end(f.targetRef, f.targetElement) };
 });
+
+/** The view of a bundle in the center (the mapping view, the ports of a DB box); Esc closes it. */
+const centerView = shallowRef<(CenterView & { node: FlowNode }) | undefined>();
+// another model, or the node is gone: the view closes
+watch(doc, () => { centerView.value = undefined; });
+watch(rev, () => { if (centerView.value && !(centerView.value.node as unknown as EObject).eContainer()) centerView.value = undefined; });
+const centerComponents = new Map<CenterView['component'], Component>();
+const centerComponent = (v: CenterView): Component => {
+  let c = centerComponents.get(v.component);
+  if (!c) { c = defineAsyncComponent(v.component as never); centerComponents.set(v.component, c); }
+  return c;
+};
+/** Shows the view of a bundle for a node, if a bundle has one; true when it does. */
+function showBundleView(event: 'open' | 'ports', n: FlowNode): boolean {
+  const v = bundleView(event, n);
+  if (!v) return false;
+  overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false; bundleStore.value = false;
+  selected.value = n as unknown as EObject;
+  centerView.value = { ...v, node: n };
+  return true;
+}
+/** A double click on a node: the view of its bundle, else (an instance) the class diagram of its contract. */
+function openNode(n: FlowNode) {
+  if (showBundleView('open', n)) return;
+  openInstance(n);
+}
 
 /** Opens the class diagram of an instance's contract, its wired operations marked (ein: called, aus: values flow on). */
 function openInstance(n: FlowNode) {
@@ -390,6 +419,7 @@ const portsView = computed(() => {
 });
 const classRefOf = (box: FlowNode) => (box as unknown as { classifier?: EObject }).classifier;
 function openPorts(box: FlowNode) {
+  if (showBundleView('ports', box)) return;
   const m = contracts.value;
   if (!m) { status.value = 'The class diagram needs the catalog of the broker – "Load catalog"'; return; }
   const name = classNameOf(box);
@@ -562,6 +592,7 @@ function onKey(e: KeyboardEvent) {
     case 'escape':
       menu.value = undefined;
       overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false; bundleStore.value = false;
+      centerView.value = undefined;
       return;
     // copy, cut and paste come as the browser's events (onCopy, onPaste); a paste without one: the tab's copy
     case 'copy': case 'cut': return;
@@ -829,7 +860,7 @@ watch(() => {
                   :live-view="liveView" :live-selection="liveSel" :live-focus="liveFocus" @live="liveSel = $event"
                   @selector="focusSelector" @ports="openPorts" @trigger="trigger"
                   @select="selected = $event" @select-many="selectNodes" @toggle="onToggle" @menu="onMenu"
-                  @drop="onDrop" @connect="onConnect" @open="openInstance" />
+                  @drop="onDrop" @connect="onConnect" @open="openNode" />
       <p v-else class="empty">No flow is open. "New" creates one.</p>
       <LogPanel v-if="showLog" :log="engineLog" :deployed="deployed" :name-of="modelName" @select="selectElement" @close="showLog = false" />
       <!-- the class diagram as detail, over the canvas (Esc closes it) -->
@@ -850,6 +881,16 @@ watch(() => {
         </div>
         <ContractView compact :model="contracts" :error="contractsError" :initial="[portsView.key]" :ports="portsView.ports"
                       @refresh="loadCatalog(true)" @port="onPort" />
+      </div>
+      <!-- the view of a bundle for a node: the mapping view of an ORM mapping, the ports of a DB box (Esc closes it) -->
+      <div v-if="centerView" class="overlay">
+        <div class="overlay-head">
+          <b>{{ centerView.title }}</b>
+          <span v-if="centerView.hint" class="overlay-hint">{{ centerView.hint }}</span>
+          <button @click="centerView = undefined"><Icon name="close" />Close (Esc)</button>
+        </div>
+        <component :is="centerComponent(centerView)" v-bind="centerView.props ?? {}" :node="centerView.node" :doc="doc" :rev="rev"
+                   @close="centerView = undefined" @select="(n: FlowNode) => (selected = n as unknown as EObject)" />
       </div>
       <!-- the tag administration of the broker: tree and requests (Esc closes it) -->
       <div v-if="tagAdmin" class="overlay">
@@ -931,7 +972,7 @@ watch(() => {
               <template v-else>
                 <component :is="p.component" v-for="p in selectedPanels" :key="p.id + ':' + ((selected as any).id ?? '')" v-bind="panelProps"
                            @ports="openPorts(selected as unknown as FlowNode)" @select="(n: FlowNode) => (selected = n as unknown as EObject)"
-                           @trigger="trigger(selected as unknown as FlowNode)" />
+                           @trigger="trigger(selected as unknown as FlowNode)" @open="openNode(selected as unknown as FlowNode)" />
                 <ObjectEditor :key="(selected as any).id ?? kind(selected)" :obj="selected" :doc="doc" :rev="rev" />
               </template>
               <button v-if="isA(selected, 'FlowElement')" class="danger" @click="deleteSelection"><Icon name="delete" />Delete</button>
