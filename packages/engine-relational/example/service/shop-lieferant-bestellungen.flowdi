@@ -4,22 +4,22 @@
   <shapes x="0" y="200">
     <element xsi:type="flow:StartEvent" href="shop-lieferant-bestellungen.xmi#anfrage"/>
   </shapes>
-  <shapes x="170" y="200">
-    <element xsi:type="reltasks:DbQueryTask" href="shop-lieferant-bestellungen.xmi#lieferantDa"/>
+  <shapes x="345" y="20">
+    <element xsi:type="reltasks:OrmMappingNode" href="shop-lieferant-bestellungen.xmi#mapping"/>
   </shapes>
-  <shapes x="170" y="300">
-    <element xsi:type="flow:BoundaryEvent" href="shop-lieferant-bestellungen.xmi#lieferantFehlt"/>
+  <shapes x="170" y="173">
+    <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#lieferanten"/>
   </shapes>
-  <shapes x="170" y="400">
+  <shapes x="200" y="400">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort404"/>
   </shapes>
-  <shapes x="340" y="200">
-    <element xsi:type="reltasks:DbQueryTask" href="shop-lieferant-bestellungen.xmi#offen"/>
+  <shapes x="480" y="173">
+    <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#bestellungen"/>
   </shapes>
-  <shapes x="510" y="200">
+  <shapes x="790" y="200">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-lieferant-bestellungen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="680" y="200">
+  <shapes x="960" y="200">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort200"/>
   </shapes>
 </flowdi:FlowDiagram>

@@ -4,22 +4,25 @@
   <shapes x="0" y="200">
     <element xsi:type="flow:StartEvent" href="shop-bestellung-lesen.xmi#anfrage"/>
   </shapes>
-  <shapes x="170" y="200">
-    <element xsi:type="reltasks:DbQueryTask" href="shop-bestellung-lesen.xmi#lesen"/>
+  <shapes x="200" y="20">
+    <element xsi:type="reltasks:OrmMappingNode" href="shop-bestellung-lesen.xmi#mapping"/>
   </shapes>
-  <shapes x="340" y="200">
+  <shapes x="170" y="173">
+    <element xsi:type="reltasks:DbBox" href="shop-bestellung-lesen.xmi#bestellungen"/>
+  </shapes>
+  <shapes x="460" y="200">
     <element xsi:type="flow:ExclusiveGateway" href="shop-bestellung-lesen.xmi#gefunden"/>
   </shapes>
-  <shapes x="340" y="400">
+  <shapes x="460" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort404"/>
   </shapes>
-  <shapes x="510" y="200">
+  <shapes x="630" y="200">
     <element xsi:type="flow:ScriptTask" href="shop-bestellung-lesen.xmi#summe"/>
   </shapes>
-  <shapes x="680" y="200">
+  <shapes x="800" y="200">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-bestellung-lesen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="850" y="200">
+  <shapes x="970" y="200">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort200"/>
   </shapes>
 </flowdi:FlowDiagram>
