@@ -123,7 +123,8 @@ function columnsOfEntry(index: MappingIndex, m: AttributeEntry): { columns: stri
     case 'id': case 'basic': case 'version': {
       const gv = get<EObject>(m.mapping, 'generatedValue');
       const strategy = gv ? String(get(gv, 'strategy')?.getName?.() ?? get(gv, 'strategy') ?? '') : undefined;
-      const enumerated = get(m.mapping, 'enumerated');
+      // enumerated has a default (ORDINAL): show it only for an attribute of an enum type
+      const enumerated = m.feature?.getEType()?.eClass().getName() === 'EEnum' ? get(m.mapping, 'enumerated') : undefined;
       const note = [m.kind === 'id' ? 'key' : m.kind === 'version' ? 'version' : '', strategy ? `generated ${strategy}` : '', enumerated ? `enum ${String((enumerated as { getName?(): string }).getName?.() ?? enumerated)}` : '']
         .filter(Boolean).join(', ');
       return { columns: [colText(columnOf(m.mapping))], ...(note ? { note } : {}) };

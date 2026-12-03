@@ -13,7 +13,7 @@
   <shapes x="340" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort400"/>
   </shapes>
-  <shapes x="980" y="20">
+  <shapes x="1040" y="20">
     <element xsi:type="reltasks:OrmMappingNode" href="shop-bestellung-anlegen.xmi#mapping"/>
   </shapes>
   <shapes x="500" y="173">
@@ -22,31 +22,31 @@
   <shapes x="530" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort404"/>
   </shapes>
-  <shapes x="770" y="173">
+  <shapes x="810" y="173">
     <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#lieferanten"/>
   </shapes>
-  <shapes x="1040" y="173">
+  <shapes x="1120" y="173">
     <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#besteller"/>
   </shapes>
-  <shapes x="930" y="400">
+  <shapes x="990" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort422"/>
   </shapes>
-  <shapes x="1310" y="200">
+  <shapes x="1430" y="200">
     <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#neu"/>
   </shapes>
-  <shapes x="1480" y="173">
+  <shapes x="1610" y="173">
     <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#bestellungen"/>
   </shapes>
-  <shapes x="1510" y="400">
+  <shapes x="1640" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort409"/>
   </shapes>
-  <shapes x="1750" y="200">
+  <shapes x="1920" y="200">
     <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#summe"/>
   </shapes>
-  <shapes x="1920" y="200">
+  <shapes x="2090" y="200">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-bestellung-anlegen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="2090" y="200">
+  <shapes x="2260" y="200">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort201"/>
   </shapes>
 </flowdi:FlowDiagram>

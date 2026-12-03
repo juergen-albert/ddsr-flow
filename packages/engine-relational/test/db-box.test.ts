@@ -61,6 +61,9 @@ describe('the description of a mapping set (mapping view, ports of a DB box)', (
     expect(b.features.find((f) => f.name === 'nummer')).toMatchObject({ mapping: 'id', columns: ['bestellung.nummer'], note: 'key, generated IDENTITY' });
     expect(b.features.find((f) => f.name === 'kunde')).toMatchObject({ mapping: 'manyToOne', reference: 'cross', columns: ['bestellung.kunde_kundennummer → kunde.kundennummer'] });
     expect(b.features.find((f) => f.name === 'summe')).toMatchObject({ mapping: 'transient' });
+    // the default ORDINAL of enumerated shows only at an enum attribute
+    expect(b.features.find((f) => f.name === 'status')?.note).toBe('enum STRING');
+    expect(b.features.find((f) => f.name === 'datum')?.note).toBeUndefined();
     expect(info.domain).toEqual({ nsURI: 'http://example.org/ddsr-flow/shop/1.0', name: 'shop' });
     expect(info.schema).toEqual({ name: 'shop', resource: 'shop.schema.xmi' });
     expect(info.findings.filter((f) => f.severity === 'error')).toEqual([]);
