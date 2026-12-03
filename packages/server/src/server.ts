@@ -58,6 +58,9 @@
 //   /rest/…, GET /rest/openapi.json      the REST routes of the running flows (bundle rest, rest.ts): bearer token
 //                                        DDSR_FLOW_REST_TOKEN; models of the bundle relational below FLOW_RELATIONAL_DIR
 //                                        (default <data>/relational), databases <data>/relational/<name>.sqlite
+//   GET    /api/relational/mappings|mapping|proposal  the mapping sets of the bundle relational for the editor:
+//                                        the files, the description of one (classes against tables, findings),
+//                                        the proposal from its domain (relational.ts)
 //   GET    /                             the editor (@ddsr-flow/editor build), when present
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -77,6 +80,7 @@ import { formsRoutes } from './forms.js';
 import { REST_HUB, RestHub } from '@ddsr-flow/engine-rest';
 import { DATABASES, FileMappingSource, FileMaskSource, MAPPING_SOURCE, MASK_SOURCE, SqliteDatabases } from '@ddsr-flow/engine-relational';
 import { restRoutes } from './rest.js';
+import { relationalRoutes } from './relational.js';
 import { loadBundles, type LoadedBundles } from './bundles.js';
 import { BundleStore, type StoreOptions } from './store/store.js';
 import { storeRoutes } from './store/routes.js';
@@ -380,6 +384,7 @@ export class FlowServer {
     formsRoutes(app, { hub: () => this.forms, editorDir: () => editor, modelPaths: () => this.modelPaths() });
     // the REST routes of the flows: own limit, the body is read after the access check
     restRoutes(app, { hub: () => this.rest });
+    relationalRoutes(app, { dir: () => this.relationalDir });
     app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
     app.use(express.json({ limit: '1mb' }));
     this.routes(app);
