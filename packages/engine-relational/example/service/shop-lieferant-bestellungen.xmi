@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes on one mapping node: "Lieferanten" (Lieferant.READ, EXISTS) and "Bestellungen" (Bestellung.READ, a list). -->
+<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes, the mapping node wired to the input "Mapping" of both: "Lieferanten" (Lieferant.READ, EXISTS) and "Bestellungen" (Bestellung.READ, a list). -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-lieferant-bestellungen" name="Offene Bestellungen eines Lieferanten">
   <rootElements xsi:type="flow:Process" id="shop-lieferant-bestellungen-process" name="Offene Bestellungen eines Lieferanten">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
       <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="GET" path="/shop/lieferanten/{id}/bestellungen" operationId="offeneBestellungen" summary="Offene Bestellungen eines Lieferanten"><parameters name="id" in="PATH" type="INTEGER" required="true" description="die Lieferanten-Id"/><parameters name="seit" in="QUERY" type="DATE" description="nur Bestellungen ab diesem Datum"/></eventDefinitions>
     </flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi"/>
-    <flowElements xsi:type="reltasks:DbBox" id="lieferanten" name="Lieferanten" mapping="mapping" database="shop">
+    <flowElements xsi:type="reltasks:DbBox" id="lieferanten" name="Lieferanten" database="shop">
       <ports id="lieferanten.Lieferant.READ" entity="Lieferant" operation="READ" condition="lieferantenId = :id" result="EXISTS"/>
     </flowElements>
     <flowElements xsi:type="flow:BoundaryEvent" id="lieferantFehlt" name="Lieferant fehlt" attachedToRef="lieferanten" cancelActivity="false">
@@ -15,13 +15,15 @@
     <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404"></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellungen" mapping="mapping" database="shop">
+    <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellungen" database="shop">
       <ports id="bestellungen.Bestellung.READ" entity="Bestellung" operation="READ" condition="lieferant = :id and datum &gt;= :seit? and status &lt;&gt; &#x27;GELIEFERT&#x27;" fetch="lieferadresse" orderBy="datum"/>
     </flowElements>
     <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellungen → Liste" masks="shop.masks.xmi" mask="BestellungFuerLieferant"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort200" name="Antwort 200">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort200-def" status="200" many="true"><outputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellungFuerLieferant"/></eventDefinitions>
     </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-lieferanten" sourceRef="mapping" targetRef="lieferanten"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-bestellungen" sourceRef="mapping" targetRef="bestellungen"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="lieferanten" targetElement="lieferanten.Lieferant.READ"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="lieferanten" sourceElement="lieferanten.Lieferant.READ" targetRef="bestellungen" targetElement="bestellungen.Bestellung.READ"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="lieferantFehlt" targetRef="antwort404"></flowElements>

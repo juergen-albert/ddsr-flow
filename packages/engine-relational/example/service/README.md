@@ -2,8 +2,11 @@
 
 Drei Flows über dem Shop-Beispiel (Domäne `../shop.ecore`, Mapping `../shop.orm.xmi`, Masken
 `../shop.masks.xmi`, Vertragstypen `../shop-api.ecore`, Testdaten `../shop.seed.sql`). Beschreibung:
-`docs/shop-service.md`. Die Datenbank-Zugriffe sind DB-Boxen (Ports `Klasse.OPERATION`), die auf den
-ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`) verweisen (`docs/relational-mapping.md` §9.1).
+`docs/shop-service.md`. Die Datenbank-Zugriffe sind DB-Boxen (Ports `Klasse.OPERATION`); ein Draht vom
+ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`) geht in den Eingang „Mapping“ jeder Box
+(`docs/relational-mapping.md` §9.1). `shop-bestellung-anlegen` hat **eine** Box mit vier Ports
+(`Kunde.READ`, `Lieferant.READ`, `Besteller.READ`, `Bestellung.CREATE`); die Fehlerausgänge der Ports gehen
+an die Antworten 404, 422, 422 und 409.
 
 | Flow | Route | Antwort |
 |---|---|---|

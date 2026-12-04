@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. Four DB boxes on one mapping node: the checks Kunde.READ, Lieferant.READ, Besteller.READ (EXISTS), each with its own exception output, and Bestellung.CREATE (the database gives the number). -->
+<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. One DB box (database shop), its input "Mapping" wired to the mapping node: the checks Kunde.READ, Lieferant.READ, Besteller.READ (EXISTS) one after the other, then Bestellung.CREATE (the database gives the number). Each port has its error output (Kunde 404, Lieferant and Besteller 422, Bestellung 409). -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-anlegen" name="Bestellung anlegen">
   <rootElements xsi:type="flow:Process" id="shop-bestellung-anlegen-process" name="Bestellung anlegen">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
@@ -11,59 +11,54 @@
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort400-def" status="400" errorCode="InvalidOrder" message="an order needs at least one line, each with menge &gt; 0"></eventDefinitions>
     </flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi"/>
-    <flowElements xsi:type="reltasks:DbBox" id="kunden" name="Kunden" mapping="mapping" database="shop">
-      <ports id="kunden.Kunde.READ" entity="Kunde" operation="READ" condition="kundennummer = :kunde.kundennummer" result="EXISTS"/>
+    <flowElements xsi:type="reltasks:DbBox" id="shop" name="Shop" database="shop">
+      <ports id="shop.Kunde.READ" entity="Kunde" operation="READ" condition="kundennummer = :kunde.kundennummer" result="EXISTS"/>
+      <ports id="shop.Lieferant.READ" entity="Lieferant" operation="READ" condition="lieferantenId = :lieferant.lieferantenId" result="EXISTS"/>
+      <ports id="shop.Besteller.READ" entity="Besteller" operation="READ" condition="personalnummer = :besteller.personalnummer" result="EXISTS"/>
+      <ports id="shop.Bestellung.CREATE" entity="Bestellung" operation="CREATE"/>
     </flowElements>
-    <flowElements xsi:type="flow:BoundaryEvent" id="kundeFehlt" name="Kunde fehlt" attachedToRef="kunden" cancelActivity="false">
-      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="kundeFehlt-def" errorCode="NotFound"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="kundeFehlt" name="Kunde fehlt" attachedToRef="shop" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="kundeFehlt-def" errorCode="Kunde.READ"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="lieferantFehlt" name="Lieferant fehlt" attachedToRef="shop" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="lieferantFehlt-def" errorCode="Lieferant.READ"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="bestellerFehlt" name="Besteller fehlt" attachedToRef="shop" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="bestellerFehlt-def" errorCode="Besteller.READ"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="konflikt" name="Konflikt" attachedToRef="shop" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="konflikt-def" errorCode="Bestellung.CREATE"/>
     </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404"></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="reltasks:DbBox" id="lieferanten" name="Lieferanten" mapping="mapping" database="shop">
-      <ports id="lieferanten.Lieferant.READ" entity="Lieferant" operation="READ" condition="lieferantenId = :lieferant.lieferantenId" result="EXISTS"/>
-    </flowElements>
-    <flowElements xsi:type="flow:BoundaryEvent" id="lieferantFehlt" name="Lieferant fehlt" attachedToRef="lieferanten" cancelActivity="false">
-      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="lieferantFehlt-def" errorCode="NotFound"/>
-    </flowElements>
-    <flowElements xsi:type="reltasks:DbBox" id="besteller" name="Besteller" mapping="mapping" database="shop">
-      <ports id="besteller.Besteller.READ" entity="Besteller" operation="READ" condition="personalnummer = :besteller.personalnummer" result="EXISTS"/>
-    </flowElements>
-    <flowElements xsi:type="flow:BoundaryEvent" id="bestellerFehlt" name="Besteller fehlt" attachedToRef="besteller" cancelActivity="false">
-      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="bestellerFehlt-def" errorCode="NotFound"/>
-    </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="antwort422" name="Antwort 422">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort422-def" status="422"></eventDefinitions>
-    </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="neu" name="Status, Datum" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, status: &#x27;OFFEN&#x27;, datum: new Date().toISOString() })"/>
-    <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellungen" mapping="mapping" database="shop">
-      <ports id="bestellungen.Bestellung.CREATE" entity="Bestellung" operation="CREATE"/>
-    </flowElements>
-    <flowElements xsi:type="flow:BoundaryEvent" id="konflikt" name="Konflikt" attachedToRef="bestellungen" cancelActivity="false">
-      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="konflikt-def" errorCode="Constraint"/>
     </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="antwort409" name="Antwort 409">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort409-def" status="409" message="the order does not fit the data of the database"></eventDefinitions>
     </flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="neu" name="Status, Datum" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, status: &#x27;OFFEN&#x27;, datum: new Date().toISOString() })"/>
     <flowElements xsi:type="flow:ScriptTask" id="summe" name="Summe" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, summe: Math.round((payload.positionen ?? []).reduce((s, p) =&gt; s + p.menge * (p.einzelpreis ?? 0), 0) * 100) / 100 })"/>
     <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellung → Bestätigung" masks="shop.masks.xmi" mask="BestellBestaetigung"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort201" name="Antwort 201">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort201-def" status="201"><outputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellBestaetigung"/></eventDefinitions>
     </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-mapping" sourceRef="mapping" targetRef="shop"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="zuDomaene"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="zuDomaene" targetRef="positionenOk"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w-gueltig" name="ja" sourceRef="positionenOk" targetRef="kunden" targetElement="kunden.Kunde.READ"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-gueltig" name="ja" sourceRef="positionenOk" targetRef="shop" targetElement="shop.Kunde.READ"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w4" name="nein" sourceRef="positionenOk" targetRef="antwort400">
       <conditionExpression language="http://ecma-international.org/ecma-262" body="!(payload.positionen?.length &gt; 0) || payload.positionen.some((p) =&gt; !(p.menge &gt; 0))"/>
     </flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="kunden" sourceElement="kunden.Kunde.READ" targetRef="lieferanten" targetElement="lieferanten.Lieferant.READ"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="shop" sourceElement="shop.Kunde.READ" targetRef="shop" targetElement="shop.Lieferant.READ"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w6" sourceRef="kundeFehlt" targetRef="antwort404"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w7" sourceRef="lieferanten" sourceElement="lieferanten.Lieferant.READ" targetRef="besteller" targetElement="besteller.Besteller.READ"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w7" sourceRef="shop" sourceElement="shop.Lieferant.READ" targetRef="shop" targetElement="shop.Besteller.READ"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w8" sourceRef="lieferantFehlt" targetRef="antwort422"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w9" sourceRef="besteller" sourceElement="besteller.Besteller.READ" targetRef="neu"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w9" sourceRef="shop" sourceElement="shop.Besteller.READ" targetRef="neu"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w10" sourceRef="bestellerFehlt" targetRef="antwort422"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w11" sourceRef="neu" targetRef="bestellungen" targetElement="bestellungen.Bestellung.CREATE"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w13" sourceRef="bestellungen" sourceElement="bestellungen.Bestellung.CREATE" targetRef="summe"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w11" sourceRef="neu" targetRef="shop" targetElement="shop.Bestellung.CREATE"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w13" sourceRef="shop" sourceElement="shop.Bestellung.CREATE" targetRef="summe"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w14" sourceRef="konflikt" targetRef="antwort409"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w15" sourceRef="summe" targetRef="zuMaske"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w16" sourceRef="zuMaske" targetRef="antwort201"></flowElements>
