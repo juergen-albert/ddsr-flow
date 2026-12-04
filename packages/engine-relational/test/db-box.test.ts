@@ -2,15 +2,17 @@
 // findings) and the operations of its ports against a temp SQLite file with the seed data: CREATE
 // (the database gives the number; an existing key is a Constraint), READ (LIST, FIRST, EXISTS),
 // UPDATE (the key must exist), DELETE (the contained lines go too; then NotFound); the validation of
-// the box (wires at ports; with the description of the mapping only root classes).
+// the box (the mapping wire into the input "Mapping", wires at ports; with the description of the
+// mapping only root classes); in a flow: the failure of a port goes to the error output of the port,
+// else to the exception output of the box.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import '@ddsr-flow/model/reltasks';
-import { registryWith, validate } from '@ddsr-flow/engine';
+import { Engine, registryWith, validate, type EngineEvent } from '@ddsr-flow/engine';
 import { ENGINE_BUNDLES } from '../../engine/test/bundles.js';
-import { model } from '../../engine/test/fake.js';
+import { model, until } from '../../engine/test/fake.js';
 import { PersistenceError, type SqlConnection } from '../src/database.js';
 import { describeMapping, offeredPorts, rememberMapping, runPort, type DbPortLike } from '../src/db-box.js';
 import { createRelationalBundle } from '../src/handlers.js';
@@ -113,17 +115,19 @@ describe('the operations of the ports', () => {
   });
 });
 
-const BOX_FLOW = (entity: string, wired = true) => `<?xml version="1.0" encoding="UTF-8"?>
+const BOX_FLOW = (entity: string, wired = true, more = '', mappingWire = '<flowElements xsi:type="flow:SequenceFlow" id="fm" sourceRef="m" targetRef="db"/>') => `<?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" id="d" name="box">
   <rootElements xsi:type="flow:Process" id="p" name="p">
     <flowElements xsi:type="flow:StartEvent" id="go"/>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="m" location="shop.orm.xmi"/>
-    <flowElements xsi:type="reltasks:DbBox" id="db" mapping="m" database="shop">
+    <flowElements xsi:type="reltasks:DbBox" id="db" database="shop">
       <ports id="db.read" entity="${entity}" operation="READ" condition="nummer = :nummer" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="ops:LogTask" id="out"/>
+    ${mappingWire}
     <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="db"${wired ? ' targetElement="db.read"' : ''}/>
     <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="db" sourceElement="db.read" targetRef="out"/>
+    ${more}
   </rootElements>
 </flow:Definitions>`;
 
@@ -133,12 +137,88 @@ describe('validation of the DB box', () => {
 
   it('the ports and the wires: a wire ends at a port; with the description of the mapping, only root classes', () => {
     expect(errors(BOX_FLOW('Bestellung'))).toEqual([]);
-    expect(errors(BOX_FLOW('Bestellung', false))).toEqual(['f1: A flow into the DB box must end at a port of the box (⚙ in the head of the box)']);
+    expect(errors(BOX_FLOW('Bestellung', false))).toEqual(['f1: The input "Mapping" of the DB box accepts only an ORM mapping (a value goes into a port: targetElement)']);
     // the editor knows the mapping (fetched from the server): a port of a contained class is an error
     expect(errors(BOX_FLOW('Bestellposition'))).toEqual([]);
     rememberMapping(describeMapping(mapping, 'shop.orm.xmi'));
     expect(errors(BOX_FLOW('Bestellposition'))).toEqual([
       'db: The port Bestellposition.READ is not in the mapping shop.orm.xmi: Bestellposition is not a root class of the mapping (⚙: choose the ports again)',
     ]);
+  });
+
+  it('the mapping comes from the wire into the input "Mapping": none, two, into a port, from a mapping elsewhere, into a mapping node', () => {
+    expect(errors(BOX_FLOW('Bestellung', true, '', ''))).toEqual(['db: The DB box gets no mapping (connect an ORM mapping to its input "Mapping"); without it the box has no ports']);
+    const second = '<flowElements xsi:type="reltasks:OrmMappingNode" id="m2" location="other.orm.xmi"/><flowElements xsi:type="flow:SequenceFlow" id="fm2" sourceRef="m2" targetRef="db"/>';
+    expect(errors(BOX_FLOW('Bestellung', true, second))).toEqual(['db: The DB box gets two or more mappings: connect one ORM mapping to its input "Mapping"']);
+    expect(errors(BOX_FLOW('Bestellung', true, '', '<flowElements xsi:type="flow:SequenceFlow" id="fm" sourceRef="m" targetRef="db" targetElement="db.read"/>'))).toEqual([
+      'fm: An ORM mapping goes only into the input "Mapping" of the DB box, not into a port',
+    ]);
+    expect(errors(BOX_FLOW('Bestellung', true, '<flowElements xsi:type="flow:SequenceFlow" id="fx" sourceRef="m" targetRef="out"/><flowElements xsi:type="flow:SequenceFlow" id="fy" sourceRef="go" targetRef="m"/>'))).toEqual([
+      'fy: An ORM mapping has no input',
+      'fx: An ORM mapping feeds only the input "Mapping" of a DB box',
+    ]);
+  });
+
+  it('the error output of a port names a port of the box', () => {
+    const boundary = (code: string) => `<flowElements xsi:type="flow:BoundaryEvent" id="err" attachedToRef="db" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="err-def" errorCode="${code}"/></flowElements>
+      <flowElements xsi:type="flow:SequenceFlow" id="fe" sourceRef="err" targetRef="out"/>`;
+    expect(errors(BOX_FLOW('Bestellung', true, boundary('Bestellung.READ')))).toEqual([]);
+    expect(errors(BOX_FLOW('Bestellung', true, boundary('NotFound')))).toEqual([]);
+    expect(errors(BOX_FLOW('Bestellung', true, boundary('Kunde.READ')))).toEqual(['err: The error output Kunde.READ has no port on the DB box (⚙: select the port Kunde.READ)']);
+  });
+});
+
+/** Two READ ports (Kunde, Lieferant; EXISTS) one after the other; the error output of Kunde.READ, and the exception output of the box. */
+const CHECKS = (kunde: string, lieferant: number, kundeError = true) => `<?xml version="1.0" encoding="UTF-8"?>
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" id="d" name="checks">
+  <rootElements xsi:type="flow:Process" id="p" name="p">
+    <flowElements xsi:type="flow:StartEvent" id="go"/>
+    <flowElements xsi:type="flow:ScriptTask" id="werte" scriptFormat="http://ecma-international.org/ecma-262" script="({ kunde: '${kunde}', lieferant: ${lieferant} })"/>
+    <flowElements xsi:type="reltasks:OrmMappingNode" id="m" location="shop.orm.xmi"/>
+    <flowElements xsi:type="reltasks:DbBox" id="db" database="shop">
+      <ports id="db.kunde" entity="Kunde" operation="READ" condition="kundennummer = :kunde" result="EXISTS"/>
+      <ports id="db.lieferant" entity="Lieferant" operation="READ" condition="lieferantenId = :lieferant" result="EXISTS"/>
+    </flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="kundeFehlt" attachedToRef="db" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="kf" errorCode="Kunde.READ"/></flowElements>
+    <flowElements xsi:type="flow:BoundaryEvent" id="fehler" attachedToRef="db" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="fd"/></flowElements>
+    <flowElements xsi:type="ops:LogTask" id="ok"/>
+    <flowElements xsi:type="ops:LogTask" id="kundeLog"/>
+    <flowElements xsi:type="ops:LogTask" id="boxLog"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="fm" sourceRef="m" targetRef="db"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="werte"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="werte" targetRef="db" targetElement="db.kunde"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="db" sourceElement="db.kunde" targetRef="db" targetElement="db.lieferant"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="db" sourceElement="db.lieferant" targetRef="ok"/>
+    ${kundeError ? '<flowElements xsi:type="flow:SequenceFlow" id="f5" sourceRef="kundeFehlt" targetRef="kundeLog"/>' : ''}
+    <flowElements xsi:type="flow:SequenceFlow" id="f6" sourceRef="fehler" targetRef="boxLog"/>
+  </rootElements>
+</flow:Definitions>`;
+
+describe('the error outputs of the ports in a flow', () => {
+  const exampleDb = new SqliteDatabases({ dir: mkdtempSync(join(tmpdir(), 'relational-ports-')), seedDir: exampleDir, files: {} });
+  afterAll(() => exampleDb.close());
+  const registry = registryWith(...ENGINE_BUNDLES, createRelationalBundle({ mappings: new FileMappingSource(exampleDir), databases: exampleDb }));
+  let engine: Engine | undefined;
+  afterEach(async () => { await engine?.close(); engine = undefined; });
+  const run = async (xmi: string) => {
+    const events: EngineEvent[] = [];
+    engine = new Engine({ registry, onEvent: (e) => events.push(e) });
+    expect(validate(model(xmi), { registry }).filter((p) => p.severity === 'error')).toEqual([]);
+    await engine.deploy(model(xmi), 'checks');
+    await until('a log', () => events.some((e) => e.type === 'log'));
+    return events.filter((e) => e.type === 'log').map((e) => [e.element, (e.value as { exception?: string; operation?: string } | undefined)?.operation ?? 'value']);
+  };
+
+  it('both exist: the value goes on from port to port', async () => {
+    expect(await run(CHECKS('K-1', 7))).toEqual([['ok', 'value']]);
+  });
+  it('the failure of a port goes to its error output', async () => {
+    expect(await run(CHECKS('K-99', 7))).toEqual([['kundeLog', 'Kunde.READ']]);
+  });
+  it('a port without an error output: to the exception output of the box (not to the error output of another port)', async () => {
+    expect(await run(CHECKS('K-1', 99))).toEqual([['boxLog', 'Lieferant.READ']]);
+  });
+  it('an error output without a wire: to the exception output of the box', async () => {
+    expect(await run(CHECKS('K-99', 7, false))).toEqual([['boxLog', 'Kunde.READ']]);
   });
 });

@@ -1,21 +1,24 @@
 // The ORM mapping node and the DB box (2026-12-03, docs/relational-mapping.md §9, docs/shop-service.md
-// §7): the mapping node refers to a mapping set (.orm.xmi); the DB box refers to the mapping node and
-// is a component with ports. A port is a pair of class and operation (reltasks:DbPort): CREATE, READ,
-// UPDATE, DELETE of a root class of the mapping (an entity that no class contains). A flow into the
-// box ends at a port (targetElement), a flow out of the box starts at a port (sourceElement). The
-// box reuses the code of the database tasks (ObjectToRows, writeRows, queryRows, RowsToObject).
+// §7): the mapping node refers to a mapping set (.orm.xmi); a wire from the mapping node into the
+// input "Mapping" of a DB box (a flow without targetElement, as the input "Instanzen" of an instance
+// box, 2026-12-04) gives the box its mapping set. The box is a component with ports. A port is a pair
+// of class and operation (reltasks:DbPort): CREATE, READ, UPDATE, DELETE of a root class of the
+// mapping (an entity that no class contains). A flow into the box ends at a port (targetElement), a
+// flow out of the box starts at a port (sourceElement). Each port has an error output: an error
+// boundary event of the box with errorCode = the name of the port (Class.OPERATION). The box reuses
+// the code of the database tasks (ObjectToRows, writeRows, queryRows, RowsToObject).
 // Also here: the description of a mapping set for the editor (MappingInfo: classes and features
 // against tables and columns, the findings of the validator) and a cache of these descriptions that
 // the validation in the editor reads (the editor fetches them from the server). No Node imports.
 import type { EClass, EObject, EReference, EStructuralFeature } from '@emfts/core';
-import { ANY, type ActivityHandler, type DeploymentContext, type ElementHandler, type Token } from '@ddsr-flow/engine';
+import { ANY, FlowFailure, definitionsOf, kind, type ActivityHandler, type CoreHost, type DeploymentContext, type ElementHandler, type FailurePlace, type Token } from '@ddsr-flow/engine';
 import { DATABASES, PersistenceError, parseCondition, queryRows, writeRows, type Databases, type SqlConnection, type SqlValue } from './database.js';
 import { ident } from './ddl.js';
 import { arr, get, nameOf } from './emf.js';
 import { fromGraphJson, toGraphJson } from './graph-json.js';
 import { MappingIndex, classKey, joinPairs, kindOfType, mappingsOf, primaryKeyOf, tableName, tableOfColumn, type AttributeEntry } from './model.js';
 import { RowMapper } from './rows.js';
-import { MAPPING_SOURCE, RELTASKS_NS, persistence, raiseAt, type MappingSource, type RelationalSources } from './shared.js';
+import { MAPPING_SOURCE, RELTASKS_NS, boundaryOf, persistence, raiseAt, type MappingSource, type RelationalSources } from './shared.js';
 import { check } from './validate.js';
 
 /** The operations of a port (reltasks:DbOperation). */
@@ -212,7 +215,12 @@ export interface DbPortLike {
   id?: string | null; entity?: string | null; operation?: unknown; condition?: string | null; fetch?: string | null; orderBy?: string | null;
   descending?: boolean | null; limit?: number | null; result?: unknown;
 }
-interface DbBoxLike { id?: string | null; name?: string | null; database?: string | null; mapping?: { location?: string | null } | null; ports?: { toArray(): DbPortLike[] } }
+interface DbBoxLike { id?: string | null; name?: string | null; database?: string | null; ports?: { toArray(): DbPortLike[] } }
+/** A sequence flow as the box reads it. */
+interface FlowLike { sourceRef?: unknown; targetRef?: unknown; targetElement?: unknown; sourceElement?: unknown }
+
+/** The type of the wire from a mapping node to a DB box (engine validation). */
+export const MAPPING_TYPE = 'mapping';
 
 const enumName = (v: unknown, fallback: string): string => {
   if (v === null || v === undefined) return fallback;
@@ -227,8 +235,31 @@ export const resultOfPort = (p: DbPortLike): string => enumName(p.result, 'LIST'
 /** The name of a port: Class.OPERATION (also the operation in a failure). */
 export const portName = (p: DbPortLike): string => `${p.entity ?? '?'}.${operationOf(p)}`;
 export const portsOf = (box: EObject): DbPortLike[] => (box as unknown as DbBoxLike).ports?.toArray() ?? [];
-/** The location of the mapping set of a box (through its mapping node). */
-export const locationOf = (box: EObject): string | undefined => (box as unknown as DbBoxLike).mapping?.location ?? undefined;
+const isObject = (o: unknown): o is EObject => !!o && typeof (o as EObject).eClass === 'function';
+export const isMappingNode = (o: unknown): boolean => isObject(o) && kind(o) === 'OrmMappingNode';
+export const isDbBox = (o: unknown): boolean => isObject(o) && kind(o) === 'DbBox';
+
+/** The flows of the container of an element (a process or a sub-process). */
+function flowsAround(o: EObject): FlowLike[] {
+  const c = o.eContainer() as unknown as { flowElements?: { toArray(): EObject[] } } | null;
+  return (c?.flowElements?.toArray() ?? []).filter((x) => kind(x) === 'SequenceFlow') as unknown as FlowLike[];
+}
+
+/** The mapping wires of a box: the flows from a mapping node into its input "Mapping". */
+export const mappingWires = (box: EObject): FlowLike[] => flowsAround(box).filter((f) => f.targetRef === box && isMappingNode(f.sourceRef));
+
+/** The mapping node of a box: the source of the wire into its input "Mapping" (the first, when there are several). */
+export function mappingNodeOf(box: EObject): EObject | undefined {
+  return mappingWires(box)[0]?.sourceRef as EObject | undefined;
+}
+
+/** The location of the mapping set of a box (through the mapping node that is wired to it). */
+export const locationOf = (box: EObject): string | undefined => (mappingNodeOf(box) as { location?: string | null } | undefined)?.location ?? undefined;
+
+/** The errorCode of an error boundary event (the error output of a port: the name of the port). */
+export function errorCodeOf(boundary: EObject): string | undefined {
+  return (definitionsOf(boundary).find((d) => kind(d) === 'ErrorEventDefinition') as { errorCode?: string | null } | undefined)?.errorCode ?? undefined;
+}
 
 // ------------------------------------------------------------------ handlers
 
@@ -239,10 +270,18 @@ export function mappingNodeHandler(): ElementHandler {
     validate(n, ctx) {
       const location = (n as unknown as { location?: string | null }).location;
       if (!location) ctx.error(n, 'The ORM mapping needs a location (an .orm.xmi file)');
-      if (ctx.incoming(n).length || ctx.outgoing(n).length) ctx.error(n, 'The ORM mapping has no inputs and no outputs: a DB box refers to it');
+      for (const f of ctx.incoming(n)) ctx.error(f as unknown as EObject, 'An ORM mapping has no input');
+      const out = ctx.outgoing(n);
+      if (!out.length) ctx.warning(n, 'The ORM mapping feeds no DB box (connect it to the input "Mapping" of a DB box)');
+      for (const f of out) {
+        // into a port of a box: the box says it
+        if (!isDbBox(f.targetRef)) ctx.error(f as unknown as EObject, 'An ORM mapping feeds only the input "Mapping" of a DB box');
+      }
       const info = knownMapping(location);
       for (const f of info?.findings.filter((x) => x.severity === 'error') ?? []) ctx.warning(n, `Mapping ${f.rule} ${f.path}: ${f.message}`);
     },
+    outputType: () => MAPPING_TYPE,
+    // the boxes read the mapping set; the node itself sends nothing
     compile() { return {}; },
   };
 }
@@ -272,8 +311,10 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
     ports: true,
     validate(n, ctx) {
       const box = n as unknown as DbBoxLike;
-      if (!box.mapping) ctx.error(n, 'The DB box needs an ORM mapping (inspector: Mapping; a line to the mapping node)');
-      else if (!box.mapping.location) ctx.error(n, 'The mapping node of the DB box has no location');
+      const mappings = ctx.incoming(n).filter((f) => isMappingNode(f.sourceRef));
+      if (!mappings.length) ctx.error(n, 'The DB box gets no mapping (connect an ORM mapping to its input "Mapping"); without it the box has no ports');
+      else if (mappings.length > 1) ctx.error(n, 'The DB box gets two or more mappings: connect one ORM mapping to its input "Mapping"');
+      else if (!(mappings[0].sourceRef as { location?: string | null }).location) ctx.error(n, 'The ORM mapping of the DB box has no location');
       if (!box.database) ctx.error(n, 'The DB box needs a database (its logical name)');
       const ports = portsOf(n);
       const info = knownMapping(locationOf(n));
@@ -296,7 +337,20 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
         }
       }
       for (const f of ctx.incoming(n)) {
-        if (!ports.includes(f.targetElement as unknown as DbPortLike)) ctx.error(f as unknown as EObject, 'A flow into the DB box must end at a port of the box (⚙ in the head of the box)');
+        if (isMappingNode(f.sourceRef)) {
+          if (f.targetElement) ctx.error(f as unknown as EObject, 'An ORM mapping goes only into the input "Mapping" of the DB box, not into a port');
+        } else if (!f.targetElement) {
+          ctx.error(f as unknown as EObject, 'The input "Mapping" of the DB box accepts only an ORM mapping (a value goes into a port: targetElement)');
+        } else if (!ports.includes(f.targetElement as unknown as DbPortLike)) {
+          ctx.error(f as unknown as EObject, 'A flow into the DB box must end at a port of the box (⚙ in the head of the box)');
+        }
+      }
+      // the error outputs of the ports: an errorCode with a dot names a port of the box
+      const names = new Set(ports.map(portName));
+      for (const b of (n.eContainer() as unknown as { flowElements?: { toArray(): EObject[] } } | null)?.flowElements?.toArray() ?? []) {
+        if (kind(b) !== 'BoundaryEvent' || (b as unknown as { attachedToRef?: unknown }).attachedToRef !== n) continue;
+        const code = errorCodeOf(b);
+        if (code?.includes('.') && !names.has(code)) ctx.error(b, `The error output ${code} has no port on the DB box (⚙: select the port ${code})`);
       }
       for (const f of ctx.outgoing(n)) {
         if (!ports.includes(f.sourceElement as unknown as DbPortLike)) ctx.error(f as unknown as EObject, 'A flow out of the DB box must start at a port of the box (the exception output is at the bottom)');
@@ -337,7 +391,7 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
             const conn = await databases.open(box.database, mapper.index.root);
             out = runPort(conn, mapper, port, token.msg.payload);
           } catch (err) {
-            if (err instanceof PersistenceError) return raiseAt(ctx, e, token as never, persistence(e, err, portName(port)));
+            if (err instanceof PersistenceError) return raisePort(ctx, e, port, token, persistence(e, err, portName(port)));
             throw err;
           }
           fireAt(ctx, e, port, token, out);
@@ -345,11 +399,29 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
       };
     },
     outputType: () => ANY,
-    inputProblem(_n, _flow, t) {
+    inputProblem(_n, flow, t) {
       if (t === 'instances') return 'Instance events cannot go into a DB box';
+      if (t === MAPPING_TYPE && (flow as unknown as FlowLike).targetElement) return 'An ORM mapping goes only into the input "Mapping" of the DB box';
       return undefined;
     },
   };
+}
+
+/**
+ * A failure at a port: to the error output of the port when it has a flow; else to the exception
+ * output of the box (its error boundary events that are not the error output of a port); else the
+ * normal failure handling (the exception output of the box the token came out of last).
+ */
+function raisePort(ctx: DeploymentContext, box: EObject, port: DbPortLike, token: Token, failure: FlowFailure): void {
+  const name = portName(port);
+  const all = boundaryOf(ctx, box);
+  const own = all.filter((b) => errorCodeOf(b) === name && ctx.outgoing(b).length > 0);
+  const names = new Set(portsOf(box).map(portName));
+  const general = all.filter((b) => !names.has(errorCodeOf(b) ?? ''));
+  const outputs = own.length ? own : general;
+  if (!outputs.length) return raiseAt(ctx, box, token as never, failure);
+  const place: FailurePlace = { node: box as { id?: string }, exceptionOutputs: () => outputs };
+  (ctx as CoreHost).raise(failure, token as never, place);
 }
 
 /** Sends the value along the flows that start at the port. */
