@@ -1,4 +1,4 @@
-# Relationales Mapping (Prototyp, Stand 2026-12-03)
+# Relationales Mapping (Prototyp, Stand 2026-12-04)
 
 Bündel `@ddsr-flow/engine-relational` (`packages/engine-relational`). Entscheidung Markus: das
 O/R-Mapping lebt in ddsr-flow (nicht in daanse, nicht in Gene), als Teil der Transformationsschicht.
@@ -211,27 +211,43 @@ schon registrierte EPackage wird nicht neu geladen). Server und Editor laden das
 `Entität · Mapping`). Bibliothek: `RowMapper.objectToRows`, `rowsToObject`, `difference` (Vergleich
 zweier Objektgraphen wie `EcoreUtil.EqualityHelper`).
 
-### 9.1 ORM-Mapping-Knoten und DB-Box (03.12.)
+### 9.1 ORM-Mapping-Knoten und DB-Box (03.12., Mapping-Draht 04.12.)
 
 Zwei weitere Klassen in `reltasks` (generiert aus `packages/flow-model/model/reltasks.ecore`), Palette
 „Database“:
 
 - **`OrmMappingNode`** („ORM mapping“, `FlowNode`): `location` = die `.orm.xmi` (relativ zum Modellordner
-  des Servers). Keine Drähte. Auf der Fläche: Name, Datei, Domäne ↔ Schema, Zahl der Fehler des
+  des Servers). Kein Eingang, ein Ausgang: der **Mapping-Draht** (Typ „Mapping <Datei>“, eigene Farbe,
+  Legende „mapping“) in den Eingang „Mapping“ von DB-Boxen; ein Knoten speist mehrere Boxen. Auf der Fläche: Name, Datei, Domäne ↔ Schema, Zahl der Fehler des
   Validators. **Doppelklick** oder „⇄ Mapping view“ im Inspektor öffnet die **Mapping-Ansicht** in der
   Mitte: je Klasse die Features mit Typ, Art des Mappings und Spalten (Klasse.Feature ↔
   Tabelle.Spalte), die Meldungen des Validators (§5) und der Knopf **„Proposal from domain“**: die
   Ableitung (§6) aus dem Domänen-Paket, nur lesend; Zeilen, die vom Mapping abweichen, sind mit ≠ markiert.
-- **`DbBox`** („DB box“, `Activity`): `mapping` → `OrmMappingNode` (gestrichelte Linie), `database`,
-  `ports` (Containment `DbPort`: `entity`, `operation` CREATE/READ/UPDATE/DELETE, für READ `condition`,
-  `fetch`, `orderBy`, `descending`, `limit`, `result`). Eine neue Box hat nur den Exception-Ausgang;
-  **⚙** zeigt die Wurzelklassen × Operationen zur Auswahl (ein Port mit Drähten geht erst nach
-  Rückfrage). Wurzelklassen: die Entitäten, die kein Containment der Domäne hält. Semantik der Ports:
-  `shop-service.md` §5. Doppelklick öffnet ebenfalls die Mapping-Ansicht.
+- **`DbBox`** („DB box“, `Activity`): `database`, `ports` (Containment `DbPort`: `entity`, `operation`
+  CREATE/READ/UPDATE/DELETE, für READ `condition`, `fetch`, `orderBy`, `descending`, `limit`, `result`).
+  Das Mapping kommt über den Draht vom Mapping-Knoten in den Eingang **„Mapping“** (oben links, eigene
+  Zeile; `SequenceFlow` ohne `targetElement`) – wie Instanzquelle → „Instanzen“ (04.12.; die Referenz
+  `mapping`, die Auswahl im Inspektor und die gestrichelte Linie sind entfallen). Ohne Mapping-Draht hat
+  die Box keine Ports. Eine neue Box hat nur „Mapping“ und den Exception-Ausgang; **⚙** zeigt die
+  Wurzelklassen × Operationen zur Auswahl (ein Port mit Drähten geht erst nach Rückfrage, sein
+  Fehlerausgang mit). Jeder Port hat rechts unter dem Ausgang einen **Fehlerausgang** (Fehler-
+  Randereignis mit `errorCode` = `Klasse.OPERATION`). Wurzelklassen: die Entitäten, die kein Containment
+  der Domäne hält. Semantik der Ports und Weg eines Fehlers: `shop-service.md` §5. Doppelklick öffnet
+  ebenfalls die Mapping-Ansicht.
+- **Typen der Ports** (strenge Typprüfung des Editors): CREATE/UPDATE/DELETE nehmen die Klasse;
+  CREATE/UPDATE geben die Klasse, DELETE den Schlüssel (Typ des Id-Features, mehrere: `{a, b}`); READ
+  nimmt die Parameter (`any`) und gibt `Klasse[*]` (LIST) bzw. `Klasse` (FIRST). EXISTS gibt den
+  eingehenden Wert weiter, sein Typ ist der Typ am Eingang des Ports (nicht `boolean`: die Laufzeit gibt
+  den Wert weiter, nicht `true`).
+- **Ansicht „Modelle“**: Abschnitt „ORM mappings“ (`GET /api/relational/mappings`). Ziehen auf die
+  Fläche → DB-Box (Datenbank = Dateiname ohne `.orm.xmi`) + Mapping-Knoten der Datei (einer je Prozess,
+  eine zweite Box nutzt ihn mit) + Draht. Doppelklick → Mapping-Ansicht.
 
-Handler (`db-box.ts`): `mappingNodeHandler` (prüft `location`, keine Drähte) und `dbBoxHandler`
-(`ports: true` im `ActivityHandler`: die Box hat eigene Ports, die Port-Regel der Instanz-Boxen gilt
-nicht). `compile` lädt das Mapping und lehnt Ports ab, die es nicht anbietet; `arrive` führt den Port aus
+Handler (`db-box.ts`): `mappingNodeHandler` (prüft `location`; kein Eingang; Ausgänge nur in den
+Eingang „Mapping“ einer DB-Box; Typ des Drahts `mapping`) und `dbBoxHandler` (`ports: true` im
+`ActivityHandler`: die Box hat eigene Ports, die Port-Regel der Instanz-Boxen gilt nicht; genau ein
+Mapping-Draht; ein Fehlerausgang mit Port-Namen braucht den Port).
+`locationOf(box)` liest die Datei über den Mapping-Draht. `compile` lädt das Mapping und lehnt Ports ab, die es nicht anbietet; `arrive` führt den Port aus
 (`runPort`, eine Transaktion). Die Prüfung im Editor kennt ein Mapping, sobald es geladen ist
 (`rememberMapping`), und meldet dann fehlende Ports als Fehler.
 
@@ -240,8 +256,10 @@ Server: `GET /api/relational/mappings` (die `.orm.xmi` des Modellordners), `GET
 `GET /api/relational/proposal?location=` (Ableitung). `location` muss relativ sein, auf `.orm.xmi` enden
 und im Ordner bleiben (sonst 400); fehlt die Datei → 404.
 
-Editor-SDK (neu): `EditorBundle.links` (Linien zu anderen Knoten), `EditorBundle.view` (eine Ansicht
-in der Mitte für `open` und `ports`), `revalidate()`.
+Editor-SDK (neu): `EditorBundle.links` (Linien zu anderen Knoten; seit 04.12. ohne Nutzer),
+`EditorBundle.view` (eine Ansicht in der Mitte für `open` und `ports`), `revalidate()`; seit 04.12.
+`EditorBundle.models` (Abschnitte der Ansicht „Modelle“: `list`, `drop`, `open`), der Typ `mapping`
+(`mappingOf`, Farbe `--t-mapping`) und `connect`, `place`, `boxOf` im SDK.
 
 ## 10. Beispiel
 
@@ -263,10 +281,12 @@ Lieferant, Besteller und Lieferadresse als Querreferenzen, Status als `EEnum`, `
   mehreren Entitäten braucht ebenso Overrides. Die Ableitung erzeugt keine MappedSuperclass.
 - Mehrfachvererbung: nur die erste Oberklasse im Paket bildet die Hierarchie (Hinweis der Ableitung).
 - EmbeddedId: im Metamodell und im Validator, nicht in der Ableitung und nicht in RowsToObject getestet.
-- Editor: kein eigenes Panel für `mapping`/`entity` der alten Aufgaben (generisches Formular),
-  keine Typen der Drähte (Ausgang `any`, auch an den Ports der DB-Box).
-- DB-Box: `UPDATE` ohne Orphan-Removal; ein Exception-Ausgang je Box; Mapping-Ansicht nur lesend (kein
-  Editor für das Mapping; der Vorschlag wird nicht geschrieben).
+- Editor: kein eigenes Panel für `mapping`/`entity` der alten Aufgaben (generisches Formular), keine
+  Typen der Drähte der alten Aufgaben (`any`). Die Typen der Ports der DB-Box prüft nur der Editor, nicht
+  die Engine.
+- DB-Box: `UPDATE` ohne Orphan-Removal; der Fehlerausgang eines Ports nimmt jeden Fehler des Ports (kein
+  Filter nach Code); Mapping-Ansicht nur lesend (kein Editor für das Mapping; der Vorschlag wird nicht
+  geschrieben).
 - Ersatzschlüssel: ObjectToRows vergibt Nummern je Aufruf und nennt ihre Spalten in `Row.generated`;
   `DbWriteTask` ersetzt sie durch die Werte der Datenbank.
 - Datenbankzugriff (SQLite, `DbWriteTask`, `DbQueryTask`), Masken und REST-Routen: `shop-service.md`.

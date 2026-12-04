@@ -85,6 +85,29 @@ Wunsch Markus: Eine Instanz, die die laufende Box zeigt, soll per Klick in den S
   - Wählt der bearbeitete Selector etwas anderes aus als die laufende Box, steht „selected (deploy)“ bzw. „not selected (deploy)“ daneben. Die Vorschau dafür ist `previewSelector`, OCL jetzt auch mit `or`-Ketten.
 - Das Modell bleibt unverändert: Der Selector ist weiter eine `FormalExpression`.
 
+## DB-Box (Bündel relational, 2026-12-04)
+
+Die DB-Box (`reltasks:DbBox`, `relational-mapping.md` §9.1) folgt derselben Logik wie die Instanz-Box:
+
+- **Eingang „Mapping“** oben links (eigene Zeile, wie „Instanzen“): ein echter Draht vom
+  ORM-Mapping-Knoten (`SequenceFlow` ohne `targetElement`). Typ **„Mapping <Datei>“**, eigene Farbe
+  (`--t-mapping`), Legende „mapping“. Das Modell hat keine Referenz Box → Mapping; die Box liest die Datei
+  über den Draht. Ein Knoten speist mehrere Boxen. Ohne Draht hat die Box keine Ports, die Prüfung meldet es.
+- **Abgelehnt:** Mapping-Knoten in ein anderes Element oder in einen Port, ein anderer Wert in den Eingang
+  „Mapping“, ein Draht in den Mapping-Knoten, ein zweites Mapping in dieselbe Box.
+- **Ansicht „Modelle“**, Abschnitt „ORM mappings“ (die `.orm.xmi` des Servers): auf die Fläche ziehen →
+  DB-Box + Mapping-Knoten der Datei (gibt es ihn im Prozess schon, nutzt die Box ihn) + Draht.
+  Doppelklick auf den Eintrag oder den Knoten → Mapping-Ansicht.
+- **Ports** (⚙): je Port eine Zeile, Eingang links, Ausgang rechts, darunter rechts der
+  **Fehlerausgang des Ports** (rot gestrichelt; Fehler-Randereignis mit `errorCode` = `Klasse.OPERATION`).
+  Unten der Exception-Ausgang der Box. Fehler eines Ports: an seinen Fehlerausgang, ohne Draht dort an den
+  Exception-Ausgang der Box, sonst die normale Fehlerbehandlung.
+- **Typen** der Ports aus dem Mapping (CREATE/UPDATE: Klasse → Klasse, DELETE: Klasse → Schlüssel, READ:
+  Parameter → `Klasse[*]` bzw. `Klasse`; EXISTS gibt den Typ seines Eingangs weiter); strenge Prüfung wie
+  bei den anderen Drähten.
+- Inspektor: nur das eigene Panel (Mapping nur angezeigt, Datenbank, Ports); das generische Formular zeigt
+  `database`, `ports` und `location` nicht noch einmal.
+
 ## Browser-Prüfung (17.11.)
 
 Eigener Server `:1893` (eigenes Datenverzeichnis), Vite `:5193`, zwei virtuelle Steckdosen

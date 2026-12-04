@@ -281,6 +281,15 @@ die Prüfung meldet Ports, die das Mapping nicht anbietet). Server: `/api/relati
 Shop-Flows nutzen die Box; `shop-service.test.ts` unverändert grün, `try.sh` gibt dieselben Antworten. Alte Aufgaben
 bleiben. Doku `relational-mapping.md` §9.1, `shop-service.md` §5/§7. Nicht am Pi.
 
+**04.12. (relational-mapping): Mapping-Draht, Fehlerausgang je Port, getypte Ports.** Die DB-Box hat oben links den
+Eingang „Mapping“; der Mapping-Knoten verbindet sich mit einem echten Draht (Typ „Mapping <Datei>“, Farbe
+`--t-mapping`, Legende). Referenz `DbBox.mapping`, Auswahl im Inspektor und gestrichelte Linie entfallen. Ohne Draht
+keine Ports (Prüfung meldet es); ein Knoten speist mehrere Boxen. Jeder Port hat einen Fehlerausgang (Randereignis mit
+`errorCode` = `Klasse.OPERATION`; sonst Exception-Ausgang der Box, sonst normale Fehlerbehandlung). Ports getypt aus
+den Klassen des Mappings (nur Editor). Ansicht „Modelle“: Abschnitt „ORM mappings“ (Ziehen → Box + Knoten + Draht,
+Doppelklick → Mapping-Ansicht). `shop-bestellung-anlegen` hat **eine** Box mit vier Ports (404/422/422/409). Tests
+896 grün, 1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
