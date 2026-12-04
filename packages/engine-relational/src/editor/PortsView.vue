@@ -58,12 +58,12 @@ const HINT: Record<DbOperationName, string> = {
 
 <template>
   <div class="ports-view">
-    <p v-if="!location" class="bad">The DB box has no ORM mapping: choose the mapping node in the inspector.</p>
+    <p v-if="!location" class="bad">The DB box gets no ORM mapping: connect an ORM mapping node to its input "Mapping" (top left), or drag a mapping from the view "Models". Without a mapping the box has no ports.</p>
     <p v-else-if="state?.error" class="bad">{{ state.error }} <button @click="loadMapping(location!, true)">Read again</button></p>
     <p v-else-if="!state?.info" class="muted">Loading the mapping {{ location }} …</p>
     <template v-else>
       <p class="muted">Mapping <code>{{ location }}</code>: {{ state.info.domain?.name }} ↔ {{ state.info.schema?.name }}.
-        Each root class has the operations create, read, update, delete. Each port has an input (left) and an output (right).
+        Each root class has the operations create, read, update, delete. Each port has an input (left), an output (right) and an error output (right, under the output).
         <button class="link" @click="loadMapping(location!, true)">read the mapping again</button></p>
       <table class="grid">
         <thead>

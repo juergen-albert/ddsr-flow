@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Inspector part of a DB box: its ORM mapping (a mapping node of the same process; the line on the
-// canvas), the database, the button to the ports (⚙), and the configuration of each port: for
+// Inspector part of a DB box: its ORM mapping (shown only: the mapping node wired to the input
+// "Mapping" sets it), the database, the button to the ports (⚙), and the configuration of each port: for
 // READ the condition (the small condition language with :parameters), fetch, orderBy, descending,
 // limit and the result (LIST, FIRST, EXISTS).
 import { computed } from 'vue';
@@ -11,20 +11,18 @@ import { locationOf, offeredPorts, operationOf, portName, portsOf, resultOfPort,
 import { parseCondition } from '../database.js';
 import { inputText, outputText } from './geometry';
 import { mappingState } from './mappings';
-import { dropPort, mappingNodes } from './ports';
+import { dropPort, mappingOfBox, portErrorOf } from './ports';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ node: FlowNode; rev: number; doc?: FlowDocument }>();
 const emit = defineEmits<{ ports: []; open: []; select: [node: FlowNode] }>();
 
-type Box = { mapping?: FlowNode | null; database?: string | null };
+type Box = { database?: string | null };
 const box = computed(() => { void props.rev; return props.node as unknown as Box; });
-const nodes = computed(() => { void props.rev; return mappingNodes(props.node); });
-const mappingId = computed(() => { void props.rev; return box.value.mapping?.id ?? ''; });
-function setMapping(id: string) {
-  const m = nodes.value.find((n) => n.id === id);
-  (props.node as unknown as { mapping: FlowNode | undefined }).mapping = m;
-}
+/** The mapping node wired to the input "Mapping". */
+const mapping = computed(() => { void props.rev; return mappingOfBox(props.node); });
+const location = computed(() => { void props.rev; return locationOf(props.node as unknown as EObject); });
+const errorWired = (p: DbPortLike) => { void props.rev; return !!portErrorOf(props.node, p); };
 function setDatabase(v: string) { (props.node as unknown as { database: string }).database = v.trim(); }
 const state = computed(() => mappingState(locationOf(props.node as unknown as EObject)));
 const ports = computed(() => { void props.rev; return portsOf(props.node as unknown as EObject); });
@@ -56,27 +54,27 @@ function remove(p: DbPortLike) {
 <template>
   <div class="contract-card db-panel">
     <div class="contract-card-head"><span>DB box <b>{{ node.name || node.id }}</b></span></div>
-    <label class="field">
-      <small>ORM mapping <span class="muted">(a mapping node of this process)</span></small>
-      <select :value="mappingId" @change="setMapping(($event.target as HTMLSelectElement).value)">
-        <option value="">none</option>
-        <option v-for="m in nodes" :key="m.id ?? ''" :value="m.id ?? ''">{{ m.name || m.id }} ({{ (m as any).location || 'no file' }})</option>
-      </select>
-    </label>
-    <p v-if="!nodes.length" class="muted">No mapping node in this process: drag "ORM mapping" from the palette (group Database).</p>
+    <div class="field">
+      <small>ORM mapping <span class="muted">(the wire into the input "Mapping", top left)</span></small>
+      <div v-if="mapping" class="mapping-row">
+        <button class="link" :title="'Select the mapping node ' + (mapping.id ?? '')" @click="emit('select', mapping)">{{ mapping.name || mapping.id }}</button>
+        <code>{{ location || 'no file' }}</code>
+      </div>
+      <p v-else class="bad">No mapping: connect an ORM mapping node to the input "Mapping", or drag a mapping from the view "Models". Without a mapping the box has no ports.</p>
+    </div>
     <label class="field">
       <small>Database <span class="muted">(logical name; the server: &lt;data&gt;/relational/&lt;name&gt;.sqlite)</span></small>
       <input :value="box.database ?? ''" placeholder="shop" @change="setDatabase(($event.target as HTMLInputElement).value)" />
     </label>
     <div class="card-actions">
       <button @click="emit('ports')">⚙ Select ports</button>
-      <button :disabled="!box.mapping" @click="emit('open')">⇄ Mapping view</button>
+      <button :disabled="!location" @click="emit('open')">⇄ Mapping view</button>
     </div>
     <p v-if="!ports.length" class="muted">No ports yet: ⚙ shows the root classes of the mapping with create, read, update, delete.</p>
     <div v-for="p in ports" :key="p.id ?? portName(p)" class="port" :class="{ missing: offered && !offered.has(portName(p)) }">
       <div class="port-head">
         <b>{{ p.entity }}.{{ operationOf(p).toLowerCase() }}</b>
-        <span class="muted">in {{ inputText(p) }} → out {{ outputText(p) }}</span>
+        <span class="muted">in {{ inputText(node, p) }} → out {{ outputText(node, p) }}{{ errorWired(p) ? ' · error output' : '' }}</span>
         <button class="remove" title="Deselect the port" @click="remove(p)">×</button>
       </div>
       <p v-if="offered && !offered.has(portName(p))" class="bad">Not in the mapping: {{ p.entity }} is not a root class.</p>
@@ -105,6 +103,8 @@ function remove(p: DbPortLike) {
 <style scoped>
 .field { display: block; margin: 6px 0; }
 .field select, .field input { width: 100%; margin-top: 3px; box-sizing: border-box; }
+.mapping-row { display: flex; gap: 6px; align-items: baseline; margin-top: 3px; }
+.mapping-row .link { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .muted { color: var(--muted); font-size: 11px; }
 .bad { color: var(--error); font-size: 11px; }

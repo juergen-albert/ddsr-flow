@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The mapping view (double click on an ORM mapping node or a DB box): on the left the classes of the
+// The mapping view (double click on an ORM mapping node, a DB box, or a mapping in the view
+// "Modelle"; prop location, or the location of the node): on the left the classes of the
 // domain with their features, on the right the table and the columns of each, one row per feature
 // (class.feature ↔ table.column). Above: the domain package and the schema; below: the findings of
 // the validator. "Proposal from domain" shows what derive() makes from the domain package (read
@@ -12,10 +13,11 @@ import { locationOf, type ClassInfo, type FeatureInfo, type MappingInfo } from '
 import { loadMapping, loadProposal, mappingState } from './mappings';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ node: FlowNode; rev: number }>();
+const props = defineProps<{ node?: FlowNode; rev: number; location?: string }>();
 
 const location = computed(() => {
   void props.rev;
+  if (props.location || !props.node) return props.location || undefined;
   const n = props.node as unknown as EObject;
   return kind(n) === 'OrmMappingNode' ? (n as unknown as { location?: string }).location ?? undefined : locationOf(n);
 });
