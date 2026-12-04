@@ -19,17 +19,15 @@ import { ReltasksPackage } from './ReltasksPackage.js';
  */
 export class DbPortImpl extends BaseElementImpl implements DbPort {
   // Feature ID Constants (eLiterals)
-  static readonly ENTITY: number = 2;
-  static readonly OPERATION: number = 3;
-  static readonly CONDITION: number = 4;
-  static readonly FETCH: number = 5;
-  static readonly ORDER_BY: number = 6;
-  static readonly DESCENDING: number = 7;
-  static readonly LIMIT: number = 8;
-  static readonly RESULT: number = 9;
+  static readonly OPERATION: number = 2;
+  static readonly CONDITION: number = 3;
+  static readonly FETCH: number = 4;
+  static readonly ORDER_BY: number = 5;
+  static readonly DESCENDING: number = 6;
+  static readonly LIMIT: number = 7;
+  static readonly RESULT: number = 8;
 
   // Private fields
-  private _entity?: string;
   private _operation: DbOperation = DbOperation.CREATE;
   private _condition?: string;
   private _fetch?: string;
@@ -46,30 +44,6 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   }
 
   // Getters and Setters
-  get entity(): string {
-    return this._entity!;
-  }
-
-  set entity(value: string) {
-    const oldValue = this._entity;
-    this._entity = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DbPortImpl.ENTITY),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DbPortImpl.ENTITY,
-        merge: () => false
-      });
-    }
-  }
-
   get operation(): DbOperation {
     return this._operation!;
   }
@@ -246,8 +220,6 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbPortImpl.ENTITY:
-        return this.entity;
       case DbPortImpl.OPERATION:
         return this.operation;
       case DbPortImpl.CONDITION:
@@ -273,10 +245,6 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbPortImpl.ENTITY:
-        this.entity = newValue as string;
-        super.eSet(feature, newValue);
-        break;
       case DbPortImpl.OPERATION:
         this.operation = newValue as DbOperation;
         super.eSet(feature, newValue);
@@ -316,8 +284,6 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbPortImpl.ENTITY:
-        return this._entity !== undefined;
       case DbPortImpl.OPERATION:
         return this._operation !== DbOperation.CREATE;
       case DbPortImpl.CONDITION:
@@ -343,9 +309,6 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbPortImpl.ENTITY:
-        this._entity = undefined;
-        return;
       case DbPortImpl.OPERATION:
         this._operation = DbOperation.CREATE;
         return;

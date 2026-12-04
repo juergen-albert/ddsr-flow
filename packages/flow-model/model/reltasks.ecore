@@ -89,11 +89,16 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="OrmMappingNode" eSuperTypes="flow.ecore#//FlowNode">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="The ORM mapping on the canvas (2026-12-03, docs/relational-mapping.md §9): a node that refers to a mapping set (an .orm.xmi file: EntityMappings of relational-mapping.ecore). The mapping set refers to the domain package (Ecore) and to the relational schema (CWM). The node has no inputs and one output: a sequence flow from it to a DbBox (without targetElement) is the input &quot;Mapping&quot; of the box. One node can feed several boxes. The mapping set gives the ports that a DbBox can have. Double click: the mapping view (class and feature against table and column, the findings of the validator, the proposal from the domain)."/>
+      <details key="documentation" value="The ORM mapping on the canvas (2026-12-03, docs/relational-mapping.md §9): a node that refers to a mapping set (an .orm.xmi file: EntityMappings of relational-mapping.ecore). The mapping set refers to the domain package (Ecore) and to the relational schema (CWM). The node has no inputs and one output: a sequence flow from it to a DbBox (without targetElement) is the input &quot;Mapping&quot; of the box. The node also names the database (as an instance source names the broker). One node can feed several boxes. Each root class of the mapping set can have DbBoxes (one class per box). Double click: the mapping view (class and feature against table and column, the findings of the validator, the proposal from the domain)."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="location" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
         <details key="documentation" value="The location of the mapping set (an .orm.xmi file). The service flow.relational.mappings of the engine loads it (the server: relative to its folder of mappings)."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="database" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The logical name of the database where the objects of the mapping are stored (2026-12-04; the server: SQLite, the file &lt;data&gt;/relational/&lt;database&gt;.sqlite or FLOW_RELATIONAL_DB). The DB boxes that this node feeds use this database. Required."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
@@ -108,28 +113,23 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="DbBox" eSuperTypes="flow.ecore#//Activity">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="The database as a component on the canvas (2026-12-03, as the instance boxes): no logic inside, the flows are wired to its ports. The input &quot;Mapping&quot; (top of the left border) is a sequence flow from an OrmMappingNode without targetElement (as the input &quot;Instanzen&quot; of an InstanceBox, 2026-12-04): the box uses the mapping set of that node. Without this flow the box has no ports. A port is a pair of class and operation (DbPort): the input on the left border, the output on the right border, its error output under it. The ports come from the mapping set: each root class of the mapping (an entity that no other mapped class contains) with CREATE, READ, UPDATE, DELETE. The error output of a port is an error boundary event attached to the box whose errorCode is the name of the port (Class.OPERATION). The exception output of the box (bottom border) is an error boundary event without such an errorCode. A failure of a port goes to the error output of the port when it has a flow, else to the exception output of the box, else to the normal failure handling. A failure is of kind persistence (code NotFound, Constraint, InvalidQuery, Unavailable; operation: Class.OPERATION). Executed by the engine (@ddsr-flow/engine-relational); the service flow.relational.databases opens the database."/>
+      <details key="documentation" value="The database as a component on the canvas (2026-12-03, as the instance boxes): no logic inside, the flows are wired to its ports. One box per class (2026-12-04, as one InstanceBox per class): the box has one root class of the mapping set (entity), and its ports are operations of that class. Several boxes of the same class are allowed (e.g. two different reads). The input &quot;Mapping&quot; (top of the left border) is a sequence flow from an OrmMappingNode without targetElement (as the input &quot;Instanzen&quot; of an InstanceBox): the box uses the mapping set and the database of that node. Without this flow the box has no ports. A port is an operation of the class (DbPort): the input on the left border, the output on the right border, its error output under it. The error output of a port is an error boundary event attached to the box whose errorCode is the name of the port (Class.OPERATION). The exception output of the box (bottom border) is an error boundary event without such an errorCode. A failure of a port goes to the error output of the port when it has a flow, else to the exception output of the box, else to the normal failure handling. A failure is of kind persistence (code NotFound, Constraint, InvalidQuery, Unavailable; operation: Class.OPERATION). Executed by the engine (@ddsr-flow/engine-relational); the service flow.relational.databases opens the database."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="database" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="entity" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The logical name of the database (the server: SQLite, the file &lt;data&gt;/relational/&lt;database&gt;.sqlite or FLOW_RELATIONAL_DB). Required."/>
+        <details key="documentation" value="The class of the box (2026-12-04): the name of a root entity of the mapping set (an entity that no other mapped class contains). The ports of the box are operations of this class. Required."/>
       </eAnnotations>
     </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EReference" name="ports" upperBound="-1" eType="#//DbPort" containment="true">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The chosen ports (⚙ in the head of the box), one per pair of class and operation. A flow into the box has targetElement = the port, a flow out of the box has sourceElement = the port."/>
+        <details key="documentation" value="The chosen ports (⚙ in the head of the box), one per operation of the class of the box. A flow into the box has targetElement = the port, a flow out of the box has sourceElement = the port."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="DbPort" eSuperTypes="flow.ecore#//BaseElement">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="A chosen port of a DbBox: a class of the mapping set and an operation. The read configuration (condition, fetch, orderBy, descending, limit, result) applies to READ only; as DbQueryTask."/>
+      <details key="documentation" value="A chosen port of a DbBox: an operation of the class of the box (DbBox.entity). Its name is Class.OPERATION. The read configuration (condition, fetch, orderBy, descending, limit, result) applies to READ only; as DbQueryTask."/>
     </eAnnotations>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="entity" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
-      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="The class (the name of its entity in the mapping set). It must be a root class of the mapping."/>
-      </eAnnotations>
-    </eStructuralFeatures>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="operation" eType="#//DbOperation" defaultValueLiteral="CREATE"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="condition" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

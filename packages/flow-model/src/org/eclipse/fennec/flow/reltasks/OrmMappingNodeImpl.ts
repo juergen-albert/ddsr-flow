@@ -18,9 +18,11 @@ import { ReltasksPackage } from './ReltasksPackage.js';
 export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
   // Feature ID Constants (eLiterals)
   static readonly LOCATION: number = 3;
+  static readonly DATABASE: number = 4;
 
   // Private fields
   private _location?: string;
+  private _database?: string;
 
   /**
    * Returns the EClass of this object
@@ -54,6 +56,30 @@ export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
     }
   }
 
+  get database(): string {
+    return this._database!;
+  }
+
+  set database(value: string) {
+    const oldValue = this._database;
+    this._database = value;
+    if (this.eDeliver()) {
+      this.eNotify({
+        getNotifier: () => this,
+        getEventType: () => 1, // SET
+        getFeature: () => this.eClass().getEStructuralFeature(OrmMappingNodeImpl.DATABASE),
+        getOldValue: () => oldValue,
+        getNewValue: () => value,
+        getPosition: () => -1,
+        wasSet: () => true,
+        isTouch: () => false,
+        isReset: () => false,
+        getFeatureID: () => OrmMappingNodeImpl.DATABASE,
+        merge: () => false
+      });
+    }
+  }
+
   // Reflective API
 
   /**
@@ -64,6 +90,8 @@ export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
     switch (featureID) {
       case OrmMappingNodeImpl.LOCATION:
         return this.location;
+      case OrmMappingNodeImpl.DATABASE:
+        return this.database;
       default:
         return super.eGet(feature);
     }
@@ -79,6 +107,10 @@ export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
         this.location = newValue as string;
         super.eSet(feature, newValue);
         break;
+      case OrmMappingNodeImpl.DATABASE:
+        this.database = newValue as string;
+        super.eSet(feature, newValue);
+        break;
       default:
         super.eSet(feature, newValue);
     }
@@ -92,6 +124,8 @@ export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
     switch (featureID) {
       case OrmMappingNodeImpl.LOCATION:
         return this._location !== undefined;
+      case OrmMappingNodeImpl.DATABASE:
+        return this._database !== undefined;
       default:
         return super.eIsSet(feature);
     }
@@ -105,6 +139,9 @@ export class OrmMappingNodeImpl extends FlowNodeImpl implements OrmMappingNode {
     switch (featureID) {
       case OrmMappingNodeImpl.LOCATION:
         this._location = undefined;
+        return;
+      case OrmMappingNodeImpl.DATABASE:
+        this._database = undefined;
         return;
       default:
         super.eUnset(feature);

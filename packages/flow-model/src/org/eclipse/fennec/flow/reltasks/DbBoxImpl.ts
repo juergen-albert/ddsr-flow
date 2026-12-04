@@ -19,11 +19,11 @@ import { ReltasksPackage } from './ReltasksPackage.js';
  */
 export class DbBoxImpl extends ActivityImpl implements DbBox {
   // Feature ID Constants (eLiterals)
-  static readonly DATABASE: number = 5;
+  static readonly ENTITY: number = 5;
   static readonly PORTS: number = 6;
 
   // Private fields
-  private _database?: string;
+  private _entity?: string;
   private _ports!: EList<DbPort>;
 
   /**
@@ -34,25 +34,25 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   }
 
   // Getters and Setters
-  get database(): string {
-    return this._database!;
+  get entity(): string {
+    return this._entity!;
   }
 
-  set database(value: string) {
-    const oldValue = this._database;
-    this._database = value;
+  set entity(value: string) {
+    const oldValue = this._entity;
+    this._entity = value;
     if (this.eDeliver()) {
       this.eNotify({
         getNotifier: () => this,
         getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DbBoxImpl.DATABASE),
+        getFeature: () => this.eClass().getEStructuralFeature(DbBoxImpl.ENTITY),
         getOldValue: () => oldValue,
         getNewValue: () => value,
         getPosition: () => -1,
         wasSet: () => true,
         isTouch: () => false,
         isReset: () => false,
-        getFeatureID: () => DbBoxImpl.DATABASE,
+        getFeatureID: () => DbBoxImpl.ENTITY,
         merge: () => false
       });
     }
@@ -73,8 +73,8 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.DATABASE:
-        return this.database;
+      case DbBoxImpl.ENTITY:
+        return this.entity;
       case DbBoxImpl.PORTS:
         return this.ports;
       default:
@@ -88,8 +88,8 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.DATABASE:
-        this.database = newValue as string;
+      case DbBoxImpl.ENTITY:
+        this.entity = newValue as string;
         super.eSet(feature, newValue);
         break;
       case DbBoxImpl.PORTS:
@@ -108,8 +108,8 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.DATABASE:
-        return this._database !== undefined;
+      case DbBoxImpl.ENTITY:
+        return this._entity !== undefined;
       case DbBoxImpl.PORTS:
         return this._ports !== undefined && !this._ports.isEmpty();
       default:
@@ -123,8 +123,8 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.DATABASE:
-        this._database = undefined;
+      case DbBoxImpl.ENTITY:
+        this._entity = undefined;
         return;
       case DbBoxImpl.PORTS:
         if (this._ports) this._ports.clear();

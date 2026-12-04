@@ -13,12 +13,12 @@ export const contribution: EditorContribution = {
   ],
   palette: [
     {
-      key: 'ormMapping', group: 'Database', order: 186, label: 'ORM mapping', hint: 'a mapping set (.orm.xmi): domain classes ↔ tables; double-click: the mapping view',
-      classKey: `${RELTASKS_NS}#OrmMappingNode`, id: 'mapping', name: 'Mapping', attributes: { location: '' },
+      key: 'ormMapping', group: 'Database', order: 186, label: 'ORM mapping', hint: 'a mapping set (.orm.xmi) and its database: domain classes ↔ tables; double-click: the mapping view',
+      classKey: `${RELTASKS_NS}#OrmMappingNode`, id: 'mapping', name: 'Mapping', attributes: { location: '', database: '' },
     },
     {
-      key: 'dbBox', group: 'Database', order: 187, label: 'DB box', hint: 'the database as a component: ports class × create, read, update, delete (⚙)',
-      classKey: `${RELTASKS_NS}#DbBox`, id: 'db', name: 'Database', attributes: { database: '' },
+      key: 'dbBox', group: 'Database', order: 187, label: 'DB box', hint: 'one class of a mapping as a component: ports create, read, update, delete (⚙); the class in the inspector',
+      classKey: `${RELTASKS_NS}#DbBox`, id: 'db', name: 'Database', attributes: { entity: '' },
     },
     {
       key: 'objectToRows', group: 'Flow', order: 192, label: 'Object → rows', hint: 'object → rows of tables (relational mapping)',

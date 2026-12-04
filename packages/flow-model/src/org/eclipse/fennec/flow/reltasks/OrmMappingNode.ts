@@ -14,5 +14,6 @@ import type { FlowNode } from '../index.js';
  */
 export interface OrmMappingNode extends FlowNode {
   location: string;
+  database: string;
 
 }

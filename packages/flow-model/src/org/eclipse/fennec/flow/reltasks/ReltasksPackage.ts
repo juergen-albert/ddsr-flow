@@ -64,11 +64,11 @@ export class ReltasksPackage extends BasicEPackage {
     DB_QUERY_TASK__LIMIT: null as unknown as EAttribute | EReference,
     ORM_MAPPING_NODE: null as unknown as EClass,
     ORM_MAPPING_NODE__LOCATION: null as unknown as EAttribute | EReference,
+    ORM_MAPPING_NODE__DATABASE: null as unknown as EAttribute | EReference,
     DB_BOX: null as unknown as EClass,
-    DB_BOX__DATABASE: null as unknown as EAttribute | EReference,
+    DB_BOX__ENTITY: null as unknown as EAttribute | EReference,
     DB_BOX__PORTS: null as unknown as EAttribute | EReference,
     DB_PORT: null as unknown as EClass,
-    DB_PORT__ENTITY: null as unknown as EAttribute | EReference,
     DB_PORT__OPERATION: null as unknown as EAttribute | EReference,
     DB_PORT__CONDITION: null as unknown as EAttribute | EReference,
     DB_PORT__FETCH: null as unknown as EAttribute | EReference,
@@ -242,6 +242,14 @@ export class ReltasksPackage extends BasicEPackage {
     ormMappingNodeClass.getEStructuralFeatures().push(ormMappingNode_location);
     ReltasksPackage.Literals.ORM_MAPPING_NODE__LOCATION = ormMappingNode_location;
 
+    // Create database feature
+    const ormMappingNode_database = new BasicEAttribute();
+    ormMappingNode_database.setName('database');
+    ormMappingNode_database.setLowerBound(1);
+    ormMappingNode_database.setUpperBound(1);
+    ormMappingNodeClass.getEStructuralFeatures().push(ormMappingNode_database);
+    ReltasksPackage.Literals.ORM_MAPPING_NODE__DATABASE = ormMappingNode_database;
+
     // Create DbBox class
     const dbBoxClass = new BasicEClass();
     dbBoxClass.setName('DbBox');
@@ -251,13 +259,13 @@ export class ReltasksPackage extends BasicEPackage {
     dbBoxClass.setEPackage(this);
     ReltasksPackage.Literals.DB_BOX = dbBoxClass;
 
-    // Create database feature
-    const dbBox_database = new BasicEAttribute();
-    dbBox_database.setName('database');
-    dbBox_database.setLowerBound(1);
-    dbBox_database.setUpperBound(1);
-    dbBoxClass.getEStructuralFeatures().push(dbBox_database);
-    ReltasksPackage.Literals.DB_BOX__DATABASE = dbBox_database;
+    // Create entity feature
+    const dbBox_entity = new BasicEAttribute();
+    dbBox_entity.setName('entity');
+    dbBox_entity.setLowerBound(1);
+    dbBox_entity.setUpperBound(1);
+    dbBoxClass.getEStructuralFeatures().push(dbBox_entity);
+    ReltasksPackage.Literals.DB_BOX__ENTITY = dbBox_entity;
 
     // Create ports feature
     const dbBox_ports = new BasicEReference();
@@ -276,14 +284,6 @@ export class ReltasksPackage extends BasicEPackage {
     this.getEClassifiers().push(dbPortClass);
     dbPortClass.setEPackage(this);
     ReltasksPackage.Literals.DB_PORT = dbPortClass;
-
-    // Create entity feature
-    const dbPort_entity = new BasicEAttribute();
-    dbPort_entity.setName('entity');
-    dbPort_entity.setLowerBound(1);
-    dbPort_entity.setUpperBound(1);
-    dbPortClass.getEStructuralFeatures().push(dbPort_entity);
-    ReltasksPackage.Literals.DB_PORT__ENTITY = dbPort_entity;
 
     // Create operation feature
     const dbPort_operation = new BasicEAttribute();
@@ -466,9 +466,9 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.DB_QUERY_TASK__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (ReltasksPackage.Literals.ORM_MAPPING_NODE__LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (ReltasksPackage.Literals.DB_BOX__DATABASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.ORM_MAPPING_NODE__DATABASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (ReltasksPackage.Literals.DB_BOX__ENTITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_BOX__PORTS as BasicEReference).setEType(ReltasksPackage.Literals.DB_PORT);
-    (ReltasksPackage.Literals.DB_PORT__ENTITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_PORT__OPERATION as BasicEAttribute).setEType(ReltasksPackage.Literals.DB_OPERATION);
     (ReltasksPackage.Literals.DB_PORT__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_PORT__FETCH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

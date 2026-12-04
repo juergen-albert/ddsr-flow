@@ -27,7 +27,7 @@ export { MASK_SOURCE, checkMasks, domainToMask, maskToDomain, maskByName, masksO
 export { toGraphJson, fromGraphJson, plainJson, classOfKey } from './graph-json.js';
 export { generatedOf, type GeneratedKind } from './ids.js';
 export {
-  DB_OPERATIONS, describeMapping, rootEntities, offeredPorts, rememberMapping, knownMapping, runPort, portName, operationOf, mappingNodeHandler, dbBoxHandler,
+  DB_OPERATIONS, describeMapping, rootEntities, rootClasses, offeredPorts, rememberMapping, knownMapping, runPort, portName, operationOf, entityOfBox, databaseOfBox, mappingNodeHandler, dbBoxHandler,
   type DbOperationName, type MappingInfo, type ClassInfo, type FeatureInfo, type FindingInfo, type DbPortLike,
 } from './db-box.js';
 export { contribution } from './contribution.js';

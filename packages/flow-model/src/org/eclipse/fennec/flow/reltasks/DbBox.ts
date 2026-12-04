@@ -14,7 +14,7 @@ import type { DbPort } from './DbPort.js';
  * @generated
  */
 export interface DbBox extends Activity {
-  database: string;
+  entity: string;
   ports: EList<DbPort>;
 
 }

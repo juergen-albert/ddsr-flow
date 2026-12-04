@@ -15,7 +15,6 @@ import type { ResultKind } from './ResultKind.js';
  * @generated
  */
 export interface DbPort extends BaseElement {
-  entity: string;
   operation?: DbOperation;
   condition?: string;
   fetch?: string;

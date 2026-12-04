@@ -1,12 +1,13 @@
 // The ORM mapping node and the DB box (2026-12-03, docs/relational-mapping.md §9, docs/shop-service.md
-// §7): the mapping node refers to a mapping set (.orm.xmi); a wire from the mapping node into the
-// input "Mapping" of a DB box (a flow without targetElement, as the input "Instanzen" of an instance
-// box, 2026-12-04) gives the box its mapping set. The box is a component with ports. A port is a pair
-// of class and operation (reltasks:DbPort): CREATE, READ, UPDATE, DELETE of a root class of the
-// mapping (an entity that no class contains). A flow into the box ends at a port (targetElement), a
-// flow out of the box starts at a port (sourceElement). Each port has an error output: an error
-// boundary event of the box with errorCode = the name of the port (Class.OPERATION). The box reuses
-// the code of the database tasks (ObjectToRows, writeRows, queryRows, RowsToObject).
+// §7): the mapping node refers to a mapping set (.orm.xmi) and names the database (as an instance
+// source names the broker); a wire from the mapping node into the input "Mapping" of a DB box (a flow
+// without targetElement, as the input "Instanzen" of an instance box) gives the box its mapping set
+// and its database. One box per class (2026-12-04, as one instance box per class): the box has a root
+// class of the mapping (entity; an entity that no class contains), and its ports are operations of
+// that class (reltasks:DbPort): CREATE, READ, UPDATE, DELETE. A flow into the box ends at a port
+// (targetElement), a flow out of the box starts at a port (sourceElement). Each port has an error
+// output: an error boundary event of the box with errorCode = the name of the port (Class.OPERATION).
+// The box reuses the code of the database tasks (ObjectToRows, writeRows, queryRows, RowsToObject).
 // Also here: the description of a mapping set for the editor (MappingInfo: classes and features
 // against tables and columns, the findings of the validator) and a cache of these descriptions that
 // the validation in the editor reads (the editor fetches them from the server). No Node imports.
@@ -196,9 +197,12 @@ export function describeMapping(mapping: EObject, location: string, notes?: stri
   };
 }
 
+/** The root classes of a mapping set: the classes a DB box can have. */
+export const rootClasses = (info: MappingInfo): ClassInfo[] => info.classes.filter((c) => c.root);
+
 /** The ports a mapping set offers: each root class with each operation. */
 export function offeredPorts(info: MappingInfo): Array<{ entity: string; operation: DbOperationName }> {
-  return info.classes.filter((c) => c.root).flatMap((c) => DB_OPERATIONS.map((operation) => ({ entity: c.name, operation })));
+  return rootClasses(info).flatMap((c) => DB_OPERATIONS.map((operation) => ({ entity: c.name, operation })));
 }
 
 // The descriptions the editor fetched (by location): the validation in the editor checks the ports against them.
@@ -210,12 +214,13 @@ export function knownMapping(location: string | null | undefined): MappingInfo |
 
 // ------------------------------------------------------------------ the model elements
 
-/** reltasks:DbPort as the handler reads it. */
+/** reltasks:DbPort as the handler reads it (its class is the class of the box that contains it). */
 export interface DbPortLike {
-  id?: string | null; entity?: string | null; operation?: unknown; condition?: string | null; fetch?: string | null; orderBy?: string | null;
+  id?: string | null; operation?: unknown; condition?: string | null; fetch?: string | null; orderBy?: string | null;
   descending?: boolean | null; limit?: number | null; result?: unknown;
 }
-interface DbBoxLike { id?: string | null; name?: string | null; database?: string | null; ports?: { toArray(): DbPortLike[] } }
+interface DbBoxLike { id?: string | null; name?: string | null; entity?: string | null; ports?: { toArray(): DbPortLike[] } }
+interface MappingNodeLike { location?: string | null; database?: string | null }
 /** A sequence flow as the box reads it. */
 interface FlowLike { sourceRef?: unknown; targetRef?: unknown; targetElement?: unknown; sourceElement?: unknown }
 
@@ -232,8 +237,12 @@ const enumName = (v: unknown, fallback: string): string => {
 export const operationOf = (p: DbPortLike): DbOperationName => enumName(p.operation, 'CREATE') as DbOperationName;
 /** The result of a READ port (LIST when not set). */
 export const resultOfPort = (p: DbPortLike): string => enumName(p.result, 'LIST');
-/** The name of a port: Class.OPERATION (also the operation in a failure). */
-export const portName = (p: DbPortLike): string => `${p.entity ?? '?'}.${operationOf(p)}`;
+/** The class of a box (DbBox.entity). */
+export const entityOfBox = (box: unknown): string | undefined => (box as DbBoxLike | undefined)?.entity ?? undefined;
+/** The class of a port: the class of the box that contains it. */
+export const entityOfPort = (p: DbPortLike): string | undefined => entityOfBox((p as { eContainer?(): unknown }).eContainer?.());
+/** The name of a port: Class.OPERATION (also the operation in a failure). The class: given, else the class of its box. */
+export const portName = (p: DbPortLike, entity?: string | null): string => `${entity ?? entityOfPort(p) ?? '?'}.${operationOf(p)}`;
 export const portsOf = (box: EObject): DbPortLike[] => (box as unknown as DbBoxLike).ports?.toArray() ?? [];
 const isObject = (o: unknown): o is EObject => !!o && typeof (o as EObject).eClass === 'function';
 export const isMappingNode = (o: unknown): boolean => isObject(o) && kind(o) === 'OrmMappingNode';
@@ -254,7 +263,10 @@ export function mappingNodeOf(box: EObject): EObject | undefined {
 }
 
 /** The location of the mapping set of a box (through the mapping node that is wired to it). */
-export const locationOf = (box: EObject): string | undefined => (mappingNodeOf(box) as { location?: string | null } | undefined)?.location ?? undefined;
+export const locationOf = (box: EObject): string | undefined => (mappingNodeOf(box) as MappingNodeLike | undefined)?.location ?? undefined;
+
+/** The database of a box: the database of the mapping node that is wired to it. */
+export const databaseOfBox = (box: EObject): string | undefined => (mappingNodeOf(box) as MappingNodeLike | undefined)?.database ?? undefined;
 
 /** The errorCode of an error boundary event (the error output of a port: the name of the port). */
 export function errorCodeOf(boundary: EObject): string | undefined {
@@ -268,8 +280,9 @@ export function mappingNodeHandler(): ElementHandler {
   return {
     classKey: `${RELTASKS_NS}#OrmMappingNode`,
     validate(n, ctx) {
-      const location = (n as unknown as { location?: string | null }).location;
+      const location = (n as unknown as MappingNodeLike).location;
       if (!location) ctx.error(n, 'The ORM mapping needs a location (an .orm.xmi file)');
+      if (!(n as unknown as MappingNodeLike).database) ctx.error(n, 'The ORM mapping needs a database (its logical name)');
       for (const f of ctx.incoming(n)) ctx.error(f as unknown as EObject, 'An ORM mapping has no input');
       const out = ctx.outgoing(n);
       if (!out.length) ctx.warning(n, 'The ORM mapping feeds no DB box (connect it to the input "Mapping" of a DB box)');
@@ -315,19 +328,18 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
       if (!mappings.length) ctx.error(n, 'The DB box gets no mapping (connect an ORM mapping to its input "Mapping"); without it the box has no ports');
       else if (mappings.length > 1) ctx.error(n, 'The DB box gets two or more mappings: connect one ORM mapping to its input "Mapping"');
       else if (!(mappings[0].sourceRef as { location?: string | null }).location) ctx.error(n, 'The ORM mapping of the DB box has no location');
-      if (!box.database) ctx.error(n, 'The DB box needs a database (its logical name)');
       const ports = portsOf(n);
       const info = knownMapping(locationOf(n));
-      const offered = info ? new Set(offeredPorts(info).map((p) => `${p.entity}.${p.operation}`)) : undefined;
+      const roots = info ? rootClasses(info).map((c) => c.name) : undefined;
+      if (!box.entity) ctx.error(n, 'The DB box needs a class (a root class of its mapping; the inspector)');
+      else if (roots && !roots.includes(box.entity)) {
+        ctx.error(n, `${box.entity} is not a root class of the mapping ${info!.location} (root classes: ${roots.join(', ') || 'none'}): the box has no ports`);
+      }
       const seen = new Set<string>();
       for (const p of ports) {
         const name = portName(p);
-        if (!p.entity) ctx.error(n, 'A port of the DB box has no class');
         if (seen.has(name)) ctx.error(n, `The port ${name} is twice on the DB box`);
         seen.add(name);
-        if (offered && p.entity && !offered.has(name)) {
-          ctx.error(n, `The port ${name} is not in the mapping ${info!.location}: ${p.entity} is not a root class of the mapping (⚙: choose the ports again)`);
-        }
         const op = operationOf(p);
         if (op === 'READ') {
           try { parseCondition(p.condition); } catch (err) { ctx.error(n, `${name}: ${(err as Error).message}`); }
@@ -346,7 +358,7 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
         }
       }
       // the error outputs of the ports: an errorCode with a dot names a port of the box
-      const names = new Set(ports.map(portName));
+      const names = new Set(ports.map((p) => portName(p)));
       for (const b of (n.eContainer() as unknown as { flowElements?: { toArray(): EObject[] } } | null)?.flowElements?.toArray() ?? []) {
         if (kind(b) !== 'BoundaryEvent' || (b as unknown as { attachedToRef?: unknown }).attachedToRef !== n) continue;
         const code = errorCodeOf(b);
@@ -366,16 +378,16 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
         const id = (e as unknown as DbBoxLike).id ?? 'DbBox';
         if (!location) continue;
         if (!source) throw new Error(`${id}: no service ${MAPPING_SOURCE} to load the mapping ${location}`);
-        if (!databases) throw new Error(`${id}: no service ${DATABASES} for the database ${(e as unknown as DbBoxLike).database}`);
+        const db = databaseOfBox(e);
+        if (!databases) throw new Error(`${id}: no service ${DATABASES} for the database ${db}`);
         let m = byLocation.get(location);
         if (!m) byLocation.set(location, (m = new RowMapper(await source.load(location))));
         mappers.set(e, m);
-        // the ports must be in the mapping (a changed mapping: the deploy fails)
-        const offered = new Set(rootEntities(m.index).flatMap((x) => DB_OPERATIONS.map((o) => `${nameOf(x)}.${o}`)));
-        for (const p of portsOf(e)) {
-          if (!offered.has(portName(p))) throw new Error(`${id}: the port ${portName(p)} is not in the mapping ${location} (${p.entity} is not a root class)`);
+        // the class must be a root class of the mapping (a changed mapping: the deploy fails)
+        const entity = entityOfBox(e);
+        if (!entity || !rootEntities(m.index).some((x) => nameOf(x) === entity)) {
+          throw new Error(`${id}: ${entity ?? 'no class'} is not a root class of the mapping ${location}`);
         }
-        const db = (e as unknown as DbBoxLike).database;
         // open at the deploy: the schema is there (and a new database seeded) before the first token
         if (db) await databases.open(db, m.index.root);
       }
@@ -384,12 +396,13 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
           const box = e as unknown as DbBoxLike;
           const mapper = mappers.get(e);
           const port = flow.targetElement as unknown as DbPortLike | undefined;
-          if (!mapper || !databases || !box.database) throw new Error(`${box.id ?? 'DbBox'} has no mapping or no database`);
+          const db = databaseOfBox(e);
+          if (!mapper || !databases || !db || !box.entity) throw new Error(`${box.id ?? 'DbBox'} has no mapping, no database or no class`);
           if (!port || !portsOf(e).includes(port)) throw new Error(`${box.id ?? 'DbBox'}: the flow ${flow.id ?? ''} does not end at a port of the box`);
           let out: unknown;
           try {
-            const conn = await databases.open(box.database, mapper.index.root);
-            out = runPort(conn, mapper, port, token.msg.payload);
+            const conn = await databases.open(db, mapper.index.root);
+            out = runPort(conn, mapper, box.entity, port, token.msg.payload);
           } catch (err) {
             if (err instanceof PersistenceError) return raisePort(ctx, e, port, token, persistence(e, err, portName(port)));
             throw err;
@@ -416,7 +429,7 @@ function raisePort(ctx: DeploymentContext, box: EObject, port: DbPortLike, token
   const name = portName(port);
   const all = boundaryOf(ctx, box);
   const own = all.filter((b) => errorCodeOf(b) === name && ctx.outgoing(b).length > 0);
-  const names = new Set(portsOf(box).map(portName));
+  const names = new Set(portsOf(box).map((p) => portName(p)));
   const general = all.filter((b) => !names.has(errorCodeOf(b) ?? ''));
   const outputs = own.length ? own : general;
   if (!outputs.length) return raiseAt(ctx, box, token as never, failure);
@@ -436,10 +449,11 @@ function entityOf(mapper: RowMapper, name: string): EObject {
   return e;
 }
 
-/** Runs the operation of a port with the value of the token; gives the value of its output. A PersistenceError goes to the exception output. */
-export function runPort(conn: SqlConnection, mapper: RowMapper, port: DbPortLike, value: unknown): unknown {
-  const entity = entityOf(mapper, port.entity ?? '');
-  const name = portName(port);
+/** Runs the operation of a port of a box of the class className with the value of the token; gives the value of its output. A PersistenceError goes to the exception output. */
+export function runPort(conn: SqlConnection, mapper: RowMapper, className: string, port: DbPortLike, value: unknown): unknown {
+  const entity = entityOf(mapper, className);
+  const name = portName(port, className);
+
   const op = operationOf(port);
   if (op === 'READ') {
     const result = resultOfPort(port);
