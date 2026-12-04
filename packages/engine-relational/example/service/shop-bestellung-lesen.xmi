@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation bestellungLesen (docs/shop-service.md): GET /rest/shop/bestellungen/{nummer} -> 200 BestellUebersicht, 404. The DB box "Bestellungen" reads the order at its port Bestellung.READ; the wire from the mapping node into its input "Mapping" gives the mapping set. -->
+<!-- Contract shop.Bestellservice@1.0, operation bestellungLesen (docs/shop-service.md): GET /rest/shop/bestellungen/{nummer} -> 200 BestellUebersicht, 404. The DB box of the class Bestellung reads the order at its port Bestellung.READ; the wire from the mapping node (database shop) into its input "Mapping" gives the mapping set and the database. -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-lesen" name="Bestellung lesen">
   <rootElements xsi:type="flow:Process" id="shop-bestellung-lesen-process" name="Bestellung lesen">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
       <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="GET" path="/shop/bestellungen/{nummer}" operationId="bestellungLesen" summary="Eine Bestellung lesen"><parameters name="nummer" in="PATH" type="INTEGER" required="true" description="die Bestellnummer"/></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi"/>
-    <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellungen" database="shop">
-      <ports id="bestellungen.Bestellung.READ" entity="Bestellung" operation="READ" condition="nummer = :nummer" fetch="kunde" result="FIRST"/>
+    <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi" database="shop"/>
+    <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellung" entity="Bestellung">
+      <ports id="bestellungen.read" operation="READ" condition="nummer = :nummer" fetch="kunde" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="flow:ExclusiveGateway" id="gefunden" name="gefunden?" default="w-ja"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
@@ -19,8 +19,8 @@
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort200-def" status="200"><outputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellUebersicht"/></eventDefinitions>
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-bestellungen" sourceRef="mapping" targetRef="bestellungen"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="bestellungen" targetElement="bestellungen.Bestellung.READ"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="bestellungen" sourceElement="bestellungen.Bestellung.READ" targetRef="gefunden"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="bestellungen" targetElement="bestellungen.read"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="bestellungen" sourceElement="bestellungen.read" targetRef="gefunden"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w-ja" name="ja" sourceRef="gefunden" targetRef="summe"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w4" name="nein" sourceRef="gefunden" targetRef="antwort404">
       <conditionExpression language="http://ecma-international.org/ecma-262" body="payload === null"/>

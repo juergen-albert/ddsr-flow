@@ -7,19 +7,19 @@
   <shapes x="60" y="20">
     <element xsi:type="reltasks:OrmMappingNode" href="shop-lieferant-bestellungen.xmi#mapping"/>
   </shapes>
-  <shapes x="330" y="150">
+  <shapes x="330" y="160">
     <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#lieferanten"/>
   </shapes>
   <shapes x="330" y="420">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort404"/>
   </shapes>
-  <shapes x="700" y="150">
+  <shapes x="700" y="160">
     <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#bestellungen"/>
   </shapes>
-  <shapes x="1080" y="200">
+  <shapes x="1080" y="220">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-lieferant-bestellungen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="1250" y="200">
+  <shapes x="1250" y="220">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort200"/>
   </shapes>
 </flowdi:FlowDiagram>

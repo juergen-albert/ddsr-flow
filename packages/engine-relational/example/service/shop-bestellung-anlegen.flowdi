@@ -1,43 +1,79 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" id="shop-bestellung-anlegen-diagram" name="Bestellung anlegen">
   <element xsi:type="flow:Definitions" href="shop-bestellung-anlegen.xmi#shop-bestellung-anlegen"/>
-  <shapes x="0" y="200">
+  <shapes x="0" y="260">
     <element xsi:type="flow:StartEvent" href="shop-bestellung-anlegen.xmi#anfrage"/>
   </shapes>
-  <shapes x="170" y="200">
+  <shapes x="170" y="260">
     <element xsi:type="masktasks:MaskToDomainTask" href="shop-bestellung-anlegen.xmi#zuDomaene"/>
   </shapes>
-  <shapes x="340" y="200">
+  <shapes x="340" y="260">
     <element xsi:type="flow:ExclusiveGateway" href="shop-bestellung-anlegen.xmi#positionenOk"/>
   </shapes>
-  <shapes x="340" y="400">
+  <shapes x="500" y="440">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort400"/>
   </shapes>
-  <shapes x="380" y="40">
+  <shapes x="200" y="40">
     <element xsi:type="reltasks:OrmMappingNode" href="shop-bestellung-anlegen.xmi#mapping"/>
   </shapes>
-  <shapes x="720" y="140">
-    <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#shop"/>
+  <shapes x="560" y="200">
+    <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#kunde"/>
   </shapes>
-  <shapes x="520" y="480">
-    <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#neu"/>
-  </shapes>
-  <shapes x="1120" y="120">
+  <shapes x="810" y="440">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort404"/>
   </shapes>
-  <shapes x="1120" y="220">
+  <shapes x="880" y="200">
+    <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#lieferant"/>
+  </shapes>
+  <shapes x="1200" y="200">
+    <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#besteller"/>
+  </shapes>
+  <shapes x="1450" y="440">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort422"/>
   </shapes>
-  <shapes x="1120" y="320">
-    <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#summe"/>
+  <shapes x="1500" y="260">
+    <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#neu"/>
   </shapes>
-  <shapes x="1120" y="420">
+  <shapes x="1700" y="200">
+    <element xsi:type="reltasks:DbBox" href="shop-bestellung-anlegen.xmi#bestellung"/>
+  </shapes>
+  <shapes x="1950" y="440">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort409"/>
   </shapes>
-  <shapes x="1290" y="320">
+  <shapes x="2000" y="260">
+    <element xsi:type="flow:ScriptTask" href="shop-bestellung-anlegen.xmi#summe"/>
+  </shapes>
+  <shapes x="2170" y="260">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-bestellung-anlegen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="1460" y="320">
+  <shapes x="2340" y="260">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-anlegen.xmi#antwort201"/>
   </shapes>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-bestellung-anlegen.xmi#w-mapping-kunde"/>
+    <waypoints x="536" y="70"/>
+    <waypoints x="536" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-bestellung-anlegen.xmi#w-mapping-lieferant"/>
+    <waypoints x="856" y="70"/>
+    <waypoints x="856" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-bestellung-anlegen.xmi#w-mapping-besteller"/>
+    <waypoints x="1176" y="70"/>
+    <waypoints x="1176" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-bestellung-anlegen.xmi#w-mapping-bestellung"/>
+    <waypoints x="1676" y="70"/>
+    <waypoints x="1676" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-bestellung-anlegen.xmi#w8"/>
+    <waypoints x="1130" y="298"/>
+    <waypoints x="1130" y="520"/>
+    <waypoints x="1420" y="520"/>
+    <waypoints x="1420" y="463"/>
+  </edges>
 </flowdi:FlowDiagram>
