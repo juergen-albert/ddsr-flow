@@ -5,10 +5,11 @@
 import type { Component, InjectionKey } from 'vue';
 
 export {
-  EDITOR_BUNDLE_SERVICE, languageOf, languages, newObject, revalidate, shapeOf, type CanvasContext, type CenterView, type ConnectContext, type ConnectRule, type EditorBundle, type OutHandle, type PanelDef,
+  EDITOR_BUNDLE_SERVICE, MODEL_KEY, languageOf, languages, newObject, revalidate, shapeOf, type CanvasContext, type CenterView, type ConnectContext, type ConnectRule, type EditorBundle, type ModelEntry, type ModelSectionDef,
+  type OutHandle, type PanelDef,
   type Point, type PortEnd, type ShapeCanvas, type ShapeDef, type Size, type WireContribution,
 } from './editor-bundles';
-export { NODE_H, NODE_W, exceptionOutput, type Box, type Ports } from './ops';
+export { NODE_H, NODE_W, boxOf, connect, exceptionOutput, place, type Box, type Ports } from './ops';
 export { FlowDocument, containerOf, flowsOf, isA, kind, nodesOf } from './document';
 export type { Api, CatalogView } from './api';
 export { bindBroker, brokerOf, defId, newBroker, withId } from './palette';
@@ -18,7 +19,7 @@ export {
   type InstanceRow,
 } from './instance';
 export {
-  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, outputType, rowIn, rowInputType, rowOutputType, sameType, text as typeText, valueTypeName,
+  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, mappingOf, outputType, rowIn, rowInputType, rowOutputType, sameType, text as typeText, valueTypeName,
   type TypeFamily, type WireType,
 } from './types';
 export { clock, live, short as shortValue, valueOf } from './live';

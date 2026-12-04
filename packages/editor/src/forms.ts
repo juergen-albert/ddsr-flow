@@ -34,6 +34,8 @@ const HIDDEN_IN: Record<string, Set<string>> = {
   ScriptTask: new Set(['script']),
   // PagePanel (bundle forms): title, which values it keeps, the fields
   PageTask: new Set(['title', 'keep', 'size', 'fields']),
+  // DbBoxPanel and MappingPanel (bundle relational): the database of a DB box, the file of an ORM mapping
+  DbBox: new Set(['database']), OrmMappingNode: new Set(['location']),
 };
 
 const editable = (feat: EStructuralFeature) => feat.isChangeable() && !feat.isDerived() && !feat.isTransient() && !HIDDEN.has(feat.getName() ?? '');

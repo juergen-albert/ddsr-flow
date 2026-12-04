@@ -316,7 +316,7 @@ function insideOf(n: FlowNode, list: readonly EObject[]): boolean {
 }
 /** The type families on this canvas, for the legend. */
 const families = computed(() => [...new Set(edges.value.map((e) => e.family))].sort());
-const FAMILIES: TypeFamily[] = ['boolean', 'string', 'number', 'object', 'instances', 'exception', 'any'];
+const FAMILIES: TypeFamily[] = ['boolean', 'string', 'number', 'object', 'instances', 'mapping', 'exception', 'any'];
 /** While a wire is drawn: the type it carries, so that inputs show whether they take it. */
 const linkType = computed(() => linking.value ? outputType(linking.value.node, linking.value.ports.sourceElement, linking.value.ports.sourceFeature) : undefined);
 function onMove(e: MouseEvent) {
@@ -621,9 +621,9 @@ Drag or double-click: insert a bend point</title>
 .flow-canvas .zoom span { min-width: 38px; text-align: right; padding-right: 4px; }
 /* type families: wire, arrowhead, ports, pill, legend */
 .flow-canvas .t-boolean { --t: var(--t-boolean); } .flow-canvas .t-string { --t: var(--t-string); } .flow-canvas .t-number { --t: var(--t-number); }
-.flow-canvas .t-object { --t: var(--t-object); } .flow-canvas .t-instances { --t: var(--t-instances); } .flow-canvas .t-exception { --t: var(--t-exception); } .flow-canvas .t-any { --t: var(--edge); }
+.flow-canvas .t-object { --t: var(--t-object); } .flow-canvas .t-instances { --t: var(--t-instances); } .flow-canvas .t-mapping { --t: var(--t-mapping); } .flow-canvas .t-exception { --t: var(--t-exception); } .flow-canvas .t-any { --t: var(--edge); }
 .flow-canvas .fill-boolean { fill: var(--t-boolean); } .flow-canvas .fill-string { fill: var(--t-string); } .flow-canvas .fill-number { fill: var(--t-number); }
-.flow-canvas .fill-object { fill: var(--t-object); } .flow-canvas .fill-instances { fill: var(--t-instances); } .flow-canvas .fill-exception { fill: var(--t-exception); } .flow-canvas .fill-any { fill: var(--edge); }
+.flow-canvas .fill-object { fill: var(--t-object); } .flow-canvas .fill-instances { fill: var(--t-instances); } .flow-canvas .fill-mapping { fill: var(--t-mapping); } .flow-canvas .fill-exception { fill: var(--t-exception); } .flow-canvas .fill-any { fill: var(--edge); }
 .flow-canvas .edge .line { stroke: var(--t, var(--edge)); }
 .flow-canvas .edge:not(.t-any) .line { stroke-width: 2.2; }
 .flow-canvas .type-pill { cursor: pointer; }

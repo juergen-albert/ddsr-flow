@@ -14,7 +14,7 @@ import type { EditorContribution, EngineRegistry, InspectorContribution, Languag
 import { registryWith } from '@ddsr-flow/engine/registry';
 import type { FlowDocument } from './document';
 import type { Ports } from './ops';
-import type { SequenceFlow } from '@ddsr-flow/model/core';
+import type { FlowElementsContainer, SequenceFlow } from '@ddsr-flow/model/core';
 import type { WireType } from './types';
 import type { LiveSelection } from './live-view';
 
@@ -183,6 +183,35 @@ export interface CenterView {
   props?: Record<string, unknown>;
 }
 
+/** An entry of a section of the view "Modelle" that a bundle brings (e.g. an ORM mapping file of the server). */
+export interface ModelEntry {
+  /** What the section knows the entry by (e.g. the location of the file). */
+  key: string;
+  label: string;
+  title?: string;
+}
+
+/**
+ * A section of the view "Modelle" that a bundle brings (docs/editor-boxes.md, "DB-Box"): its entries
+ * (read when the view is open), what a drop of an entry on the canvas makes, and the view in the
+ * center on a double click.
+ */
+export interface ModelSectionDef {
+  /** Unique among the sections (part of the key of the drag). */
+  id: string;
+  title: string;
+  /** A line above the entries (what a drag makes). */
+  hint?: string;
+  list(): Promise<ModelEntry[]>;
+  /** A drop of an entry on the canvas at (x, y): makes its elements in the process; the result is selected. */
+  drop(doc: FlowDocument, process: FlowElementsContainer, key: string, x: number, y: number): FlowNode;
+  /** A double click on an entry: a view in the center (without a node). */
+  open?(key: string): CenterView | undefined;
+}
+
+/** The key of a drag from a section of the view "Modelle": model:<section id>:<entry key>. */
+export const MODEL_KEY = 'model:';
+
 /** The editor part of a bundle. */
 export interface EditorBundle {
   contribution: EditorContribution;
@@ -209,6 +238,8 @@ export interface EditorBundle {
   links?(node: FlowNode): FlowNode[];
   /** The view in the center for a node: on a double click (open) or on ⚙ of a box (ports); undefined: not mine. */
   view?(event: 'open' | 'ports', node: FlowNode): CenterView | undefined;
+  /** Sections of the view "Modelle" (the ORM mappings of the server). */
+  models?: ModelSectionDef[];
 }
 
 /**
@@ -222,6 +253,20 @@ export function revalidate(): void { editorRevision.value++; }
 /** The lines of a node from the bundles (EditorBundle.links). */
 export function bundleLinks(node: FlowNode): FlowNode[] {
   return loaded.value.flatMap((b) => b.links?.(node) ?? []);
+}
+
+/** The sections of the view "Modelle" from the bundles, in their order. Reactive. */
+export function modelSections(): ModelSectionDef[] {
+  return loaded.value.flatMap((b) => b.models ?? []);
+}
+
+/** The section and the entry key of a drag key model:<section id>:<entry key>, or undefined. */
+export function modelDrop(key: string): { section: ModelSectionDef; entry: string } | undefined {
+  if (!key.startsWith(MODEL_KEY)) return undefined;
+  const rest = key.slice(MODEL_KEY.length);
+  const i = rest.indexOf(':');
+  const section = modelSections().find((s) => s.id === rest.slice(0, i));
+  return section && i > 0 ? { section, entry: rest.slice(i + 1) } : undefined;
 }
 
 /** The center view of a node from the bundles, or undefined. */

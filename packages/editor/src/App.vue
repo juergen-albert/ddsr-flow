@@ -35,7 +35,7 @@ import { LiveView, type LiveSelection } from './live-view';
 import LivePanel from './components/LivePanel.vue';
 import { mergeTypes } from './state-form';
 import { loadPayloadModels, payloadMisses } from './models';
-import { bundleView, editorBundles, editorRevision, panelsFor, type CenterView, type PanelDef } from './editor-bundles';
+import { bundleView, editorBundles, editorRevision, modelDrop, panelsFor, type CenterView, type ModelSectionDef, type PanelDef } from './editor-bundles';
 import { loadEditorBundles, syncEditorBundles, WORKSPACE_BUNDLES, type LoadResult } from './bundle-loader';
 import BundleStore from './store/BundleStore.vue';
 import { CODE_FIELD, OBJECT_EDITOR } from './sdk';
@@ -279,6 +279,16 @@ function onDrop({ key, container, x, y }: { key: string; container: FlowElements
     selected.value = box as unknown as EObject;
     return;
   }
+  // an entry of a section of a bundle in the view "Modelle" (an ORM mapping: a DB box with its mapping node)
+  const model = modelDrop(key);
+  if (model && process.value) {
+    const d = doc.value, p = process.value as unknown as FlowElementsContainer;
+    try {
+      const n = d.change(`Add ${model.entry}`, () => model.section.drop(d, p, model.entry, x, y));
+      selected.value = n as unknown as EObject;
+    } catch (err) { status.value = (err as Error).message; }
+    return;
+  }
   const item = items.value.find((i) => i.key === key);
   if (!item) return;
   const d = doc.value;
@@ -345,10 +355,10 @@ const wireEnds = computed(() => {
 });
 
 /** The view of a bundle in the center (the mapping view, the ports of a DB box); Esc closes it. */
-const centerView = shallowRef<(CenterView & { node: FlowNode }) | undefined>();
+const centerView = shallowRef<(CenterView & { node?: FlowNode }) | undefined>();
 // another model, or the node is gone: the view closes
 watch(doc, () => { centerView.value = undefined; });
-watch(rev, () => { if (centerView.value && !(centerView.value.node as unknown as EObject).eContainer()) centerView.value = undefined; });
+watch(rev, () => { if (centerView.value?.node && !(centerView.value.node as unknown as EObject).eContainer()) centerView.value = undefined; });
 const centerComponents = new Map<CenterView['component'], Component>();
 const centerComponent = (v: CenterView): Component => {
   let c = centerComponents.get(v.component);
@@ -363,6 +373,13 @@ function showBundleView(event: 'open' | 'ports', n: FlowNode): boolean {
   selected.value = n as unknown as EObject;
   centerView.value = { ...v, node: n };
   return true;
+}
+/** A double click on an entry of a section of a bundle in the view "Modelle": its view (without a node). */
+function openModel({ section, key }: { section: ModelSectionDef; key: string }) {
+  const v = section.open?.(key);
+  if (!v) return;
+  overlay.value = undefined; classOverlay.value = undefined; portsBox.value = undefined; tagAdmin.value = false; bundleStore.value = false;
+  centerView.value = { ...v };
 }
 /** A double click on a node: the view of its bundle, else (an instance) the class diagram of its contract. */
 function openNode(n: FlowNode) {
@@ -838,7 +855,7 @@ watch(() => {
         </nav>
         <ModelsPanel v-show="leftTab === 'models'" :contracts="contracts" :contracts-error="contractsError" :broker-url="brokerUrl"
                      :tags="tagStore" :active="leftTab === 'models'" @tag-admin="overlay = undefined; classOverlay = undefined; tagAdmin = true"
-                     @contract="classOverlay = undefined; tagAdmin = false; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" />
+                     @contract="classOverlay = undefined; tagAdmin = false; showContractNamed($event)" @classes="overlay = undefined; classOverlay = $event" @loaded="sourceModel = $event" @open-model="openModel" />
         <PalettePanel v-show="leftTab === 'blocks'" :items="items" @info="showContractNamed" />
         <div class="splitter right-edge" title="Drag to resize" @mousedown.prevent="startResize('left', $event)" />
       </template>

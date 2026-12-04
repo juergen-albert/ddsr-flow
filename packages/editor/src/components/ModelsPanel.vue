@@ -5,10 +5,14 @@
 // The DDSR tags (tag service of the broker): chips on contracts and implementations, a tag filter,
 // assign and unassign on an implementation. The tags are read when the view is open and the catalog
 // is there (once per catalog), and with the reload button; never per render.
+// The sections of the bundles (EditorBundle.models, e.g. the ORM mappings of the server): read when
+// the view is open, once, and with their reload button; drag an entry onto the canvas, double click
+// opens its view in the center.
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { CatalogModel, ImplementationInfo } from '@ddsr-flow/catalog';
 import { ATLAS_DEFAULT, AtlasSource, classKeys, modelOf, parseEcore, type PackageEntry } from '../models';
 import { CLASS_KEY } from '../palette';
+import { MODEL_KEY, editorBundles, modelSections, type ModelEntry, type ModelSectionDef } from '../editor-bundles';
 import { catalogTargets, chipTitle, chipsOf, filterByTag, findTag, flatTree, implementationTargets, targetId, type TagChip, type TagTarget } from '../tags';
 import type { TagStore } from '../tag-store';
 import Icon from './Icon.vue';
@@ -21,6 +25,8 @@ const emit = defineEmits<{
   classes: [{ title: string; model: CatalogModel; types: string[] }];
   /** The classes of the loaded packages (Atlas, uploads), e.g. for the type of a manual start. */
   loaded: [CatalogModel];
+  /** Double click on an entry of a section of a bundle: its view in the center. */
+  openModel: [{ section: ModelSectionDef; key: string }];
 }>();
 
 const STORE = 'ddsr-flow.models';
@@ -113,6 +119,23 @@ const ddsrClasses = computed(() => {
     .sort((a, b) => Number(own(a.name)) - Number(own(b.name)) || a.name.localeCompare(b.name))
     .filter((c) => match(c.name, c.description, c.operations.map((o) => o.name).join(' ')));
 });
+
+// --- the sections of the bundles (ORM mappings) ---
+const sections = computed(() => { void editorBundles.value; return modelSections(); });
+const sectionEntries = ref(new Map<string, { entries: ModelEntry[]; error?: string; loading: boolean }>());
+async function loadSection(s: ModelSectionDef, force = false) {
+  const known = sectionEntries.value.get(s.id);
+  if (known && !force && (known.loading || known.entries.length || known.error)) return;
+  const set = (v: { entries: ModelEntry[]; error?: string; loading: boolean }) => { sectionEntries.value = new Map(sectionEntries.value).set(s.id, v); };
+  set({ entries: known?.entries ?? [], loading: true });
+  try { set({ entries: await s.list(), loading: false }); } catch (err) { set({ entries: [], error: (err as Error).message, loading: false }); }
+}
+watch(() => [props.active, sections.value] as const, ([active, list]) => { if (active) for (const s of list) void loadSection(s); }, { immediate: true });
+const entriesOf = (s: ModelSectionDef) => (sectionEntries.value.get(s.id)?.entries ?? []).filter((e) => match(e.label, e.key, e.title));
+function onDragEntry(e: DragEvent, s: ModelSectionDef, entry: ModelEntry) {
+  e.dataTransfer?.setData('application/x-ddsr-flow', `${MODEL_KEY}${s.id}:${entry.key}`);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+}
 
 /** A DDSR class dragged to the canvas becomes an instance box (palette key class:<contract>). */
 function onDragClass(e: DragEvent, name: string) {
@@ -251,6 +274,21 @@ function removeUpload(e: PackageEntry) {
       </details>
     </details>
 
+    <details v-for="s in sections" :key="s.id" open class="section">
+      <summary>{{ s.title }}
+        <button class="info" :title="'Read ' + s.title + ' again'" :aria-label="'Read ' + s.title + ' again'" @click.prevent="loadSection(s, true)"><Icon name="refresh" /></button>
+      </summary>
+      <p v-if="sectionEntries.get(s.id)?.loading" class="muted">loading …</p>
+      <p v-else-if="sectionEntries.get(s.id)?.error" class="err">{{ sectionEntries.get(s.id)?.error }}</p>
+      <p v-else-if="!entriesOf(s).length" class="muted">none</p>
+      <p v-else-if="s.hint" class="muted hint">{{ s.hint }}</p>
+      <div v-for="e in entriesOf(s)" :key="e.key" class="cls drag" :title="(e.title ? e.title + ' – ' : '') + 'drag onto the canvas; double click: open'"
+           draggable="true" @dragstart="onDragEntry($event, s, e)" @dblclick="emit('openModel', { section: s, key: e.key })">
+        <span>{{ e.label }}</span>
+        <button v-if="s.open" class="info" title="Open" @click="emit('openModel', { section: s, key: e.key })">⇄</button>
+      </div>
+    </details>
+
     <details open>
       <summary>Model-Atlas</summary>
       <div class="row"><input v-model="atlasUrl" title="REST base of the atlas" /></div>
@@ -340,5 +378,7 @@ small { color: var(--muted); }
 .impl-head { display: flex; align-items: center; gap: 4px; }
 .impl-head > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .impl .info .icon { width: 14px; height: 14px; }
+.section summary .info { vertical-align: middle; }
+.section summary .info .icon { width: 13px; height: 13px; }
 .assign { width: 100%; font-size: 12px; padding: 1px 4px; margin-top: 2px; }
 </style>

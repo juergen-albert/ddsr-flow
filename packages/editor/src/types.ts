@@ -24,8 +24,9 @@ export interface WireType {
   /**
    * value: a typed value; exception: a declared exception; signal: a call without value; any: unknown;
    * instances: the instance events of a class (from an instance source; name = the full class name).
+   * mapping: an ORM mapping set (from an ORM mapping node into the input "Mapping" of a DB box; name = its location).
    */
-  kind: 'value' | 'exception' | 'signal' | 'any' | 'instances' | 'untyped'
+  kind: 'value' | 'exception' | 'signal' | 'any' | 'instances' | 'mapping' | 'untyped'
     /** the input of a cast (untyped values or text) and of a serializer (any value) */
     | 'castable' | 'serializable';
   name: string;
@@ -129,6 +130,9 @@ export function rowIn(row: InstanceRow): WireType {
 /** The instances of a class (the output of a source, the input "Instanzen" of a box). */
 export const instancesOf = (className: string | undefined): WireType => ({ kind: 'instances', name: className ?? '?', many: false });
 
+/** An ORM mapping set (the output of a mapping node, the input "Mapping" of a DB box); name: its location ('' = any). */
+export const mappingOf = (location: string | undefined): WireType => ({ kind: 'mapping', name: location ?? '', many: false });
+
 /** The short name shown for a type family (the names the catalog uses for parameters). */
 const SHORT: Record<string, string> = { integer: 'int', number: 'double' };
 /** The name of a type as the editor shows it: int, double, boolean, string, or the class name. */
@@ -137,6 +141,7 @@ export const shortName = (name: string): string => SHORT[name] ?? name;
 export function text(t: WireType): string {
   if (t.kind === 'exception') return `⚡ ${t.name}`;
   if (t.kind === 'instances') return `Instances of ${t.name.split('.').pop()}`;
+  if (t.kind === 'mapping') return t.name ? `Mapping ${t.name}` : 'a mapping';
   const name = t.kind === 'value' ? (t.label ? `${t.label} (${shortName(t.name)})` : shortName(t.name)) : t.name;
   return `${name}${t.many ? '[*]' : ''}`;
 }
@@ -208,6 +213,8 @@ export function fits(out: WireType, into: WireType): true | string {
     return out.name === into.name ? true : `${text(out)} do not match a box of the class ${into.name.split('.').pop()}`;
   }
   if (out.kind === 'instances') return `${text(out)} go only into the input "Instances" of a box of this class`;
+  if (into.kind === 'mapping') return out.kind === 'mapping' ? true : `the input "Mapping" accepts only an ORM mapping (a wire from an ORM mapping node), not ${text(out)}`;
+  if (out.kind === 'mapping') return `${text(out)} goes only into the input "Mapping" of a DB box`;
   if (into.kind === 'serializable') return true;
   if (into.kind === 'castable') {
     if (out.kind !== 'value' || (out.name === 'string' && !out.many)) return true;
@@ -246,12 +253,13 @@ export function typeProblems(all: EObject[]): Array<{ severity: 'error'; element
   });
 }
 
-/** The family a wire's colour shows (CSS class t-…): boolean, string, number, object (a class), instances (of a class), exception, any. */
-export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'instances' | 'exception' | 'any';
+/** The family a wire's colour shows (CSS class t-…): boolean, string, number, object (a class), instances (of a class), mapping (ORM), exception, any. */
+export type TypeFamily = 'boolean' | 'string' | 'number' | 'object' | 'instances' | 'mapping' | 'exception' | 'any';
 
 export function familyOf(t: WireType): TypeFamily {
   if (t.kind === 'exception') return 'exception';
   if (t.kind === 'instances') return 'instances';
+  if (t.kind === 'mapping') return 'mapping';
   if (t.kind !== 'value') return 'any';
   if (t.name === 'boolean' || t.name === 'string') return t.name;
   if (t.name === 'integer' || t.name === 'number') return 'number';
@@ -291,5 +299,5 @@ export function expressionInputType(o: EObject | undefined): WireType {
 }
 
 export const FAMILY_LABEL: Record<TypeFamily, string> = {
-  boolean: 'boolean', string: 'string', number: 'number', object: 'class', instances: 'instances', exception: 'exception', any: 'any / trigger',
+  boolean: 'boolean', string: 'string', number: 'number', object: 'class', instances: 'instances', mapping: 'mapping', exception: 'exception', any: 'any / trigger',
 };
