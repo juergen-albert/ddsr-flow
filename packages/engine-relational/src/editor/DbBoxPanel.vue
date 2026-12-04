@@ -1,32 +1,39 @@
 <script setup lang="ts">
-// Inspector part of a DB box: its ORM mapping (shown only: the mapping node wired to the input
-// "Mapping" sets it), the database, the button to the ports (⚙), and the configuration of each port: for
-// READ the condition (the small condition language with :parameters), fetch, orderBy, descending,
-// limit and the result (LIST, FIRST, EXISTS).
+// Inspector part of a DB box: its ORM mapping and database (shown only: the mapping node wired to
+// the input "Mapping" sets them), the class of the box (a root class of that mapping), the button to
+// the ports (⚙), and the configuration of each port: for READ the condition (the small condition
+// language with :parameters), fetch, orderBy, descending, limit and the result (LIST, FIRST, EXISTS).
 import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import type { FlowDocument } from '@ddsr-flow/editor/sdk';
-import { locationOf, offeredPorts, operationOf, portName, portsOf, resultOfPort, type DbPortLike } from '../db-box.js';
+import { databaseOfBox, entityOfBox, locationOf, operationOf, portName, portsOf, resultOfPort, rootClasses, type DbPortLike } from '../db-box.js';
 import { parseCondition } from '../database.js';
 import { inputText, outputText } from './geometry';
 import { mappingState } from './mappings';
-import { dropPort, mappingOfBox, portErrorOf } from './ports';
+import { dropPort, mappingOfBox, portErrorOf, setBoxEntity } from './ports';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ node: FlowNode; rev: number; doc?: FlowDocument }>();
 const emit = defineEmits<{ ports: []; open: []; select: [node: FlowNode] }>();
 
-type Box = { database?: string | null };
-const box = computed(() => { void props.rev; return props.node as unknown as Box; });
 /** The mapping node wired to the input "Mapping". */
 const mapping = computed(() => { void props.rev; return mappingOfBox(props.node); });
 const location = computed(() => { void props.rev; return locationOf(props.node as unknown as EObject); });
 const errorWired = (p: DbPortLike) => { void props.rev; return !!portErrorOf(props.node, p); };
-function setDatabase(v: string) { (props.node as unknown as { database: string }).database = v.trim(); }
+const database = computed(() => { void props.rev; return databaseOfBox(props.node as unknown as EObject); });
+const entity = computed(() => { void props.rev; return entityOfBox(props.node) ?? ''; });
 const state = computed(() => mappingState(locationOf(props.node as unknown as EObject)));
 const ports = computed(() => { void props.rev; return portsOf(props.node as unknown as EObject); });
-const offered = computed(() => (state.value?.info ? new Set(offeredPorts(state.value.info).map((p) => `${p.entity}.${p.operation}`)) : undefined));
+const roots = computed(() => (state.value?.info ? rootClasses(state.value.info).map((c) => c.name) : undefined));
+/** The classes of the dropdown: the root classes of the mapping, and the class of the box when it is not one of them. */
+const options = computed(() => { const r = roots.value ?? []; return entity.value && !r.includes(entity.value) ? [entity.value, ...r] : r; });
+/** The class is not a root class of the mapping: its ports are not offered. */
+const notRoot = computed(() => !!roots.value && !!entity.value && !roots.value.includes(entity.value));
+function setEntity(v: string) {
+  const run = () => setBoxEntity(props.node, v);
+  if (props.doc) props.doc.change('Set class', run); else run();
+}
 
 type Port = DbPortLike & Record<string, unknown>;
 function set(p: DbPortLike, feature: string, value: unknown) {
@@ -62,22 +69,29 @@ function remove(p: DbPortLike) {
       </div>
       <p v-else class="bad">No mapping: connect an ORM mapping node to the input "Mapping", or drag a mapping from the view "Models". Without a mapping the box has no ports.</p>
     </div>
+    <div v-if="mapping" class="field">
+      <small>Database <span class="muted">(of the ORM mapping node)</span></small>
+      <div><code>{{ database || 'none: set it at the ORM mapping node' }}</code></div>
+    </div>
     <label class="field">
-      <small>Database <span class="muted">(logical name; the server: &lt;data&gt;/relational/&lt;name&gt;.sqlite)</span></small>
-      <input :value="box.database ?? ''" placeholder="shop" @change="setDatabase(($event.target as HTMLInputElement).value)" />
+      <small>Class <span class="muted">(a root class of the mapping; the ports are its operations)</span></small>
+      <select :value="entity" :disabled="!mapping" @change="setEntity(($event.target as HTMLSelectElement).value)">
+        <option value="" disabled>{{ roots ? 'choose a class' : mapping ? 'loading the mapping …' : 'connect an ORM mapping first' }}</option>
+        <option v-for="c in options" :key="c" :value="c">{{ c }}</option>
+      </select>
+      <span v-if="notRoot" class="bad">{{ entity }} is not a root class of the mapping: the box has no ports.</span>
     </label>
     <div class="card-actions">
       <button @click="emit('ports')">⚙ Select ports</button>
       <button :disabled="!location" @click="emit('open')">⇄ Mapping view</button>
     </div>
-    <p v-if="!ports.length" class="muted">No ports yet: ⚙ shows the root classes of the mapping with create, read, update, delete.</p>
-    <div v-for="p in ports" :key="p.id ?? portName(p)" class="port" :class="{ missing: offered && !offered.has(portName(p)) }">
+    <p v-if="!ports.length" class="muted">No ports yet: ⚙ shows create, read, update, delete of the class.</p>
+    <div v-for="p in ports" :key="p.id ?? portName(p)" class="port" :class="{ missing: notRoot }">
       <div class="port-head">
-        <b>{{ p.entity }}.{{ operationOf(p).toLowerCase() }}</b>
+        <b>{{ entity }}.{{ operationOf(p).toLowerCase() }}</b>
         <span class="muted">in {{ inputText(node, p) }} → out {{ outputText(node, p) }}{{ errorWired(p) ? ' · error output' : '' }}</span>
         <button class="remove" title="Deselect the port" @click="remove(p)">×</button>
       </div>
-      <p v-if="offered && !offered.has(portName(p))" class="bad">Not in the mapping: {{ p.entity }} is not a root class.</p>
       <template v-if="operationOf(p) === 'READ'">
         <label class="field">
           <small>Condition <span class="muted">(feature op :param, joined with and; :param? is optional)</span></small>

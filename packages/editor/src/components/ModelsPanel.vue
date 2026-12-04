@@ -6,8 +6,8 @@
 // assign and unassign on an implementation. The tags are read when the view is open and the catalog
 // is there (once per catalog), and with the reload button; never per render.
 // The sections of the bundles (EditorBundle.models, e.g. the ORM mappings of the server): read when
-// the view is open, once, and with their reload button; drag an entry onto the canvas, double click
-// opens its view in the center.
+// the view is open, once, and with their reload button; an entry can have children (the root classes
+// of a mapping); drag an entry or a child onto the canvas, double click opens its view in the center.
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { CatalogModel, ImplementationInfo } from '@ddsr-flow/catalog';
 import { ATLAS_DEFAULT, AtlasSource, classKeys, modelOf, parseEcore, type PackageEntry } from '../models';
@@ -131,7 +131,12 @@ async function loadSection(s: ModelSectionDef, force = false) {
   try { set({ entries: await s.list(), loading: false }); } catch (err) { set({ entries: [], error: (err as Error).message, loading: false }); }
 }
 watch(() => [props.active, sections.value] as const, ([active, list]) => { if (active) for (const s of list) void loadSection(s); }, { immediate: true });
-const entriesOf = (s: ModelSectionDef) => (sectionEntries.value.get(s.id)?.entries ?? []).filter((e) => match(e.label, e.key, e.title));
+/** The entries of a section that fit the search: an entry fits when it or one of its children fits; its children are filtered too. */
+const entriesOf = (s: ModelSectionDef): ModelEntry[] => (sectionEntries.value.get(s.id)?.entries ?? []).flatMap((e) => {
+  const own = match(e.label, e.key, e.title);
+  const children = (e.children ?? []).filter((c) => own || match(c.label, c.key, c.title, e.label));
+  return own || children.length ? [{ ...e, children }] : [];
+});
 function onDragEntry(e: DragEvent, s: ModelSectionDef, entry: ModelEntry) {
   e.dataTransfer?.setData('application/x-ddsr-flow', `${MODEL_KEY}${s.id}:${entry.key}`);
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
@@ -282,11 +287,17 @@ function removeUpload(e: PackageEntry) {
       <p v-else-if="sectionEntries.get(s.id)?.error" class="err">{{ sectionEntries.get(s.id)?.error }}</p>
       <p v-else-if="!entriesOf(s).length" class="muted">none</p>
       <p v-else-if="s.hint" class="muted hint">{{ s.hint }}</p>
-      <div v-for="e in entriesOf(s)" :key="e.key" class="cls drag" :title="(e.title ? e.title + ' – ' : '') + 'drag onto the canvas; double click: open'"
-           draggable="true" @dragstart="onDragEntry($event, s, e)" @dblclick="emit('openModel', { section: s, key: e.key })">
-        <span>{{ e.label }}</span>
-        <button v-if="s.open" class="info" title="Open" @click="emit('openModel', { section: s, key: e.key })">⇄</button>
-      </div>
+      <template v-for="e in entriesOf(s)" :key="e.key">
+        <div class="cls drag" :title="(e.title ? e.title + ' – ' : '') + 'drag onto the canvas; double click: open'"
+             draggable="true" @dragstart="onDragEntry($event, s, e)" @dblclick="emit('openModel', { section: s, key: e.key })">
+          <span>{{ e.label }}</span>
+          <button v-if="s.open" class="info" title="Open" @click="emit('openModel', { section: s, key: e.key })">⇄</button>
+        </div>
+        <div v-for="c in e.children ?? []" :key="c.key" class="cls drag sub" :title="(c.title ? c.title + ' – ' : '') + 'drag onto the canvas; double click: open'"
+             draggable="true" @dragstart="onDragEntry($event, s, c)" @dblclick="emit('openModel', { section: s, key: c.key })">
+          <span>{{ c.label }}</span>
+        </div>
+      </template>
     </details>
 
     <details open>

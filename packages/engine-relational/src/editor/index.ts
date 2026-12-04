@@ -2,7 +2,8 @@
 // (reltasks, masktasks), its palette entries, and for the ORM mapping node and the DB box (docs/
 // relational-mapping.md §9, docs/editor-boxes.md "DB-Box") their shapes, inspector panels, the views
 // in the center (the mapping view on a double click, the ports of a box on ⚙), the section "ORM
-// mappings" of the view "Modelle" and the wires: the mapping node feeds the input "Mapping" of a box
+// mappings" of the view "Modelle" (each mapping with its root classes; a class dragged onto the
+// canvas gives a DB box for the class) and the wires: the mapping node feeds the input "Mapping" of a box
 // (the same logic as an instance source and the input "Instanzen" of an instance box); the ports of
 // a box have the classes of the mapping as types and each its error output. The other tasks have no
 // own shape (the core draws a task, the generic form edits the attributes). TSM module: activate
@@ -15,10 +16,10 @@ import {
   ANY, EDITOR_BUNDLE_SERVICE, EXCEPTION, containerOf, kind, mappingOf, type EditorBundle, type WireContribution,
 } from '@ddsr-flow/editor/sdk';
 import { contribution } from '../contribution.js';
-import { isDbBox, isMappingNode, locationOf } from '../db-box.js';
+import { databaseOfBox, entityOfBox, isDbBox, isMappingNode, locationOf } from '../db-box.js';
 import { RELTASKS_NS } from '../shared.js';
 import { MAPPING_H, MAPPING_W, dbBoxShape } from './geometry';
-import { boxExceptionOutput, dropMapping, mappingOfBox, portErrorOutput } from './ports';
+import { boxExceptionOutput, dropModelEntry, mappingOfBox, parseEntryKey, portErrorOutput } from './ports';
 import { portInputType, portOutputType } from './port-types';
 
 type Node = { eClass(): { getName(): string | null }; mapping?: unknown; entity?: string | null; database?: string | null; mask?: string | null; location?: string | null };
@@ -99,7 +100,7 @@ export const editorBundle: EditorBundle = {
   },
   view(event, node) {
     if (event === 'ports' && isDbBox(node)) {
-      return { title: `${node.name || node.id} – select ports`, hint: 'The root classes of the mapping; each port has an input (left), an output and an error output (right); applies immediately', component: () => import('./PortsView.vue') };
+      return { title: `${entityOfBox(node) ?? node.name ?? node.id} – select ports`, hint: 'The operations of the class of the box; each port has an input (left), an output and an error output (right); applies immediately', component: () => import('./PortsView.vue') };
     }
     // the view follows the node (its location, or the mapping wired to the box)
     if (event === 'open' && (isMappingNode(node) || isDbBox(node))) return { ...mappingView(locationFor(node)), props: undefined };
@@ -107,18 +108,21 @@ export const editorBundle: EditorBundle = {
   },
   models: [{
     id: 'orm', title: 'ORM mappings',
-    hint: 'Drag a mapping onto the canvas: DB box with its ORM mapping (one mapping node per file in the process). Double click: the mapping view.',
+    hint: 'Drag a class onto the canvas: DB box for the class with its ORM mapping (one mapping node per file in the process). Drag a mapping: its ORM mapping node only. Double click: the mapping view.',
     // mappings.ts uses Vue: loaded on first use (the tests load the editor part without Vue)
-    list: async () => (await (await import('./mappings')).mappingFiles()).files.map((f) => ({ key: f, label: f, title: `ORM mapping ${f}` })),
-    drop: (doc, process, key, x, y) => dropMapping(doc, process, key, x, y).box,
-    open: (key) => mappingView(key),
+    list: async () => (await import('./mappings')).mappingEntries(),
+    drop: (doc, process, key, x, y) => dropModelEntry(doc, process, key, x, y),
+    open: (key) => mappingView(parseEntryKey(key).location),
   }],
   wires,
   subtitle: (node) => {
     const n = node as unknown as Node;
     const name = n.eClass().getName();
-    if (name === 'OrmMappingNode') return n.location || 'no mapping file';
-    if (name === 'DbBox') return n.database ? `DB ${n.database}` : 'no database';
+    if (name === 'OrmMappingNode') return [n.location || 'no mapping file', n.database ? `DB ${n.database}` : 'no database'].join(' · ');
+    if (name === 'DbBox') {
+      const db = databaseOfBox(node as unknown as EObject);
+      return [entityOfBox(node) || 'no class', db ? `DB ${db}` : 'no database'].join(' · ');
+    }
     if (name === 'ObjectToRowsTask' || name === 'RowsToObjectTask') return [n.entity, n.mapping as string | undefined].filter(Boolean).join(' · ') || 'no mapping';
     if (name === 'DbWriteTask' || name === 'DbQueryTask') return [n.entity, n.database && `DB ${n.database}`].filter(Boolean).join(' · ') || 'no database';
     if (name === 'DomainToMaskTask' || name === 'MaskToDomainTask') return n.mask ? `Maske ${n.mask}` : 'no mask';

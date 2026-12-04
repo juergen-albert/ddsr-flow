@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The shape of a DB box on the canvas (as the instance box, docs/editor-boxes.md): the head with the
-// name, the database and ⚙ (choose the ports); the input "Mapping" top left (its own row, as
-// "Instanzen" of an instance box: the wire from an ORM mapping node); one row per port (class ×
-// operation): the input on the left border, the output on the right border, the error output under
+// class, the name (when it is not the class), the database of the mapping node and ⚙ (choose the
+// ports); the input "Mapping" top left (its own row, as "Instanzen" of an instance box: the wire from
+// an ORM mapping node); one row per port (an operation of the class): the input on the left border,
+// the output on the right border, the error output under
 // the output (red, dashed); the exception output of the box on the bottom border. The colours of the
 // ports follow their types. A port that the mapping does not offer (any more) is red. The core gives
 // the gestures.
@@ -10,8 +11,8 @@ import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
 import { containerOf, familyOf, fits, flowsOf, mappingOf, type Box, type ShapeCanvas, type WireType } from '@ddsr-flow/editor/sdk';
-import { locationOf, mappingWires, offeredPorts, portName } from '../db-box.js';
-import { DB_HEAD, EXCEPTION_X, MAPPING_Y, dbRows, mappingText, type DbRow } from './geometry';
+import { entityOfBox, locationOf, mappingWires, offeredPorts, portName } from '../db-box.js';
+import { DB_HEAD, EXCEPTION_X, MAPPING_Y, dbRows, headParts, mappingText, type DbRow } from './geometry';
 import { mappingState } from './mappings';
 import { boxExceptionOf, portErrorOf } from './ports';
 
@@ -21,7 +22,8 @@ const n = () => props.node;
 
 const container = () => containerOf(props.node as unknown as EObject) as FlowElementsContainer | undefined;
 const rows = computed(() => { void props.rev; return dbRows(props.node); });
-const database = computed(() => { void props.rev; return (props.node as unknown as { database?: string }).database; });
+const head = computed(() => { void props.rev; return headParts(props.node); });
+const entity = computed(() => { void props.rev; return entityOfBox(props.node); });
 const location = computed(() => { void props.rev; return locationOf(props.node as unknown as EObject); });
 const mappingLabel = computed(() => { void props.rev; return mappingText(props.node); });
 const state = computed(() => mappingState(location.value));
@@ -62,15 +64,15 @@ function exceptionDown(e: MouseEvent) {
 <template>
   <g class="node dbbox" :class="cls" :transform="`translate(${box.x},${box.y})`" @mouseup="c.nodeUp(node)" @dblclick.stop="c.emit('open', node)">
     <rect class="body" :width="box.w" :height="box.h" rx="8" @mousedown.stop="c.nodeDown(node, $event)">
-      <title>{{ c.tooltip(node) || 'DB box: the database as a component; ports class × operation (⚙), the logic is outside' }}</title>
+      <title>{{ c.tooltip(node) || 'DB box: one class of the mapping as a component; ports create, read, update, delete (⚙), the logic is outside' }}</title>
     </rect>
     <rect class="head" :width="box.w" height="34" rx="8" @mousedown.stop="c.nodeDown(node, $event)" />
     <text class="db-icon" x="10" y="23">⛁</text>
-    <text class="box-title" x="28" y="22" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(node.name || node.id || 'DB', 22) }}<tspan class="sub"> · DB {{ database || '?' }}</tspan></text>
+    <text class="box-title" x="28" y="22" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(head.title, 22) }}<tspan class="sub">{{ head.sub }}</tspan></text>
     <g class="gear" :transform="`translate(${box.w - 17},17)`" @mousedown.stop @click.stop="c.emit('ports', node)">
       <circle r="10" />
       <text y="5">⚙</text>
-      <title>Select ports: the root classes of the mapping with create, read, update, delete</title>
+      <title>Select ports: create, read, update, delete of the class of the box</title>
     </g>
     <g class="bport mapping" :class="{ missing: !mappingWired }">
       <text x="12" :y="MAPPING_Y + 4" class="bport-label">{{ cut(mappingLabel, 44) }}</text>
@@ -78,7 +80,7 @@ function exceptionDown(e: MouseEvent) {
         <title>Input "Mapping": accepts an ORM mapping (a wire from an ORM mapping node){{ location ? ' – ' + location : '; without it the box has no ports' }}</title>
       </circle>
     </g>
-    <text v-if="!rows.length" class="hint" :x="box.w / 2" :y="DB_HEAD + 46">{{ location ? '⚙ Select ports' : 'Connect an ORM mapping' }}</text>
+    <text v-if="!rows.length" class="hint" :x="box.w / 2" :y="DB_HEAD + 46">{{ !location ? 'Connect an ORM mapping' : entity ? '⚙ Select ports' : 'Choose the class (inspector)' }}</text>
     <g v-for="r in rows" :key="r.key" class="bport" :class="{ missing: missing(r) }">
       <title>{{ missing(r) ? `${r.title} – not in the mapping (choose the ports again)` : r.title }}</title>
       <text x="12" :y="r.y + 4" class="bport-label">{{ r.input }}</text>

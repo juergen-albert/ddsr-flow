@@ -1,12 +1,13 @@
-// The geometry of the DB box on the canvas (as the instance box, docs/editor-boxes.md): the input
-// "Mapping" on the top of the left border (its own row, as "Instanzen" of an instance box); one row
-// per port (class × operation): its input on the left border, its output on the right border, and
+// The geometry of the DB box on the canvas (as the instance box, docs/editor-boxes.md): the head
+// with the class, the name (when it is not the class) and the database; the input "Mapping" on the
+// top of the left border (its own row, as "Instanzen" of an instance box); one row per port (an
+// operation of the class): its input on the left border, its output on the right border, and
 // under the output its error output; the exception output of the box on the bottom border. The size
 // follows the labels. Pure (no Vue).
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import { kind, typeText, type PortEnd, type Point, type ShapeDef, type Size, type WireType } from '@ddsr-flow/editor/sdk';
-import { errorCodeOf, locationOf, operationOf, portName, portsOf, resultOfPort, type DbPortLike } from '../db-box.js';
+import { databaseOfBox, entityOfBox, errorCodeOf, locationOf, operationOf, portName, portsOf, resultOfPort, type DbPortLike } from '../db-box.js';
 import { portInputType, portOutputType } from './port-types';
 
 export const DB_HEAD = 42;
@@ -52,13 +53,21 @@ export function mappingText(n: FlowNode): string {
   return at ? `Mapping ${at}` : 'Mapping (connect an ORM mapping)';
 }
 
+/** The head of a box: the class, the name when it is not the class, and the database of its mapping node. */
+export function headParts(n: FlowNode): { title: string; sub: string } {
+  const entity = entityOfBox(n);
+  const name = (n as unknown as { name?: string | null }).name;
+  const db = databaseOfBox(n as unknown as EObject);
+  return { title: entity || name || 'DB', sub: `${name && entity && name !== entity ? ` · ${name}` : ''} · DB ${db || '?'}` };
+}
+
 /** The rows of a box, in the order of its ports. */
 export function dbRows(n: FlowNode): DbRow[] {
   return portsOf(n as unknown as EObject).map((port, i) => {
     const y = FIRST_Y + i * PORT_H;
     return {
       port, key: portKeyOf(port), y, errorY: y + ERROR_DY,
-      input: portName(port).replace(/\.(\w+)$/, (_m, op: string) => `.${op.toLowerCase()}`),
+      input: operationOf(port).toLowerCase(),
       output: `→ ${outputText(n, port)}`,
       title: `${portName(port)}: in ${inputText(n, port)}, out ${outputText(n, port)}${operationOf(port) === 'READ' && port.condition ? ` – where ${port.condition}` : ''}`,
       inType: portInputType(n, port), outType: portOutputType(n, port),
@@ -71,7 +80,8 @@ export function dbSize(n: FlowNode): Size {
   const rows = dbRows(n);
   const label = Math.max(0, ...rows.map((r) => (r.input.length + r.output.length) * CHAR + 60));
   const mapping = mappingText(n).length * CHAR + 40;
-  const title = ((n as unknown as { name?: string }).name ?? '').length * 7.6 + 140;
+  const head = headParts(n);
+  const title = (head.title.length + head.sub.length) * 7.2 + 70;
   const h = FIRST_Y + Math.max(1, rows.length) * PORT_H - DB_ROW / 2 + DB_FOOT;
   return { w: Math.round(Math.max(MIN_W, label, mapping, title)), h };
 }

@@ -1,10 +1,12 @@
 // The mapping sets in the editor: their descriptions from the server (GET /api/relational/mapping,
 // relational.ts of the server), fetched once per location and kept in a reactive map. A description
 // that comes in goes to the validation of the bundle (rememberMapping) and the editor validates again
-// (revalidate). Also the list of the mapping files and the proposal from the domain.
+// (revalidate). Also the list of the mapping files (with their root classes for the view "Modelle")
+// and the proposal from the domain.
 import { reactive } from 'vue';
-import { revalidate } from '@ddsr-flow/editor/sdk';
-import { rememberMapping, type MappingInfo } from '../db-box.js';
+import { revalidate, type ModelEntry } from '@ddsr-flow/editor/sdk';
+import { rememberMapping, rootClasses, type MappingInfo } from '../db-box.js';
+import { classEntryKey } from './ports';
 
 export interface MappingState { info?: MappingInfo; error?: string; loading: boolean }
 
@@ -42,6 +44,22 @@ export function mappingState(location: string | null | undefined): MappingState 
 
 /** The .orm.xmi files the server has. */
 export const mappingFiles = (): Promise<{ files: string[] }> => getJson('/api/relational/mappings');
+
+/**
+ * The entries of the section "ORM mappings" of the view "Modelle": each mapping file with its root
+ * classes as children (key location#Class). A mapping that cannot be read has no children; its
+ * title says why.
+ */
+export async function mappingEntries(): Promise<ModelEntry[]> {
+  const { files } = await mappingFiles();
+  return Promise.all(files.map(async (f) => {
+    const st = await loadMapping(f);
+    const children = st.info ? rootClasses(st.info).map((c) => ({
+      key: classEntryKey(f, c.name), label: c.name, title: `${c.name}${c.table ? ` (table ${c.table})` : ''} – drag: DB box for ${c.name}`,
+    })) : [];
+    return { key: f, label: f, title: st.error ? `ORM mapping ${f}: ${st.error}` : `ORM mapping ${f} – drag: the mapping node only`, children };
+  }));
+}
 
 /** The proposal from the domain package of a mapping set (derive on the server; nothing is written). */
 export const loadProposal = (location: string): Promise<MappingInfo> => getJson(`/api/relational/proposal?location=${encodeURIComponent(location)}`);

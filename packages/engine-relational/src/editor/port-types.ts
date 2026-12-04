@@ -1,5 +1,5 @@
 // The types of the ports of a DB box in the editor (strict types of wires, docs/editor-boxes.md
-// "DB-Box"): the classes of the mapping instead of any. CREATE and UPDATE take and give the class;
+// "DB-Box"): the class of the box instead of any. CREATE and UPDATE take and give the class;
 // DELETE takes the class and gives its key; READ takes the parameters of its condition (any) and
 // gives a list of the class (LIST), the class (FIRST), or for EXISTS the value that came in (the
 // value goes on when the row exists). The key comes from the description of the mapping set (the
@@ -7,7 +7,7 @@
 import type { EObject } from '@emfts/core';
 import type { FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 import { ANY, containerOf, family, flowsOf, outputType, type WireType } from '@ddsr-flow/editor/sdk';
-import { knownMapping, locationOf, operationOf, resultOfPort, type DbPortLike } from '../db-box.js';
+import { entityOfBox, knownMapping, locationOf, operationOf, resultOfPort, type DbPortLike } from '../db-box.js';
 
 /** The type of an object of a class of the mapping (its name; a list with many). */
 export const classType = (name: string | null | undefined, many = false): WireType => (name ? { kind: 'value', name: family(name), many } : ANY);
@@ -23,8 +23,8 @@ export function keyType(box: FlowNode, entity: string | null | undefined): WireT
 }
 
 /** What the input of a port takes. */
-export function portInputType(_box: FlowNode, port: DbPortLike): WireType {
-  return operationOf(port) === 'READ' ? ANY : classType(port.entity);
+export function portInputType(box: FlowNode, port: DbPortLike): WireType {
+  return operationOf(port) === 'READ' ? ANY : classType(entityOfBox(box));
 }
 
 const visiting = new Set<DbPortLike>();
@@ -50,9 +50,9 @@ export function portOutputType(box: FlowNode, port: DbPortLike): WireType {
     case 'READ': {
       const r = resultOfPort(port);
       if (r === 'EXISTS') return arrivingAt(box, port);
-      return classType(port.entity, r !== 'FIRST');
+      return classType(entityOfBox(box), r !== 'FIRST');
     }
-    case 'DELETE': return keyType(box, port.entity);
-    default: return classType(port.entity);
+    case 'DELETE': return keyType(box, entityOfBox(box));
+    default: return classType(entityOfBox(box));
   }
 }

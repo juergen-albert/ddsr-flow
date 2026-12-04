@@ -345,9 +345,10 @@ const wireEnds = computed(() => {
     const name = (n as unknown as { name?: string; id?: string } | undefined);
     const who = isInstance(n) ? instanceTitle(n!) : name?.name || name?.id || '?';
     if (!op) return who;
-    // a port of the model itself (a DB box): class and operation
-    const own = op as unknown as { entity?: string; operation?: { getName?(): string } | string };
-    if (kind(op) === 'DbPort') return `${who} · ${own.entity ?? '?'}.${typeof own.operation === 'string' ? own.operation : own.operation?.getName?.() ?? 'CREATE'}`;
+    // a port of the model itself (a DB box): the class of the box and the operation
+    const own = op as unknown as { operation?: { getName?(): string } | string };
+    const entity = (n as unknown as { entity?: string } | undefined)?.entity;
+    if (kind(op) === 'DbPort') return `${who} · ${entity ?? '?'}.${typeof own.operation === 'string' ? own.operation : own.operation?.getName?.() ?? 'CREATE'}`;
     const attr = feature ? portKey(op, feature).split('/')[1] : undefined;
     return `${who} · ${labelOfRef(resolveRef(f as unknown as EObject, op))}${attr ? ` → .${attr}` : ''}`;
   };

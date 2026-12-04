@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Inspector part of an ORM mapping node: the mapping file (the .orm.xmi files of the server), what
-// it connects (domain package, schema), its root classes and the findings of the validator, and the
-// button to the mapping view.
+// Inspector part of an ORM mapping node: the mapping file (the .orm.xmi files of the server), the
+// database (its logical name; the DB boxes that the node feeds use it), what it connects (domain
+// package, schema), its root classes and the findings of the validator, and the button to the
+// mapping view.
 import { computed, onMounted, ref } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import { loadMapping, mappingFiles, mappingState } from './mappings';
@@ -19,6 +20,8 @@ onMounted(async () => {
 });
 const options = computed(() => (location.value && !files.value.includes(location.value) ? [location.value, ...files.value] : files.value));
 function setLocation(v: string) { (props.node as unknown as { location: string }).location = v; }
+const database = computed(() => { void props.rev; return (props.node as unknown as { database?: string }).database ?? ''; });
+function setDatabase(v: string) { (props.node as unknown as { database: string }).database = v.trim(); }
 const roots = computed(() => state.value?.info?.classes.filter((c) => c.root).map((c) => c.name) ?? []);
 const errors = computed(() => state.value?.info?.findings.filter((f) => f.severity === 'error').length ?? 0);
 const warnings = computed(() => (state.value?.info?.findings.length ?? 0) - errors.value);
@@ -35,6 +38,10 @@ const warnings = computed(() => (state.value?.info?.findings.length ?? 0) - erro
       </select>
     </label>
     <p v-if="filesError" class="bad">{{ filesError }}</p>
+    <label class="field">
+      <small>Database <span class="muted">(logical name; the server: &lt;data&gt;/relational/&lt;name&gt;.sqlite; the DB boxes of this node use it)</span></small>
+      <input :value="database" placeholder="shop" @change="setDatabase(($event.target as HTMLInputElement).value)" />
+    </label>
     <template v-if="location">
       <p v-if="state?.error" class="bad">{{ state.error }}</p>
       <p v-else-if="!state?.info" class="muted">Loading …</p>
@@ -54,7 +61,7 @@ const warnings = computed(() => (state.value?.info?.findings.length ?? 0) - erro
 
 <style scoped>
 .field { display: block; margin: 6px 0; }
-.field select { width: 100%; margin-top: 3px; }
+.field select, .field input { width: 100%; margin-top: 3px; box-sizing: border-box; }
 .row { margin: 3px 0; font-size: 12px; }
 .row small { display: inline-block; min-width: 78px; color: var(--muted); }
 .row code { color: var(--muted); font-size: 11px; }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The shape of an ORM mapping node on the canvas: the name of the mapping, the file, and the
-// domain package and the relational schema it connects. No input; one output (right): the mapping
+// The shape of an ORM mapping node on the canvas: the name of the mapping, the file and the
+// database, and the domain package and the relational schema it connects. No input; one output (right): the mapping
 // into the input "Mapping" of the DB boxes (as an instance source). Double click: the mapping view.
 import { computed } from 'vue';
 import type { FlowNode } from '@ddsr-flow/model/core';
@@ -10,6 +10,7 @@ import { mappingState } from './mappings';
 const props = defineProps<{ node: FlowNode; box: Box; cls: string[]; rev: number; subtitle?: string; canvas: ShapeCanvas }>();
 const c = props.canvas;
 const location = computed(() => { void props.rev; return (props.node as unknown as { location?: string }).location ?? ''; });
+const database = computed(() => { void props.rev; return (props.node as unknown as { database?: string }).database ?? ''; });
 const state = computed(() => mappingState(location.value));
 const errors = computed(() => state.value?.info?.findings.filter((f) => f.severity === 'error').length ?? 0);
 const sides = computed(() => {
@@ -29,7 +30,7 @@ const cut = (t: string, max: number) => (t.length > max ? t.slice(0, max - 1) + 
     </rect>
     <text class="icon" x="10" y="21">⇄</text>
     <text class="name" x="28" y="20" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(node.name || node.id || 'Mapping', 24) }}</text>
-    <text class="sub" x="28" y="36" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(location || '(no file)', 30) }}</text>
+    <text class="sub" x="28" y="36" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(`${location || '(no file)'} · DB ${database || '?'}`, 34) }}</text>
     <text class="sub sides" :class="{ bad: !!state?.error || errors > 0 }" x="28" y="51" @mousedown.stop="c.nodeDown(node, $event)">{{ cut(sides, 30) }}<tspan v-if="errors"> · {{ errors }} errors</tspan></text>
     <circle class="handle t-mapping" :cx="box.w" :cy="box.h / 2" r="6" @mousedown.stop="c.startWire(node, {}, $event)">
       <title>Output: Mapping {{ location || '(no file)' }} – drag to the input "Mapping" of a DB box</title>

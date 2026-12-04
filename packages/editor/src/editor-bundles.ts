@@ -183,12 +183,14 @@ export interface CenterView {
   props?: Record<string, unknown>;
 }
 
-/** An entry of a section of the view "Modelle" that a bundle brings (e.g. an ORM mapping file of the server). */
+/** An entry of a section of the view "Modelle" that a bundle brings (e.g. an ORM mapping file of the server, or one of its classes). */
 export interface ModelEntry {
   /** What the section knows the entry by (e.g. the location of the file). */
   key: string;
   label: string;
   title?: string;
+  /** Entries under this entry (e.g. the root classes of a mapping); each one is dragged and opened as an entry. */
+  children?: ModelEntry[];
 }
 
 /**
