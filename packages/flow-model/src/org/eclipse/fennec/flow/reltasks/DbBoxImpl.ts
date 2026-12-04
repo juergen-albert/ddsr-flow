@@ -8,7 +8,6 @@
 import { createContainmentEList } from '@emfts/core';
 import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
 import type { Activity } from '../index.js';
-import type { OrmMappingNode } from './OrmMappingNode.js';
 import type { DbPort } from './DbPort.js';
 import { ActivityImpl } from '../index.js';
 import type { DbBox } from './DbBox.js';
@@ -20,12 +19,10 @@ import { ReltasksPackage } from './ReltasksPackage.js';
  */
 export class DbBoxImpl extends ActivityImpl implements DbBox {
   // Feature ID Constants (eLiterals)
-  static readonly MAPPING: number = 5;
-  static readonly DATABASE: number = 6;
-  static readonly PORTS: number = 7;
+  static readonly DATABASE: number = 5;
+  static readonly PORTS: number = 6;
 
   // Private fields
-  private _mapping?: OrmMappingNode;
   private _database?: string;
   private _ports!: EList<DbPort>;
 
@@ -37,30 +34,6 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   }
 
   // Getters and Setters
-  get mapping(): OrmMappingNode {
-    return this._mapping!;
-  }
-
-  set mapping(value: OrmMappingNode) {
-    const oldValue = this._mapping;
-    this._mapping = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(DbBoxImpl.MAPPING),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => DbBoxImpl.MAPPING,
-        merge: () => false
-      });
-    }
-  }
-
   get database(): string {
     return this._database!;
   }
@@ -100,8 +73,6 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eGet(feature: EStructuralFeature): unknown {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.MAPPING:
-        return this.mapping;
       case DbBoxImpl.DATABASE:
         return this.database;
       case DbBoxImpl.PORTS:
@@ -117,10 +88,6 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eSet(feature: EStructuralFeature, newValue: unknown): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.MAPPING:
-        this.mapping = newValue as OrmMappingNode;
-        super.eSet(feature, newValue);
-        break;
       case DbBoxImpl.DATABASE:
         this.database = newValue as string;
         super.eSet(feature, newValue);
@@ -141,8 +108,6 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eIsSet(feature: EStructuralFeature): boolean {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.MAPPING:
-        return this._mapping !== undefined;
       case DbBoxImpl.DATABASE:
         return this._database !== undefined;
       case DbBoxImpl.PORTS:
@@ -158,9 +123,6 @@ export class DbBoxImpl extends ActivityImpl implements DbBox {
   override eUnset(feature: EStructuralFeature): void {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
-      case DbBoxImpl.MAPPING:
-        this._mapping = undefined;
-        return;
       case DbBoxImpl.DATABASE:
         this._database = undefined;
         return;

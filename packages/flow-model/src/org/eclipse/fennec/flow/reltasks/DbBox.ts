@@ -7,7 +7,6 @@
 
 import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { Activity } from '../index.js';
-import type { OrmMappingNode } from './OrmMappingNode.js';
 import type { DbPort } from './DbPort.js';
 
 /**
@@ -15,7 +14,6 @@ import type { DbPort } from './DbPort.js';
  * @generated
  */
 export interface DbBox extends Activity {
-  mapping: OrmMappingNode;
   database: string;
   ports: EList<DbPort>;
 

@@ -65,7 +65,6 @@ export class ReltasksPackage extends BasicEPackage {
     ORM_MAPPING_NODE: null as unknown as EClass,
     ORM_MAPPING_NODE__LOCATION: null as unknown as EAttribute | EReference,
     DB_BOX: null as unknown as EClass,
-    DB_BOX__MAPPING: null as unknown as EAttribute | EReference,
     DB_BOX__DATABASE: null as unknown as EAttribute | EReference,
     DB_BOX__PORTS: null as unknown as EAttribute | EReference,
     DB_PORT: null as unknown as EClass,
@@ -251,15 +250,6 @@ export class ReltasksPackage extends BasicEPackage {
     this.getEClassifiers().push(dbBoxClass);
     dbBoxClass.setEPackage(this);
     ReltasksPackage.Literals.DB_BOX = dbBoxClass;
-
-    // Create mapping feature
-    const dbBox_mapping = new BasicEReference();
-    dbBox_mapping.setContainment(false);
-    dbBox_mapping.setName('mapping');
-    dbBox_mapping.setLowerBound(1);
-    dbBox_mapping.setUpperBound(1);
-    dbBoxClass.getEStructuralFeatures().push(dbBox_mapping);
-    ReltasksPackage.Literals.DB_BOX__MAPPING = dbBox_mapping;
 
     // Create database feature
     const dbBox_database = new BasicEAttribute();
@@ -476,7 +466,6 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.DB_QUERY_TASK__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (ReltasksPackage.Literals.DB_QUERY_TASK__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (ReltasksPackage.Literals.ORM_MAPPING_NODE__LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
-    (ReltasksPackage.Literals.DB_BOX__MAPPING as BasicEReference).setEType(ReltasksPackage.Literals.ORM_MAPPING_NODE);
     (ReltasksPackage.Literals.DB_BOX__DATABASE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_BOX__PORTS as BasicEReference).setEType(ReltasksPackage.Literals.DB_PORT);
     (ReltasksPackage.Literals.DB_PORT__ENTITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

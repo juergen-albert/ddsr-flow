@@ -803,7 +803,8 @@ class Deployment implements CoreHost {
     this.emit({ type: 'exception', box, instance: instanceId, element: failure.details.element, operation: failure.details.operation, message: failure.message, value });
     const handlers = place ? place.exceptionOutputs().filter((b) => {
       const code = (definitionsOf(b).find((d) => kind(d) === 'ErrorEventDefinition') as ErrorEventDefinition | undefined)?.errorCode;
-      return !code || code === failure.kind || code === failure.details.exception;
+      // the code: the kind, the exception, or the operation that failed (the error output of a port of a DB box)
+      return !code || code === failure.kind || code === failure.details.exception || code === failure.details.operation;
     }) : [];
     if (!handlers.length) {
       this.emit({ type: 'unhandled', box, instance: instanceId, element: failure.details.element, message: failure.message, value });
