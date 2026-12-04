@@ -108,18 +108,21 @@ Fehler beider Aufgaben: `FlowFailure` Art **`persistence`** (neu in `FailureKind
 Exception-Ausgang der Box, sonst `unhandled`.
 
 **ORM-Mapping-Knoten und DB-Box (seit 03.12., die Beispiel-Flows nutzen sie; Mapping-Draht und
-Fehlerausgang je Port seit 04.12.):** Der Knoten **`OrmMappingNode`** (`location`: die `.orm.xmi`)
-steht für einen Mapping-Satz. Er hat keinen Eingang und einen Ausgang: der **Mapping-Draht** in den
-Eingang **„Mapping“** einer DB-Box (oben links, ein `SequenceFlow` ohne `targetElement`) – dieselbe
-Logik wie Instanzquelle → Eingang „Instanzen“ einer Instanz-Box. Ein Knoten kann mehrere Boxen
-speisen. Die **`DbBox`** ist die Datenbank als Komponente wie eine Instanz-Box: das Mapping kommt
-**nur** über den Draht (keine Referenz im Modell), dazu `database` (logischer Name wie oben), die
-gewählten **Ports** `DbPort` (Wurzelklasse × `CREATE`/`READ`/`UPDATE`/`DELETE`; Eingang links, Ausgang
-rechts, darunter der **Fehlerausgang des Ports**) und der Exception-Ausgang der Box unten. Ohne
-Mapping-Draht bietet die Box keine Ports; die Prüfung meldet es. Ein Draht endet an `targetElement` =
-Port und beginnt an `sourceElement` = Port. Wurzelklassen sind die Entitäten, die kein Containment der
-Domäne hält (Shop: `Bestellung`, `Besteller`, `Kunde`, `Lieferant`); enthaltene Klassen (Positionen,
-Adressen) gehen mit ihrem Container.
+Fehlerausgang je Port seit 04.12., eine Box je Klasse seit 04.12.):** Der Knoten **`OrmMappingNode`**
+(`location`: die `.orm.xmi`, `database`: der logische Name wie oben) steht für einen Mapping-Satz und
+den Ort seiner Daten – wie die DDSR-Quelle für den Broker. Er hat keinen Eingang und einen Ausgang: der
+**Mapping-Draht** in den Eingang **„Mapping“** einer DB-Box (oben links, ein `SequenceFlow` ohne
+`targetElement`) – dieselbe Logik wie Instanzquelle → Eingang „Instanzen“ einer Instanz-Box. Ein
+Knoten kann mehrere Boxen speisen. Die **`DbBox`** ist **eine Klasse** des Mappings als Komponente, wie
+eine Instanz-Box je Klasse: `entity` = eine Wurzelklasse; Mapping und Datenbank kommen **nur** über den
+Draht (keine Referenz im Modell). Die gewählten **Ports** `DbPort` sind Operationen dieser Klasse
+(`CREATE`/`READ`/`UPDATE`/`DELETE`, höchstens einer je Operation; Eingang links, Ausgang rechts,
+darunter der **Fehlerausgang des Ports**), unten der Exception-Ausgang der Box. Mehrere Boxen derselben
+Klasse sind erlaubt (z. B. zwei verschiedene Reads). Ohne Mapping-Draht, ohne Klasse oder mit einer
+Klasse, die keine Wurzelklasse ist, bietet die Box keine Ports; die Prüfung meldet es. Ein Draht endet
+an `targetElement` = Port und beginnt an `sourceElement` = Port. Wurzelklassen sind die Entitäten, die
+kein Containment der Domäne hält (Shop: `Bestellung`, `Besteller`, `Kunde`, `Lieferant`); enthaltene
+Klassen (Positionen, Adressen) gehen mit ihrem Container.
 - `READ`: wie `DbQueryTask` (Konfiguration am Port: `condition`, `fetch`, `orderBy`, `descending`,
   `limit`, `result` LIST/FIRST/EXISTS).
 - `CREATE`: ein Objekt der Klasse → das gespeicherte Objekt (mit den Schlüsseln der Datenbank).
@@ -135,8 +138,8 @@ Fehler wie oben (Art `persistence`, Code `NotFound`, `Constraint`, …, `details
 des Fehlers an. Weg eines Fehlers: Fehlerausgang des Ports, wenn er einen Draht hat; sonst der
 Exception-Ausgang der Box (Randereignis ohne Port-Namen, z. B. ohne `errorCode` oder `NotFound`); sonst
 die normale Fehlerbehandlung (`unhandled`). Die Prüfung meldet
-Ports, die das Mapping nicht anbietet (im Editor, sobald das Mapping geladen ist; im Server beim
-Deploy). Die alten Aufgaben (`ObjectToRows`, `DbWrite`, `DbQuery`, `RowsToObject`) bleiben und laufen weiter.
+eine Klasse, die keine Wurzelklasse des Mappings ist (im Editor, sobald das Mapping geladen ist; im
+Server beim Deploy). Die alten Aufgaben (`ObjectToRows`, `DbWrite`, `DbQuery`, `RowsToObject`) bleiben und laufen weiter.
 
 ### Ids und Generator (geänderte Ableitungsregel)
 
@@ -191,24 +194,27 @@ als `$ref`, `required`, `additionalProperties: false`); Sicherheitsschema `beare
 
 `packages/engine-relational/example/service/` (XMI + `.flowdi`, links nach rechts; `try.sh`, `README.md`):
 
-Jeder Flow hat einen ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`), dessen Mapping-Draht in den
-Eingang „Mapping“ jeder DB-Box (Datenbank `shop`) geht (§5).
+Jeder Flow hat einen ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`, Datenbank `shop`), dessen
+Mapping-Draht in den Eingang „Mapping“ jeder DB-Box geht (§5). Eine DB-Box je Klasse.
 
-1. **`shop-bestellung-anlegen`**: **eine** DB-Box **Shop** mit den Ports `Kunde.READ`,
-   `Lieferant.READ`, `Besteller.READ` (je EXISTS) und `Bestellung.CREATE`. Anfrage POST →
-   Maske→Domäne (`BestellAnfrage`) → Weiche „Positionen gültig?“ (leer oder Menge ≤ 0 → Antwort 400
-   `InvalidOrder`) → `Kunde.READ` → `Lieferant.READ` → `Besteller.READ` (die Ports hintereinander
-   gedrahtet: Ausgang → Eingang derselben Box) → Script „Status, Datum“ (Status `OFFEN` – das Enum kennt
-   kein `NEU` –, Datum jetzt) → `Bestellung.CREATE` → Summe → Domäne→Maske (`BestellBestaetigung`) →
-   Antwort 201. Fehlerausgänge der Ports: `Kunde.READ` → 404, `Lieferant.READ` und `Besteller.READ` →
-   422, `Bestellung.CREATE` → 409. Bis 03.12. waren es vier Boxen (ein Exception-Ausgang je Box).
+1. **`shop-bestellung-anlegen`**: vier DB-Boxen **Kunde** (`Kunde.READ`), **Lieferant**
+   (`Lieferant.READ`), **Besteller** (`Besteller.READ`, je EXISTS) und **Bestellung**
+   (`Bestellung.CREATE`), von links nach rechts auf einer Linie, alle vom selben Mapping-Knoten
+   gespeist (die Mapping-Drähte laufen oben über den Boxen und gehen in der Lücke vor jeder Box hinunter;
+   kein Draht läuft um eine Box). Anfrage POST → Maske→Domäne (`BestellAnfrage`) → Weiche „Positionen
+   gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → `Kunde.READ` → `Lieferant.READ` →
+   `Besteller.READ` → Script „Status, Datum“ (Status `OFFEN` – das Enum kennt kein `NEU` –, Datum jetzt)
+   → `Bestellung.CREATE` → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201. Fehlerausgänge
+   der Ports: `Kunde.READ` → 404, `Lieferant.READ` und `Besteller.READ` → 422, `Bestellung.CREATE` → 409.
+   Am 04.12. vorübergehend eine Box „Shop“ mit allen vier Ports (die Drähte zwischen den Ports liefen um
+   die Box); seit 04.12. wieder eine Box je Klasse, jetzt mit Mapping-Draht und Fehlerausgang je Port.
    Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); CREATE
    schreibt sie mit (neues Objekt mit Ersatzschlüssel) und setzt ihren Schlüssel in `lieferadresse_id`.
-2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Box **Bestellungen** (`Bestellung.READ`,
+2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Box **Bestellung** (`Bestellung.READ`,
    `nummer = :nummer`, `fetch` kunde, FIRST) → gefunden? (`null` → 404) → Summe → Domäne→Maske
    (`BestellUebersicht`) → 200.
-3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Box **Lieferanten**
-   (`Lieferant.READ`, EXISTS; NotFound → 404) → Box **Bestellungen** (`Bestellung.READ`:
+3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Box **Lieferant**
+   (`Lieferant.READ`, EXISTS; NotFound → 404) → Box **Bestellung** (`Bestellung.READ`:
    `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch` lieferadresse, nach Datum)
    → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
 
@@ -233,11 +239,12 @@ Seed), `masks.test.ts`, `flow.test.ts`, `engine-rest/test/rest.test.ts`,
 - REST: ein Token ohne Rollen; keine Ratenbegrenzung; Antwort-Typ wird nicht gegen `outputClass`
   geprüft; eine Route mit Rumpf hat keine Parameter; mit einer parallelen Weiche kann ein Zweig ohne
   Antwort die Anfrage zu früh mit 500 beenden (der Griff hängt an der Token-ID).
-- Typen der Drähte: die Ports der DB-Box sind getypt (Klassen des Mappings, nur im Editor); die alten
+- Typen der Drähte: die Ports der DB-Box sind getypt (die Klasse der Box, nur im Editor); die alten
   Aufgaben und die Masken-Aufgaben geben `any`. Die Engine prüft die Typen der Ports nicht.
 - DB-Box: der Fehlerausgang eines Ports nimmt **jeden** Fehler des Ports (vorher filterte
   `errorCode="NotFound"` am Exception-Ausgang; z. B. `Unavailable` bei `Kunde.READ` gibt jetzt 404
   statt `unhandled`); `UPDATE` löscht
-  entfernte enthaltene Objekte nicht (kein Orphan-Removal); die Prüfung der Ports im Server braucht
-  den Deploy (das Mapping wird erst dann geladen); `FileMappingSource` hält das Mapping nach dem
+  entfernte enthaltene Objekte nicht (kein Orphan-Removal); die Prüfung der Klasse im Server braucht
+  den Deploy (das Mapping wird erst dann geladen);
+ `FileMappingSource` hält das Mapping nach dem
   ersten Laden (eine geänderte Datei braucht einen Neustart).

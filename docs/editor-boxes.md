@@ -88,25 +88,41 @@ Wunsch Markus: Eine Instanz, die die laufende Box zeigt, soll per Klick in den S
 ## DB-Box (Bündel relational, 2026-12-04)
 
 Die DB-Box (`reltasks:DbBox`, `relational-mapping.md` §9.1) folgt derselben Logik wie die Instanz-Box:
+Instanzquelle (Broker + Klasse) → eine Instanz-Box je Klasse; Mapping-Knoten (Mapping + Datenbank) →
+**eine DB-Box je Wurzelklasse** des Mappings (seit 04.12.; vorher eine Box je Datenbank mit Ports
+Klasse × Operation).
 
 - **Eingang „Mapping“** oben links (eigene Zeile, wie „Instanzen“): ein echter Draht vom
   ORM-Mapping-Knoten (`SequenceFlow` ohne `targetElement`). Typ **„Mapping <Datei>“**, eigene Farbe
-  (`--t-mapping`), Legende „mapping“. Das Modell hat keine Referenz Box → Mapping; die Box liest die Datei
-  über den Draht. Ein Knoten speist mehrere Boxen. Ohne Draht hat die Box keine Ports, die Prüfung meldet es.
+  (`--t-mapping`), Legende „mapping“. Das Modell hat keine Referenz Box → Mapping; die Box liest Datei und
+  **Datenbank** (`OrmMappingNode.database`) über den Draht. Ein Knoten speist mehrere Boxen. Ohne Draht hat
+  die Box keine Ports, die Prüfung meldet es.
+- **Klasse** (`DbBox.entity`): eine Wurzelklasse des Mappings; der Inspektor bietet die Wurzelklassen des
+  verdrahteten Mappings zur Auswahl. Kopf der Box wie bei der Instanz-Box: **„Kunde · DB shop“** (ein
+  Name, der nicht die Klasse ist, steht dazwischen). Ohne Klasse oder mit einer Klasse, die keine
+  Wurzelklasse ist: keine Ports, die Prüfung meldet es. Mehrere Boxen derselben Klasse sind erlaubt (z. B.
+  zwei verschiedene Reads).
 - **Abgelehnt:** Mapping-Knoten in ein anderes Element oder in einen Port, ein anderer Wert in den Eingang
   „Mapping“, ein Draht in den Mapping-Knoten, ein zweites Mapping in dieselbe Box.
-- **Ansicht „Modelle“**, Abschnitt „ORM mappings“ (die `.orm.xmi` des Servers): auf die Fläche ziehen →
-  DB-Box + Mapping-Knoten der Datei (gibt es ihn im Prozess schon, nutzt die Box ihn) + Draht.
-  Doppelklick auf den Eintrag oder den Knoten → Mapping-Ansicht.
-- **Ports** (⚙): je Port eine Zeile, Eingang links, Ausgang rechts, darunter rechts der
+- **Ansicht „Modelle“**, Abschnitt „ORM mappings“ (die `.orm.xmi` des Servers), darunter je Mapping seine
+  Wurzelklassen: eine **Klasse** auf die Fläche ziehen → DB-Box für die Klasse + Mapping-Knoten der Datei
+  (gibt es ihn im Prozess schon, nutzt die Box ihn) + Draht – wie eine DDSR-Klasse → Instanz-Box +
+  Quelle + Draht. Das **Mapping** ziehen → nur der Mapping-Knoten (der vorhandene, sonst ein neuer).
+  Doppelklick auf Mapping, Klasse oder Knoten → Mapping-Ansicht.
+- **Ports** (⚙): die Ansicht zeigt nur die Operationen der Klasse der Box (Zeilen create, read, update,
+  delete mit Auswahl, Eingang, Ausgang und Fehlerausgang). Auf der Fläche je Port eine Zeile (Name der
+  Operation), Eingang links, Ausgang rechts, darunter rechts der
   **Fehlerausgang des Ports** (rot gestrichelt; Fehler-Randereignis mit `errorCode` = `Klasse.OPERATION`).
   Unten der Exception-Ausgang der Box. Fehler eines Ports: an seinen Fehlerausgang, ohne Draht dort an den
   Exception-Ausgang der Box, sonst die normale Fehlerbehandlung.
-- **Typen** der Ports aus dem Mapping (CREATE/UPDATE: Klasse → Klasse, DELETE: Klasse → Schlüssel, READ:
+- **Typen** der Ports aus der Klasse der Box (CREATE/UPDATE: Klasse → Klasse, DELETE: Klasse → Schlüssel, READ:
   Parameter → `Klasse[*]` bzw. `Klasse`; EXISTS gibt den Typ seines Eingangs weiter); strenge Prüfung wie
   bei den anderen Drähten.
-- Inspektor: nur das eigene Panel (Mapping nur angezeigt, Datenbank, Ports); das generische Formular zeigt
-  `database`, `ports` und `location` nicht noch einmal.
+- Inspektor: nur das eigene Panel (Mapping und Datenbank nur angezeigt, Klasse, Ports); das generische
+  Formular zeigt `entity`, `ports`, `location` und `database` nicht noch einmal. Die Datenbank setzt der
+  Inspektor des Mapping-Knotens.
+- Ein Wechsel der Klasse behält die Ports und benennt die `errorCode` ihrer Fehlerausgänge um.
+
 
 ## Browser-Prüfung (17.11.)
 

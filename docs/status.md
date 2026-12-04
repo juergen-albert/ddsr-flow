@@ -290,6 +290,16 @@ den Klassen des Mappings (nur Editor). Ansicht „Modelle“: Abschnitt „ORM m
 Doppelklick → Mapping-Ansicht). `shop-bestellung-anlegen` hat **eine** Box mit vier Ports (404/422/422/409). Tests
 896 grün, 1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
 
+**04.12. (relational-mapping): eine DB-Box je Klasse.** Wie DDSR (Quelle → Instanz-Box je Klasse): `database` sitzt
+jetzt am `OrmMappingNode` (Mapping + Ort der Daten), die `DbBox` hat `entity` (eine Wurzelklasse), ihre Ports sind nur
+die Operationen dieser Klasse (`DbPort.entity` entfällt; Name weiter `Klasse.OPERATION`, Fehlerausgang je Port und
+Exception-Ausgang wie bisher). Kopf „Kunde · DB shop“; Klasse im Inspektor (Wurzelklassen des verdrahteten Mappings),
+⚙ zeigt create/read/update/delete der Klasse. Ansicht „Modelle“: Mapping mit Wurzelklassen als Kinder; Klasse ziehen →
+Box + (vorhandener) Mapping-Knoten + Draht, Mapping ziehen → nur der Knoten. Prüfung: ohne Klasse bzw. keine
+Wurzelklasse → Fehler, Mapping-Knoten ohne Datenbank → Fehler. `shop-bestellung-anlegen`: vier Boxen Kunde, Lieferant,
+Besteller, Bestellung auf einer Linie, ein Mapping-Knoten; die zwei anderen Flows migriert. Tests 898 grün,
+1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
