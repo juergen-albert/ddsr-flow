@@ -34,6 +34,7 @@ import type {
   BoxStatus, ClassResolver, CodecLookup, CoreHost, CoreToken, EventDefinitionRuntime, FailurePlace, Origin,
 } from './host.js';
 import { cut } from './values.js';
+import { compileAssociations, runAssociations, type CompiledAssociations } from './associations.js';
 
 export type { BoxStatus } from './host.js';
 
@@ -205,6 +206,8 @@ class Deployment implements CoreHost {
   /** The runtimes of the handlers, and the runtime of each element (and event definition of a bundle). */
   private readonly runtimes: ElementRuntime[] = [];
   private readonly runtimeOf = new Map<EObject, ElementRuntime>();
+  /** The compiled data associations of the activities that have some (process data, associations.ts). */
+  private readonly associations = new Map<EObject, CompiledAssociations>();
   private readonly outgoing_ = new Map<FlowNode, SequenceFlow[]>();
   private readonly incoming_ = new Map<FlowNode, SequenceFlow[]>();
   /** Waits with a timer mode other than DELAY, and throttles: per node and key. */
@@ -348,6 +351,8 @@ class Deployment implements CoreHost {
         const handler = this.registry.handlerFor(e);
         if (!handler) throw new Error(missingHandler(e));
         add(handler, e);
+        const assoc = await compileAssociations(e, (x, role) => this.compile(x, role));
+        if (assoc) this.associations.set(e, assoc);
         // the event definitions a bundle runs (signals): compiled with their handler
         for (const d of bundleDefinitionsOf(e, this.registry)) add(this.registry.handlerFor(d)!, d);
         if (manualOf(e)) {
@@ -608,10 +613,30 @@ class Deployment implements CoreHost {
     if (token.signal.aborted) return this.ended(token, 'aborted');
     this.moved(flow, token);
     try {
+      await this.associate(flow, token);
       await this.arrive(flow, token);
     } catch (err) {
       if (isCancelled(err) || token.signal.aborted) return this.ended(token, 'aborted');
       this.raise(err instanceof FlowFailure ? err : new FlowFailure('script', (err as Error)?.message ?? String(err), { element: flow.targetRef?.id, cause: err }), token);
+    }
+  }
+
+  /**
+   * Process data: the output associations of the activity the flow starts at (payload: its output),
+   * then the input associations of the activity the flow goes to. They change the message of this
+   * copy of the token (fireEach gives each copy its own message).
+   */
+  private async associate(flow: SequenceFlow, token: CoreToken): Promise<void> {
+    const out = this.associations.get(flow.sourceRef as unknown as EObject);
+    const into = this.associations.get(flow.targetRef as unknown as EObject);
+    if (!out?.outputs.length && !into?.inputs.length) return;
+    const msg = token.msg as Msg;
+    try {
+      if (out?.outputs.length) await runAssociations(out.outputs, msg);
+      if (into?.inputs.length) await runAssociations(into.inputs, msg);
+    } catch (err) {
+      const at = (out?.outputs.length && !into?.inputs.length ? flow.sourceRef : flow.targetRef)?.id ?? undefined;
+      throw new FlowFailure('script', `data association: ${(err as Error)?.message ?? String(err)}`, { element: at, cause: err });
     }
   }
 

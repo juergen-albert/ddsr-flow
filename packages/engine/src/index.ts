@@ -10,6 +10,7 @@ export {
   Flight, type ActivityHandler, type ClassResolver, type CodecLookup, type ConnectorOverride, type CoreHost, type CoreToken, type CoreValidationContext,
   type EventDefinitionHandler, type EventDefinitionRuntime, type FailurePlace, type HostEvent, type Origin,
 } from './host.js';
+export { associationsOf, validateAssociations, type CompiledAssociations } from './associations.js';
 export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
 export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';

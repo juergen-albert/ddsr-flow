@@ -20,6 +20,7 @@ import { PASS_THROUGH, bundleDefinitionsOf, definitionsOf } from './core-handler
 import { coreRegistry, type EngineRegistry } from './registry.js';
 import { declaredType, manualOf } from './manual-check.js';
 import type { CoreValidationContext, EventDefinitionHandler } from './host.js';
+import { validateAssociations } from './associations.js';
 
 export { manualOf, declaredType, classifierName, type DeclaredTypeLike } from './manual-check.js';
 export { missingHandler } from './missing.js';
@@ -129,6 +130,8 @@ export function validate(defs: Definitions, options: ValidateOptions = {}): Prob
       }
       handler.validate?.(n, ctx);
       for (const r of registry.rulesFor(n)) r.validate(n, ctx);
+      // process data: the data associations of an activity (the core runs them)
+      validateAssociations(n, error, expression);
       // the event definitions a bundle runs (signals): their handler checks them
       for (const d of bundleDefinitionsOf(n, registry)) {
         registry.handlerFor(d)!.validate?.(d, ctx);
