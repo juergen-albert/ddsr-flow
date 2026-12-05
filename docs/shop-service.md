@@ -60,8 +60,9 @@ Flow-Elemente (`masktasks.ecore`, nsURI `http://eclipse.org/fennec/flow/mask/tas
 Liste raus. Fehler: Art `cast` an das Fehler-Randereignis der Aufgabe.
 
 **MaskToDomain für `BestellAnfrage`:** gibt eine `Bestellung` mit Positionen und Lieferadresse;
-Kunde, Lieferant, Besteller sind **Stubs** mit nur der Id (`KEY`). `DbWrite` schreibt dafür nur die
-Fremdschlüssel; der Flow prüft vorher mit `DbQuery` (EXISTS), dass es sie gibt.
+Kunde, Lieferant, Besteller sind **Stubs** mit nur der Id (`KEY`). Der Flow liest mit diesen Ids die
+echten Objekte (DB-Box, `READ` FIRST) und baut die Bestellung mit Referenzen auf sie (§7); das Mapping
+schreibt die Fremdschlüssel aus den referenzierten Objekten.
 
 ## 4. Werte auf den Drähten: Graph-JSON
 
@@ -124,7 +125,10 @@ an `targetElement` = Port und beginnt an `sourceElement` = Port. Wurzelklassen s
 kein Containment der Domäne hält (Shop: `Bestellung`, `Besteller`, `Kunde`, `Lieferant`); enthaltene
 Klassen (Positionen, Adressen) gehen mit ihrem Container.
 - `READ`: wie `DbQueryTask` (Konfiguration am Port: `condition`, `fetch`, `orderBy`, `descending`,
-  `limit`, `result` LIST/FIRST/EXISTS).
+  `limit`, `result` LIST oder FIRST). READ gibt **immer** Objekte der Klasse: LIST eine Liste (auch
+  leer), FIRST ein Objekt, keine Zeile → `NotFound` an den Fehlerausgang des Ports. Kein EXISTS am
+  Port (seit 05.12.): ein Port reicht seinen Eingang nicht durch. Braucht ein späterer Schritt die
+  Anfrage, hält der Flow sie als **Prozessdaten** (Datenassoziationen, `engine-spi.md` §3.4a).
 - `CREATE`: ein Objekt der Klasse → das gespeicherte Objekt (mit den Schlüsseln der Datenbank).
   Gibt es den Schlüssel schon → `Constraint`.
 - `UPDATE`: ein Objekt mit Schlüssel → das gespeicherte Objekt; ohne Schlüssel → `InvalidQuery`,
@@ -198,23 +202,30 @@ Jeder Flow hat einen ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`, Date
 Mapping-Draht in den Eingang „Mapping“ jeder DB-Box geht (§5). Eine DB-Box je Klasse.
 
 1. **`shop-bestellung-anlegen`**: vier DB-Boxen **Kunde** (`Kunde.READ`), **Lieferant**
-   (`Lieferant.READ`), **Besteller** (`Besteller.READ`, je EXISTS) und **Bestellung**
+   (`Lieferant.READ`), **Besteller** (`Besteller.READ`, je FIRST: ein Objekt) und **Bestellung**
    (`Bestellung.CREATE`), von links nach rechts auf einer Linie, alle vom selben Mapping-Knoten
    gespeist (die Mapping-Drähte laufen oben über den Boxen und gehen in der Lücke vor jeder Box hinunter;
    kein Draht läuft um eine Box). Anfrage POST → Maske→Domäne (`BestellAnfrage`) → Weiche „Positionen
    gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → `Kunde.READ` → `Lieferant.READ` →
-   `Besteller.READ` → Script „Status, Datum“ (Status `OFFEN` – das Enum kennt kein `NEU` –, Datum jetzt)
-   → `Bestellung.CREATE` → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201. Fehlerausgänge
+   `Besteller.READ` → Script „Bestellung bauen“ → `Bestellung.CREATE` → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201. Fehlerausgänge
    der Ports: `Kunde.READ` → 404, `Lieferant.READ` und `Besteller.READ` → 422, `Bestellung.CREATE` → 409.
    Am 04.12. vorübergehend eine Box „Shop“ mit allen vier Ports (die Drähte zwischen den Ports liefen um
    die Box); seit 04.12. wieder eine Box je Klasse, jetzt mit Mapping-Draht und Fehlerausgang je Port.
+   **Prozessdaten** (seit 05.12., Datenassoziationen): „Anfrage → Bestellung“ hält die Anfrage als
+   `anfrage` (Ausgang); Kunde hält sein Objekt als `kunde`; Lieferant und Besteller nehmen `msg.anfrage`
+   als Eingang (`target = payload`) und halten ihr Objekt als `lieferant` bzw. `besteller`. „Bestellung
+   bauen“: `({ ...msg.anfrage, kunde: msg.kunde, lieferant: msg.lieferant, besteller: msg.besteller,
+   status: 'OFFEN', datum: jetzt })` – Referenzen auf die gelesenen Objekte, keine kopierten Schlüssel
+   (Status `OFFEN`: das Enum kennt kein `NEU`). CREATE schreibt die Fremdschlüssel aus den Referenzen
+   (manyToOne: Schlüssel des referenzierten Objekts) und schreibt die gelesenen Objekte nicht neu.
    Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); CREATE
    schreibt sie mit (neues Objekt mit Ersatzschlüssel) und setzt ihren Schlüssel in `lieferadresse_id`.
 2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Box **Bestellung** (`Bestellung.READ`,
-   `nummer = :nummer`, `fetch` kunde, FIRST) → gefunden? (`null` → 404) → Summe → Domäne→Maske
-   (`BestellUebersicht`) → 200.
+   `nummer = :nummer`, `fetch` kunde, FIRST) → Summe → Domäne→Maske (`BestellUebersicht`) → 200.
+   Keine Bestellung: Fehlerausgang von `Bestellung.READ` → 404 (seit 05.12.; vorher Weiche auf `null`).
 3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Box **Lieferant**
-   (`Lieferant.READ`, EXISTS; NotFound → 404) → Box **Bestellung** (`Bestellung.READ`:
+   (`Lieferant.READ`, FIRST; NotFound → 404; Eingangsassoziation `anfrage = payload`) → Box
+   **Bestellung** (Eingangsassoziation `payload = msg.anfrage`; `Bestellung.READ`:
    `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch` lieferadresse, nach Datum)
    → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
 

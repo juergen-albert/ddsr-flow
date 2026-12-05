@@ -6,8 +6,13 @@ Drei Flows über dem Shop-Beispiel (Domäne `../shop.ecore`, Mapping `../shop.or
 `Klasse.OPERATION`); ein Draht vom ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`, Datenbank `shop`)
 geht in den Eingang „Mapping“ jeder Box (`docs/relational-mapping.md` §9.1). `shop-bestellung-anlegen` hat
 vier Boxen auf einer Linie: Kunde (`Kunde.READ`), Lieferant (`Lieferant.READ`), Besteller
-(`Besteller.READ`, je EXISTS) und Bestellung (`Bestellung.CREATE`); die Fehlerausgänge der Ports gehen an
-die Antworten 404, 422, 422 und 409.
+(`Besteller.READ`, je FIRST: ein Objekt der Klasse) und Bestellung (`Bestellung.CREATE`); die
+Fehlerausgänge der Ports gehen an die Antworten 404, 422, 422 und 409. Der Flow hält die Anfrage und
+die gelesenen Objekte als Prozessdaten (Datenassoziationen: `anfrage`, `kunde`, `lieferant`,
+`besteller`); das Script „Bestellung bauen“ setzt die drei Objekte als Referenzen in die neue
+Bestellung, das Mapping schreibt daraus die Fremdschlüssel. `shop-bestellung-lesen`: keine Bestellung
+→ Fehlerausgang von `Bestellung.READ` → 404. `shop-lieferant-bestellungen`: Lieferant (FIRST) hält die
+Anfrage als `anfrage`, die Box Bestellung liest mit ihr.
 
 | Flow | Route | Antwort |
 |---|---|---|

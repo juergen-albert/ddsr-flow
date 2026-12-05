@@ -134,6 +134,28 @@ den Eingangstyp nur aus, wenn der Handler ihn braucht); im Ecore ist `inputType`
 keine Token; er reicht sie weiter. In TS ein Objekt `{ id, msg: { payload, instance, instanceId,
 previous }, signal }`.
 
+### 3.4a Prozessdaten (05.12.)
+
+Weitere Felder der Nachricht (`msg.<feld>`) reisen mit jeder Kopie des Tokens weiter, auch durch Boxen
+und Weichen (so schon `msg.restReply`, `msg.formReply`). Ein späterer Schritt liest sie (JavaScript:
+`msg.anfrage`). Gesetzt werden sie über die **Datenassoziationen** einer Aktivität (BPMN,
+`flow:Activity.dataInputAssociations` / `dataOutputAssociations`, je `target` + `transformation`); der
+Kern führt sie für jede Aktivität aus (`engine/src/associations.ts`):
+
+- **Eingang** (bevor die Aktivität das Token nimmt): `transformation` mit der Nachricht auswerten
+  (`payload` = ankommender Wert), Ergebnis nach `msg[target]`. `target = payload` ersetzt den Wert, den
+  die Aktivität nimmt (Beispiel: die Box Lieferant liest mit `msg.anfrage` statt mit dem Kunden davor).
+- **Ausgang** (wenn das Token die Aktivität über einen ihrer Flüsse verlässt, nicht über ein
+  Fehler-Randereignis): `payload` = Ausgabe der Aktivität, Ergebnis nach `msg[target]`. `target =
+  payload` ist verboten: der Ausgang behält seinen Typ.
+- Reihenfolge wie im Modell; ein Fehler ist ein `script`-Fehler an der Aktivität. Prüfung: `target`
+  fehlt, kein Feldname, `instance`/`instanceId` (gehören der Engine), `payload` am Ausgang, fehlende
+  Transformation.
+- Bei einer Box mit mehreren Ports gelten die Assoziationen für jeden Port. Der Editor prüft die Typen
+  der Felder nicht (`any`); ein Eingang mit `target = payload` ändert den Wert hinter dem Draht, ohne dass
+  die strenge Typprüfung es sieht. Die Node-RED-Übersetzung (m2t) liest `dataInputAssociations` beim
+  `DdsrServiceTask` weiter als Parameter des Aufrufs.
+
 ### 3.5 `InstanceSourceConnector` und `Connector` (je EClass einer Instanzquelle)
 
 `InstanceSourceConnector`: `classKey()`, `validate(source, ValidationContext)`,

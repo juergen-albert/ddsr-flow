@@ -116,10 +116,11 @@ Klasse × Operation).
   Unten der Exception-Ausgang der Box. Fehler eines Ports: an seinen Fehlerausgang, ohne Draht dort an den
   Exception-Ausgang der Box, sonst die normale Fehlerbehandlung.
 - **Typen** der Ports aus der Klasse der Box (CREATE/UPDATE: Klasse → Klasse, DELETE: Klasse → Schlüssel, READ:
-  Parameter → `Klasse[*]` bzw. `Klasse`; EXISTS gibt den Typ seines Eingangs weiter); strenge Prüfung wie
-  bei den anderen Drähten.
-- Inspektor: nur das eigene Panel (Mapping und Datenbank nur angezeigt, Klasse, Ports); das generische
-  Formular zeigt `entity`, `ports`, `location` und `database` nicht noch einmal. Die Datenbank setzt der
+  Parameter → `Klasse[*]` (LIST) bzw. `Klasse` (FIRST, keine Zeile → Fehlerausgang)); READ gibt nie seinen
+  Eingang weiter (kein EXISTS, seit 05.12.); strenge Prüfung wie bei den anderen Drähten.
+- Inspektor: das eigene Panel (Mapping und Datenbank nur angezeigt, Klasse, Ports); das generische
+  Formular zeigt `entity`, `ports`, `location` und `database` nicht noch einmal, aber die
+  Datenassoziationen der Box (Prozessdaten, `engine-spi.md` §3.4a: Eingang/Ausgang, Feld, Ausdruck). Die Datenbank setzt der
   Inspektor des Mapping-Knotens.
 - Ein Wechsel der Klasse behält die Ports und benennt die `errorCode` ihrer Fehlerausgänge um.
 

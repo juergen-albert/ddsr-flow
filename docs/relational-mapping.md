@@ -244,9 +244,13 @@ Zwei weitere Klassen in `reltasks` (generiert aus `packages/flow-model/model/rel
   Doppelklick öffnet ebenfalls die Mapping-Ansicht.
 - **Typen der Ports** (strenge Typprüfung des Editors): CREATE/UPDATE/DELETE nehmen die Klasse der Box;
   CREATE/UPDATE geben die Klasse, DELETE den Schlüssel (Typ des Id-Features, mehrere: `{a, b}`); READ
-  nimmt die Parameter (`any`) und gibt `Klasse[*]` (LIST) bzw. `Klasse` (FIRST). EXISTS gibt den
-  eingehenden Wert weiter, sein Typ ist der Typ am Eingang des Ports (nicht `boolean`: die Laufzeit gibt
-  den Wert weiter, nicht `true`).
+  nimmt die Parameter (`any`) und gibt `Klasse[*]` (LIST) bzw. `Klasse` (FIRST). READ gibt **immer**
+  Objekte der Klasse (seit 05.12.): FIRST ohne Zeile geht als `NotFound` an den Fehlerausgang des Ports;
+  EXISTS (Eingang durchreichen) gibt es am Port nicht mehr (`DbPort.result` hat den Typ `ReadResult`
+  mit LIST/FIRST; `ResultKind` mit EXISTS bleibt nur für die alte `DbQueryTask`, deren Modelle und Tests
+  es nutzen). Ein altes Modell mit `result="EXISTS"` am Port: Prüfung meldet einen Fehler, zur Laufzeit
+  `InvalidQuery`. Braucht ein späterer Schritt den Eingang, hält der Flow ihn als Prozessdaten
+  (Datenassoziationen, `engine-spi.md` §3.4a).
 - **Ansicht „Modelle“**: Abschnitt „ORM mappings“ (`GET /api/relational/mappings`): jedes Mapping mit
   seinen Wurzelklassen als Kinder (der Editor lädt dafür die Beschreibung jedes Mappings). Eine **Klasse**
   auf die Fläche ziehen → DB-Box für die Klasse + Mapping-Knoten der Datei (einer je Prozess; gibt es ihn
@@ -303,6 +307,10 @@ Lieferant, Besteller und Lieferadresse als Querreferenzen, Status als `EEnum`, `
   Filter nach Code); Mapping-Ansicht nur lesend (kein Editor für das Mapping; der Vorschlag wird nicht
   geschrieben). Zwei Mapping-Knoten derselben Datei mit verschiedenen Datenbanken in einem Prozess: das
   Ziehen einer Klasse nimmt den ersten Knoten der Datei.
+- Prozessdaten: Felder der Nachricht ohne Typ (`any`); die Fläche zeigt die Datenassoziationen einer Box
+  nicht an (nur der Inspektor). Gelesene Objekte als Referenzen in einem neuen Objekt: jedes READ
+  vergibt eigene `$id`s im Graph-JSON; setzt ein Script mehrere Graphen mit `$id`/`$ref` zusammen, können
+  sich die `$id`s überschneiden (im Shop-Beispiel kommen keine vor).
 
 - Ersatzschlüssel: ObjectToRows vergibt Nummern je Aufruf und nennt ihre Spalten in `Row.generated`;
   `DbWriteTask` ersetzt sie durch die Werte der Datenbank.

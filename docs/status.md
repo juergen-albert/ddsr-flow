@@ -300,6 +300,14 @@ Wurzelklasse → Fehler, Mapping-Knoten ohne Datenbank → Fehler. `shop-bestell
 Besteller, Bestellung auf einer Linie, ein Mapping-Knoten; die zwei anderen Flows migriert. Tests 898 grün,
 1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
 
+**05.12. (relational-mapping): READ gibt immer die Klasse; Prozessdaten.** `DbPort.result` ist jetzt `ReadResult`
+(LIST/FIRST); kein EXISTS am Port (`ResultKind.EXISTS` nur noch für die alte `DbQueryTask`). FIRST ohne Zeile →
+`NotFound` an den Fehlerausgang. Neu im Kern: Datenassoziationen jeder Aktivität setzen Felder der Nachricht, die mit
+dem Token weiterreisen (`engine-spi.md` §3.4a). `shop-bestellung-anlegen` hält Anfrage, Kunde, Lieferant, Besteller als
+Prozessdaten; „Bestellung bauen“ setzt Referenzen auf die gelesenen Objekte, CREATE schreibt die Fremdschlüssel daraus.
+`shop-bestellung-lesen`: 404 über den Fehlerausgang statt Weiche. Editor: READ-Ausgang `Klasse` bzw. `Klasse[*]`, alle
+drei Flows „no problems“. Tests 904 grün, 1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
