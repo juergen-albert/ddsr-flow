@@ -45,7 +45,9 @@ ihre Oberklassen) ist ein **Prüffehler**, kein Absturz:
 > `RedTask führt die Engine nicht aus: kein Handler für http://eclipse.org/fennec/flow/red/1.0#RedTask registriert (fehlt ein Bundle?)`
 
 Was der Kern behält: Token und ihre Herkunft (`Origin`: Box und Instanz, abstrakt), das Routing
-entlang der Drähte, Timer-Modi und Drosseln, Join-Barrieren, die Ereignis-Weiche, Start-Ereignisse,
+entlang der Drähte, Timer-Modi und Drosseln, Join-Barrieren (Ausgang: Liste in der Reihenfolge der
+Drähte, oder bei benannten Eingängen das Objekt `{name: Wert}`; `joinNames`, `joinValue` in
+`packages/engine/src/join.ts`, `wires-and-messaging.md` §10.1), die Ereignis-Weiche, Start-Ereignisse,
 den Exception-Ausgang eines Fehlers, das Postfach (`Mailbox`, Regeln von `concurrency`), `Clock`,
 Live-Ereignisse und den Prüfrahmen. Die Bündel dieses Repos nutzen dafür die TS-Schnittstelle
 `CoreHost` (`packages/engine/src/host.ts`; z. B. `originate`, `raise`, `wait`, `addStatus`); ein
@@ -216,7 +218,9 @@ Verwendung ein Prüffehler:
 
 Eine Sprache, die eine Rolle nicht kann: `selector: Glob ist als Wert nicht erlaubt`. Der Wert
 eines Auslösers als Literal (`http://eclipse.org/fennec/flow/literal`) ist keine Sprache, sondern
-Teil des Kerns.
+Teil des Kerns. Ebenso der **Pfad** (`http://eclipse.org/fennec/flow/path`, Konstante `PATH`): ein
+Feld von „Neu“ (`ops:NewTask`) mit dieser Sprache ist ein Pfad `a.b.c` über den Wert des Tokens; das
+Bündel operators liest ihn selbst (`getAt`), der Editor prüft seinen Typ (`wires-and-messaging.md` §10.1).
 
 ### 3.7 `Codec` (je Format)
 

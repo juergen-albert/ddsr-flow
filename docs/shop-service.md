@@ -222,15 +222,17 @@ Mapping-Draht in den Eingang „Mapping“ jeder DB-Box geht (§5). Eine DB-Box 
    **Fork** in vier Zweige. Drei Zweige: **„Holen“** (`ops:GetTask`, getypter Pfad `kunde.kundennummer`
    → `string`, `lieferant.lieferantenId` → `int`, `besteller.personalnummer` → `int`) → READ-Port der
    Box (FIRST, Bedingung `kundennummer = :kundennummer` usw.: der einzelne Wert ist der Parameter) → Join.
-   Der vierte Zweig trägt die Anfrage selbst zum Join. Der **Join** (BARRIER) gibt die Liste
-   `[Kunde, Lieferant, Besteller, Bestellung]` – Reihenfolge der eingehenden Drähte im Modell
-   (`w-kunde-join`, `w-lieferant-join`, `w-besteller-join`, `w-anfrage-join`); der Editor zeigt den Typ
-   `[Kunde, Lieferant, Besteller, any]` (die Masken-Aufgabe gibt `any`). **„Neu: Bestellung“**
-   (`ops:NewTask`, Klasse `Bestellung`) setzt die Felder mit JavaScript: `kunde = payload[0]`,
-   `lieferant = payload[1]`, `besteller = payload[2]` (Referenzen auf die gelesenen Objekte; „Neu“ setzt
-   seit 05.12. auch Querverweise), `lieferadresse = payload[3].lieferadresse`, `positionen =
-   payload[3].positionen`, `status = 'OFFEN'`, `datum = new Date().toISOString()`, `nummer = 0` (Pflicht-
-   Feature; 0 heißt: die Datenbank vergibt die Nummer, IDENTITY). → `Bestellung.CREATE` (die
+   Der vierte Zweig trägt die Anfrage selbst zum Join. Die eingehenden Drähte des **Joins** (BARRIER)
+   haben Namen: `kunde`, `lieferant`, `besteller`, `anfrage` (benannte Eingänge,
+   `wires-and-messaging.md` §10.1). Der Join gibt darum das Objekt `{kunde, lieferant, besteller,
+   anfrage}`; der Editor zeigt den Typ `{kunde: Kunde, lieferant: Lieferant, besteller: Besteller,
+   anfrage: any}` (die Masken-Aufgabe gibt `any`) und die Namen an den Drähten. **„Neu: Bestellung“**
+   (`ops:NewTask`, Klasse `Bestellung`) setzt die Felder mit **Pfaden** über dieses Objekt (Sprache
+   „Pfad“, im Editor getypt): `kunde ← kunde`, `lieferant ← lieferant`, `besteller ← besteller`
+   (Referenzen auf die gelesenen Objekte; „Neu“ setzt seit 05.12. auch Querverweise), `lieferadresse ←
+   anfrage.lieferadresse`, `positionen ← anfrage.positionen`; mit JavaScript: `status = 'OFFEN'`,
+   `datum = new Date().toISOString()`, `nummer = 0` (Pflicht-Feature; 0 heißt: die Datenbank vergibt die
+   Nummer, IDENTITY). → `Bestellung.CREATE` (die
    Fremdschlüssel aus den Referenzen; die gelesenen Objekte werden nicht neu geschrieben; die
    Lieferadresse ist eine neue `Adresse` mit Ersatzschlüssel) → Summe → Domäne→Maske
    (`BestellBestaetigung`) → 201. Fehlerausgänge der Ports: `Kunde.READ` → 404, `Lieferant.READ` und
@@ -244,8 +246,8 @@ Mapping-Draht in den Eingang „Mapping“ jeder DB-Box geht (§5). Eine DB-Box 
    Keine Bestellung: Fehlerausgang von `Bestellung.READ` → 404 (seit 05.12.; vorher Weiche auf `null`).
 3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → **Fork**: Box **Lieferant**
    (`Lieferant.READ`, `lieferantenId = :id`, FIRST; NotFound → 404) → Join; der zweite Zweig trägt die
-   Anfrage zum Join. Join `[Lieferant, Anfrage]` → **„Holen anfrage“** (Pfad `1`: das zweite Element der
-   Liste; eine Zahl als Schritt nimmt das Element einer Liste, seit 05.12.) → Box **Bestellung**
+   Anfrage zum Join. Die Eingänge des Joins heißen `lieferant` und `anfrage`; der Join gibt
+   `{lieferant, anfrage}` → **„Holen anfrage“** (Pfad `anfrage`: der Wert dieses Eingangs) → Box **Bestellung**
    (`Bestellung.READ`: `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch`
    lieferadresse, nach Datum) → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200. Keine
    Datenassoziationen mehr (vorher `anfrage = payload` an Lieferant und `payload = msg.anfrage` an Bestellung).
@@ -276,11 +278,13 @@ sieben gleichzeitige POSTs: jede Antwort passt zu ihrer Anfrage, danach wartet k
   `wires-and-messaging.md` §10.)
 - Typen der Drähte: die Ports der DB-Box sind getypt (die Klasse der Box, nur im Editor); die alten
   Aufgaben und die Masken-Aufgaben geben `any`. Die Engine prüft die Typen der Ports nicht. Darum ist
-  der Anfrage-Zweig am Join `any` (`[Kunde, Lieferant, Besteller, any]`), und „Holen“ ist nur über die
+  der Anfrage-Zweig am Join `any` (`{…, anfrage: any}`), und „Holen“ ist nur über die
   `feature`-Verweise seines Pfads getypt.
-- Fork/Join (05.12.): die Indizes `payload[0]` … in „Neu: Bestellung“ sind JavaScript ohne Typprüfung;
-  der Inspektor von „Holen“ bietet bei einer Join-Liste keine Indizes zur Auswahl an (freier Name `1`).
-  `nummer = 0` ist ein Feld, weil `nummer` Pflicht ist (0 = die Datenbank vergibt). Beim ersten Deploy
+- Fork/Join (05.12., benannte Eingänge): in „Neu: Bestellung“ sind `kunde`, `lieferant`, `besteller`
+  getypt geprüft (Typ des Join-Eingangs gegen das Merkmal). `anfrage.lieferadresse` und
+  `anfrage.positionen` prüft der Editor nicht (der Anfrage-Zweig ist `any`); ebenso keine Schritte in
+  eine Klasse einer DB-Box (`kunde.kundennummer`: die Box kennt nur den Namen ihrer Klasse, nicht den
+  Classifier). `status`, `datum`, `nummer` bleiben JavaScript ohne Typprüfung. `nummer = 0` ist ein Feld, weil `nummer` Pflicht ist (0 = die Datenbank vergibt). Beim ersten Deploy
   meldet der Server für „Neu“ eine Warnung „package … not loaded“ (das Paket `shop` lädt erst das
   Mapping beim Compile); ohne Paket gibt „Neu“ ein Objekt nur aus seinen Feldern, ohne Prüfung (für
   diesen Flow dasselbe Ergebnis, alle nötigen Features haben ein Feld).

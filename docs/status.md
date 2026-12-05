@@ -318,6 +318,19 @@ Tokens eines Falls an Joins, enden sie (keine Barriere bleibt), 500 erst am Ende
 „Neu“ setzt Querverweise, „Holen“ mit Zahl als Listen-Index, Editor-Typ des Joins `[A, B, …]`. Tests 911 grün,
 1 übersprungen; `try.sh` gibt dieselben Antworten; 7 parallele POSTs je mit eigener Antwort. Nicht am Pi.
 
+**05.12. (relational-mapping): benannte Eingänge des Joins.** Wunsch Product Owner: Namen statt Positionen. Der Name
+eines eingehenden Drahts (`SequenceFlow.name`, kein neues Attribut, keine Änderung an Ecore oder Persistenz) ist der
+Schlüssel seines Werts: haben **alle** Drähte eines Joins einen Namen (eindeutig), gibt der Join `{name: Wert, …}`
+(BARRIER und LATEST); ohne Namen die Liste wie bisher; gemischt oder doppelt: Liste und Warnung der Prüfung
+(`packages/engine/src/join.ts`, `wires-and-messaging.md` §10.1). Editor: Typ `{kunde: Kunde, …}`, Name als
+Beschriftung am Draht, Hinweis im Inspektor des Drahts; „Holen“ bietet die Eingänge zur Auswahl. „Neu“ hat die
+Sprache **Pfad** (`http://eclipse.org/fennec/flow/path`): die Engine liest den Wert am Pfad, der Editor prüft den Typ
+gegen das Merkmal. Shop-Flows: Join-Eingänge `kunde`, `lieferant`, `besteller`, `anfrage` bzw. `lieferant`, `anfrage`;
+„Neu: Bestellung“ mit Pfaden statt `payload[0]` …, „Holen anfrage“ mit Pfad `anfrage`. Getypt: `kunde`, `lieferant`,
+`besteller`; nicht getypt: `anfrage.*` (Masken-Aufgabe gibt `any`), Schritte in DB-Box-Klassen, JavaScript-Felder.
+Offen: m2t (Node-RED) kennt die Pfad-Sprache und benannte Joins nicht. Tests 919 grün, 1 übersprungen; `try.sh`
+gibt dieselben Codes. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.

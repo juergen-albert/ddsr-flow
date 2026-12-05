@@ -474,7 +474,8 @@ Token von außen beim Start bekommt (`CoreHost.outside(payload, { case })`); all
 - **Join:** eine Barriere nimmt nur Tokens derselben Instanz **und** desselben Falls
   (Schlüssel `instanceId` + Fall). Tokens zweier Anfragen treffen sich nie. Die Liste des Joins hat
   die Reihenfolge der eingehenden Drähte (Reihenfolge der `SequenceFlow`s im Prozess, d. h. im XMI);
-  der Editor zeigt sie als Typ `[A, B, …]` am Ausgang des Joins. `joinMode = LATEST` bleibt ohne Fall
+  der Editor zeigt sie als Typ `[A, B, …]` am Ausgang des Joins. Mit **benannten Eingängen** gibt der
+  Join statt der Liste ein Objekt (siehe unten, §10.1). `joinMode = LATEST` bleibt ohne Fall
   (neuester Wert je Instanz, wie bisher).
 - **Fehler in einem Zweig:** warten **alle** laufenden Tokens eines Falls an Joins, kann kein Join
   mehr voll werden (die anderen Tokens des Falls sind beendet, z. B. an der Antwort 404). Dann enden
@@ -499,3 +500,40 @@ Barriere; Fehler und Ende ohne Antwort in einem Zweig → 500, nicht 504),
 `packages/server/test/shop-service.test.ts` (sieben gleichzeitige POSTs: fünf Bestellungen mit
 verschiedenen Kunden, Lieferanten und Bestellern, eine 404, eine 422; jede Antwort und jede Zeile der
 Datenbank passt zu ihrer Anfrage; danach `joins` = 0).
+
+### 10.1 Benannte Eingänge des Joins (2026-12-05)
+
+Anlass: „Neu: Bestellung“ las die Werte des Joins mit Positionen (`payload[0]`, `payload[3].positionen`),
+„Holen anfrage“ mit dem Pfad `1`. Product Owner: Namen statt Positionen.
+
+- **Modell:** der Name eines eingehenden Drahts (`SequenceFlow.name`, aus `FlowElement`; BPMN hat das
+  Attribut schon) ist der Schlüssel seines Werts. Keine Änderung an `flow.ecore`, an der Persistenz
+  (XMI-Attribut `name`) oder an den Typen; alte Modelle laden unverändert. Bisher hatte kein Draht in
+  einen Join einen Namen (geprüft: alle Beispiele und Testmodelle).
+- **Regel** (`packages/engine/src/join.ts`, gemeinsam für Engine, Prüfung und Editor):
+  - **alle** eingehenden Drähte haben einen Namen (nach `trim`, kein Name doppelt) → der Join gibt das
+    Objekt `{name: Wert, …}` (Reihenfolge der Schlüssel = Reihenfolge der Drähte);
+  - **kein** Draht hat einen Namen → die Liste wie bisher (rückwärtskompatibel);
+  - **gemischt** (nur einige Drähte haben einen Namen) oder ein Name **doppelt** → die Liste, und die
+    Prüfung gibt eine **Warnung** am Join („Only 2 of 4 incoming wires of the join have a name: the join
+    gives a list …“ bzw. „Two incoming wires of the join have the name "x" …“). Keine Fehlermeldung: ein
+    halb benannter Join läuft weiter wie vorher.
+- **Engine:** BARRIER (je Instanz und Fall, wie oben) und LATEST geben bei benannten Eingängen das
+  Objekt; das Ereignis `joined` zeigt es (`value={"direkt":true,"spaet":true}`).
+- **Editor:** der Typ am Ausgang des Joins ist `{kunde: Kunde, lieferant: Lieferant, …}` statt
+  `[Kunde, Lieferant, …]`. Ein Draht in einen Join zeigt seinen Namen als Beschriftung (fett). Der
+  Inspektor eines solchen Drahts sagt, dass `name` der Schlüssel im Ausgang ist, zeigt den Ausgangstyp
+  des Joins und die Warnung bei gemischten oder doppelten Namen.
+- **„Holen“** nimmt einen Eingang mit seinem Namen als Schritt (`anfrage`); das Panel bietet die Namen
+  (bei einer Liste die Nummern `0`, `1`, …) zur Auswahl. Die Nummer gilt nur noch für die Liste.
+- **„Neu“** hat die Sprache **Pfad** (`http://eclipse.org/fennec/flow/path`): ein Feld ist dann ein Pfad
+  über den Wert des Tokens (`kunde`, `anfrage.positionen`). Die Engine liest den Wert am Pfad ohne
+  Ausdruckssprache; fehlt ein Wert am Pfad, hat das Feld keinen Wert (das Merkmal behält seinen
+  Vorgabewert; ein Pflichtmerkmal → Fehler Art `cast`). Die Prüfung meldet einen Text, der kein Pfad
+  ist. Der Editor prüft den Typ am Pfad gegen den Typ des Merkmals (z. B. `lieferant` für `kunde` →
+  „Lieferant does not match Kunde“). JavaScript und OCL bleiben als Ausweichweg (ohne Typprüfung).
+
+Tests: `packages/engine/test/semantics.test.ts` (benannter Join je Instanz; gemischt und doppelt →
+Warnung und Liste), `operators.test.ts` (LATEST benannt), `new.test.ts` (Pfadfelder),
+`get-set.test.ts` (Holen mit Namen), `packages/editor/test/db-box.test.ts` (Typ des Joins und
+Pfadfelder im Shop-Flow), `packages/editor/test/get-set.test.ts` (Join-Typ mit und ohne Namen).

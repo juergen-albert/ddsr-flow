@@ -7,13 +7,15 @@ Drei Flows über dem Shop-Beispiel (Domäne `../shop.ecore`, Mapping `../shop.or
 geht in den Eingang „Mapping“ jeder Box (`docs/relational-mapping.md` §9.1). `shop-bestellung-anlegen` zeigt den Datenfluss
 sichtbar (seit 05.12., keine Datenassoziationen): nach „Positionen gültig?“ teilt ein **Fork** in vier Zweige;
 drei holen den Schlüssel („Holen“: `kunde.kundennummer`, `lieferant.lieferantenId`, `besteller.personalnummer`)
-und lesen damit Kunde, Lieferant, Besteller (READ, FIRST), der vierte trägt die Anfrage. Der **Join** gibt
-`[Kunde, Lieferant, Besteller, Anfrage]` (Reihenfolge der eingehenden Drähte); „Neu: Bestellung“ setzt die drei
-Objekte als Referenzen, Lieferadresse und Positionen aus der Anfrage, Status `OFFEN`, Datum jetzt; `Bestellung.CREATE`
+und lesen damit Kunde, Lieferant, Besteller (READ, FIRST), der vierte trägt die Anfrage. Die eingehenden Drähte
+des **Joins** haben Namen (`kunde`, `lieferant`, `besteller`, `anfrage`); der Join gibt das Objekt
+`{kunde, lieferant, besteller, anfrage}` (benannte Eingänge, `docs/wires-and-messaging.md` §10.1). „Neu: Bestellung“
+setzt die Felder mit Pfaden über dieses Objekt: `kunde`, `lieferant`, `besteller` (Referenzen), `anfrage.lieferadresse`,
+`anfrage.positionen`; dazu Status `OFFEN`, Datum jetzt; `Bestellung.CREATE`
 schreibt sie (Fremdschlüssel aus den Referenzen). Fehlerausgänge: 404, 422, 422, 409; ein Fehler beendet auch die
 wartenden Tokens derselben Anfrage am Join. `shop-bestellung-lesen`: keine Bestellung → Fehlerausgang von
-`Bestellung.READ` → 404. `shop-lieferant-bestellungen`: Fork → Lieferant (FIRST, sonst 404) und Anfrage → Join →
-„Holen anfrage“ (Schritt `1`) → Bestellung (READ, Liste).
+`Bestellung.READ` → 404. `shop-lieferant-bestellungen`: Fork → Lieferant (FIRST, sonst 404) und Anfrage → Join
+(Eingänge `lieferant`, `anfrage`) → „Holen anfrage“ (Pfad `anfrage`) → Bestellung (READ, Liste).
 
 | Flow | Route | Antwort |
 |---|---|---|
