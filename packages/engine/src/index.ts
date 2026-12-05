@@ -7,7 +7,7 @@ export {
 export { EngineRegistry, coreRegistry, registryWith } from './registry.js';
 export { CORE_HANDLERS, CORE_DEFINITIONS, FLOW_NS, PASS_THROUGH, bound, perElement, definitionsOf, timerOf, bundleDefinitionsOf } from './core-handlers.js';
 export {
-  Flight, type ActivityHandler, type ClassResolver, type CodecLookup, type ConnectorOverride, type CoreHost, type CoreToken, type CoreValidationContext,
+  Case, Flight, type ActivityHandler, type ClassResolver, type CodecLookup, type ConnectorOverride, type CoreHost, type CoreToken, type CoreValidationContext,
   type EventDefinitionHandler, type EventDefinitionRuntime, type FailurePlace, type HostEvent, type Origin,
 } from './host.js';
 export { associationsOf, validateAssociations, type CompiledAssociations } from './associations.js';

@@ -175,3 +175,74 @@ describe('REST routes', () => {
     expect((await hub.handle(req({ path: '/openapi.json', authorization: undefined }))).status).toBe(401);
   });
 });
+
+/**
+ * GET /paare/{nr}: a fork into two branches and a join (docs/wires-and-messaging.md §10). Branch a:
+ * nr 0 → Antwort 404, nr 9 → a script that fails, nr 8 → an end without answer, an odd nr waits
+ * 50 ms, else straight to the join (through the merge "merge"). Branch b: nr * 10 to the join.
+ * After the join: { a, b } → 200.
+ */
+const PAIRS = doc(`
+  <flowElements xsi:type="flow:StartEvent" id="paar">
+    <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="r" method="GET" path="/paare/{nr}" timeout="PT2S"><parameters name="nr" type="INTEGER"/></eventDefinitions>
+  </flowElements>
+  <flowElements xsi:type="flow:ParallelGateway" id="fork"/>
+  <flowElements xsi:type="flow:ExclusiveGateway" id="welche" default="a-join"/>
+  <flowElements xsi:type="flow:EndEvent" id="fehlt"><eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="a404" status="404" message="no pair"/></flowElements>
+  <flowElements xsi:type="flow:ScriptTask" id="kaputt" scriptFormat="${JS}" script="payload.x.y.z"/>
+  <flowElements xsi:type="flow:EndEvent" id="still"/>
+  <flowElements xsi:type="flow:IntermediateCatchEvent" id="warten"><eventDefinitions xsi:type="flow:TimerEventDefinition" id="t" timeDuration="PT0.05S"/></flowElements>
+  <flowElements xsi:type="flow:ScriptTask" id="zehn" scriptFormat="${JS}" script="payload.nr * 10"/>
+  <flowElements xsi:type="flow:ExclusiveGateway" id="merge" default="a-merge"/>
+  <flowElements xsi:type="flow:ParallelGateway" id="join"/>
+  <flowElements xsi:type="flow:ScriptTask" id="paaren" scriptFormat="${JS}" script="({ a: payload[0].nr, b: payload[1] })"/>
+  <flowElements xsi:type="flow:EndEvent" id="ok"><eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="a200"/></flowElements>
+  ${wire('w1', 'paar', 'fork')}${wire('w-a', 'fork', 'welche')}${wire('w-b', 'fork', 'zehn')}
+  ${wire('a-404', 'welche', 'fehlt', 'payload.nr === 0')}${wire('a-err', 'welche', 'kaputt', 'payload.nr === 9')}${wire('a-end', 'welche', 'still', 'payload.nr === 8')}
+  ${wire('a-slow', 'welche', 'warten', 'payload.nr % 2 === 1')}${wire('a-join', 'welche', 'merge')}${wire('a-kaputt', 'kaputt', 'merge')}${wire('a-warten', 'warten', 'merge')}
+  ${wire('a-merge', 'merge', 'join')}${wire('b-join', 'zehn', 'join')}${wire('w-paaren', 'join', 'paaren')}${wire('w-ok', 'paaren', 'ok')}
+`);
+
+describe('REST with fork and join: one case per request', () => {
+  const joins = (engine: Engine) => engine.status().reduce((n, d) => n + (d.joins ?? 0), 0);
+
+  it('the answer goes to its request; a join takes only the tokens of the same request (a slow branch does not mix them)', async () => {
+    const { hub, engine } = await deploy(PAIRS);
+    // 1, 3, 5 wait in branch a; 2, 4, 6 do not: the fast ones come to the join first
+    const nrs = [1, 2, 3, 4, 5, 6];
+    const answers = await Promise.all(nrs.map((nr) => hub.handle(req({ path: `/paare/${nr}` }))));
+    expect(answers).toEqual(nrs.map((nr) => ({ status: 200, body: { a: nr, b: nr * 10 } })));
+    expect([hub.waiting, joins(engine)]).toEqual([0, 0]);
+  });
+
+  it('an error answer in one branch: the tokens of the request that wait at the join end; no barrier is left', async () => {
+    const ended: string[] = [];
+    const hub = new RestHub({ token: () => TOKEN });
+    const engine = new Engine({
+      registry, services: (id) => (id === REST_HUB ? hub : undefined),
+      onEvent: (e) => {
+        hub.engineEvent(e);
+        if (e.type === 'token-ended' && e.element === 'join') ended.push(`${e.reason} ${e.message ?? ''}`);
+      },
+    });
+    engines.push(engine);
+    await engine.deploy(model(PAIRS), 'rt');
+    const answers = await Promise.all([0, 2, 0, 4].map((nr) => hub.handle(req({ path: `/paare/${nr}` }))));
+    expect(answers.map((a) => a.status)).toEqual([404, 200, 404, 200]);
+    expect([answers[1].body, answers[3].body]).toEqual([{ a: 2, b: 20 }, { a: 4, b: 40 }]);
+    await new Promise((r) => setTimeout(r, 10));
+    expect([hub.waiting, joins(engine)]).toEqual([0, 0]);
+    // the token of branch b of each 404 request ended at the join
+    expect(ended.filter((e) => e.startsWith('aborted'))).toEqual([
+      'aborted join join: the other tokens of the case ended; the join cannot complete',
+      'aborted join join: the other tokens of the case ended; the join cannot complete',
+    ]);
+  });
+
+  it('without an answer: a failure in one branch 500 "failed", an end in one branch 500 "without an answer" (not the 504 of the timeout)', async () => {
+    const { hub, engine } = await deploy(PAIRS);
+    expect(await hub.handle(req({ path: '/paare/9' }))).toEqual({ status: 500, body: { error: 'Internal', message: 'the flow failed' } });
+    expect(await hub.handle(req({ path: '/paare/8' }))).toEqual({ status: 500, body: { error: 'Internal', message: 'the flow ended without an answer' } });
+    expect([hub.waiting, joins(engine)]).toEqual([0, 0]);
+  });
+});

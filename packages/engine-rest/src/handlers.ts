@@ -4,14 +4,16 @@
 // - Anfrage (StartEvent): at the start of the deployment the runtime registers its routes in the hub
 //   (service flow.rest.routes); a clash with a route of another deployment fails the deploy. Each
 //   request starts a token from outside with the body (EMF JSON with eClass) or the parameters as
-//   payload; msg.restReply is the handle of the waiting request.
+//   payload; msg.restReply is the handle of the waiting request. Each request is one case of the
+//   engine (Case): the copies of its token (fork) keep msg.restReply and the case, a join takes only
+//   tokens of the same request, and when all its tokens ended without an answer the hub answers 500.
 // - Antwort (EndEvent): a token with msg.restReply answers its request (the first answer wins):
 //   status < 400 the value as JSON (without eClass and $id), status >= 400 { error, message }.
 // Without the hub (a test without it, another engine) a route cannot start (deploy error).
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import {
-  ANY, SERVICE, cut, type CoreHost, type EngineBundle, type EventDefinitionHandler, type EventDefinitionRuntime, type Token,
+  ANY, Case, SERVICE, cut, type CoreHost, type EngineBundle, type EventDefinitionHandler, type EventDefinitionRuntime, type Token,
 } from '@ddsr-flow/engine';
 import type { RestHub, RouteRegistration } from './hub.js';
 import {
@@ -76,7 +78,8 @@ export const requestHandler: EventDefinitionHandler = {
         info: { ...routeOf(def), deployment: ctx.name, element, responses: responsesOf(event as unknown as EObject).map(responseOf) },
         start(value, reply) {
           if (ctx.signal.aborted) throw new Error(`the flow ${ctx.name} is not deployed`);
-          const token = d.outside(value, { id: `${ctx.name}/${element}#rest${++n}`, at: element });
+          const id = `${ctx.name}/${element}#rest${++n}`;
+          const token = d.outside(value, { id, at: element, case: new Case(id, (failed) => hub.unanswered(reply, failed)) });
           token.msg[REPLY_KEY] = reply;
           d.emit({ type: 'triggered', element, name: nameOf(event), value: cut(value).value, token: token.id, message: 'rest' });
           d.fire(d.outgoing(event), token);

@@ -5,8 +5,11 @@
 // Order of a request: find the route (404, 405) → check the access (401, 503), before the body is
 // read → read the body (the server: at most 256 KB, JSON; 413, 415, 400) → check the parameters and
 // the body against the input class (400) → start a token with a reply handle → wait for the answer
-// (the response element: reply), a failure of the token (500), the end of the token without an answer
-// (500), the end of the deployment (503), or the timeout (504). Exactly one answer per request.
+// (the response element: reply), the end of the case of the request without an answer (500: all
+// tokens of the request ended; "the flow failed" when one of them ended with an unhandled failure),
+// the end of the deployment (503), or the timeout (504). Exactly one answer per request. The request
+// is one case of the engine (Case): its tokens keep the reply handle (msg.restReply) through forks
+// and joins, and a join takes only tokens of the same request.
 // Error answers are { "error": code, "message": text } without internals.
 import type { EClass } from '@emfts/core';
 import { objectProblems, registryClasses, type ClassResolver } from '@ddsr-flow/engine-codecs';
@@ -18,7 +21,10 @@ export type { RouteInfo } from './openapi.js';
 /** What the runtime of a route registers. */
 export interface RouteRegistration {
   info: RouteInfo;
-  /** Starts a token with the value and the reply handle; returns the id of the token. */
+  /**
+   * Starts a token with the value and the reply handle; returns the id of the token. When all
+   * tokens of the request ended without an answer, the runtime calls RestHub.unanswered.
+   */
   start(value: unknown, reply: string): string;
 }
 
@@ -47,7 +53,7 @@ export interface RestHubOptions {
 }
 
 interface Route { reg: RouteRegistration; segments: Segment[]; shape: string }
-interface Pending { deployment: string; token?: string; resolve(a: RestAnswer): void; timer?: ReturnType<typeof setTimeout> }
+interface Pending { deployment: string; resolve(a: RestAnswer): void; timer?: ReturnType<typeof setTimeout> }
 
 /** An error answer. */
 export const fail = (status: number, message: string, code = STATUS_CODES[status] ?? 'Error'): RestAnswer => ({ status, body: { error: code, message } });
@@ -92,7 +98,6 @@ function specialKey(v: unknown, path = ''): string | undefined {
 export class RestHub {
   private readonly routesByDeployment = new Map<string, Route[]>();
   private readonly pending = new Map<string, Pending>();
-  private readonly byToken = new Map<string, string>();
 
   constructor(readonly options: RestHubOptions = {}) {}
 
@@ -223,8 +228,7 @@ export class RestHub {
       this.pending.set(handle, p);
       p.timer = setTimeout(() => this.finish(handle, fail(504, `no answer within ${Math.round(info.timeoutMs / 1000)} s`)), info.timeoutMs);
       try {
-        p.token = m.route.reg.start(payload, handle);
-        if (this.pending.has(handle)) this.byToken.set(`${info.deployment}\n${p.token}`, handle);
+        m.route.reg.start(payload, handle);
       } catch {
         this.finish(handle, fail(503, `the flow ${info.deployment} does not run`));
       }
@@ -238,16 +242,19 @@ export class RestHub {
     return true;
   }
 
-  /** An event of the engine (the server feeds them): a token of a request that ends without an answer gets 500. */
+  /**
+   * All tokens of the request ended and none answered (the runtime of the route calls it at the end
+   * of the case of the request): 500. failed: a token ended with an unhandled failure. An answered
+   * request: nothing.
+   */
+  unanswered(handle: string, failed: boolean): void {
+    this.finish(handle, failed ? fail(500, 'the flow failed') : fail(500, 'the flow ended without an answer'));
+  }
+
+  /** An event of the engine (the server feeds them): the end of a deployment answers its waiting requests with 503. */
   engineEvent(e: { type: string; deployment: string; token?: string; reason?: string }): void {
-    if (e.type === 'undeployed') {
-      for (const [handle, p] of this.pending) if (p.deployment === e.deployment) this.finish(handle, fail(503, `the flow ${e.deployment} stopped`));
-      return;
-    }
-    if (e.type !== 'token-ended' || !e.token) return;
-    const handle = this.byToken.get(`${e.deployment}\n${e.token}`);
-    if (!handle) return;
-    this.finish(handle, e.reason === 'error' ? fail(500, 'the flow failed') : fail(500, 'the flow ended without an answer'));
+    if (e.type !== 'undeployed') return;
+    for (const [handle, p] of this.pending) if (p.deployment === e.deployment) this.finish(handle, fail(503, `the flow ${e.deployment} stopped`));
   }
 
   /** How many requests wait now (tests). */
@@ -258,7 +265,6 @@ export class RestHub {
     if (!p) return;
     this.pending.delete(handle);
     clearTimeout(p.timer);
-    if (p.token) this.byToken.delete(`${p.deployment}\n${p.token}`);
     p.resolve(a);
   }
 }

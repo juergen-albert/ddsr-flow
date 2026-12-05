@@ -64,6 +64,27 @@ export class Flight {
   }
 }
 
+/**
+ * One case (one process instance): the tokens that one token from outside starts, e.g. one REST
+ * request (docs/wires-and-messaging.md §10). The copies of the token (fork, outputs of boxes,
+ * exception outputs) keep the case. A join (BARRIER) takes only tokens of the same case. The core
+ * counts the running tokens of the case: when all of them wait at joins, no join can complete (the
+ * other tokens of the case ended, e.g. at an error output with an answer): they end (aborted). When
+ * the last token of the case ends, the core calls onEnd (failed: a token of the case ended with an
+ * unhandled failure). A Case object is not kept by the core: it goes with the tokens.
+ */
+export class Case {
+  /** The ids of the running tokens of the case. */
+  readonly tokens = new Set<string>();
+  /** The tokens of the case that wait at a join, with how they end there. */
+  readonly parked = new Map<CoreToken, () => void>();
+  /** A token of the case ended with an unhandled failure. */
+  failed = false;
+  /** The last token of the case ended. */
+  done = false;
+  constructor(readonly id: string, readonly onEnd?: (failed: boolean) => void) {}
+}
+
 /** A token as the core keeps it: the message, its origins and the signal that stops it. */
 export interface CoreToken extends Token {
   /** Stable id for the live view (token-moved, token-ended); a fork gets a new one. */
@@ -79,6 +100,8 @@ export interface CoreToken extends Token {
   flight?: Flight;
   /** A token from outside that a signal started: the instance a box input calls (the instance of the thrower). */
   correlation?: string;
+  /** The case the token belongs to (a token from outside that started one, and its copies). */
+  case?: Case;
 }
 
 /** A box of a deployment: its active instances and all instances of its class it knows (selected or not). */
@@ -110,6 +133,8 @@ export interface CoreHost extends DeploymentContext {
   boxOf(token: Token): string | undefined;
   /** A new token id. */
   nextToken(): string;
+  /** A new token from outside; with case: the token starts that case (its copies keep it). */
+  outside(payload: unknown, options?: { correlation?: string; id?: string; at?: string; case?: Case }): CoreToken;
   /** The token as it comes out of an origin (an instance of a box): its origin of that owner is replaced. */
   originate(origin: Origin, msg: Msg, before?: CoreToken): CoreToken;
   /** Sends tokens along flows, without waiting; the first copy of a token keeps its id. */

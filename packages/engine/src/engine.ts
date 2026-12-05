@@ -31,7 +31,7 @@ import { ManualStart, TriggerError } from './manual.js';
 import { coreRegistry, type EngineRegistry } from './registry.js';
 import { bundleDefinitionsOf, definitionsOf, timerOf } from './core-handlers.js';
 import type {
-  BoxStatus, ClassResolver, CodecLookup, CoreHost, CoreToken, EventDefinitionRuntime, FailurePlace, Origin,
+  BoxStatus, Case, ClassResolver, CodecLookup, CoreHost, CoreToken, EventDefinitionRuntime, FailurePlace, Origin,
 } from './host.js';
 import { cut } from './values.js';
 import { compileAssociations, runAssociations, type CompiledAssociations } from './associations.js';
@@ -76,7 +76,8 @@ export class EngineValidationError extends Error {
   }
 }
 
-export interface DeploymentStatus { name: string; boxes: BoxStatus[] }
+/** The status of a deployment: its boxes; joins: the tokens that wait at a join (BARRIER), only when there are some. */
+export interface DeploymentStatus { name: string; boxes: BoxStatus[]; joins?: number }
 
 /**
  * Elements that only the engine executes (by class name, also subclasses): the classes of the
@@ -192,7 +193,7 @@ function originate(origin: Origin, msg: Msg, before: CoreToken | undefined, depl
   return {
     id: before?.id ?? id(), at: origin.node.id ?? undefined,
     msg: { ...msg, instance: origin.instanceData, instanceId: origin.instanceId }, origins, signal: signalOf(origins, deployment),
-    flight: before?.flight,
+    flight: before?.flight, case: before?.case,
   };
 }
 
@@ -306,6 +307,7 @@ class Deployment implements CoreHost {
     if (!this.running.has(token.id)) {
       this.running.add(token.id);
       token.flight?.started();
+      token.case?.tokens.add(token.id);
     }
     this.emit({
       type: 'token-moved', token: token.id, from: flow.sourceRef?.id ?? undefined, flow: flow.id ?? undefined, element: token.at,
@@ -321,6 +323,26 @@ class Deployment implements CoreHost {
       type: 'token-ended', token: token.id, reason, element: token.at, box: this.boxOf(token),
       instance: token.msg.instanceId, ...(message ? { message } : {}),
     });
+    const c = token.case;
+    if (!c || !c.tokens.delete(token.id)) return;
+    if (reason === 'error') c.failed = true;
+    if (!c.tokens.size) {
+      c.done = true;
+      try { c.onEnd?.(c.failed); } catch { /* the owner of the case must not stop the engine */ }
+      return;
+    }
+    this.stuck(c);
+  }
+
+  /**
+   * When all running tokens of a case wait at joins, no join can complete (no other token of the
+   * case can come): they end (aborted). Then the case ends.
+   */
+  private stuck(c: Case): void {
+    if (c.done || !c.parked.size || c.parked.size < c.tokens.size) return;
+    const ends = [...c.parked.values()];
+    c.parked.clear();
+    for (const end of ends) end();
   }
 
   /** The flows out of a node (for a box: out of all its outputs). */
@@ -535,8 +557,11 @@ class Deployment implements CoreHost {
   }
 
   /** A token from outside (no origin): a start event, a Node-RED source, a signal start. */
-  outside(payload: unknown, options: { correlation?: string; id?: string; at?: string } = {}): CoreToken {
-    return { id: options.id ?? this.nextToken(), at: options.at, msg: { payload }, origins: [], signal: this.signal, correlation: options.correlation };
+  outside(payload: unknown, options: { correlation?: string; id?: string; at?: string; case?: Case } = {}): CoreToken {
+    return {
+      id: options.id ?? this.nextToken(), at: options.at, msg: { payload }, origins: [], signal: this.signal, correlation: options.correlation,
+      ...(options.case ? { case: options.case } : {}),
+    };
   }
 
   /** A copy of the token with a new id (same origins and signal). */
@@ -551,7 +576,9 @@ class Deployment implements CoreHost {
   }
 
   status(): DeploymentStatus {
-    return { name: this.name, boxes: this.statusParts.flatMap((p) => p()) };
+    let joins = 0;
+    for (const byKey of this.barriers.values()) for (const b of byKey.values()) for (const q of b.queues.values()) joins += q.length;
+    return { name: this.name, boxes: this.statusParts.flatMap((p) => p()), ...(joins ? { joins } : {}) };
   }
 
   /** Compiles an expression with the registered language of its URI (none: OCL). */
@@ -715,13 +742,15 @@ class Deployment implements CoreHost {
    * A ParallelGateway. One incoming flow: a fork (a copy on each outgoing flow). Several: a join,
    * a barrier per key: when there is one token on each incoming flow, one token goes on with the
    * list of their values (in the order of the incoming flows); the others end (joined). With a
-   * timeout the barrier fails when it is not complete in time (kind timeout).
+   * timeout the barrier fails when it is not complete in time (kind timeout). A barrier takes the
+   * tokens of one instance and one case (one REST request): tokens of two cases never meet. When
+   * the other tokens of its case ended, a waiting token ends (stuck).
    */
   parallel(node: ParallelGateway, flow: SequenceFlow, token: CoreToken): void {
     const ins = this.incoming_.get(node as unknown as FlowNode) ?? [];
     if (ins.length <= 1) return this.fire(this.outgoingOf(node as unknown as FlowNode), token);
     if (String(node.joinMode ?? 'BARRIER') === 'LATEST') return this.latestJoin(node, ins, flow, token);
-    const key = keyOf(token);
+    const key = `${keyOf(token)}\n${token.case?.id ?? ''}`;
     const barriers = mapOf(this.barriers, node);
     let b = barriers.get(key);
     if (!b) {
@@ -730,20 +759,27 @@ class Deployment implements CoreHost {
     }
     const barrier = b;
     barrier.queues.get(flow)!.push(token);
-    const onAbort = () => {
+    const leave = (message?: string) => {
       const q = barrier.queues.get(flow)!;
       const i = q.indexOf(token);
       if (i >= 0) q.splice(i, 1);
-      this.ended(token, 'aborted');
+      token.signal.removeEventListener('abort', onAbort);
+      token.case?.parked.delete(token);
+      this.ended(token, 'aborted', message);
       settle();
     };
+    const onAbort = () => leave();
     token.signal.addEventListener('abort', onAbort, { once: true });
     tokenAborts.set(token, onAbort);
+    token.case?.parked.set(token, () => leave(`join ${node.id ?? ''}: the other tokens of the case ended; the join cannot complete`));
     const settle = () => {
       const all = [...barrier.queues.values()];
       if (all.every((q) => q.length)) {
         const parts = all.map((q) => q.shift()!);
-        for (const t of parts) t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+        for (const t of parts) {
+          t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+          t.case?.parked.delete(t);
+        }
         const last = parts.reduce((a, t) => (t === token ? t : a), parts[parts.length - 1]);
         const values = parts.map((t) => t.msg.payload);
         this.emit({
@@ -765,6 +801,7 @@ class Deployment implements CoreHost {
       }
     };
     settle();
+    if (token.case && barrier.queues.get(flow)!.includes(token)) this.stuck(token.case);
   }
 
   /**
@@ -797,7 +834,10 @@ class Deployment implements CoreHost {
     barrier.timer = undefined;
     const tokens = [...barrier.queues.values()].flatMap((q) => q.splice(0));
     if (this.barriers.get(node)?.get(key) === barrier) this.barriers.get(node)!.delete(key);
-    for (const t of tokens) t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+    for (const t of tokens) {
+      t.signal.removeEventListener('abort', tokenAborts.get(t)!);
+      t.case?.parked.delete(t);
+    }
     const [first, ...others] = tokens;
     for (const t of others) this.ended(t, 'error', 'join timeout');
     if (first) {
