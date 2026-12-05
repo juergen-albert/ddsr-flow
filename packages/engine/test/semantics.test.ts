@@ -212,6 +212,36 @@ describe('parallel gateway: fork and join (barrier per instance)', () => {
     ]);
   });
 
+  /** The join with named inputs (join.ts): the flow from "pass" is "direkt", the flow from "wait" is "spaet". */
+  const named = (a = 'direkt', b = 'spaet') => JOIN
+    .replace('id="f4" sourceRef="pass"', `id="f4" ${a ? `name="${a}" ` : ''}sourceRef="pass"`)
+    .replace('id="f5" sourceRef="wait"', `id="f5" ${b ? `name="${b}" ` : ''}sourceRef="wait"`);
+
+  it('named inputs: the join goes on with the object {name: value} (per instance, as the list)', async () => {
+    expect(validate(model(named()), { registry: testRegistry }).filter((p) => p.severity !== 'info')).toEqual([]);
+    const { trace } = await runScenario({
+      xmi: named(), setup: (s) => { s.add('vplug:a'); s.add('vplug:b'); },
+      steps: [{ at: 0, do: (s) => s.push('vplug:a', 'changes', true) }, { at: 500, do: (s) => s.push('vplug:b', 'changes', false) }],
+      until: 3000, types: ['joined', 'log'],
+    });
+    expect(trace).toEqual([
+      '1000 joined box=box inst=vplug:a el=join value={"direkt":true,"spaet":true}',
+      '1000 log box=box inst=vplug:a el=log op=changes value={"direkt":true,"spaet":true}',
+    ]);
+  });
+
+  it('only some inputs named, or a name twice: a warning, and the join gives the list', async () => {
+    for (const [xmi, text] of [[named('direkt', ''), 'Only 1 of 2 incoming wires of the join have a name'], [named('x', 'x'), 'Two incoming wires of the join have the name "x"']]) {
+      const problems = validate(model(xmi), { registry: testRegistry });
+      expect(problems.filter((p) => p.severity === 'error')).toEqual([]);
+      expect(problems.filter((p) => p.severity === 'warning').map((p) => p.message).some((m) => m.startsWith(text))).toBe(true);
+      const { trace } = await runScenario({
+        xmi, setup: (s) => s.add('vplug:a'), steps: [{ at: 0, do: (s) => s.push('vplug:a', 'changes', true) }], until: 3000, types: ['joined'],
+      });
+      expect(trace).toEqual(['1000 joined box=box inst=vplug:a el=join value=[true,true]']);
+    }
+  });
+
   it('is valid for the engine; an event-based gateway is executed, but only before catch events', () => {
     expect(validate(model(JOIN), { registry: testRegistry }).filter((p) => p.severity === 'error')).toEqual([]);
     const ebg = JOIN.replace('xsi:type="flow:ParallelGateway" id="fork"', 'xsi:type="flow:EventBasedGateway" id="fork"');

@@ -34,6 +34,7 @@ import type {
   BoxStatus, Case, ClassResolver, CodecLookup, CoreHost, CoreToken, EventDefinitionRuntime, FailurePlace, Origin,
 } from './host.js';
 import { cut } from './values.js';
+import { joinNames, joinValue } from './join.js';
 import { compileAssociations, runAssociations, type CompiledAssociations } from './associations.js';
 
 export type { BoxStatus } from './host.js';
@@ -741,7 +742,8 @@ class Deployment implements CoreHost {
   /**
    * A ParallelGateway. One incoming flow: a fork (a copy on each outgoing flow). Several: a join,
    * a barrier per key: when there is one token on each incoming flow, one token goes on with the
-   * list of their values (in the order of the incoming flows); the others end (joined). With a
+   * list of their values (in the order of the incoming flows), or, when each incoming flow has a
+   * name (join.ts), the object {name: value, …}; the others end (joined). With a
    * timeout the barrier fails when it is not complete in time (kind timeout). A barrier takes the
    * tokens of one instance and one case (one REST request): tokens of two cases never meet. When
    * the other tokens of its case ended, a waiting token ends (stuck).
@@ -781,7 +783,7 @@ class Deployment implements CoreHost {
           t.case?.parked.delete(t);
         }
         const last = parts.reduce((a, t) => (t === token ? t : a), parts[parts.length - 1]);
-        const values = parts.map((t) => t.msg.payload);
+        const values = joinValue(joinNames(ins), parts.map((t) => t.msg.payload));
         this.emit({
           type: 'joined', element: node.id ?? undefined, box: this.boxOf(last), instance: last.msg.instanceId,
           value: cut(values).value, token: last.id,
@@ -807,7 +809,8 @@ class Deployment implements CoreHost {
   /**
    * A join with joinMode LATEST (combine latest), per key: the value of the token is the latest of
    * its incoming flow. When every incoming flow had a value at least once, the token goes on with
-   * the list of the latest values (in the order of the incoming flows); before that it ends (joined,
+   * the list of the latest values (in the order of the incoming flows; named inputs: the object
+   * {name: value, …}); before that it ends (joined,
    * its value is kept). The values of a key go when the instance of its first token goes.
    */
   private latestJoin(node: ParallelGateway, ins: SequenceFlow[], flow: SequenceFlow, token: CoreToken): void {
@@ -823,7 +826,7 @@ class Deployment implements CoreHost {
     }
     values.set(flow, token.msg.payload);
     if (!ins.every((f) => values!.has(f))) return this.ended(token, 'joined');
-    const list = ins.map((f) => values!.get(f));
+    const list = joinValue(joinNames(ins), ins.map((f) => values!.get(f)));
     this.emit({
       type: 'joined', element: node.id ?? undefined, box: this.boxOf(token), instance: token.msg.instanceId, value: cut(list).value, token: token.id,
     });

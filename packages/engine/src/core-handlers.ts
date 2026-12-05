@@ -15,6 +15,7 @@ import { durationMs, kind } from './expressions.js';
 import { timerSpec } from './schedule.js';
 import { manualOf, validateManual } from './manual-check.js';
 import { missingHandler } from './missing.js';
+import { joinNameProblem } from './join.js';
 import type { ActivityHandler, CoreHost, CoreValidationContext, EventDefinitionHandler } from './host.js';
 
 export const FLOW_NS = 'http://eclipse.org/fennec/flow/1.0';
@@ -161,6 +162,9 @@ const parallelGateway: ElementHandler = bound({
     const latest = String(g.joinMode ?? 'BARRIER') === 'LATEST';
     if (!ctx.incoming(n).length) ctx.error(n, 'A parallel gateway needs an incoming wire');
     if (latest && !join) ctx.warning(n, 'joinMode LATEST applies only at a join (more than one incoming wire)');
+    // named inputs (join.ts): all or none; else the join gives a list
+    const names = join ? joinNameProblem(ctx.incoming(n)) : undefined;
+    if (names) ctx.warning(n, names);
     if (g.timeout?.trim()) {
       if (durationMs(g.timeout) === undefined) ctx.error(n, `Timeout "${g.timeout}" is not an ISO 8601 duration`);
       else if (!join) ctx.warning(n, 'The timeout applies only at a join (more than one incoming wire)');

@@ -14,6 +14,7 @@ export { associationsOf, validateAssociations, type CompiledAssociations } from 
 export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
 export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';
+export { joinNames, joinNameProblem, joinValue, inputName, type NamedFlow } from './join.js';
 export { TriggerError, type TriggerFailure } from './manual.js';
 export { Cancelled, isCancelled, once, sleep, sleepUntil, timerAt, CHECK_MS, asFailure } from './calls.js';
 export {

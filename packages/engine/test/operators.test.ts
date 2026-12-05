@@ -158,6 +158,15 @@ describe('join "latest per input" (joinMode LATEST, combine latest)', () => {
     ]);
   });
 
+  it('named inputs: the latest values as the object {name: value}', async () => {
+    const xmi = LATEST.replace(/id="f4"/, 'id="f4" name="jetzt"').replace(/id="f5"/, 'id="f5" name="spaeter"');
+    const { trace } = await runScenario({
+      xmi, setup: (s) => s.add('vplug:a'), options: { registry: testRegistry },
+      steps: [{ at: 0, do: (s) => s.push('vplug:a', 'changes', 1) }], until: 2000, types: ['joined'],
+    });
+    expect(trace).toEqual(['1000 joined box=box inst=vplug:a el=join value={"jetzt":"now:1","spaeter":1}']);
+  });
+
   it('a token before every input had a value ends (joined); BARRIER stays the default', async () => {
     const { trace } = await runScenario({
       xmi: LATEST, setup: (s) => s.add('vplug:a'), options: { registry: testRegistry },
