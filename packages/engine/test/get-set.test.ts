@@ -88,6 +88,19 @@ describe('get ("Get"): the value at a path, when a token comes', () => {
     expect(trace).toEqual(['0 log box=box inst=vplug:a el=out op=changes value=["OnOff","Level","Occupancy"]']);
   });
 
+  it('a number as step on a list: the element at this index (the value of one input of a join)', async () => {
+    // the list of a join: [Kunde, Anfrage]
+    const joined = [{ kundennummer: 'K-1' }, { id: 7, seit: '2026-11-21' }];
+    expect(getAt(joined, ['1'])).toEqual({ value: { id: 7, seit: '2026-11-21' } });
+    expect(getAt(joined, ['0', 'kundennummer'])).toEqual({ value: 'K-1' });
+    expect(getAt(joined, ['2'])).toEqual({ missing: '2' });
+    expect(getAt({ a: [{ b: 1 }, { b: 2 }] }, ['a', '1', 'b'])).toEqual({ value: 2 });
+    // without a number the step goes on each element (as before)
+    expect(getAt(joined, ['kundennummer'])).toEqual({ value: ['K-1'] });
+    const { trace } = await run(doc(get(['1', 'seit'])), [joined]);
+    expect(trace).toEqual(['0 log box=box inst=vplug:a el=out op=changes value="2026-11-21"']);
+  });
+
   it('an empty path gives the value itself; a step without a name is a validation error', () => {
     expect(getAt(5, [])).toEqual({ value: 5 });
     const problems = validate(model(doc(get(['occupancy', '']))), { registry: testRegistry }).map((p) => p.message);

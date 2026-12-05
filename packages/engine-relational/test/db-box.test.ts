@@ -119,6 +119,24 @@ describe('the operations of the ports', () => {
     runPort(c, mapper, 'Bestellung', port('DELETE'), out.nummer);
   });
 
+  it('READ with a single value (the key from a node "Get"): it is the value of each parameter; CREATE takes a plain object (node "New") as an object of the class of the box', async () => {
+    const c = await dbs.open('shop', mapping);
+    const first = (cls: string, condition: string, input: unknown) => runPort(c, mapper, cls, port('READ', { condition, result: 'FIRST' }), input);
+    const kunde = first('Kunde', 'kundennummer = :kundennummer', 'K-1') as { kundennummer: string; name: string };
+    expect([kunde.kundennummer, kunde.name]).toEqual(['K-1', 'Erika Muster']);
+    const lieferant = first('Lieferant', 'lieferantenId = :lieferantenId', 8);
+    const besteller = first('Besteller', 'personalnummer = :personalnummer', 42);
+    expect(fail(() => first('Kunde', 'kundennummer = :kundennummer', 'K-99')).message).toBe("No Kunde with kundennummer = 'K-99'");
+    // an object still binds by path
+    expect((first('Kunde', 'kundennummer = :k', { k: 'K-2' }) as { name: string }).name).toBe('Max Mustermann');
+    // the shape of a node "New": no eClass at the root, the features of the class
+    const { eClass: _c, ...plain } = ANFRAGE;
+    const out = runPort(c, mapper, 'Bestellung', port('CREATE'), { ...plain, nummer: 0, kunde, lieferant, besteller }) as { nummer: number };
+    const row = c.all('SELECT kunde_kundennummer AS k, lieferant_lieferanten_id AS l, besteller_personalnummer AS p FROM bestellung WHERE nummer = ?', [out.nummer])[0];
+    expect([out.nummer > 1001, { ...row }]).toEqual([true, { k: 'K-1', l: 8, p: 42 }]);
+    runPort(c, mapper, 'Bestellung', port('DELETE'), out.nummer);
+  });
+
   it('UPDATE: the key must exist; the values change', async () => {
     const c = await dbs.open('shop', mapping);
     const b = runPort(c, mapper, 'Bestellung', port('READ', { condition: 'nummer = :n', result: 'FIRST' }), { n: 1002 }) as Record<string, unknown>;

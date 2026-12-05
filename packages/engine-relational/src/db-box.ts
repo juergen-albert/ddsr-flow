@@ -494,7 +494,8 @@ export function runPort(conn: SqlConnection, mapper: RowMapper, className: strin
   if (Array.isArray(value) || value === null || value === undefined) throw new PersistenceError('InvalidQuery', `${name} takes one object of ${nameOf(entity)}`);
   let o: EObject;
   try {
-    o = (typeof (value as { eClass?: unknown }).eClass === 'function' ? value : fromGraphJson(value)) as EObject;
+    // a plain object without "eClass" (e.g. from a node "New"): an object of the class of the box
+    o = (typeof (value as { eClass?: unknown }).eClass === 'function' ? value : fromGraphJson(value, get<EClass>(entity, 'ecoreClass'))) as EObject;
   } catch (err) {
     throw new PersistenceError('InvalidQuery', `${name}: ${(err as Error).message}`);
   }

@@ -58,10 +58,14 @@ export type PathResult = { value: unknown } | { missing: string };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
+/** A step that is a number (0, 1, …): the element at this index of a list (a feature name never is a number). */
+export const isIndexStep = (name: string): boolean => /^\d+$/.test(name);
+
 /**
  * Reads the value at the path. A null or absent value on the path (also at its end) is missing. A
  * list on the path: the step on each element; elements without the value are left out, lists are
- * flattened (like collect in OCL).
+ * flattened (like collect in OCL). A number as step on a list (2026-12-05): the element at this
+ * index (0: the first), e.g. 1 after a join: the value of its second input.
  */
 export function getAt(value: unknown, names: readonly string[]): PathResult {
   let current: unknown = value;
@@ -69,6 +73,13 @@ export function getAt(value: unknown, names: readonly string[]): PathResult {
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const at = names.slice(0, i + 1).join('.');
+    if (Array.isArray(current) && isIndexStep(name)) {
+      const v = current[Number(name)];
+      if (v === undefined || v === null) return { missing: at };
+      current = v;
+      many = false;
+      continue;
+    }
     if (Array.isArray(current)) many = true;
     if (many) {
       const list = (Array.isArray(current) ? current : [current]).flatMap((e) => {

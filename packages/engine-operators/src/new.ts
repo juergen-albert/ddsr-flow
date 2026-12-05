@@ -30,6 +30,7 @@ export interface FeatureLike {
   getDefaultValueLiteral?(): string | null;
   eClass(): { getName(): string | null };
   isContainment?(): boolean;
+  getEOpposite?(): { isContainment?(): boolean } | null;
 }
 
 /** One field of a new node (ops:FieldAssignment). */
@@ -75,10 +76,14 @@ export function resolveClass(ref: EObject | null | undefined, lookup?: ClassLook
  */
 const nsKey = (key: string): string => key.replace(/\.ecore#/, '#');
 
-/** The features a new node can set: attributes and contained objects that are changeable, not derived, not transient. */
+/**
+ * The features a new node can set: attributes, contained objects and (since 2026-12-05) cross
+ * references (e.g. Bestellung.kunde: the object a read gave), that are changeable, not derived, not
+ * transient. Not the container side of a containment (it follows from the container).
+ */
 export function settableFeatures(cls: ClassLike): FeatureLike[] {
   return cls.getEAllStructuralFeatures().toArray().filter((f) => f.isChangeable() && !f.isDerived() && !f.isTransient()
-    && (f.eClass().getName() === 'EAttribute' || !!f.isContainment?.()));
+    && (f.eClass().getName() === 'EAttribute' || !!f.isContainment?.() || !f.getEOpposite?.()?.isContainment?.()));
 }
 
 /** A feature that must have a field: lower bound 1 or more and no default value. */

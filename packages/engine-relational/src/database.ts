@@ -204,6 +204,9 @@ export function parseCondition(text: string | null | undefined): Term[] {
   return terms;
 }
 
+/** A single value (not an object, not a list, not null): the value of each parameter of a condition. */
+export const isScalar = (v: unknown): boolean => v !== null && v !== undefined && typeof v !== 'object' && typeof v !== 'function';
+
 /** A value at a path of a JSON value (dots go into objects). */
 export function valueAt(v: unknown, path: string): unknown {
   let cur = v;
@@ -274,7 +277,11 @@ export interface QuerySpec {
   /** The entity (its name or class key). */
   entity: string;
   condition?: string | null;
-  /** The value of the token: the parameters. */
+  /**
+   * The value of the token: the parameters. An object: a parameter :a.b is the value at its path.
+   * A single value (text, number, boolean, e.g. the key from a node "Get"): it is the value of each
+   * parameter of the condition (kundennummer = :kundennummer).
+   */
   input?: unknown;
   orderBy?: string | null;
   descending?: boolean | null;
@@ -312,7 +319,7 @@ export function queryRows(conn: SqlConnection, mapping: EObject | MappingIndex, 
     const target = targetOf(index, entity, term.path);
     let value: unknown;
     if ('param' in term.operand) {
-      value = valueAt(spec.input, term.operand.param);
+      value = isScalar(spec.input) ? spec.input : valueAt(spec.input, term.operand.param);
       if (value === null || value === undefined || value === '') {
         if (term.operand.optional) continue;
         throw new PersistenceError('InvalidQuery', `Condition: the parameter ${term.operand.param} has no value`);

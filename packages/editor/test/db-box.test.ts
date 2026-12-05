@@ -255,4 +255,20 @@ describe('DB box and ORM mapping node (editor)', () => {
       'shop-lieferant-bestellungen: read → Bestellung[*]',
     ]);
   });
+
+  it('shop-bestellung-anlegen: fork, "Get" gives the key, read the class, the join a list in the order of its inputs, "New" the class', () => {
+    const dir = new URL('../../engine-relational/example/service/', import.meta.url);
+    const name = 'shop-bestellung-anlegen';
+    const doc = FlowDocument.parse(readFileSync(new URL(`${name}.xmi`, dir), 'utf8'), readFileSync(new URL(`${name}.flowdi`, dir), 'utf8'), name);
+    const flows = doc.all().filter((o) => kind(o) === 'SequenceFlow') as unknown as SequenceFlow[];
+    const typeOf = (id: string) => text(wireType(flows.find((f) => f.id === id)!).type);
+    expect(['w-holen-kunde', 'w-holen-lieferant', 'w-holen-besteller', 'w-kunde-join', 'w-lieferant-join', 'w-besteller-join', 'w-join-neu', 'w-neu-bestellung'].map(typeOf)).toEqual([
+      'string', 'int', 'int', 'Kunde', 'Lieferant', 'Besteller',
+      // the mask task gives any (the editor does not read the masks)
+      '[Kunde, Lieferant, Besteller, any]',
+      'Bestellung',
+    ]);
+    // no hidden data: no data associations in the flow
+    expect(doc.all().filter((o) => ['DataInputAssociation', 'DataOutputAssociation'].includes(kind(o)))).toEqual([]);
+  });
 });

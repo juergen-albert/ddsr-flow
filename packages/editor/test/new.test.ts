@@ -69,7 +69,7 @@ describe('new ("New"): the class and one row for each feature', () => {
     expect(errorsOf(doc, node)).toContain('New needs a class (the type of the new object)');
   });
 
-  it('the rows come from the features of the class: also of its supertypes; not derived, not a cross reference', () => {
+  it('the rows come from the features of the class: also of its supertypes; not derived; a cross reference too (2026-12-05)', () => {
     const { node } = fresh();
     setNewClass(node, `class:${MEASUREMENT}`);
     expect(newClassChoice(node)).toBe(`class:${MEASUREMENT}`);
@@ -81,6 +81,8 @@ describe('new ("New"): the class and one row for each feature', () => {
       ['tags', 'EString[*]', false],
       // a default value: not required
       ['quality', 'Quality', false],
+      // a cross reference: the object (e.g. one that a DB box read)
+      ['device', 'Entity', false],
     ]);
     expect(rows.every((r) => !r.field && r.body === '')).toBe(true);
     expect(text(newOutputType(node))).toBe('Measurement');
@@ -125,7 +127,7 @@ describe('new ("New"): the class and one row for each feature', () => {
     expect(newRows(loaded).filter((r) => r.field).map((r) => [r.name, r.body])).toEqual([['time', 'payload.at'], ['source', 'self.name']]);
     expect(text(outputType(loaded))).toBe('Measurement');
     expect(newClassChoice(loaded)).toBe(`class:${MEASUREMENT}`);
-    expect(newRows(loaded).map((r) => r.name)).toEqual(['id', 'time', 'source', 'tags', 'quality']);
+    expect(newRows(loaded).map((r) => r.name)).toEqual(['id', 'time', 'source', 'tags', 'quality', 'device']);
     expect(errorsOf(again, loaded)).toEqual([]);
   });
 

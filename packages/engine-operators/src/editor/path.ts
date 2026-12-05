@@ -79,6 +79,14 @@ export function typeAfter(n: FlowNode, count: number): WireType {
   let t = pathInputType(n);
   let many = t.kind === 'value' && t.many;
   for (const step of stepsOf(n).slice(0, count)) {
+    // a number: one element of a list (the output of a join: the value of that input)
+    const index = (step.name ?? '').trim();
+    if (/^\d+$/.test(index) && t.kind === 'value' && (t.items || t.many)) {
+      t = t.items ? t.items[Number(index)] ?? ANY : { ...t, many: false };
+      if (t.kind !== 'value') return ANY;
+      many = t.many;
+      continue;
+    }
     const f = stepFeature(step, t);
     if (!f) return ANY;
     t = featureType(f);

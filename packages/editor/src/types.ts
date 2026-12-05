@@ -38,6 +38,12 @@ export interface WireType {
   classifier?: EObject;
   /** The own name of a data type of a model that stands for a known family (Uint16 for integer): shown, not checked. */
   label?: string;
+  /**
+   * The output of a join (ParallelGateway with two or more incoming wires): a list with one value
+   * per incoming wire, in the order of the incoming wires (the order of the sequence flows in the
+   * process); name [A, B, …]. A node "Get" with the step 0, 1, … takes one of them.
+   */
+  items?: WireType[];
 }
 
 /**
@@ -189,13 +195,16 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
   const incoming = c ? flowsOf(c).filter((f) => f.targetRef === n) : [];
-  // a join gives the list of the values of its inputs
-  if (kind(n as unknown as EObject) === 'ParallelGateway' && incoming.length > 1) return ANY;
+  // a join gives the list of the values of its inputs, in the order of the incoming wires
+  if (kind(n as unknown as EObject) === 'ParallelGateway' && incoming.length > 1) return joinType(incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen)));
   const types = incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen));
   const known = types.filter((t) => t.kind !== 'any');
   if (!known.length) return ANY;
   return known.every((t) => sameType(t, known[0])) ? known[0] : ANY;
 }
+
+/** The type of the output of a join: the list of the types of its inputs, in their order. */
+export const joinType = (items: WireType[]): WireType => ({ kind: 'value', name: `[${items.map(text).join(', ')}]`, many: false, items });
 
 /** The type an input takes (its bundle says; else any). */
 export function inputType(n: FlowNode, element?: EObject): WireType {
