@@ -2,7 +2,8 @@
 // Inspector part of a DB box: its ORM mapping and database (shown only: the mapping node wired to
 // the input "Mapping" sets them), the class of the box (a root class of that mapping), the button to
 // the ports (⚙), and the configuration of each port: for READ the condition (the small condition
-// language with :parameters), fetch, orderBy, descending, limit and the result (LIST, FIRST, EXISTS).
+// language with :parameters), fetch, orderBy, descending, limit and the result (LIST: a list of the class; FIRST: one object of
+// the class, no row: the error output). A port never gives its input (no EXISTS).
 import { computed } from 'vue';
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
@@ -104,7 +105,7 @@ function remove(p: DbPortLike) {
           <label><small>Limit</small><input type="number" min="0" max="1000" :value="p.limit ?? ''" placeholder="100" @change="set(p, 'limit', ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : '')" /></label>
           <label><small>Result</small>
             <select :value="resultOfPort(p)" @change="set(p, 'result', ($event.target as HTMLSelectElement).value)">
-              <option value="LIST">LIST</option><option value="FIRST">FIRST (or null)</option><option value="EXISTS">EXISTS (else NotFound)</option>
+              <option value="LIST">LIST (a list)</option><option value="FIRST">FIRST (one object, else NotFound)</option>
             </select>
           </label>
           <label class="check"><input type="checkbox" :checked="!!p.descending" @change="set(p, 'descending', ($event.target as HTMLInputElement).checked || '')" /> descending</label>

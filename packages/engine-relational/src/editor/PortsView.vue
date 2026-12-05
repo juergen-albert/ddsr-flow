@@ -50,7 +50,7 @@ function drop(port: DbPortLike) {
 const LABEL: Record<DbOperationName, string> = { CREATE: 'create', READ: 'read', UPDATE: 'update', DELETE: 'delete' };
 const HINT: Record<DbOperationName, string> = {
   CREATE: 'in: an object of the class (with its contained objects); out: the stored object with the keys of the database',
-  READ: 'in: the parameters of the condition; out: the objects (LIST, FIRST or EXISTS; set it in the inspector)',
+  READ: 'in: the parameters of the condition; out: objects of the class (LIST: a list; FIRST: one object, none → error output; set it in the inspector)',
   UPDATE: 'in: an object with its key; out: the stored object. The row must exist',
   DELETE: 'in: the key (an object with the id, or the value); out: the key. The contained objects go too',
 };

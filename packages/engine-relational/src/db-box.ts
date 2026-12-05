@@ -235,6 +235,9 @@ const enumName = (v: unknown, fallback: string): string => {
 };
 /** The operation of a port (CREATE when not set). */
 export const operationOf = (p: DbPortLike): DbOperationName => enumName(p.operation, 'CREATE') as DbOperationName;
+/** The results of a READ port (reltasks:ReadResult): always objects of the class of the box. */
+export const READ_RESULTS = ['LIST', 'FIRST'] as const;
+export type ReadResultName = (typeof READ_RESULTS)[number];
 /** The result of a READ port (LIST when not set). */
 export const resultOfPort = (p: DbPortLike): string => enumName(p.result, 'LIST');
 /** The class of a box (DbBox.entity). */
@@ -344,6 +347,8 @@ export function dbBoxHandler(fallback: RelationalSources): ActivityHandler {
         if (op === 'READ') {
           try { parseCondition(p.condition); } catch (err) { ctx.error(n, `${name}: ${(err as Error).message}`); }
           if (p.limit !== undefined && p.limit !== null && (p.limit < 0 || p.limit > 1000)) ctx.error(n, `${name}: the limit is 1 to 1000 (0: the default 100)`);
+          const result = resultOfPort(p);
+          if (!READ_RESULTS.includes(result as ReadResultName)) ctx.error(n, `${name}: the result ${result} is not LIST or FIRST (a port gives objects of its class, not its input)`);
         } else if (p.condition || p.fetch || p.orderBy) {
           ctx.warning(n, `${name}: condition, fetch and orderBy apply to READ only`);
         }
@@ -456,17 +461,18 @@ export function runPort(conn: SqlConnection, mapper: RowMapper, className: strin
 
   const op = operationOf(port);
   if (op === 'READ') {
+    // always objects of the class (2026-12-05): LIST a list, FIRST one object (none: NotFound); never the input
     const result = resultOfPort(port);
+    if (!READ_RESULTS.includes(result as ReadResultName)) throw new PersistenceError('InvalidQuery', `${name}: the result ${result} is not LIST or FIRST`);
+    const first = result === 'FIRST';
     const q = queryRows(conn, mapper.index, {
-      entity: nameOf(entity), condition: port.condition, input: value, orderBy: port.orderBy, descending: port.descending, limit: port.limit,
-      fetch: (port.fetch ?? '').split(',').map((x) => x.trim()).filter(Boolean), exists: result === 'EXISTS',
+      entity: nameOf(entity), condition: port.condition, input: value, orderBy: port.orderBy, descending: port.descending,
+      limit: first ? 1 : port.limit, fetch: (port.fetch ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     });
-    if (result === 'EXISTS') {
-      if (!q.found) throw new PersistenceError('NotFound', `No ${nameOf(entity)} with ${q.text}`);
-      return value;
-    }
     const roots = mapper.rowsToObject(q.rows, nameOf(entity)).roots;
-    return result === 'FIRST' ? (roots[0] ? toGraphJson(roots[0]) : null) : toGraphJson(roots);
+    if (!first) return toGraphJson(roots);
+    if (!roots[0]) throw new PersistenceError('NotFound', `No ${nameOf(entity)} with ${q.text}`);
+    return toGraphJson(roots[0]);
   }
   const table = mapper.index.tableOf(entity);
   if (!table) throw new PersistenceError('InvalidQuery', `${nameOf(entity)} has no table`);

@@ -42,8 +42,9 @@ const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociation
 // a manual start: its definition (value, type, repeat) has its own panel (TriggerPanel)
 const refs = computed(() => referencesOf(cls.value).filter((r) => !SKIP.has(r.getName() ?? '')
   && !(cls.value.getName() === 'InstanceBox' && BOX_SKIP.has(r.getName() ?? ''))
-  // a DB box: its ports and their configuration have their own panel (DbBoxPanel, ⚙)
-  && !(cls.value.getName() === 'DbBox' && (r.getName() === 'ports' || BOX_SKIP.has(r.getName() ?? '')))
+  // a DB box: its ports and their configuration have their own panel (DbBoxPanel, ⚙); its data
+  // associations (process data: the fields of the message it reads and writes) are edited here
+  && !(cls.value.getName() === 'DbBox' && r.getName() === 'ports')
   && !(r.getName() === 'eventDefinitions' && isManualStart(props.obj))
   // a cast: its class is chosen in CodecPanel
   && !(cls.value.getName() === 'CastTask' && r.getName() === 'classifier')

@@ -1,11 +1,12 @@
 // The DB box without a flow: the description of the example mapping (root classes, columns,
 // findings) and the operations of its ports against a temp SQLite file with the seed data: CREATE
-// (the database gives the number; an existing key is a Constraint), READ (LIST, FIRST, EXISTS),
+// (the database gives the number; an existing key is a Constraint; the foreign keys of read objects
+// that the order refers to), READ (LIST, FIRST: always objects of the class; FIRST none: NotFound),
 // UPDATE (the key must exist), DELETE (the contained lines go too; then NotFound); the validation of
 // the box (the mapping wire into the input "Mapping", the database of the mapping node, the class of
 // the box, wires at ports; with the description of the mapping only root classes); in a flow (one box
 // per class): the failure of a port goes to the error output of the port, else to the exception
-// output of the box.
+// output of the box; process data (data associations) carry the input of the first box to the second.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,14 +87,36 @@ describe('the operations of the ports', () => {
     expect(fail(() => runPort(c, mapper, 'Kunde', port('CREATE'), ANFRAGE)).code).toBe('InvalidQuery');
   });
 
-  it('READ: LIST, FIRST (null when none), EXISTS (the value goes on; NotFound)', async () => {
+  it('READ: LIST (a list), FIRST (one object; NotFound when none); no EXISTS: a port never gives its input', async () => {
     const c = await dbs.open('shop', mapping);
     const list = runPort(c, mapper, 'Bestellung', port('READ', { condition: 'lieferant = :id', orderBy: 'datum' }), { id: 7 }) as Array<{ nummer: number }>;
     expect(list.map((b) => b.nummer)).toEqual([1001, 1000, 1002]);
-    expect(runPort(c, mapper, 'Bestellung', port('READ', { condition: 'nummer = :n', result: 'FIRST' }), { n: 4711 })).toBeNull();
-    expect(runPort(c, mapper, 'Kunde', port('READ', { condition: 'kundennummer = :k', result: 'EXISTS' }), { k: 'K-1' })).toEqual({ k: 'K-1' });
-    const e = fail(() => runPort(c, mapper, 'Kunde', port('READ', { condition: 'kundennummer = :k', result: 'EXISTS' }), { k: 'K-99' }));
+    expect(runPort(c, mapper, 'Bestellung', port('READ', { condition: 'lieferant = :id' }), { id: 99 })).toEqual([]);
+    expect(runPort(c, mapper, 'Kunde', port('READ', { condition: 'kundennummer = :k', result: 'FIRST' }), { k: 'K-1' }))
+      .toMatchObject({ eClass: 'http://example.org/ddsr-flow/shop/1.0#//Kunde', kundennummer: 'K-1', name: 'Erika Muster' });
+    const e = fail(() => runPort(c, mapper, 'Kunde', port('READ', { condition: 'kundennummer = :k', result: 'FIRST' }), { k: 'K-99' }));
     expect([e.code, e.message]).toEqual(['NotFound', "No Kunde with kundennummer = 'K-99'"]);
+    // FIRST with an order: the first object of the order
+    expect((runPort(c, mapper, 'Bestellung', port('READ', { condition: 'lieferant = :id', orderBy: 'datum', descending: true, result: 'FIRST' }), { id: 7 }) as { nummer: number }).nummer).toBe(1002);
+    // an old model with EXISTS: not a result of a port
+    const old = fail(() => runPort(c, mapper, 'Kunde', port('READ', { condition: 'kundennummer = :k', result: 'EXISTS' }), { k: 'K-1' }));
+    expect([old.code, old.message]).toEqual(['InvalidQuery', 'Kunde.READ: the result EXISTS is not LIST or FIRST']);
+  });
+
+  it('CREATE with references to read objects: the foreign keys come from the referenced objects', async () => {
+    const c = await dbs.open('shop', mapping);
+    const first = (cls: string, condition: string, input: unknown) => runPort(c, mapper, cls, port('READ', { condition, result: 'FIRST' }), input);
+    const kunde = first('Kunde', 'kundennummer = :k', { k: 'K-1' });
+    const lieferant = first('Lieferant', 'lieferantenId = :l', { l: 8 });
+    const besteller = first('Besteller', 'personalnummer = :p', { p: 42 });
+    const adressen = count(c, 'adresse');
+    const out = runPort(c, mapper, 'Bestellung', port('CREATE'), { ...ANFRAGE, kunde, lieferant, besteller }) as { nummer: number };
+    const row = c.all('SELECT kunde_kundennummer AS k, lieferant_lieferanten_id AS l, besteller_personalnummer AS p FROM bestellung WHERE nummer = ?', [out.nummer])[0];
+    expect({ ...row }).toEqual({ k: 'K-1', l: 8, p: 42 });
+    // the referenced objects are not written again: one new address only (the delivery address), not the addresses of the customer
+    expect(count(c, 'adresse')).toBe(adressen + 1);
+    // leave the data as before for the next tests
+    runPort(c, mapper, 'Bestellung', port('DELETE'), out.nummer);
   });
 
   it('UPDATE: the key must exist; the values change', async () => {
@@ -176,8 +199,10 @@ describe('validation of the DB box', () => {
 });
 
 /**
- * Two boxes (one per class) with a READ port each (Kunde, Lieferant; EXISTS), one after the other,
+ * Two boxes (one per class) with a READ port each (Kunde, Lieferant; FIRST), one after the other,
  * fed by one mapping node; the error output of Kunde.READ, and the exception output of each box.
+ * Process data: the box Kunde keeps its input as werte (input association) and its output as kunde
+ * (output association); the box Lieferant takes werte as its input (input association to payload).
  */
 const CHECKS = (kunde: string, lieferant: number, kundeError = true) => `<?xml version="1.0" encoding="UTF-8"?>
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" id="d" name="checks">
@@ -186,14 +211,18 @@ const CHECKS = (kunde: string, lieferant: number, kundeError = true) => `<?xml v
     <flowElements xsi:type="flow:ScriptTask" id="werte" scriptFormat="http://ecma-international.org/ecma-262" script="({ kunde: '${kunde}', lieferant: ${lieferant} })"/>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="m" location="shop.orm.xmi" database="shop"/>
     <flowElements xsi:type="reltasks:DbBox" id="dbKunde" entity="Kunde">
-      <ports id="dbKunde.read" operation="READ" condition="kundennummer = :kunde" result="EXISTS"/>
+      <dataInputAssociations id="a1" target="werte"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataInputAssociations>
+      <dataOutputAssociations id="a2" target="kunde"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
+      <ports id="dbKunde.read" operation="READ" condition="kundennummer = :kunde" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="dbLieferant" entity="Lieferant">
-      <ports id="dbLieferant.read" operation="READ" condition="lieferantenId = :lieferant" result="EXISTS"/>
+      <dataInputAssociations id="a3" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.werte"/></dataInputAssociations>
+      <ports id="dbLieferant.read" operation="READ" condition="lieferantenId = :lieferant" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="flow:BoundaryEvent" id="kundeFehlt" attachedToRef="dbKunde" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="kf" errorCode="Kunde.READ"/></flowElements>
     <flowElements xsi:type="flow:BoundaryEvent" id="fehlerKunde" attachedToRef="dbKunde" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="fk"/></flowElements>
     <flowElements xsi:type="flow:BoundaryEvent" id="fehlerLieferant" attachedToRef="dbLieferant" cancelActivity="false"><eventDefinitions xsi:type="flow:ErrorEventDefinition" id="fl"/></flowElements>
+    <flowElements xsi:type="flow:ScriptTask" id="beide" scriptFormat="http://ecma-international.org/ecma-262" script="({ kunde: msg.kunde.name, lieferant: payload.firma })"/>
     <flowElements xsi:type="ops:LogTask" id="ok"/>
     <flowElements xsi:type="ops:LogTask" id="kundeLog"/>
     <flowElements xsi:type="ops:LogTask" id="boxLog"/>
@@ -202,7 +231,8 @@ const CHECKS = (kunde: string, lieferant: number, kundeError = true) => `<?xml v
     <flowElements xsi:type="flow:SequenceFlow" id="f1" sourceRef="go" targetRef="werte"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f2" sourceRef="werte" targetRef="dbKunde" targetElement="dbKunde.read"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f3" sourceRef="dbKunde" sourceElement="dbKunde.read" targetRef="dbLieferant" targetElement="dbLieferant.read"/>
-    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="dbLieferant" sourceElement="dbLieferant.read" targetRef="ok"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4" sourceRef="dbLieferant" sourceElement="dbLieferant.read" targetRef="beide"/>
+    <flowElements xsi:type="flow:SequenceFlow" id="f4b" sourceRef="beide" targetRef="ok"/>
     ${kundeError ? '<flowElements xsi:type="flow:SequenceFlow" id="f5" sourceRef="kundeFehlt" targetRef="kundeLog"/>' : ''}
     <flowElements xsi:type="flow:SequenceFlow" id="f6" sourceRef="fehlerKunde" targetRef="boxLog"/>
     <flowElements xsi:type="flow:SequenceFlow" id="f7" sourceRef="fehlerLieferant" targetRef="boxLog"/>
@@ -221,11 +251,11 @@ describe('the error outputs of the ports in a flow', () => {
     expect(validate(model(xmi), { registry }).filter((p) => p.severity === 'error')).toEqual([]);
     await engine.deploy(model(xmi), 'checks');
     await until('a log', () => events.some((e) => e.type === 'log'));
-    return events.filter((e) => e.type === 'log').map((e) => [e.element, (e.value as { exception?: string; operation?: string } | undefined)?.operation ?? 'value']);
+    return events.filter((e) => e.type === 'log').map((e) => [e.element, (e.value as { exception?: string; operation?: string } | undefined)?.operation ?? e.value]);
   };
 
-  it('both exist: the value goes on from box to box', async () => {
-    expect(await run(CHECKS('K-1', 7))).toEqual([['ok', 'value']]);
+  it('both exist: each box gives its object; the process data keep the input and the customer', async () => {
+    expect(await run(CHECKS('K-1', 7))).toEqual([['ok', { kunde: 'Erika Muster', lieferant: expect.any(String) }]]);
   });
   it('the failure of a port goes to its error output', async () => {
     expect(await run(CHECKS('K-99', 7))).toEqual([['kundeLog', 'Kunde.READ']]);

@@ -4,6 +4,7 @@
 // a box, the drop of a class or a mapping from the view "Modelle", the ports (⚙: the operations of
 // the class of the box), the geometry of the rows, the types of the ports from the mapping, the error
 // output of each port and the exception output of the box.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
 import type { FlowElementsContainer, SequenceFlow } from '@ddsr-flow/model';
@@ -11,7 +12,7 @@ import { allItems } from './bundles-setup';
 import { bundleLinks, modelDrop, modelSections } from '../src/editor-bundles';
 import { FlowDocument, flowsOf, kind } from '../src/document.js';
 import { attachedTo, boxOf, connect, place } from '../src/ops.js';
-import { familyOf, text, wireType } from '../src/types.js';
+import { familyOf, text, typeProblems, wireType } from '../src/types.js';
 import { databaseOfBox, describeMapping, errorCodeOf, locationOf, rememberMapping } from '../../engine-relational/src/db-box.js';
 import { FileMappingSource } from '../../engine-relational/src/mapping-source.js';
 import { exampleFile, shop } from '../../engine-relational/test/shop.js';
@@ -221,17 +222,37 @@ describe('DB box and ORM mapping node (editor)', () => {
     expect(connect(doc, box, box, { sourceElement: del as unknown as EObject, targetElement: create as unknown as EObject })).toMatch(/^Type: int does not match Bestellung/);
   });
 
-  it('EXISTS gives on what came in: its type is the type of the values at its input', () => {
+  it('READ always gives the class: FIRST one object, LIST a list; never the input', () => {
     const { doc, box } = fresh(true, 'Kunde');
     const create = addPort(doc, box, 'CREATE');
-    const exists = addPort(doc, box, 'READ');
-    (exists as unknown as { result: string }).result = 'EXISTS';
-    expect(text(dbRows(box)[1].outType)).toBe('any');
-    expect(dbRows(box)[1].output).toBe('→ input (exists)');
-    expect(typeof connect(doc, box, box, { sourceElement: create as unknown as EObject, targetElement: exists as unknown as EObject })).not.toBe('string');
-    expect(text(dbRows(box)[1].outType)).toBe('Kunde');
-    expect(dbRows(box)[1].output).toBe('→ Kunde (exists)');
+    const read = addPort(doc, box, 'READ');
+    expect([text(dbRows(box)[1].outType), dbRows(box)[1].output]).toEqual(['Kunde[*]', '→ Kunde[*]']);
+    (read as unknown as { result: string }).result = 'FIRST';
+    expect([text(dbRows(box)[1].outType), dbRows(box)[1].output]).toEqual(['Kunde', '→ Kunde']);
+    // what comes in does not change the output
+    expect(typeof connect(doc, box, box, { sourceElement: create as unknown as EObject, targetElement: read as unknown as EObject })).not.toBe('string');
+    expect([text(dbRows(box)[1].outType), dbRows(box)[1].output]).toEqual(['Kunde', '→ Kunde']);
+  });
+
+  it('the three shop flows of the example: the read ports give their class; no type problems', () => {
+    const dir = new URL('../../engine-relational/example/service/', import.meta.url);
+    const outputs: string[] = [];
+    for (const name of ['shop-bestellung-anlegen', 'shop-bestellung-lesen', 'shop-lieferant-bestellungen']) {
+      const doc = FlowDocument.parse(readFileSync(new URL(`${name}.xmi`, dir), 'utf8'), readFileSync(new URL(`${name}.flowdi`, dir), 'utf8'), name);
+      const all = doc.all();
+      expect(typeProblems(all), name).toEqual([]);
+      for (const box of all.filter((o) => kind(o) === 'DbBox')) {
+        for (const r of dbRows(box as never)) outputs.push(`${name}: ${r.input} ${r.output}`);
+      }
+    }
+    expect(outputs).toEqual([
+      'shop-bestellung-anlegen: read → Kunde',
+      'shop-bestellung-anlegen: read → Lieferant',
+      'shop-bestellung-anlegen: read → Besteller',
+      'shop-bestellung-anlegen: create → Bestellung',
+      'shop-bestellung-lesen: read → Bestellung',
+      'shop-lieferant-bestellungen: read → Lieferant',
+      'shop-lieferant-bestellungen: read → Bestellung[*]',
+    ]);
   });
 });
-
-

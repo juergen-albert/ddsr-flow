@@ -7,7 +7,7 @@
 import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import { kind, typeText, type PortEnd, type Point, type ShapeDef, type Size, type WireType } from '@ddsr-flow/editor/sdk';
-import { databaseOfBox, entityOfBox, errorCodeOf, locationOf, operationOf, portName, portsOf, resultOfPort, type DbPortLike } from '../db-box.js';
+import { databaseOfBox, entityOfBox, errorCodeOf, locationOf, operationOf, portName, portsOf, type DbPortLike } from '../db-box.js';
 import { portInputType, portOutputType } from './port-types';
 
 export const DB_HEAD = 42;
@@ -37,8 +37,6 @@ export const portKeyOf = (p: DbPortLike): string => `port:${p.id ?? ''}`;
 /** What the output of a port gives, as text. */
 export function outputText(box: FlowNode, p: DbPortLike): string {
   const t = portOutputType(box, p);
-  if (operationOf(p) === 'READ' && resultOfPort(p) === 'EXISTS') return t.kind === 'any' ? 'input (exists)' : `${typeText(t)} (exists)`;
-  if (operationOf(p) === 'READ' && resultOfPort(p) === 'FIRST') return `${typeText(t)} | null`;
   return t.kind === 'any' && operationOf(p) === 'DELETE' ? 'key' : typeText(t);
 }
 
