@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { EObject } from '@emfts/core';
-import type { FlowElementsContainer, SequenceFlow } from '@ddsr-flow/model';
+import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model';
+import { PATH, checkPath, newRows } from '../../engine-operators/src/editor/new.js';
+import { joinInputName } from '../src/wire-labels.js';
 import { allItems } from './bundles-setup';
 import { bundleLinks, modelDrop, modelSections } from '../src/editor-bundles';
 import { FlowDocument, flowsOf, kind } from '../src/document.js';
@@ -256,7 +258,7 @@ describe('DB box and ORM mapping node (editor)', () => {
     ]);
   });
 
-  it('shop-bestellung-anlegen: fork, "Get" gives the key, read the class, the join a list in the order of its inputs, "New" the class', () => {
+  it('shop-bestellung-anlegen: fork, "Get" gives the key, read the class, the join an object by the names of its inputs, "New" the class', () => {
     const dir = new URL('../../engine-relational/example/service/', import.meta.url);
     const name = 'shop-bestellung-anlegen';
     const doc = FlowDocument.parse(readFileSync(new URL(`${name}.xmi`, dir), 'utf8'), readFileSync(new URL(`${name}.flowdi`, dir), 'utf8'), name);
@@ -264,10 +266,35 @@ describe('DB box and ORM mapping node (editor)', () => {
     const typeOf = (id: string) => text(wireType(flows.find((f) => f.id === id)!).type);
     expect(['w-holen-kunde', 'w-holen-lieferant', 'w-holen-besteller', 'w-kunde-join', 'w-lieferant-join', 'w-besteller-join', 'w-join-neu', 'w-neu-bestellung'].map(typeOf)).toEqual([
       'string', 'int', 'int', 'Kunde', 'Lieferant', 'Besteller',
-      // the mask task gives any (the editor does not read the masks)
-      '[Kunde, Lieferant, Besteller, any]',
+      // named join inputs: an object; the mask task gives any (the editor does not read the masks)
+      '{kunde: Kunde, lieferant: Lieferant, besteller: Besteller, anfrage: any}',
       'Bestellung',
     ]);
+    // "Neu: Bestellung": path fields over the object of the join, typed against the features of Bestellung
+    const neu = doc.all().find((o) => (o as unknown as { id?: string }).id === 'neu') as unknown as FlowNode;
+    const paths = newRows(neu).filter((r) => r.language === PATH).map((r) => [r.name, r.body, checkPath(neu, r, r.body)]);
+    expect(paths).toEqual([
+      ['kunde', 'kunde', { type: 'Kunde' }],
+      ['lieferant', 'lieferant', { type: 'Lieferant' }],
+      ['besteller', 'besteller', { type: 'Besteller' }],
+      // the request comes from the mask task: its type is not known here
+      ['lieferadresse', 'anfrage.lieferadresse', { type: '', unchecked: true }],
+      ['positionen', 'anfrage.positionen', { type: '', unchecked: true }],
+    ]);
+    // a path to a value of another type, or to an input the join does not have: a problem
+    const kunde = newRows(neu).find((r) => r.name === 'kunde')!;
+    expect(checkPath(neu, kunde, 'lieferant')).toEqual({ type: 'Lieferant', problem: 'Lieferant does not match Kunde' });
+    // the class of a DB box has no classifier here (only its name): a step into it is not typed
+    expect(checkPath(neu, kunde, 'kunde.kundennummer')).toEqual({ type: '', unchecked: true });
+    expect(checkPath(neu, kunde, '0')).toEqual({ type: '', unchecked: true });
+    expect(checkPath(neu, kunde, 'kunde..x').problem).toMatch(/is not a path/);
+    // the wires into the join show their names
+    const all = flows.filter((f) => f.targetRef === flows.find((x) => x.id === 'w-kunde-join')!.targetRef);
+    expect(all.map((f) => joinInputName(f, flows))).toEqual(['kunde', 'lieferant', 'besteller', 'anfrage']);
+    expect(joinInputName(flows.find((f) => f.id === 'w-join-neu')!, flows)).toBeUndefined();
+    // only some names: the list (the validator warns)
+    all[3].name = '';
+    expect(typeOf('w-join-neu')).toBe('[Kunde, Lieferant, Besteller, any]');
     // no hidden data: no data associations in the flow
     expect(doc.all().filter((o) => ['DataInputAssociation', 'DataOutputAssociation'].includes(kind(o)))).toEqual([]);
   });

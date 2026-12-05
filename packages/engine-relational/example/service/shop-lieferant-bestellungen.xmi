@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes, one per class; the mapping node (database shop) is wired to the input "Mapping" of both: Lieferant (Lieferant.READ, FIRST: the supplier, else 404) and Bestellung (Bestellung.READ, a list). Visible data flow (2026-12-05), no data associations: the fork sends the request (id, seit) to Lieferant.READ and to the join; the join gives [Lieferant, request] (the order of its incoming flows); "Holen anfrage" (step 1) takes the request, the parameters of Bestellung.READ. -->
+<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes, one per class; the mapping node (database shop) is wired to the input "Mapping" of both: Lieferant (Lieferant.READ, FIRST: the supplier, else 404) and Bestellung (Bestellung.READ, a list). Visible data flow (2026-12-05), no data associations: the fork sends the request (id, seit) to Lieferant.READ and to the join; the incoming flows of the join have names (lieferant, anfrage): the join gives {lieferant: Lieferant, anfrage: request} (named join inputs, docs/wires-and-messaging.md §10); "Holen anfrage" (path anfrage) takes the request, the parameters of Bestellung.READ. -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-lieferant-bestellungen" name="Offene Bestellungen eines Lieferanten">
   <rootElements xsi:type="flow:Process" id="shop-lieferant-bestellungen-process" name="Offene Bestellungen eines Lieferanten">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
@@ -7,7 +7,7 @@
     </flowElements>
     <flowElements xsi:type="flow:ParallelGateway" id="fork" name="Fork"/>
     <flowElements xsi:type="flow:ParallelGateway" id="join" name="Join"/>
-    <flowElements xsi:type="ops:GetTask" id="holenAnfrage" name="Holen anfrage"><path name="1"/></flowElements>
+    <flowElements xsi:type="ops:GetTask" id="holenAnfrage" name="Holen anfrage"><path name="anfrage"/></flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi" database="shop"/>
     <flowElements xsi:type="reltasks:DbBox" id="lieferanten" name="Lieferant" entity="Lieferant">
       <ports id="lieferanten.read" operation="READ" condition="lieferantenId = :id" result="FIRST"/>
@@ -29,9 +29,9 @@
     <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-bestellungen" sourceRef="mapping" targetRef="bestellungen"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="fork"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w-fork-lieferant" sourceRef="fork" targetRef="lieferanten" targetElement="lieferanten.read"></flowElements>
-    <!-- the order of the incoming flows of the join is the order of its list: Lieferant, request -->
-    <flowElements xsi:type="flow:SequenceFlow" id="w-lieferant-join" sourceRef="lieferanten" sourceElement="lieferanten.read" targetRef="join"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w-anfrage-join" sourceRef="fork" targetRef="join"></flowElements>
+    <!-- the names of the incoming flows of the join are the keys of its output: lieferant, anfrage (the request) -->
+    <flowElements xsi:type="flow:SequenceFlow" id="w-lieferant-join" name="lieferant" sourceRef="lieferanten" sourceElement="lieferanten.read" targetRef="join"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-anfrage-join" name="anfrage" sourceRef="fork" targetRef="join"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w-join-holen" sourceRef="join" targetRef="holenAnfrage"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="holenAnfrage" targetRef="bestellungen" targetElement="bestellungen.read"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w3" sourceRef="lieferantFehlt" targetRef="antwort404"></flowElements>
