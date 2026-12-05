@@ -88,6 +88,13 @@ describe('get ("Get"): the value at a path, when a token comes', () => {
     expect(trace).toEqual(['0 log box=box inst=vplug:a el=out op=changes value=["OnOff","Level","Occupancy"]']);
   });
 
+  it('a name as step on the object of a join with named inputs: the value of that input', () => {
+    const joined = { lieferant: { lieferantenId: 3 }, anfrage: { id: 3, seit: '2026-11-21' } };
+    expect(getAt(joined, ['anfrage'])).toEqual({ value: { id: 3, seit: '2026-11-21' } });
+    expect(getAt(joined, ['lieferant', 'lieferantenId'])).toEqual({ value: 3 });
+    expect(getAt(joined, ['1'])).toEqual({ missing: '1' });
+  });
+
   it('a number as step on a list: the element at this index (the value of one input of a join)', async () => {
     // the list of a join: [Kunde, Anfrage]
     const joined = [{ kundennummer: 'K-1' }, { id: 7, seit: '2026-11-21' }];

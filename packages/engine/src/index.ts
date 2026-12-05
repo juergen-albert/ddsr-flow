@@ -12,7 +12,7 @@ export {
 } from './host.js';
 export { associationsOf, validateAssociations, type CompiledAssociations } from './associations.js';
 export { Mailbox, type Concurrency, type MailboxOwner } from './mailbox.js';
-export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, QVT, PYTHON } from './languages.js';
+export { OCL, JAVASCRIPT, GLOB, TAG, LITERAL, PATH, QVT, PYTHON } from './languages.js';
 export { cut, text, LOG_VALUE_MAX } from './values.js';
 export { joinNames, joinNameProblem, joinValue, inputName, type NamedFlow } from './join.js';
 export { TriggerError, type TriggerFailure } from './manual.js';

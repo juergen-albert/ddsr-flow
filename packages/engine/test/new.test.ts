@@ -39,6 +39,7 @@ const OP = (op: string) => `<operation xsi:type="services:ServiceOperation" href
 const REF = `<sourceElement xsi:type="services:ServiceOperation" href="ddsr://contracts#flow.test.VirtualPlug/changes"/>`;
 const JS = 'http://ecma-international.org/ecma-262';
 const OCL = 'http://www.omg.org/spec/OCL';
+const PATH = 'http://eclipse.org/fennec/flow/path';
 
 /** changes of a box → new → log "out"; the exception output of the box → log "failed". */
 const doc = (node: string) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -149,6 +150,26 @@ describe('new ("New"): an object of a class from the value of the token', () => 
     expect(problems(xmi).map((p) => p.message)).toContain('New: the package of urn:test:none#//Thing is not loaded: the fields are not checked');
     const { events } = await run(xmi, [{ x: 5 }], ['log']);
     expect(outValues(events)).toEqual([{ a: 5 }]);
+  });
+
+  it('a path field (language PATH, named join inputs): the value at the path, without an expression language', async () => {
+    const fields = [
+      field('time', 'messung.at', PATH),
+      field('source', 'quelle.name', PATH),
+      field('valueNum', 'messung.werte.1', PATH),
+      field('value', 'messung.fehlt', PATH),
+    ];
+    const { events } = await run(doc(newNode(fields)), [{ messung: { at: '2026-12-05T10:00:00.000Z', werte: [1, 2.5] }, quelle: { name: 'hall' } }], ['log']);
+    // a missing value: no value (the feature keeps its default)
+    expect(outValues(events)).toEqual([{ time: '2026-12-05T10:00:00.000Z', source: 'hall', resource: null, value: null, valueNum: 2.5, quality: 'GOOD' }]);
+  });
+
+  it('a path field: a required feature whose path is missing fails (kind cast); a text that is not a path is an error', async () => {
+    const { trace } = await run(doc(newNode([field('time', 'at', PATH), field('source', 'quelle.name', PATH)])), [{ at: '2026-12-05T10:00:00Z' }], ['exception']);
+    expect(trace[0]).toContain('new Measurement: source: the feature is required, the value is missing');
+    expect(errors(doc(newNode([field('time', 'payload.at', JS), field('source', 'quelle..name', PATH)]))))
+      .toEqual(['Field source: "quelle..name" is not a path (names separated by ".", e.g. anfrage.positionen)']);
+    expect(errors(doc(newNode([field('time', 'payload.at', JS), field('source', ' ', PATH)])))).toEqual(['Field source: the path is empty']);
   });
 
   it('the form comes from the class: features, defaults, the type of a value', () => {

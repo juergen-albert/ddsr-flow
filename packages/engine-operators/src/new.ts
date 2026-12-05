@@ -92,6 +92,16 @@ export const isRequired = (f: FeatureLike): boolean => f.getLowerBound() >= 1 &&
 /** The fields of a new node. */
 export const fieldsOf = (n: EObject): FieldLike[] => (n as unknown as { fields?: { toArray?(): FieldLike[] } }).fields?.toArray?.() ?? [];
 
+/** The steps of the path of a field: a.b.c → [a, b, c]. */
+export const fieldPath = (body: string): string[] => body.trim().split('.').map((s) => s.trim());
+
+/** Why the text is not a path, or undefined. */
+export function pathFieldProblem(body: string): string | undefined {
+  if (!body.trim()) return 'the path is empty';
+  const bad = fieldPath(body).find((s) => !/^[A-Za-z_$][\w$]*$|^\d+$/.test(s));
+  return bad === undefined ? undefined : `"${body.trim()}" is not a path (names separated by ".", e.g. anfrage.positionen)`;
+}
+
 /** The name of the feature of a field (also of an unresolved one). */
 export const fieldName = (a: FieldLike): string => featureName(a.feature) ?? '';
 

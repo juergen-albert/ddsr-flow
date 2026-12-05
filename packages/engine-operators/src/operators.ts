@@ -7,14 +7,14 @@
 import type { EObject } from '@emfts/core';
 import type { AggregateTask, FilterTask, FlowNode, FormalExpression, GetTask, LogTask, PathStep, SetTask } from '@ddsr-flow/model/core';
 import {
-  FlowFailure, PRIMITIVE_TYPES, SERVICE, cut, durationMs, isPrimitive, perElement, text, typeProblem, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate,
+  FlowFailure, PATH, PRIMITIVE_TYPES, SERVICE, cut, durationMs, isPrimitive, perElement, text, typeProblem, type CoreHost, type DeploymentContext, type ElementHandler, type EngineBundle, type Evaluate,
   type LogLevelName, type Token, type ValidationContext,
 } from '@ddsr-flow/engine';
 import { getAt, literalType, pathNames, pathText, readLiteral, setAt } from './path.js';
 import { readReplaceLiteral, replaceType, type ReplaceLike } from './replace.js';
 import {
   classKeyName, classKeyOf, defaultsOf, fieldName, fieldsOf, fitValue, isRequired, newFailureText, resolveClass, settableFeatures, type ClassLookup,
-  type FeatureLike,
+  fieldPath, pathFieldProblem, type FeatureLike, type FieldLike,
 } from './new.js';
 
 export const OPERATORS_NS = 'http://eclipse.org/fennec/flow/operators/1.0';
@@ -256,6 +256,15 @@ export const setHandler: ElementHandler = {
   outputType: (n, _f, input) => (stepsOf(n).length ? input() : replaceType(n as unknown as ReplaceLike) ?? input()),
 };
 
+/** A field whose value is a path (language PATH): typed in the editor, read without an expression language. */
+const isPathField = (a: FieldLike): boolean => a.value?.language === PATH;
+
+/** The value at a path, undefined when a value on it is missing. */
+function valueAtPath(value: unknown, names: string[]): unknown {
+  const r = getAt(value, names);
+  return 'value' in r ? r.value : undefined;
+}
+
 /** The class of a new node as a lookup of the engine sees it (engine option classes, else the registered packages). */
 const classesOf = (ctx: DeploymentContext): ClassLookup | undefined => (ctx as CoreHost).classes;
 
@@ -283,7 +292,12 @@ export const newHandler: ElementHandler = {
       if (seen.has(name)) ctx.error(n, `New: the feature ${name} has more than one field`);
       seen.add(name);
       if (features && !features.has(name)) ctx.error(n, `New: ${className} has no feature ${name} that a value can set`);
-      ctx.expression(n, a.value as never, `Field ${name}`, 'VALUE');
+      if (isPathField(a)) {
+        const problem = pathFieldProblem(a.value?.body ?? '');
+        if (problem) ctx.error(n, `Field ${name}: ${problem}`);
+      } else {
+        ctx.expression(n, a.value as never, `Field ${name}`, 'VALUE');
+      }
     });
     for (const [name, f] of features ?? []) {
       if (isRequired(f) && !seen.has(name)) ctx.error(n, `New: the feature ${name} of ${className} is required and has no field`);
@@ -294,9 +308,11 @@ export const newHandler: ElementHandler = {
     const key = classKeyOf(ref) ?? '';
     const cls = resolveClass(ref, classesOf(ctx));
     const features = cls ? new Map(settableFeatures(cls).map((f) => [f.getName() ?? '', f])) : new Map<string, FeatureLike>();
-    const fields = await Promise.all(fieldsOf(e).map(async (a) => ({
-      name: fieldName(a), fn: await ctx.compile(a.value as never, 'VALUE'),
-    })));
+    // a path field: the names of its steps; else the compiled expression
+    type Field = { name: string; path: string[] } | { name: string; fn: Evaluate };
+    const fields = await Promise.all(fieldsOf(e).map(async (a): Promise<Field> => (isPathField(a)
+      ? { name: fieldName(a), path: fieldPath(a.value?.body ?? '') }
+      : { name: fieldName(a), fn: await ctx.compile(a.value as never, 'VALUE') })));
     return {
       className: cls?.getName() ?? classKeyName(key),
       defaults: cls ? defaultsOf(cls) : {},
@@ -311,7 +327,8 @@ export const newHandler: ElementHandler = {
     const out: Record<string, unknown> = structuredClone(p.defaults);
     const set = new Set<string>();
     for (const field of p.fields) {
-      const v = await ctx.evaluate(field.fn, token, e);
+      // a path: the value at the path (missing: no value, as an expression that gives undefined)
+      const v = 'path' in field ? valueAtPath(token.msg.payload, field.path) : await ctx.evaluate(field.fn, token, e);
       const f = p.features.get(field.name);
       if (!f) {
         // the class is not loaded: the value as it is
