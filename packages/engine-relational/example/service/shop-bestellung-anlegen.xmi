@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. One DB box per class, all fed by the mapping node "Shop-Mapping" (database shop) through their input "Mapping": the checks Kunde.READ, Lieferant.READ, Besteller.READ (EXISTS) one after the other, then Bestellung.CREATE (the database gives the number). Each port has its error output (Kunde 404, Lieferant and Besteller 422, Bestellung 409). -->
+<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. One DB box per class, all fed by the mapping node "Shop-Mapping" (database shop) through their input "Mapping". Process data (data associations, fields of the message): "Anfrage → Bestellung" keeps the request as anfrage; Kunde.READ, Lieferant.READ, Besteller.READ (FIRST: one object each) read with the keys of anfrage and keep the objects as kunde, lieferant, besteller. "Bestellung bauen" makes the new order from anfrage with references to these three objects; Bestellung.CREATE writes it (the foreign keys come from the references; the database gives the number). Each port has its error output (Kunde 404, Lieferant and Besteller 422, Bestellung 409). -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-anlegen" name="Bestellung anlegen">
   <rootElements xsi:type="flow:Process" id="shop-bestellung-anlegen-process" name="Bestellung anlegen">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
       <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="POST" path="/shop/bestellungen" operationId="bestellungAnlegen" summary="Eine Bestellung anlegen"><inputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage"/></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="masktasks:MaskToDomainTask" id="zuDomaene" name="Anfrage → Bestellung" masks="shop.masks.xmi" mask="BestellAnfrage"/>
+    <flowElements xsi:type="masktasks:MaskToDomainTask" id="zuDomaene" name="Anfrage → Bestellung" masks="shop.masks.xmi" mask="BestellAnfrage">
+      <dataOutputAssociations id="zuDomaene-anfrage" target="anfrage"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
+    </flowElements>
     <flowElements xsi:type="flow:ExclusiveGateway" id="positionenOk" name="Positionen gültig?" default="w-gueltig"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort400" name="Antwort 400">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort400-def" status="400" errorCode="InvalidOrder" message="an order needs at least one line, each with menge &gt; 0"></eventDefinitions>
     </flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi" database="shop"/>
     <flowElements xsi:type="reltasks:DbBox" id="kunde" name="Kunde" entity="Kunde">
-      <ports id="kunde.read" operation="READ" condition="kundennummer = :kunde.kundennummer" result="EXISTS"/>
+      <dataOutputAssociations id="kunde-merken" target="kunde"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
+      <ports id="kunde.read" operation="READ" condition="kundennummer = :kunde.kundennummer" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="lieferant" name="Lieferant" entity="Lieferant">
-      <ports id="lieferant.read" operation="READ" condition="lieferantenId = :lieferant.lieferantenId" result="EXISTS"/>
+      <dataInputAssociations id="lieferant-anfrage" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.anfrage"/></dataInputAssociations>
+      <dataOutputAssociations id="lieferant-merken" target="lieferant"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
+      <ports id="lieferant.read" operation="READ" condition="lieferantenId = :lieferant.lieferantenId" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="besteller" name="Besteller" entity="Besteller">
-      <ports id="besteller.read" operation="READ" condition="personalnummer = :besteller.personalnummer" result="EXISTS"/>
+      <dataInputAssociations id="besteller-anfrage" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.anfrage"/></dataInputAssociations>
+      <dataOutputAssociations id="besteller-merken" target="besteller"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
+      <ports id="besteller.read" operation="READ" condition="personalnummer = :besteller.personalnummer" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="bestellung" name="Bestellung" entity="Bestellung">
       <ports id="bestellung.create" operation="CREATE"/>
@@ -44,7 +51,7 @@
     <flowElements xsi:type="flow:EndEvent" id="antwort409" name="Antwort 409">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort409-def" status="409" message="the order does not fit the data of the database"></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="neu" name="Status, Datum" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, status: &#x27;OFFEN&#x27;, datum: new Date().toISOString() })"/>
+    <flowElements xsi:type="flow:ScriptTask" id="neu" name="Bestellung bauen" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...msg.anfrage, kunde: msg.kunde, lieferant: msg.lieferant, besteller: msg.besteller, status: &#x27;OFFEN&#x27;, datum: new Date().toISOString() })"/>
     <flowElements xsi:type="flow:ScriptTask" id="summe" name="Summe" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, summe: Math.round((payload.positionen ?? []).reduce((s, p) =&gt; s + p.menge * (p.einzelpreis ?? 0), 0) * 100) / 100 })"/>
     <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellung → Bestätigung" masks="shop.masks.xmi" mask="BestellBestaetigung"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort201" name="Antwort 201">

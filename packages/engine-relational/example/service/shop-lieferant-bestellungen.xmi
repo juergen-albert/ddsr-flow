@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes, one per class; the mapping node (database shop) is wired to the input "Mapping" of both: Lieferant (Lieferant.READ, EXISTS) and Bestellung (Bestellung.READ, a list). -->
+<!-- Contract shop.Bestellservice@1.0, operation offeneBestellungen (docs/shop-service.md): GET /rest/shop/lieferanten/{id}/bestellungen?seit=... -> 200 BestellungFuerLieferant[*] (no customer, no orderer, no prices), 404. Two DB boxes, one per class; the mapping node (database shop) is wired to the input "Mapping" of both: Lieferant (Lieferant.READ, FIRST: the supplier, else 404) and Bestellung (Bestellung.READ, a list). Process data: the box Lieferant keeps the request (id, seit) as anfrage (input association); the box Bestellung takes anfrage as the parameters of its condition (input association to payload). -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-lieferant-bestellungen" name="Offene Bestellungen eines Lieferanten">
   <rootElements xsi:type="flow:Process" id="shop-lieferant-bestellungen-process" name="Offene Bestellungen eines Lieferanten">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
@@ -7,7 +7,8 @@
     </flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi" database="shop"/>
     <flowElements xsi:type="reltasks:DbBox" id="lieferanten" name="Lieferant" entity="Lieferant">
-      <ports id="lieferanten.read" operation="READ" condition="lieferantenId = :id" result="EXISTS"/>
+      <dataInputAssociations id="lieferanten-anfrage" target="anfrage"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataInputAssociations>
+      <ports id="lieferanten.read" operation="READ" condition="lieferantenId = :id" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="flow:BoundaryEvent" id="lieferantFehlt" name="Lieferant fehlt" attachedToRef="lieferanten" cancelActivity="false">
       <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="lieferantFehlt-def" errorCode="NotFound"/>
@@ -16,6 +17,7 @@
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404"></eventDefinitions>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellung" entity="Bestellung">
+      <dataInputAssociations id="bestellungen-anfrage" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.anfrage"/></dataInputAssociations>
       <ports id="bestellungen.read" operation="READ" condition="lieferant = :id and datum &gt;= :seit? and status &lt;&gt; &#x27;GELIEFERT&#x27;" fetch="lieferadresse" orderBy="datum"/>
     </flowElements>
     <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellungen → Liste" masks="shop.masks.xmi" mask="BestellungFuerLieferant"/>

@@ -6,6 +6,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FlowServer } from '../src/index.js';
@@ -70,6 +71,14 @@ describe('shop.Bestellservice@1.0 over the server', () => {
     });
     const neu = await rest('GET', '/shop/bestellungen/1002');
     expect(neu.body).toMatchObject({ nummer: 1002, status: 'OFFEN', summe: 40, kunde: { name: 'Lena Beispiel' } });
+    // the flow built the order with references to the read objects: the foreign keys come from them
+    const db = new DatabaseSync(join(dataDir, 'relational', 'shop.sqlite'), { readOnly: true });
+    try {
+      expect({ ...db.prepare('SELECT kunde_kundennummer AS kunde, lieferant_lieferanten_id AS lieferant, besteller_personalnummer AS besteller FROM bestellung WHERE nummer = 1002').get() })
+        .toEqual({ kunde: 'K-3', lieferant: 7, besteller: 42 });
+    } finally {
+      db.close();
+    }
     expect(await rest('GET', '/shop/bestellungen/4711')).toEqual({ status: 404, body: { error: 'NotFound', message: 'no order with this number' } });
     expect(await rest('GET', '/shop/bestellungen/abc')).toEqual({ status: 400, body: { error: 'BadRequest', message: 'the path parameter nummer is not a integer' } });
   });

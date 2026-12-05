@@ -10,19 +10,16 @@
   <shapes x="300" y="160">
     <element xsi:type="reltasks:DbBox" href="shop-bestellung-lesen.xmi#bestellungen"/>
   </shapes>
-  <shapes x="660" y="220">
-    <element xsi:type="flow:ExclusiveGateway" href="shop-bestellung-lesen.xmi#gefunden"/>
-  </shapes>
-  <shapes x="660" y="400">
+  <shapes x="700" y="400">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort404"/>
   </shapes>
-  <shapes x="820" y="220">
+  <shapes x="700" y="220">
     <element xsi:type="flow:ScriptTask" href="shop-bestellung-lesen.xmi#summe"/>
   </shapes>
-  <shapes x="990" y="220">
+  <shapes x="870" y="220">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-bestellung-lesen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="1160" y="220">
+  <shapes x="1040" y="220">
     <element xsi:type="flow:EndEvent" href="shop-bestellung-lesen.xmi#antwort200"/>
   </shapes>
 </flowdi:FlowDiagram>

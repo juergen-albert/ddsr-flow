@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation bestellungLesen (docs/shop-service.md): GET /rest/shop/bestellungen/{nummer} -> 200 BestellUebersicht, 404. The DB box of the class Bestellung reads the order at its port Bestellung.READ; the wire from the mapping node (database shop) into its input "Mapping" gives the mapping set and the database. -->
+<!-- Contract shop.Bestellservice@1.0, operation bestellungLesen (docs/shop-service.md): GET /rest/shop/bestellungen/{nummer} -> 200 BestellUebersicht, 404. The DB box of the class Bestellung reads the order at its port Bestellung.READ (FIRST: one object of the class); the wire from the mapping node (database shop) into its input "Mapping" gives the mapping set and the database. No order: the error output of the port (NotFound) goes to the answer 404. -->
 <flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-lesen" name="Bestellung lesen">
   <rootElements xsi:type="flow:Process" id="shop-bestellung-lesen-process" name="Bestellung lesen">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
@@ -9,7 +9,9 @@
     <flowElements xsi:type="reltasks:DbBox" id="bestellungen" name="Bestellung" entity="Bestellung">
       <ports id="bestellungen.read" operation="READ" condition="nummer = :nummer" fetch="kunde" result="FIRST"/>
     </flowElements>
-    <flowElements xsi:type="flow:ExclusiveGateway" id="gefunden" name="gefunden?" default="w-ja"/>
+    <flowElements xsi:type="flow:BoundaryEvent" id="nichtGefunden" name="nicht gefunden" attachedToRef="bestellungen" cancelActivity="false">
+      <eventDefinitions xsi:type="flow:ErrorEventDefinition" id="nichtGefunden-def" errorCode="Bestellung.READ"/>
+    </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="antwort404" name="Antwort 404">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort404-def" status="404" message="no order with this number"></eventDefinitions>
     </flowElements>
@@ -20,11 +22,8 @@
     </flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-bestellungen" sourceRef="mapping" targetRef="bestellungen"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="bestellungen" targetElement="bestellungen.read"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="bestellungen" sourceElement="bestellungen.read" targetRef="gefunden"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w-ja" name="ja" sourceRef="gefunden" targetRef="summe"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w4" name="nein" sourceRef="gefunden" targetRef="antwort404">
-      <conditionExpression language="http://ecma-international.org/ecma-262" body="payload === null"/>
-    </flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="bestellungen" sourceElement="bestellungen.read" targetRef="summe"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w4" sourceRef="nichtGefunden" targetRef="antwort404"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="summe" targetRef="zuMaske"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w6" sourceRef="zuMaske" targetRef="antwort200"></flowElements>
   </rootElements>
