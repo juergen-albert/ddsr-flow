@@ -1,25 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" id="shop-lieferant-bestellungen-diagram" name="Offene Bestellungen eines Lieferanten">
+<flowdi:FlowDiagram xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flowdi="http://eclipse.org/fennec/flow/di/1.0" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" id="shop-lieferant-bestellungen-diagram" name="Offene Bestellungen eines Lieferanten">
   <element xsi:type="flow:Definitions" href="shop-lieferant-bestellungen.xmi#shop-lieferant-bestellungen"/>
-  <shapes x="0" y="220">
+  <shapes x="0" y="260">
     <element xsi:type="flow:StartEvent" href="shop-lieferant-bestellungen.xmi#anfrage"/>
   </shapes>
-  <shapes x="60" y="20">
+  <shapes x="170" y="260">
+    <element xsi:type="flow:ParallelGateway" href="shop-lieferant-bestellungen.xmi#fork"/>
+  </shapes>
+  <shapes x="60" y="40">
     <element xsi:type="reltasks:OrmMappingNode" href="shop-lieferant-bestellungen.xmi#mapping"/>
   </shapes>
-  <shapes x="330" y="160">
+  <shapes x="340" y="200">
     <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#lieferanten"/>
   </shapes>
-  <shapes x="330" y="420">
+  <shapes x="430" y="400">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort404"/>
   </shapes>
-  <shapes x="700" y="160">
+  <shapes x="650" y="260">
+    <element xsi:type="flow:ParallelGateway" href="shop-lieferant-bestellungen.xmi#join"/>
+  </shapes>
+  <shapes x="810" y="260">
+    <element xsi:type="ops:GetTask" href="shop-lieferant-bestellungen.xmi#holenAnfrage"/>
+  </shapes>
+  <shapes x="1000" y="200">
     <element xsi:type="reltasks:DbBox" href="shop-lieferant-bestellungen.xmi#bestellungen"/>
   </shapes>
-  <shapes x="1080" y="220">
+  <shapes x="1300" y="260">
     <element xsi:type="masktasks:DomainToMaskTask" href="shop-lieferant-bestellungen.xmi#zuMaske"/>
   </shapes>
-  <shapes x="1250" y="220">
+  <shapes x="1480" y="260">
     <element xsi:type="flow:EndEvent" href="shop-lieferant-bestellungen.xmi#antwort200"/>
   </shapes>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-lieferant-bestellungen.xmi#w-mapping-lieferanten"/>
+    <waypoints x="315" y="70"/>
+    <waypoints x="315" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-lieferant-bestellungen.xmi#w-mapping-bestellungen"/>
+    <waypoints x="970" y="70"/>
+    <waypoints x="970" y="253"/>
+  </edges>
+  <edges>
+    <element xsi:type="flow:SequenceFlow" href="shop-lieferant-bestellungen.xmi#w-anfrage-join"/>
+    <waypoints x="302" y="283"/>
+    <waypoints x="302" y="500"/>
+    <waypoints x="625" y="500"/>
+    <waypoints x="625" y="283"/>
+  </edges>
 </flowdi:FlowDiagram>

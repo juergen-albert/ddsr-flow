@@ -114,6 +114,46 @@ describe('shop.Bestellservice@1.0 over the server', () => {
     expect((await rest('POST', '/shop/bestellungen', ANFRAGE)).body.nummer).toBe(1003);
   });
 
+  it('fork and join: parallel requests get their own answers; an error ends the waiting tokens of its request at the join', async () => {
+    // seven requests at the same time: five orders (other customer, supplier, orderer and sum each), a 404 and a 422
+    const orders = [
+      { kunde: 'K-1', lieferant: 7, besteller: 42, menge: 1 },
+      { kunde: 'K-2', lieferant: 8, besteller: 43, menge: 2 },
+      { kunde: 'K-3', lieferant: 7, besteller: 43, menge: 3 },
+      { kunde: 'K-1', lieferant: 8, besteller: 42, menge: 4 },
+      { kunde: 'K-2', lieferant: 7, besteller: 42, menge: 5 },
+    ];
+    const body = (o: { kunde: string; lieferant: number; besteller: number; menge: number }) => ({
+      ...ANFRAGE, kundennummer: o.kunde, lieferantId: o.lieferant, personalnummer: o.besteller, positionen: [{ artikel: `A-${o.menge}`, menge: o.menge, einzelpreis: 1 }],
+    });
+    const answers = await Promise.all([
+      ...orders.map((o) => rest('POST', '/shop/bestellungen', body(o))),
+      rest('POST', '/shop/bestellungen', body({ kunde: 'K-99', lieferant: 7, besteller: 42, menge: 6 })),
+      rest('POST', '/shop/bestellungen', body({ kunde: 'K-1', lieferant: 99, besteller: 42, menge: 7 })),
+    ]);
+    expect(answers.slice(5)).toEqual([
+      { status: 404, body: { error: 'NotFound', message: "No Kunde with kundennummer = 'K-99'" } },
+      { status: 422, body: { error: 'NotFound', message: 'No Lieferant with lieferantenId = 99' } },
+    ]);
+    // each order: its own sum, and in the database its own customer, supplier and orderer
+    const db = new DatabaseSync(join(dataDir, 'relational', 'shop.sqlite'), { readOnly: true });
+    try {
+      orders.forEach((o, i) => {
+        const a = answers[i];
+        expect([a.status, a.body.summe], `order ${i}`).toEqual([201, o.menge]);
+        expect({ ...db.prepare('SELECT kunde_kundennummer AS kunde, lieferant_lieferanten_id AS lieferant, besteller_personalnummer AS besteller FROM bestellung WHERE nummer = ?').get(a.body.nummer) })
+          .toEqual({ kunde: o.kunde, lieferant: o.lieferant, besteller: o.besteller });
+      });
+    } finally {
+      db.close();
+    }
+    expect(new Set(answers.slice(0, 5).map((a) => a.body.nummer)).size).toBe(5);
+    // no token waits at the join any more (the 404 and the 422 ended the other tokens of their request)
+    const engine = (await (await api('/api/engine')).json()) as { deployments: Array<{ name: string; joins?: number }> };
+    expect(engine.deployments.find((d) => d.name === 'shop-bestellung-anlegen')).toMatchObject({ name: 'shop-bestellung-anlegen' });
+    expect(engine.deployments.map((d) => d.joins ?? 0)).toEqual(engine.deployments.map(() => 0));
+  });
+
   it('access and transport: 401 without or with a wrong token, 415 not JSON, 413 too large, 400 not valid JSON, 404 no route', async () => {
     expect(await rest('GET', '/shop/bestellungen/1000', undefined, {})).toEqual({ status: 401, body: { error: 'Unauthorized', message: 'a valid bearer token is required' } });
     expect((await rest('GET', '/shop/bestellungen/1000', undefined, { authorization: 'Bearer falsch' })).status).toBe(401);

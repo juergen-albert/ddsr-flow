@@ -4,15 +4,16 @@ Drei Flows über dem Shop-Beispiel (Domäne `../shop.ecore`, Mapping `../shop.or
 `../shop.masks.xmi`, Vertragstypen `../shop-api.ecore`, Testdaten `../shop.seed.sql`). Beschreibung:
 `docs/shop-service.md`. Die Datenbank-Zugriffe sind DB-Boxen, **eine Box je Klasse** (Ports
 `Klasse.OPERATION`); ein Draht vom ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`, Datenbank `shop`)
-geht in den Eingang „Mapping“ jeder Box (`docs/relational-mapping.md` §9.1). `shop-bestellung-anlegen` hat
-vier Boxen auf einer Linie: Kunde (`Kunde.READ`), Lieferant (`Lieferant.READ`), Besteller
-(`Besteller.READ`, je FIRST: ein Objekt der Klasse) und Bestellung (`Bestellung.CREATE`); die
-Fehlerausgänge der Ports gehen an die Antworten 404, 422, 422 und 409. Der Flow hält die Anfrage und
-die gelesenen Objekte als Prozessdaten (Datenassoziationen: `anfrage`, `kunde`, `lieferant`,
-`besteller`); das Script „Bestellung bauen“ setzt die drei Objekte als Referenzen in die neue
-Bestellung, das Mapping schreibt daraus die Fremdschlüssel. `shop-bestellung-lesen`: keine Bestellung
-→ Fehlerausgang von `Bestellung.READ` → 404. `shop-lieferant-bestellungen`: Lieferant (FIRST) hält die
-Anfrage als `anfrage`, die Box Bestellung liest mit ihr.
+geht in den Eingang „Mapping“ jeder Box (`docs/relational-mapping.md` §9.1). `shop-bestellung-anlegen` zeigt den Datenfluss
+sichtbar (seit 05.12., keine Datenassoziationen): nach „Positionen gültig?“ teilt ein **Fork** in vier Zweige;
+drei holen den Schlüssel („Holen“: `kunde.kundennummer`, `lieferant.lieferantenId`, `besteller.personalnummer`)
+und lesen damit Kunde, Lieferant, Besteller (READ, FIRST), der vierte trägt die Anfrage. Der **Join** gibt
+`[Kunde, Lieferant, Besteller, Anfrage]` (Reihenfolge der eingehenden Drähte); „Neu: Bestellung“ setzt die drei
+Objekte als Referenzen, Lieferadresse und Positionen aus der Anfrage, Status `OFFEN`, Datum jetzt; `Bestellung.CREATE`
+schreibt sie (Fremdschlüssel aus den Referenzen). Fehlerausgänge: 404, 422, 422, 409; ein Fehler beendet auch die
+wartenden Tokens derselben Anfrage am Join. `shop-bestellung-lesen`: keine Bestellung → Fehlerausgang von
+`Bestellung.READ` → 404. `shop-lieferant-bestellungen`: Fork → Lieferant (FIRST, sonst 404) und Anfrage → Join →
+„Holen anfrage“ (Schritt `1`) → Bestellung (READ, Liste).
 
 | Flow | Route | Antwort |
 |---|---|---|

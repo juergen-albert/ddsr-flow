@@ -1,31 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. One DB box per class, all fed by the mapping node "Shop-Mapping" (database shop) through their input "Mapping". Process data (data associations, fields of the message): "Anfrage → Bestellung" keeps the request as anfrage; Kunde.READ, Lieferant.READ, Besteller.READ (FIRST: one object each) read with the keys of anfrage and keep the objects as kunde, lieferant, besteller. "Bestellung bauen" makes the new order from anfrage with references to these three objects; Bestellung.CREATE writes it (the foreign keys come from the references; the database gives the number). Each port has its error output (Kunde 404, Lieferant and Besteller 422, Bestellung 409). -->
-<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-anlegen" name="Bestellung anlegen">
+<!-- Contract shop.Bestellservice@1.0, operation bestellungAnlegen (docs/shop-service.md): POST /rest/shop/bestellungen with a BestellAnfrage -> 201 BestellBestaetigung. Visible data flow (2026-12-05), no data associations: after "Positionen gültig?" the fork sends the order (domain object) on four branches. Three branches get a key ("Holen": kunde.kundennummer, lieferant.lieferantenId, besteller.personalnummer) and read one object (FIRST) with it at a DB box; the fourth branch takes the order to the join. The join gives the list [Kunde, Lieferant, Besteller, Bestellung] in the order of its incoming flows (w-kunde-join, w-lieferant-join, w-besteller-join, w-anfrage-join). "Neu: Bestellung" makes the new order: references to the three read objects, lieferadresse and positionen of the request, status OFFEN, datum now, nummer 0 (the database gives the number). Bestellung.CREATE writes it. Each port has its error output (Kunde 404, Lieferant and Besteller 422, Bestellung 409); an error answers the request, and the tokens of the same request that wait at the join end (one case per request, docs/wires-and-messaging.md §10). -->
+<flow:Definitions xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:flow="http://eclipse.org/fennec/flow/1.0" xmlns:frest="http://eclipse.org/fennec/flow/rest/1.0" xmlns:reltasks="http://eclipse.org/fennec/flow/relational/tasks/1.0" xmlns:masktasks="http://eclipse.org/fennec/flow/mask/tasks/1.0" xmlns:ops="http://eclipse.org/fennec/flow/operators/1.0" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" id="shop-bestellung-anlegen" name="Bestellung anlegen">
   <rootElements xsi:type="flow:Process" id="shop-bestellung-anlegen-process" name="Bestellung anlegen">
     <flowElements xsi:type="flow:StartEvent" id="anfrage" name="Anfrage">
       <eventDefinitions xsi:type="frest:RestRequestEventDefinition" id="anfrage-def" method="POST" path="/shop/bestellungen" operationId="bestellungAnlegen" summary="Eine Bestellung anlegen"><inputClass xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop-api/1.0#//BestellAnfrage"/></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="masktasks:MaskToDomainTask" id="zuDomaene" name="Anfrage → Bestellung" masks="shop.masks.xmi" mask="BestellAnfrage">
-      <dataOutputAssociations id="zuDomaene-anfrage" target="anfrage"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
-    </flowElements>
+    <flowElements xsi:type="masktasks:MaskToDomainTask" id="zuDomaene" name="Anfrage → Bestellung" masks="shop.masks.xmi" mask="BestellAnfrage"/>
     <flowElements xsi:type="flow:ExclusiveGateway" id="positionenOk" name="Positionen gültig?" default="w-gueltig"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort400" name="Antwort 400">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort400-def" status="400" errorCode="InvalidOrder" message="an order needs at least one line, each with menge &gt; 0"></eventDefinitions>
     </flowElements>
+    <flowElements xsi:type="flow:ParallelGateway" id="fork" name="Fork"/>
+    <flowElements xsi:type="ops:GetTask" id="holenKunde" name="Holen kunde"><path name="kunde"><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/></path><path name="kundennummer"><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Kunde/kundennummer"/></path></flowElements>
+    <flowElements xsi:type="ops:GetTask" id="holenLieferant" name="Holen lieferant"><path name="lieferant"><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/></path><path name="lieferantenId"><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Lieferant/lieferantenId"/></path></flowElements>
+    <flowElements xsi:type="ops:GetTask" id="holenBesteller" name="Holen besteller"><path name="besteller"><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/></path><path name="personalnummer"><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Besteller/personalnummer"/></path></flowElements>
     <flowElements xsi:type="reltasks:OrmMappingNode" id="mapping" name="Shop-Mapping" location="shop.orm.xmi" database="shop"/>
     <flowElements xsi:type="reltasks:DbBox" id="kunde" name="Kunde" entity="Kunde">
-      <dataOutputAssociations id="kunde-merken" target="kunde"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
-      <ports id="kunde.read" operation="READ" condition="kundennummer = :kunde.kundennummer" result="FIRST"/>
+      <ports id="kunde.read" operation="READ" condition="kundennummer = :kundennummer" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="lieferant" name="Lieferant" entity="Lieferant">
-      <dataInputAssociations id="lieferant-anfrage" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.anfrage"/></dataInputAssociations>
-      <dataOutputAssociations id="lieferant-merken" target="lieferant"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
-      <ports id="lieferant.read" operation="READ" condition="lieferantenId = :lieferant.lieferantenId" result="FIRST"/>
+      <ports id="lieferant.read" operation="READ" condition="lieferantenId = :lieferantenId" result="FIRST"/>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="besteller" name="Besteller" entity="Besteller">
-      <dataInputAssociations id="besteller-anfrage" target="payload"><transformation language="http://ecma-international.org/ecma-262" body="msg.anfrage"/></dataInputAssociations>
-      <dataOutputAssociations id="besteller-merken" target="besteller"><transformation language="http://ecma-international.org/ecma-262" body="payload"/></dataOutputAssociations>
-      <ports id="besteller.read" operation="READ" condition="personalnummer = :besteller.personalnummer" result="FIRST"/>
+      <ports id="besteller.read" operation="READ" condition="personalnummer = :personalnummer" result="FIRST"/>
+    </flowElements>
+    <flowElements xsi:type="flow:ParallelGateway" id="join" name="Join"/>
+    <flowElements xsi:type="ops:NewTask" id="neu" name="Neu: Bestellung">
+      <classifier xsi:type="ecore:EClass" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung"/>
+      <fields><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/nummer"/><value language="http://ecma-international.org/ecma-262" body="0"/></fields>
+      <fields><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/datum"/><value language="http://ecma-international.org/ecma-262" body="new Date().toISOString()"/></fields>
+      <fields><feature xsi:type="ecore:EAttribute" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/status"/><value language="http://ecma-international.org/ecma-262" body="&#x27;OFFEN&#x27;"/></fields>
+      <fields><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/kunde"/><value language="http://ecma-international.org/ecma-262" body="payload[0]"/></fields>
+      <fields><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferant"/><value language="http://ecma-international.org/ecma-262" body="payload[1]"/></fields>
+      <fields><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/besteller"/><value language="http://ecma-international.org/ecma-262" body="payload[2]"/></fields>
+      <fields><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/lieferadresse"/><value language="http://ecma-international.org/ecma-262" body="payload[3].lieferadresse"/></fields>
+      <fields><feature xsi:type="ecore:EReference" href="http://example.org/ddsr-flow/shop/1.0#//Bestellung/positionen"/><value language="http://ecma-international.org/ecma-262" body="payload[3].positionen"/></fields>
     </flowElements>
     <flowElements xsi:type="reltasks:DbBox" id="bestellung" name="Bestellung" entity="Bestellung">
       <ports id="bestellung.create" operation="CREATE"/>
@@ -48,10 +57,12 @@
     <flowElements xsi:type="flow:EndEvent" id="antwort422" name="Antwort 422">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort422-def" status="422"></eventDefinitions>
     </flowElements>
+    <flowElements xsi:type="flow:EndEvent" id="antwort422b" name="Antwort 422">
+      <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort422b-def" status="422"></eventDefinitions>
+    </flowElements>
     <flowElements xsi:type="flow:EndEvent" id="antwort409" name="Antwort 409">
       <eventDefinitions xsi:type="frest:RestResponseEventDefinition" id="antwort409-def" status="409" message="the order does not fit the data of the database"></eventDefinitions>
     </flowElements>
-    <flowElements xsi:type="flow:ScriptTask" id="neu" name="Bestellung bauen" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...msg.anfrage, kunde: msg.kunde, lieferant: msg.lieferant, besteller: msg.besteller, status: &#x27;OFFEN&#x27;, datum: new Date().toISOString() })"/>
     <flowElements xsi:type="flow:ScriptTask" id="summe" name="Summe" scriptFormat="http://ecma-international.org/ecma-262" script="({ ...payload, summe: Math.round((payload.positionen ?? []).reduce((s, p) =&gt; s + p.menge * (p.einzelpreis ?? 0), 0) * 100) / 100 })"/>
     <flowElements xsi:type="masktasks:DomainToMaskTask" id="zuMaske" name="Bestellung → Bestätigung" masks="shop.masks.xmi" mask="BestellBestaetigung"/>
     <flowElements xsi:type="flow:EndEvent" id="antwort201" name="Antwort 201">
@@ -63,17 +74,26 @@
     <flowElements xsi:type="flow:SequenceFlow" id="w-mapping-bestellung" sourceRef="mapping" targetRef="bestellung"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w1" sourceRef="anfrage" targetRef="zuDomaene"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w2" sourceRef="zuDomaene" targetRef="positionenOk"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w-gueltig" name="ja" sourceRef="positionenOk" targetRef="kunde" targetElement="kunde.read"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-gueltig" name="ja" sourceRef="positionenOk" targetRef="fork"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w4" name="nein" sourceRef="positionenOk" targetRef="antwort400">
       <conditionExpression language="http://ecma-international.org/ecma-262" body="!(payload.positionen?.length &gt; 0) || payload.positionen.some((p) =&gt; !(p.menge &gt; 0))"/>
     </flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w5" sourceRef="kunde" sourceElement="kunde.read" targetRef="lieferant" targetElement="lieferant.read"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w6" sourceRef="kundeFehlt" targetRef="antwort404"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w7" sourceRef="lieferant" sourceElement="lieferant.read" targetRef="besteller" targetElement="besteller.read"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w8" sourceRef="lieferantFehlt" targetRef="antwort422"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w9" sourceRef="besteller" sourceElement="besteller.read" targetRef="neu"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w10" sourceRef="bestellerFehlt" targetRef="antwort422"></flowElements>
-    <flowElements xsi:type="flow:SequenceFlow" id="w11" sourceRef="neu" targetRef="bestellung" targetElement="bestellung.create"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-fork-kunde" sourceRef="fork" targetRef="holenKunde"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-fork-lieferant" sourceRef="fork" targetRef="holenLieferant"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-fork-besteller" sourceRef="fork" targetRef="holenBesteller"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-holen-kunde" sourceRef="holenKunde" targetRef="kunde" targetElement="kunde.read"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-holen-lieferant" sourceRef="holenLieferant" targetRef="lieferant" targetElement="lieferant.read"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-holen-besteller" sourceRef="holenBesteller" targetRef="besteller" targetElement="besteller.read"></flowElements>
+    <!-- the order of the incoming flows of the join is the order of its list: Kunde, Lieferant, Besteller, Bestellung (the request) -->
+    <flowElements xsi:type="flow:SequenceFlow" id="w-kunde-join" sourceRef="kunde" sourceElement="kunde.read" targetRef="join"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-lieferant-join" sourceRef="lieferant" sourceElement="lieferant.read" targetRef="join"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-besteller-join" sourceRef="besteller" sourceElement="besteller.read" targetRef="join"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-anfrage-join" sourceRef="fork" targetRef="join"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-join-neu" sourceRef="join" targetRef="neu"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-neu-bestellung" sourceRef="neu" targetRef="bestellung" targetElement="bestellung.create"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-kunde-fehlt" sourceRef="kundeFehlt" targetRef="antwort404"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-lieferant-fehlt" sourceRef="lieferantFehlt" targetRef="antwort422"></flowElements>
+    <flowElements xsi:type="flow:SequenceFlow" id="w-besteller-fehlt" sourceRef="bestellerFehlt" targetRef="antwort422b"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w13" sourceRef="bestellung" sourceElement="bestellung.create" targetRef="summe"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w14" sourceRef="konflikt" targetRef="antwort409"></flowElements>
     <flowElements xsi:type="flow:SequenceFlow" id="w15" sourceRef="summe" targetRef="zuMaske"></flowElements>
