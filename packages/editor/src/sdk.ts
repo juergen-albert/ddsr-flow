@@ -19,7 +19,7 @@ export {
   type InstanceRow,
 } from './instance';
 export {
-  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, mappingOf, outputType, rowIn, rowInputType, rowOutputType, sameType, text as typeText, valueTypeName,
+  ANY, CASTABLE, EXCEPTION, SERIALIZABLE, UNTYPED, classifierOf, family, familyOf, fits, instancesOf, joinItem, joinType, mappingOf, outputType, rowIn, rowInputType, rowOutputType, sameType, text as typeText, valueTypeName,
   type TypeFamily, type WireType,
 } from './types';
 export { clock, live, short as shortValue, valueOf } from './live';

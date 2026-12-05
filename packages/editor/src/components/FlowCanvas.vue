@@ -15,7 +15,7 @@ import { RED_DEFS } from '../red';
 import TriggerButton from './TriggerButton.vue';
 import { isInstance } from '../instance';
 import { isManualStart, triggerText } from '../trigger';
-import { conditionLabel, isDefault, placeLabels, wirePoint } from '../wire-labels';
+import { conditionLabel, isDefault, joinInputName, placeLabels, wirePoint } from '../wire-labels';
 import { bundleDefinitionText, bundleLinks, bundleSubtitle, editorBundles, shapeOf, type ShapeCanvas, type ShapeComponent, type ShapeDef } from '../editor-bundles';
 import { operatorText } from '../operators';
 import { FAMILY_LABEL, familyOf, outputType, text as typeText, wireType, type TypeFamily } from '../types';
@@ -100,7 +100,7 @@ const shapes = computed<Shape[]>(() => {
 
 const edges = computed(() => {
   void props.rev;
-  const out: Array<{ flow: SequenceFlow; d: string; ends: WireEnds; wps: Point[]; label?: string; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number; lx: number; ly: number }> = [];
+  const out: Array<{ flow: SequenceFlow; d: string; ends: WireEnds; wps: Point[]; label?: string; input?: boolean; otherwise: boolean; type?: string; pill: boolean; family: TypeFamily; exception: boolean; problem?: string; mx: number; my: number; lx: number; ly: number }> = [];
   const walk = (c: FlowElementsContainer) => {
     for (const f of flowsOf(c)) {
       if (!f.sourceRef || !f.targetRef) continue;
@@ -119,7 +119,9 @@ const edges = computed(() => {
       // the nodes; a pill wider than the gap would cover them); else the colour and the tooltip tell.
       const room = back || wps.length ? Infinity : tx - sx;
       // the condition of a wire after a gateway, or "sonst" on its default: always shown (clicking it selects the wire)
-      const condition = conditionLabel(f);
+      // a wire into a join: its name (the key of its value in the output of the join)
+      const joinName = conditionLabel(f) ? undefined : joinInputName(f, flowsOf(c));
+      const condition = conditionLabel(f) ?? joinName;
       // the condition in the middle of the wire, below its pill (placeLabels below moves it off other pills and labels)
       const pill = !!type && room > pillWidth(type) + 16;
       const mid = wps.length ? middleOf(ends, wps) : back ? { x: (sx + tx) / 2, y: low - 6 } : wirePoint(sx, sy, tx, ty, 0.5);
@@ -127,7 +129,7 @@ const edges = computed(() => {
       out.push({
         type, pill, family: familyOf(wt.type), exception: wt.type.kind === 'exception', problem: wt.problem,
         flow: f, d, ends, wps,
-        label: condition, otherwise: isDefault(f), mx: wps.length ? mid.x : (sx + tx) / 2, my: wps.length ? mid.y - 6 : back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
+        label: condition, input: !!joinName, otherwise: isDefault(f), mx: wps.length ? mid.x : (sx + tx) / 2, my: wps.length ? mid.y - 6 : back ? low - 6 : (sy + ty) / 2 - 6, lx: at.x, ly: at.y,
       });
     }
     for (const n of nodesOf(c)) if (isA(n as unknown as EObject, 'SubProcess')) walk(n as unknown as FlowElementsContainer);
@@ -574,11 +576,11 @@ Drag or double-click: insert a bend point</title>
       </g>
       <!-- conditions on the wires after a gateway ("else" on the default): on top, a click selects the wire -->
       <g class="labels">
-        <g v-for="e in edges.filter((x) => x.label)" :key="'c' + e.flow.id" class="edge-label" :class="{ otherwise: e.otherwise, selected: selected === (e.flow as unknown) }"
+        <g v-for="e in edges.filter((x) => x.label)" :key="'c' + e.flow.id" class="edge-label" :class="{ otherwise: e.otherwise, input: e.input, selected: selected === (e.flow as unknown) }"
            :transform="`translate(${e.lx},${e.ly})`" @mousedown.stop="emit('select', e.flow as unknown as EObject)">
           <rect :x="-labelWidth(e.label!) / 2" y="-8" :width="labelWidth(e.label!)" height="15" rx="3" />
           <text y="3">{{ e.label }}</text>
-          <title>{{ e.otherwise ? 'else: when no other condition is true' : 'when ' + e.flow.conditionExpression?.body }} – click to select the wire</title>
+          <title>{{ e.input ? 'input ' + e.flow.name + ' of the join: the key of its value in the output' : e.otherwise ? 'else: when no other condition is true' : 'when ' + e.flow.conditionExpression?.body }} – click to select the wire</title>
         </g>
       </g>
       <!-- type pills on top of the nodes, so that they stay readable where wires are short -->
@@ -662,6 +664,7 @@ Drag or double-click: insert a bend point</title>
 .flow-canvas .edge-label rect { fill: var(--canvas); stroke: var(--line); stroke-width: 1; }
 .flow-canvas .edge-label text { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); text-anchor: middle; }
 .flow-canvas .edge-label.otherwise text { font-style: italic; fill: var(--muted); }
+.flow-canvas .edge-label.input text { font-weight: 600; }
 .flow-canvas .edge-label.selected rect { stroke: var(--accent); stroke-width: 2; }
 .flow-canvas .edge-label:hover rect { stroke: var(--accent); }
 .flow-canvas .arrowhead { fill: var(--edge); }

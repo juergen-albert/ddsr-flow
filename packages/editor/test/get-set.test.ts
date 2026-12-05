@@ -18,8 +18,9 @@ import { outputType, text } from '../src/types.js';
 import { manualDef, setTypeChoice } from '../src/trigger.js';
 import { boxPorts } from '../../engine-instances/src/editor/geometry.js';
 import {
-  choicesAt, featureType, getOutputType, pathInputType, pathSubtitle, removeStep, setLiteralType, setStep, stepsOf,
+  choicesAt, featureType, getOutputType, joinChoices, pathInputType, pathSubtitle, removeStep, setLiteralType, setStep, stepsOf, typeAlong,
 } from '../../engine-operators/src/editor/path.js';
+import { joinItem, joinType } from '../src/types.js';
 import { featureName } from '../../engine-operators/src/path.js';
 import { loadPayloadModels, missingNsURIs } from '../src/models.js';
 import { registeredObject } from '@ddsr-flow/engine';
@@ -219,5 +220,28 @@ describe('payload models from the server (DDSR #256): the classes the catalog na
     const f = registeredObject(`${CLUSTERS}#//occupancysensing/Occupancy/occupied`);
     expect(featureName(f)).toBe('occupied');
     expect(registeredObject(`${CLUSTERS}#//occupancysensing/Nothing`)).toBeUndefined();
+  });
+});
+
+describe('the output of a join as the input of a path (named join inputs, 2026-12-05)', () => {
+  const kunde = { kind: 'value' as const, name: 'Kunde', many: false };
+  const anfrage = { kind: 'value' as const, name: 'string', many: false };
+
+  it('with names: an object {name: type}; a step takes an input by its name, a number is not an input', () => {
+    const t = joinType([kunde, anfrage], ['kunde', 'anfrage']);
+    expect(text(t)).toBe('{kunde: Kunde, anfrage: string}');
+    expect(joinChoices(t)).toEqual(['kunde', 'anfrage']);
+    expect(joinItem(t, 'anfrage')).toBe(anfrage);
+    expect(joinItem(t, '1')).toBeUndefined();
+    expect(text(typeAlong(t, [{ name: 'kunde' }]))).toBe('Kunde');
+    expect(typeAlong(t, [{ name: 'x' }]).kind).toBe('any');
+  });
+
+  it('without names: the list [A, B]; a step takes an input by its number', () => {
+    const t = joinType([kunde, anfrage]);
+    expect(text(t)).toBe('[Kunde, string]');
+    expect(joinChoices(t)).toEqual(['0', '1']);
+    expect(text(typeAlong(t, [{ name: '1' }]))).toBe('string');
+    expect(typeAlong(t, [{ name: 'kunde' }]).kind).toBe('any');
   });
 });

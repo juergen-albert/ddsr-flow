@@ -16,7 +16,7 @@ import { dataTypeName, get } from '@ddsr-flow/catalog';
 import { containerOf, flowsOf, isA, kind } from './document.js';
 import { instanceRows, portKey, type InstanceRow } from './instance.js';
 import { declaredType } from '@ddsr-flow/engine/validate';
-import { registeredObject } from '@ddsr-flow/engine';
+import { joinNames, registeredObject } from '@ddsr-flow/engine';
 import { manualDef } from './trigger.js';
 import { wireContributions } from './editor-bundles.js';
 
@@ -42,8 +42,13 @@ export interface WireType {
    * The output of a join (ParallelGateway with two or more incoming wires): a list with one value
    * per incoming wire, in the order of the incoming wires (the order of the sequence flows in the
    * process); name [A, B, …]. A node "Get" with the step 0, 1, … takes one of them.
+   * With named inputs (each incoming wire has a name, docs/wires-and-messaging.md §10): an object;
+   * names has the name of each item, the name of the type is {kunde: Kunde, …}, and a get node or a
+   * path field of a new node takes an item by its name.
    */
   items?: WireType[];
+  /** The names of the items (a join with named inputs), in the order of items. */
+  names?: string[];
 }
 
 /**
@@ -195,16 +200,33 @@ export function outputType(n: FlowNode, element?: EObject, feature?: EObject, se
   seen.add(n);
   const c = containerOf(n as unknown as EObject) as FlowElementsContainer | undefined;
   const incoming = c ? flowsOf(c).filter((f) => f.targetRef === n) : [];
-  // a join gives the list of the values of its inputs, in the order of the incoming wires
-  if (kind(n as unknown as EObject) === 'ParallelGateway' && incoming.length > 1) return joinType(incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen)));
+  // a join gives the list of the values of its inputs, in the order of the incoming wires (named inputs: an object)
+  if (kind(n as unknown as EObject) === 'ParallelGateway' && incoming.length > 1) {
+    return joinType(incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen)), joinNames(incoming));
+  }
   const types = incoming.map((f) => outputType(f.sourceRef, f.sourceElement, f.sourceFeature, seen));
   const known = types.filter((t) => t.kind !== 'any');
   if (!known.length) return ANY;
   return known.every((t) => sameType(t, known[0])) ? known[0] : ANY;
 }
 
-/** The type of the output of a join: the list of the types of its inputs, in their order. */
-export const joinType = (items: WireType[]): WireType => ({ kind: 'value', name: `[${items.map(text).join(', ')}]`, many: false, items });
+/**
+ * The type of the output of a join: the list of the types of its inputs, in their order; with the
+ * names of the inputs, the object {name: type, …}.
+ */
+export function joinType(items: WireType[], names?: string[]): WireType {
+  if (names?.length === items.length) {
+    return { kind: 'value', name: `{${items.map((t, i) => `${names[i]}: ${text(t)}`).join(', ')}}`, many: false, items, names };
+  }
+  return { kind: 'value', name: `[${items.map(text).join(', ')}]`, many: false, items };
+}
+
+/** The type of an item of a join type by its name (named inputs) or by its index; undefined: there is no such item. */
+export function joinItem(t: WireType, step: string): WireType | undefined {
+  if (!t.items) return undefined;
+  const at = t.names ? t.names.indexOf(step) : /^\d+$/.test(step) ? Number(step) : -1;
+  return at >= 0 ? t.items[at] : undefined;
+}
 
 /** The type an input takes (its bundle says; else any). */
 export function inputType(n: FlowNode, element?: EObject): WireType {

@@ -7,10 +7,10 @@ import type { FlowElementsContainer, FlowNode } from '@ddsr-flow/model/core';
 import { FlowFactory } from '@ddsr-flow/model/core';
 import { OperatorsFactory, type PathStep, type SetTask } from '@ddsr-flow/model/operators';
 import {
-  ANY, LANGUAGE_URI, choiceTypeName, classRef, classifierOf, containerOf, defaultLiteral, family, flowsOf, fromTypeChoice, kind, outputType, sameType,
+  ANY, LANGUAGE_URI, choiceTypeName, classRef, classifierOf, containerOf, defaultLiteral, family, flowsOf, fromTypeChoice, joinItem, kind, outputType, sameType,
   typeChoiceOf, typedValueText, valueLanguageOf, valueTypeName, type ValueLanguage, type WireType,
 } from '@ddsr-flow/editor/sdk';
-import { featureName, featureRef, literalType, pathText, resolveFeature, type LiteralType } from '../path.js';
+import { featureName, featureRef, literalType, pathText, resolveFeature, type LiteralType, type StepLike } from '../path.js';
 import { classKeyOf } from '../new.js';
 import { readReplaceLiteral } from '../replace.js';
 
@@ -62,7 +62,7 @@ export function featureType(feature: EObject): WireType {
  * The feature a step stands for: the feature of that name of the type before it (the model keeps a
  * reference by nsURI, which may not resolve here), else its feature when it resolves.
  */
-function stepFeature(step: PathStep, before: WireType): EObject | undefined {
+function stepFeature(step: StepLike, before: WireType): EObject | undefined {
   const name = step.name || featureName(step.feature);
   const own = featuresOf(before.classifier)?.find((f) => (f as unknown as FeatureLike).getName() === name);
   if (own) return own;
@@ -75,16 +75,29 @@ function stepFeature(step: PathStep, before: WireType): EObject | undefined {
  * makes the rest many (the engine takes the steps on each element); a step without a known
  * feature: any.
  */
-export function typeAfter(n: FlowNode, count: number): WireType {
-  let t = pathInputType(n);
+export const typeAfter = (n: FlowNode, count: number): WireType => typeAlong(pathInputType(n), stepsOf(n).slice(0, count));
+
+/**
+ * The type of the value after the steps, from the type start. The output of a join: a step takes
+ * one of its inputs, by its name (named inputs) or by its number (a list); a number on a list: one
+ * element. A list on the path makes the rest many; a step without a known feature: any.
+ */
+export function typeAlong(start: WireType, steps: readonly StepLike[]): WireType {
+  let t = start;
   let many = t.kind === 'value' && t.many;
-  for (const step of stepsOf(n).slice(0, count)) {
-    // a number: one element of a list (the output of a join: the value of that input)
-    const index = (step.name ?? '').trim();
-    if (/^\d+$/.test(index) && t.kind === 'value' && (t.items || t.many)) {
-      t = t.items ? t.items[Number(index)] ?? ANY : { ...t, many: false };
+  for (const step of steps) {
+    const name = (step.name ?? '').trim() || featureName(step.feature) || '';
+    // the output of a join: the value of one of its inputs
+    if (t.kind === 'value' && t.items) {
+      t = joinItem(t, name) ?? ANY;
       if (t.kind !== 'value') return ANY;
       many = t.many;
+      continue;
+    }
+    // a number: one element of a list
+    if (/^\d+$/.test(name) && t.kind === 'value' && t.many) {
+      t = { ...t, many: false };
+      many = false;
       continue;
     }
     const f = stepFeature(step, t);
@@ -101,6 +114,15 @@ export const getOutputType = (n: FlowNode): WireType => typeAfter(n, stepsOf(n).
 
 /** The features offered at a step (index): those of the type before it; undefined: unknown type (a free name). */
 export const choicesAt = (n: FlowNode, index: number): EObject[] | undefined => featuresOf(typeAfter(n, index).classifier);
+
+/** The inputs of a join offered at a step (index): their names (named inputs) or their numbers; undefined: not after a join. */
+export const joinChoicesAt = (n: FlowNode, index: number): string[] | undefined => joinChoices(typeAfter(n, index));
+
+/** The steps that take an input of a join type: its names, else 0, 1, …; undefined: not a join type. */
+export function joinChoices(t: WireType): string[] | undefined {
+  if (t.kind !== 'value' || !t.items) return undefined;
+  return t.names ?? t.items.map((_, i) => String(i));
+}
 
 /**
  * Sets the step at index (index = the number of steps: a new step at the end) to a feature or, for

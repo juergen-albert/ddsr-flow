@@ -18,6 +18,17 @@ export function conditionLabel(f: SequenceFlow): string | undefined {
   return isDefault(f) ? 'else' : undefined;
 }
 
+/**
+ * The name of a wire into a join (ParallelGateway with two or more incoming wires): the key of its
+ * value in the output of the join (docs/wires-and-messaging.md §10); else undefined.
+ */
+export function joinInputName(f: SequenceFlow, flows: readonly SequenceFlow[]): string | undefined {
+  const t = f.targetRef as unknown as { eClass?(): { getName(): string | null } } | undefined;
+  if (t?.eClass?.().getName() !== 'ParallelGateway' || flows.filter((x) => x.targetRef === f.targetRef).length < 2) return undefined;
+  const name = (f.name ?? '').trim();
+  return name ? cutText(name, EDGE_LABEL) : undefined;
+}
+
 /** Text cut to n characters, with … when longer. */
 export const cutText = (t: string, n: number): string => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 

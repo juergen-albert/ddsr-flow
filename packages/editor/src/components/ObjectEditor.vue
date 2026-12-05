@@ -12,8 +12,10 @@ import { isResolved, resolveRef } from '@ddsr-flow/catalog';
 import { isManualStart } from '../trigger';
 import ExpressionField from './ExpressionField.vue';
 import { CodeField } from '../code-field';
-import { arrivingType } from '../types';
-import type { FlowNode } from '@ddsr-flow/model/core';
+import { arrivingType, outputType, text as typeText } from '../types';
+import { containerOf, flowsOf } from '../document';
+import { joinNameProblem } from '@ddsr-flow/engine';
+import type { FlowElementsContainer, FlowNode, SequenceFlow } from '@ddsr-flow/model/core';
 
 defineOptions({ name: 'ObjectEditor' });
 const props = defineProps<{ obj: EObject; doc: FlowDocument; rev: number; depth?: number }>();
@@ -36,6 +38,22 @@ function hasFormDefinition(o: EObject): boolean {
   const defs = (o as unknown as { eventDefinitions?: { toArray?(): EObject[] } }).eventDefinitions?.toArray?.() ?? [];
   return defs.some((d) => ['FormEventDefinition', 'FormResultEventDefinition'].includes(d.eClass().getName() ?? ''));
 }
+/**
+ * A wire into a join (two or more incoming wires): its name is the key of its value in the output
+ * of the join (docs/wires-and-messaging.md §10). The inspector shows the output type of the join
+ * and why the names do not give an object (only some wires have a name, a name twice).
+ */
+const joinInput = computed(() => {
+  void props.rev;
+  if (cls.value.getName() !== 'SequenceFlow') return undefined;
+  const f = props.obj as unknown as SequenceFlow;
+  const join = f.targetRef;
+  if (!join || (join as unknown as EObject).eClass().getName() !== 'ParallelGateway') return undefined;
+  const c = containerOf(join as unknown as EObject) as FlowElementsContainer | undefined;
+  const ins = c ? flowsOf(c).filter((x) => x.targetRef === join) : [];
+  if (ins.length < 2) return undefined;
+  return { output: typeText(outputType(join)), problem: joinNameProblem(ins) };
+});
 const manyAttributes = computed(() => attributesOf(cls.value).filter((a) => a.isMany()));
 // an instance box: selector and ports have their own panel (BoxPanel, ⚙); data associations do not apply
 const BOX_SKIP = new Set(['selector', 'inputs', 'outputs', 'dataInputAssociations', 'dataOutputAssociations']);
@@ -138,6 +156,12 @@ const title = (o: EObject) => o.eClass().getName();
   <div class="object-editor" :class="'depth-' + (depth ?? 0)">
     <ExpressionField v-if="isExpression" :expr="obj as any" :rev="rev" />
     <FormViewComposer v-else :key="cls.getName() ?? ''" :component="form" :model="obj" />
+    <div v-if="joinInput" class="field join-input">
+      <small>Input of a join: <b>name</b> is the key of its value in the output of the join.
+        Give a name to all incoming wires (an object), or to none (a list in the order of the wires).</small>
+      <small>Output of the join: <code>{{ joinInput.output }}</code></small>
+      <small v-if="joinInput.problem" class="problem">{{ joinInput.problem }}</small>
+    </div>
     <div v-if="isScript" class="field">
       <label>script <small>({{ scriptFormat === 'http://ecma-international.org/ecma-262' ? 'JavaScript: msg, payload, instance' : 'OCL: self = value' }}; Mod-Enter or leave the field to apply)</small></label>
       <CodeField :value="script" :language="scriptFormat" :context="scriptContext" multiline label="Script" @change="setScript" />
@@ -194,6 +218,8 @@ const title = (o: EObject) => o.eClass().getName();
 <style scoped>
 .field { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .field label { font-size: 12px; color: var(--muted); }
+.join-input small { color: var(--muted); }
+.join-input .problem { color: var(--error); }
 .field select, .field textarea { font: inherit; padding: 3px 4px; }
 .contained { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
 .contained-head { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

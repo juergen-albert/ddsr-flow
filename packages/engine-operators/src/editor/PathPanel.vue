@@ -13,7 +13,7 @@ import { LANGUAGE_LABEL, PRIMITIVE_TYPES, VALUE_LANGUAGES, typeText, type ClassC
 import { CODE_FIELD, type CodeContext } from '@ddsr-flow/editor/sdk';
 import { featureName, readLiteral } from '../path.js';
 import {
-  choicesAt, getOutputType, hasReplaceType, isGet, isReplace, pathInputType, removeStep, replaceBody, replaceChoice, replaceLanguage, replaceOutputType,
+  choicesAt, getOutputType, hasReplaceType, isGet, isReplace, joinChoicesAt, pathInputType, removeStep, replaceBody, replaceChoice, replaceLanguage, replaceOutputType,
   replaceProblem, replaceTypeName, setLiteralType, setReplaceBody, setReplaceLanguage, setReplaceType, setStep, stepsOf, typeAfter,
 } from './path.js';
 
@@ -43,16 +43,20 @@ const PLACEHOLDER: Record<ValueLanguage, string> = { literal: 'Value', ocl: 'not
 const CodeField = inject(CODE_FIELD)!;
 const codeContext = computed<CodeContext>(() => ({ role: 'value', input: input.value }));
 
-interface Row { index: number; name: string; feature?: EObject; choices?: EObject[]; type: string }
+/** A row: a feature of a class (choices), an input of a join (inputs: names or numbers), else a free name. */
+interface Row { index: number; name: string; feature?: EObject; choices?: EObject[]; inputs?: string[]; type: string }
 /** One row per step and one empty row at the end (the next step), unless the value there has no features. */
 const rows = computed<Row[]>(() => {
   void props.rev;
   const steps = stepsOf(props.node);
-  const out: Row[] = steps.map((s, i) => ({ index: i, name: s.name ?? '', feature: s.feature ?? undefined, choices: choicesAt(props.node, i), type: typeText(typeAfter(props.node, i + 1)) }));
+  const out: Row[] = steps.map((s, i) => ({
+    index: i, name: s.name ?? '', feature: s.feature ?? undefined, choices: choicesAt(props.node, i), inputs: joinChoicesAt(props.node, i), type: typeText(typeAfter(props.node, i + 1)),
+  }));
   const next = choicesAt(props.node, steps.length);
+  const inputs = joinChoicesAt(props.node, steps.length);
   const end = typeAfter(props.node, steps.length);
-  // a primitive value has no further step; an unknown type may (a free name)
-  if (next?.length || (!next && end.kind !== 'value')) out.push({ index: steps.length, name: '', choices: next, type: '' });
+  // a primitive value has no further step; an unknown type may (a free name); after a join: one of its inputs
+  if (next?.length || inputs?.length || (!next && end.kind !== 'value')) out.push({ index: steps.length, name: '', choices: next, inputs, type: '' });
   return out;
 });
 
@@ -95,7 +99,12 @@ function setLiteral(v: string) { set.value.value = v; }
       <small>Path <span class="muted">(from the value of the token: {{ typeText(input) }}<template v-if="replace">; empty: replace the whole value</template>)</span></small>
       <div v-for="row in rows" :key="row.index" class="step">
         <span class="dot">.</span>
-        <select v-if="row.choices" :value="row.name" @change="choose(row, ($event.target as HTMLSelectElement).value)">
+        <select v-if="row.inputs" :value="row.name" @change="stepName(row, ($event.target as HTMLSelectElement).value)">
+          <option value="">{{ row.index < stepsOf(node).length ? '(remove step)' : 'Select an input of the join …' }}</option>
+          <option v-if="row.name && !row.inputs.includes(row.name)" :value="row.name">{{ row.name }} (unknown)</option>
+          <option v-for="i in row.inputs" :key="i" :value="i">{{ i }}</option>
+        </select>
+        <select v-else-if="row.choices" :value="row.name" @change="choose(row, ($event.target as HTMLSelectElement).value)">
           <option value="">{{ row.index < stepsOf(node).length ? '(remove step)' : 'Select a property …' }}</option>
           <option v-if="row.name && !row.choices.some((c) => featureName(c) === row.name)" :value="row.name">{{ row.name }} (unknown)</option>
           <option v-for="c in row.choices" :key="featureName(c)" :value="featureName(c)">{{ label(c) }}</option>

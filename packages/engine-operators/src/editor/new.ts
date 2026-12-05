@@ -5,11 +5,15 @@ import type { EObject } from '@emfts/core';
 import type { FlowNode } from '@ddsr-flow/model/core';
 import { OperatorsFactory, type FieldAssignment, type NewTask } from '@ddsr-flow/model/operators';
 import { FlowFactory } from '@ddsr-flow/model/core';
-import { ANY, classRef, classifierOf, kind, valueTypeName, type WireType } from '@ddsr-flow/editor/sdk';
+import { ANY, arrivingType, classRef, classifierOf, kind, typeText as wireText, valueTypeName, type WireType } from '@ddsr-flow/editor/sdk';
 import { featureRef } from '../path.js';
-import { classKeyName, classKeyOf, fieldName, isRequired, resolveClass, settableFeatures, type ClassLike, type FeatureLike } from '../new.js';
+import { classKeyName, classKeyOf, fieldName, fieldPath, isRequired, pathFieldProblem, resolveClass, settableFeatures, type ClassLike, type FeatureLike } from '../new.js';
+import { featureType, typeAlong } from './path.js';
+import { PATH } from '@ddsr-flow/engine';
 
 const OCL = 'http://www.omg.org/spec/OCL';
+/** A path as the value of a field (a.b.c over the value of the token): typed here, read by the engine without a language. */
+export { PATH };
 
 export const isNew = (n: unknown): boolean => !!n && kind(n as EObject) === 'NewTask';
 
@@ -113,6 +117,42 @@ export function setNewField(n: FlowNode | EObject, row: Pick<NewRow, 'name' | 'f
 export function setNewFieldLanguage(n: FlowNode | EObject, row: Pick<NewRow, 'name'>, language: string): void {
   const field = newFields(n).find((a) => fieldName(a) === row.name);
   if (field?.value) field.value.language = language;
+}
+
+/** The check of a path field: the type at the path, and why it does not fit the feature. */
+export interface PathCheck {
+  /** The type at the path ('' when the type is not known here). */
+  type: string;
+  problem?: string;
+  /** True when the type at the path is not known (a source without a type): not checked. */
+  unchecked?: boolean;
+}
+
+const supertypeOf = (a: EObject | undefined, b: EObject | undefined): boolean => {
+  const c = a as unknown as { isSuperTypeOf?(o: unknown): boolean } | undefined;
+  return !!b && !!c?.isSuperTypeOf?.(b);
+};
+
+/** Whether a value of type t fits a feature of type f (same family, many as the feature; a subclass fits its class). */
+function fitsFeature(t: WireType, f: WireType): boolean {
+  if (t.many !== f.many) return false;
+  if (t.name === f.name || (t.name === 'integer' && f.name === 'number')) return true;
+  return supertypeOf(f.classifier, t.classifier);
+}
+
+/**
+ * The type of a path field over the value that arrives at the node (e.g. the object of a join with
+ * named inputs: kunde, anfrage.positionen), checked against the type of the feature.
+ */
+export function checkPath(n: FlowNode | EObject, row: Pick<NewRow, 'feature'>, body: string): PathCheck {
+  const syntax = pathFieldProblem(body);
+  if (syntax) return { type: '', problem: syntax };
+  const t = typeAlong(arrivingType(n as FlowNode), fieldPath(body).map((name) => ({ name })));
+  if (t.kind !== 'value') return { type: '', unchecked: true };
+  if (!row.feature) return { type: wireText(t) };
+  const f = featureType(row.feature as unknown as EObject);
+  if (f.kind !== 'value') return { type: wireText(t), unchecked: true };
+  return fitsFeature(t, f) ? { type: wireText(t) } : { type: wireText(t), problem: `${wireText(t)} does not match ${wireText(f)}` };
 }
 
 /** The type of the output of a new node: the class (any when there is no class). */
