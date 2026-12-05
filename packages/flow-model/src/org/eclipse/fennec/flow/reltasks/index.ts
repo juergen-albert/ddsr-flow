@@ -33,4 +33,5 @@ export { DbPortImpl } from './DbPortImpl.js';
 
 // Enums
 export { ResultKind, getResultKind, getResultKindByLiteral } from './ResultKind.js';
+export { ReadResult, getReadResult, getReadResultByLiteral } from './ReadResult.js';
 export { DbOperation, getDbOperation, getDbOperationByLiteral } from './DbOperation.js';

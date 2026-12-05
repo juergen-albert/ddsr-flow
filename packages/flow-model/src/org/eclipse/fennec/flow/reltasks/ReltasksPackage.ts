@@ -9,6 +9,7 @@ import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageR
 import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
 import { ReltasksFactory } from './ReltasksFactory.js';
 import { ResultKind } from './ResultKind.js';
+import { ReadResult } from './ReadResult.js';
 import { DbOperation } from './DbOperation.js';
 
 /**
@@ -77,6 +78,7 @@ export class ReltasksPackage extends BasicEPackage {
     DB_PORT__LIMIT: null as unknown as EAttribute | EReference,
     DB_PORT__RESULT: null as unknown as EAttribute | EReference,
     RESULT_KIND: null as unknown as EEnum,
+    READ_RESULT: null as unknown as EEnum,
     DB_OPERATION: null as unknown as EEnum,
   };
 
@@ -385,6 +387,38 @@ export class ReltasksPackage extends BasicEPackage {
     ReltasksPackage.Literals.RESULT_KIND = resultKindEnumType;
     this.getEClassifiers().push(resultKindEnumType);
 
+    // Create ReadResult enum
+    const readResultEnumType = new BasicEEnum();
+    readResultEnumType.setName('ReadResult');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LIST");
+      literal.setValue(0);
+      literal.setLiteral("LIST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReadResult.LIST);
+      readResultEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FIRST");
+      literal.setValue(1);
+      literal.setLiteral("FIRST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReadResult.FIRST);
+      readResultEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "What the READ port of a DbBox gives (2026-12-05): always objects of the class of the box. LIST: a list of the objects (empty when none). FIRST: the first object; when no row fits the condition, a failure of kind persistence with the code NotFound (to the error output of the port). There is no EXISTS: a port does not pass its input through (ResultKind.EXISTS stays for DbQueryTask only).");
+      readResultEnumType.getEAnnotations().push(annotation);
+    }
+    ReltasksPackage.Literals.READ_RESULT = readResultEnumType;
+    this.getEClassifiers().push(readResultEnumType);
+
     // Create DbOperation enum
     const dbOperationEnumType = new BasicEEnum();
     dbOperationEnumType.setName('DbOperation');
@@ -431,7 +465,7 @@ export class ReltasksPackage extends BasicEPackage {
     {
       const annotation = new BasicEAnnotation();
       annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
-      annotation.getDetails().putByKey("documentation", "The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST, FIRST or EXISTS). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key.");
+      annotation.getDetails().putByKey("documentation", "The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST: a list; FIRST: one object, else NotFound). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key.");
       dbOperationEnumType.getEAnnotations().push(annotation);
     }
     ReltasksPackage.Literals.DB_OPERATION = dbOperationEnumType;
@@ -475,7 +509,7 @@ export class ReltasksPackage extends BasicEPackage {
     (ReltasksPackage.Literals.DB_PORT__ORDER_BY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (ReltasksPackage.Literals.DB_PORT__DESCENDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (ReltasksPackage.Literals.DB_PORT__LIMIT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
-    (ReltasksPackage.Literals.DB_PORT__RESULT as BasicEAttribute).setEType(ReltasksPackage.Literals.RESULT_KIND);
+    (ReltasksPackage.Literals.DB_PORT__RESULT as BasicEAttribute).setEType(ReltasksPackage.Literals.READ_RESULT);
 
     // ============================================
     // Set EOpposites (must be done after all features are created) (#59)

@@ -8,7 +8,7 @@
 import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 import type { BaseElement } from '../index.js';
 import type { DbOperation } from './DbOperation.js';
-import type { ResultKind } from './ResultKind.js';
+import type { ReadResult } from './ReadResult.js';
 
 /**
  * DbPort
@@ -21,6 +21,6 @@ export interface DbPort extends BaseElement {
   orderBy?: string;
   descending?: boolean;
   limit?: number;
-  result?: ResultKind;
+  result?: ReadResult;
 
 }

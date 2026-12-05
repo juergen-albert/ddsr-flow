@@ -37,6 +37,13 @@
     <eLiterals name="FIRST" value="1"/>
     <eLiterals name="EXISTS" value="2"/>
   </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="ReadResult">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="What the READ port of a DbBox gives (2026-12-05): always objects of the class of the box. LIST: a list of the objects (empty when none). FIRST: the first object; when no row fits the condition, a failure of kind persistence with the code NotFound (to the error output of the port). There is no EXISTS: a port does not pass its input through (ResultKind.EXISTS stays for DbQueryTask only)."/>
+    </eAnnotations>
+    <eLiterals name="LIST"/>
+    <eLiterals name="FIRST" value="1"/>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="DatabaseTask" abstract="true" eSuperTypes="#//MappingTask">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="A task that reads or writes a database with a mapping set (prototype, docs/shop-service.md). The service flow.relational.databases of the engine opens the database (the server: SQLite through node:sqlite, the file &lt;data&gt;/relational/&lt;database&gt;.sqlite or FLOW_RELATIONAL_DB). A failure is of kind persistence (code NotFound, Constraint, InvalidQuery, Unavailable); it goes to an error boundary event of the task, else to the exception output of the box the token came out of last."/>
@@ -104,7 +111,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="DbOperation">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-      <details key="documentation" value="The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST, FIRST or EXISTS). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key."/>
+      <details key="documentation" value="The operation of a port of a DbBox. CREATE, UPDATE: an object of the class (with its contained objects) is written in one transaction; the output is the written object with the keys of the database. UPDATE needs the key, and the row must exist (else NotFound). READ: the value of the token gives the parameters of the condition; the output is the objects of the class (result LIST: a list; FIRST: one object, else NotFound). DELETE: the value of the token is the key (an object with the id features, or one value for a single id); the row and the rows of the contained objects are removed; the output is the key."/>
     </eAnnotations>
     <eLiterals name="CREATE"/>
     <eLiterals name="READ" value="1"/>
@@ -156,9 +163,9 @@
         <details key="documentation" value="READ: the most root objects (default 100, at most 1000)."/>
       </eAnnotations>
     </eStructuralFeatures>
-    <eStructuralFeatures xsi:type="ecore:EAttribute" name="result" eType="#//ResultKind" defaultValueLiteral="LIST">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="result" eType="#//ReadResult" defaultValueLiteral="LIST">
       <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
-        <details key="documentation" value="READ: LIST (default), FIRST (the first object, or null) or EXISTS (the value of the token goes on unchanged when a row is found, else a failure NotFound)."/>
+        <details key="documentation" value="READ: LIST (default: a list of the objects of the class) or FIRST (one object of the class; no row: a failure NotFound to the error output of the port). The output is always objects of the class, never the input."/>
       </eAnnotations>
     </eStructuralFeatures>
   </eClassifiers>

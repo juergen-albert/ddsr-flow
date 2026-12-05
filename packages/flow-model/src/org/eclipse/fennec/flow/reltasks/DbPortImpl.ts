@@ -8,7 +8,7 @@
 import type { EClass, EStructuralFeature } from '@emfts/core';
 import type { BaseElement } from '../index.js';
 import { DbOperation } from './DbOperation.js';
-import { ResultKind } from './ResultKind.js';
+import { ReadResult } from './ReadResult.js';
 import { BaseElementImpl } from '../index.js';
 import type { DbPort } from './DbPort.js';
 import { ReltasksPackage } from './ReltasksPackage.js';
@@ -34,7 +34,7 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
   private _orderBy?: string;
   private _descending: boolean = false;
   private _limit: number = 0;
-  private _result: ResultKind = ResultKind.LIST;
+  private _result: ReadResult = ReadResult.LIST;
 
   /**
    * Returns the EClass of this object
@@ -188,11 +188,11 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
     }
   }
 
-  get result(): ResultKind {
+  get result(): ReadResult {
     return this._result!;
   }
 
-  set result(value: ResultKind) {
+  set result(value: ReadResult) {
     const oldValue = this._result;
     this._result = value;
     if (this.eDeliver()) {
@@ -270,7 +270,7 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
         super.eSet(feature, newValue);
         break;
       case DbPortImpl.RESULT:
-        this.result = newValue as ResultKind;
+        this.result = newValue as ReadResult;
         super.eSet(feature, newValue);
         break;
       default:
@@ -297,7 +297,7 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
       case DbPortImpl.LIMIT:
         return this._limit !== 0;
       case DbPortImpl.RESULT:
-        return this._result !== ResultKind.LIST;
+        return this._result !== ReadResult.LIST;
       default:
         return super.eIsSet(feature);
     }
@@ -328,7 +328,7 @@ export class DbPortImpl extends BaseElementImpl implements DbPort {
         this._limit = 0;
         return;
       case DbPortImpl.RESULT:
-        this._result = ResultKind.LIST;
+        this._result = ReadResult.LIST;
         return;
       default:
         super.eUnset(feature);
