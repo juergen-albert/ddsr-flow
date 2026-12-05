@@ -1,4 +1,4 @@
-# Shop-Dienst Ende zu Ende (Prototyp, Stand 2026-12-04)
+# Shop-Dienst Ende zu Ende (Prototyp, Stand 2026-12-05)
 
 Ein Dienst über dem Shop-Beispiel mit **Schreibzugriff auf eine Datenbank** und einer **Schnittstelle
 nach außen**. Entscheidungen Markus: Datenbank **SQLite eingebettet über `node:sqlite`** (keine
@@ -128,8 +128,11 @@ Klassen (Positionen, Adressen) gehen mit ihrem Container.
   `limit`, `result` LIST oder FIRST). READ gibt **immer** Objekte der Klasse: LIST eine Liste (auch
   leer), FIRST ein Objekt, keine Zeile → `NotFound` an den Fehlerausgang des Ports. Kein EXISTS am
   Port (seit 05.12.): ein Port reicht seinen Eingang nicht durch. Braucht ein späterer Schritt die
-  Anfrage, hält der Flow sie als **Prozessdaten** (Datenassoziationen, `engine-spi.md` §3.4a).
-- `CREATE`: ein Objekt der Klasse → das gespeicherte Objekt (mit den Schlüsseln der Datenbank).
+  Anfrage, führt der Flow sie sichtbar auf einem eigenen Zweig (Fork → Join, §7). Ein **einzelner Wert** als Eingang (Text, Zahl, Wahrheitswert, z. B. der Schlüssel aus
+  „Holen“; seit 05.12.) ist der Wert **jedes** Parameters der Bedingung (`kundennummer = :kundennummer`);
+  ein Objekt bindet wie bisher über den Pfad (`:kunde.kundennummer`).
+- `CREATE`: ein Objekt der Klasse → das gespeicherte Objekt (mit den Schlüsseln der Datenbank). Ein
+  Objekt ohne `eClass` (die Ausgabe von „Neu“) gilt als Objekt der Klasse der Box.
   Gibt es den Schlüssel schon → `Constraint`.
 - `UPDATE`: ein Objekt mit Schlüssel → das gespeicherte Objekt; ohne Schlüssel → `InvalidQuery`,
   Zeile fehlt → `NotFound`.
@@ -201,39 +204,58 @@ als `$ref`, `required`, `additionalProperties: false`); Sicherheitsschema `beare
 Jeder Flow hat einen ORM-Mapping-Knoten „Shop-Mapping“ (`shop.orm.xmi`, Datenbank `shop`), dessen
 Mapping-Draht in den Eingang „Mapping“ jeder DB-Box geht (§5). Eine DB-Box je Klasse.
 
-1. **`shop-bestellung-anlegen`**: vier DB-Boxen **Kunde** (`Kunde.READ`), **Lieferant**
-   (`Lieferant.READ`), **Besteller** (`Besteller.READ`, je FIRST: ein Objekt) und **Bestellung**
-   (`Bestellung.CREATE`), von links nach rechts auf einer Linie, alle vom selben Mapping-Knoten
-   gespeist (die Mapping-Drähte laufen oben über den Boxen und gehen in der Lücke vor jeder Box hinunter;
-   kein Draht läuft um eine Box). Anfrage POST → Maske→Domäne (`BestellAnfrage`) → Weiche „Positionen
-   gültig?“ (leer oder Menge ≤ 0 → Antwort 400 `InvalidOrder`) → `Kunde.READ` → `Lieferant.READ` →
-   `Besteller.READ` → Script „Bestellung bauen“ → `Bestellung.CREATE` → Summe → Domäne→Maske (`BestellBestaetigung`) → Antwort 201. Fehlerausgänge
-   der Ports: `Kunde.READ` → 404, `Lieferant.READ` und `Besteller.READ` → 422, `Bestellung.CREATE` → 409.
-   Am 04.12. vorübergehend eine Box „Shop“ mit allen vier Ports (die Drähte zwischen den Ports liefen um
-   die Box); seit 04.12. wieder eine Box je Klasse, jetzt mit Mapping-Draht und Fehlerausgang je Port.
-   **Prozessdaten** (seit 05.12., Datenassoziationen): „Anfrage → Bestellung“ hält die Anfrage als
-   `anfrage` (Ausgang); Kunde hält sein Objekt als `kunde`; Lieferant und Besteller nehmen `msg.anfrage`
-   als Eingang (`target = payload`) und halten ihr Objekt als `lieferant` bzw. `besteller`. „Bestellung
-   bauen“: `({ ...msg.anfrage, kunde: msg.kunde, lieferant: msg.lieferant, besteller: msg.besteller,
-   status: 'OFFEN', datum: jetzt })` – Referenzen auf die gelesenen Objekte, keine kopierten Schlüssel
-   (Status `OFFEN`: das Enum kennt kein `NEU`). CREATE schreibt die Fremdschlüssel aus den Referenzen
-   (manyToOne: Schlüssel des referenzierten Objekts) und schreibt die gelesenen Objekte nicht neu.
-   Die Lieferadresse ist eine neue `Adresse` ohne Kunde (nur von der Bestellung referenziert); CREATE
-   schreibt sie mit (neues Objekt mit Ersatzschlüssel) und setzt ihren Schlüssel in `lieferadresse_id`.
+1. **`shop-bestellung-anlegen`** (sichtbarer Datenfluss seit 05.12., ohne Datenassoziationen und ohne
+   Script „Bestellung bauen“):
+
+   ```
+                                              ┌▶ Holen kunde     ─▶ Kunde.read     ─┐ Kunde
+   Anfrage ─▶ Maske→Domäne ─▶ gültig? ─▶ Fork ─┼▶ Holen lieferant ─▶ Lieferant.read ─┤ Lieferant
+                                │ nein          ├▶ Holen besteller ─▶ Besteller.read ─┤ Besteller ─▶ Join ─┐
+                                ▼ 400           └────────────────────────────────────┘ Anfrage           │
+   ┌────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   └▶ Neu: Bestellung ─▶ Bestellung.create ─▶ Summe ─▶ Domäne→Maske ─▶ 201
+      (Fehlerausgänge: Kunde.read → 404, Lieferant.read / Besteller.read → 422, Bestellung.create → 409)
+   ```
+
+   Anfrage POST → Maske→Domäne (`BestellAnfrage`, ergibt eine `Bestellung` mit Stubs für Kunde,
+   Lieferant, Besteller) → Weiche „Positionen gültig?“ (leer oder Menge ≤ 0 → 400 `InvalidOrder`) →
+   **Fork** in vier Zweige. Drei Zweige: **„Holen“** (`ops:GetTask`, getypter Pfad `kunde.kundennummer`
+   → `string`, `lieferant.lieferantenId` → `int`, `besteller.personalnummer` → `int`) → READ-Port der
+   Box (FIRST, Bedingung `kundennummer = :kundennummer` usw.: der einzelne Wert ist der Parameter) → Join.
+   Der vierte Zweig trägt die Anfrage selbst zum Join. Der **Join** (BARRIER) gibt die Liste
+   `[Kunde, Lieferant, Besteller, Bestellung]` – Reihenfolge der eingehenden Drähte im Modell
+   (`w-kunde-join`, `w-lieferant-join`, `w-besteller-join`, `w-anfrage-join`); der Editor zeigt den Typ
+   `[Kunde, Lieferant, Besteller, any]` (die Masken-Aufgabe gibt `any`). **„Neu: Bestellung“**
+   (`ops:NewTask`, Klasse `Bestellung`) setzt die Felder mit JavaScript: `kunde = payload[0]`,
+   `lieferant = payload[1]`, `besteller = payload[2]` (Referenzen auf die gelesenen Objekte; „Neu“ setzt
+   seit 05.12. auch Querverweise), `lieferadresse = payload[3].lieferadresse`, `positionen =
+   payload[3].positionen`, `status = 'OFFEN'`, `datum = new Date().toISOString()`, `nummer = 0` (Pflicht-
+   Feature; 0 heißt: die Datenbank vergibt die Nummer, IDENTITY). → `Bestellung.CREATE` (die
+   Fremdschlüssel aus den Referenzen; die gelesenen Objekte werden nicht neu geschrieben; die
+   Lieferadresse ist eine neue `Adresse` mit Ersatzschlüssel) → Summe → Domäne→Maske
+   (`BestellBestaetigung`) → 201. Fehlerausgänge der Ports: `Kunde.READ` → 404, `Lieferant.READ` und
+   `Besteller.READ` → je eine Antwort 422, `Bestellung.CREATE` → 409. Ein Fehler in einem Zweig
+   beantwortet die Anfrage; die Tokens derselben Anfrage, die am Join warten, enden (Fall je Anfrage,
+   `wires-and-messaging.md` §10). Layout: Zweige übereinander, der Anfrage-Zweig unten um die Boxen
+   herum zum Join; die Mapping-Drähte laufen von oben über eine senkrechte Linie zu den drei Boxen
+   (sie kreuzen nur die Drähte Holen → read von Kunde und Lieferant).
 2. **`shop-bestellung-lesen`**: Anfrage GET `{nummer}` → Box **Bestellung** (`Bestellung.READ`,
    `nummer = :nummer`, `fetch` kunde, FIRST) → Summe → Domäne→Maske (`BestellUebersicht`) → 200.
    Keine Bestellung: Fehlerausgang von `Bestellung.READ` → 404 (seit 05.12.; vorher Weiche auf `null`).
-3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → Box **Lieferant**
-   (`Lieferant.READ`, FIRST; NotFound → 404; Eingangsassoziation `anfrage = payload`) → Box
-   **Bestellung** (Eingangsassoziation `payload = msg.anfrage`; `Bestellung.READ`:
-   `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch` lieferadresse, nach Datum)
-   → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200.
+3. **`shop-lieferant-bestellungen`**: Anfrage GET `{id}`, `seit` → **Fork**: Box **Lieferant**
+   (`Lieferant.READ`, `lieferantenId = :id`, FIRST; NotFound → 404) → Join; der zweite Zweig trägt die
+   Anfrage zum Join. Join `[Lieferant, Anfrage]` → **„Holen anfrage“** (Pfad `1`: das zweite Element der
+   Liste; eine Zahl als Schritt nimmt das Element einer Liste, seit 05.12.) → Box **Bestellung**
+   (`Bestellung.READ`: `lieferant = :id and datum >= :seit? and status <> 'GELIEFERT'`, `fetch`
+   lieferadresse, nach Datum) → Domäne→Maske (`BestellungFuerLieferant`, Liste) → 200. Keine
+   Datenassoziationen mehr (vorher `anfrage = payload` an Lieferant und `payload = msg.anfrage` an Bestellung).
 
 Testdaten `shop.seed.sql`: 3 Kunden mit 4 Adressen, 2 Lieferanten, 2 Besteller, 2 Bestellungen (1000
 bestätigt, 1001 geliefert). Tests: `engine-relational/test/database.test.ts` (temporäre SQLite-Datei:
 Schema, Schreiben, Zurücklesen gleich, Upsert, erzeugte Nummer, Constraint mit Rollback, Bedingungen,
 Seed), `masks.test.ts`, `flow.test.ts`, `engine-rest/test/rest.test.ts`,
-`server/test/shop-service.test.ts` (die Aufrufe von `try.sh` gegen einen Server mit leerem Datenordner).
+`server/test/shop-service.test.ts` (die Aufrufe von `try.sh` gegen einen Server mit leerem Datenordner;
+sieben gleichzeitige POSTs: jede Antwort passt zu ihrer Anfrage, danach wartet kein Token am Join).
 
 ## 8. Offen
 
@@ -248,10 +270,20 @@ Seed), `masks.test.ts`, `flow.test.ts`, `engine-rest/test/rest.test.ts`,
   Objekt mit Ersatzschlüssel gälte beim Zurückschreiben als neu).
 - Abfragen: kein ODER, keine Vererbung, `fetch` nur eine Ebene, keine Join-Tabellen (n:m).
 - REST: ein Token ohne Rollen; keine Ratenbegrenzung; Antwort-Typ wird nicht gegen `outputClass`
-  geprüft; eine Route mit Rumpf hat keine Parameter; mit einer parallelen Weiche kann ein Zweig ohne
-  Antwort die Anfrage zu früh mit 500 beenden (der Griff hängt an der Token-ID).
+  geprüft; eine Route mit Rumpf hat keine Parameter. (Erledigt 05.12.: Antwort nach Fork/Join;
+  jede Anfrage ist ein Fall der Engine, ein Join paart nur Tokens derselben Anfrage, eine Fehler-Antwort
+  beendet die wartenden Tokens der Anfrage, 500 erst, wenn alle Tokens ohne Antwort endeten;
+  `wires-and-messaging.md` §10.)
 - Typen der Drähte: die Ports der DB-Box sind getypt (die Klasse der Box, nur im Editor); die alten
-  Aufgaben und die Masken-Aufgaben geben `any`. Die Engine prüft die Typen der Ports nicht.
+  Aufgaben und die Masken-Aufgaben geben `any`. Die Engine prüft die Typen der Ports nicht. Darum ist
+  der Anfrage-Zweig am Join `any` (`[Kunde, Lieferant, Besteller, any]`), und „Holen“ ist nur über die
+  `feature`-Verweise seines Pfads getypt.
+- Fork/Join (05.12.): die Indizes `payload[0]` … in „Neu: Bestellung“ sind JavaScript ohne Typprüfung;
+  der Inspektor von „Holen“ bietet bei einer Join-Liste keine Indizes zur Auswahl an (freier Name `1`).
+  `nummer = 0` ist ein Feld, weil `nummer` Pflicht ist (0 = die Datenbank vergibt). Beim ersten Deploy
+  meldet der Server für „Neu“ eine Warnung „package … not loaded“ (das Paket `shop` lädt erst das
+  Mapping beim Compile); ohne Paket gibt „Neu“ ein Objekt nur aus seinen Feldern, ohne Prüfung (für
+  diesen Flow dasselbe Ergebnis, alle nötigen Features haben ein Feld).
 - DB-Box: der Fehlerausgang eines Ports nimmt **jeden** Fehler des Ports (vorher filterte
   `errorCode="NotFound"` am Exception-Ausgang; z. B. `Unavailable` bei `Kunde.READ` gibt jetzt 404
   statt `unhandled`); `UPDATE` löscht

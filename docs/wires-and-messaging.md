@@ -452,3 +452,50 @@ Live, nur lesend, standardmäßig übersprungen: `DDSR_PI_LIVE=1 npx vitest run 
 **Offen:** `FlowClient.observe` (Node-RED-Knoten) schiebt weiter nur über Messaging und fragt sonst ab
 (die Werteform ist jetzt dieselbe, s. o.). Das Abfragen (`Broker.state`) liest jede GET-Operation ohne
 Parameter, auch den SSE-Pfad von `stateChanges`.
+
+## 10. Fälle: Join, Fehler und Antwort nach Fork/Join (2026-12-05)
+
+Anlass: `shop-bestellung-anlegen` liest Kunde, Lieferant und Besteller parallel (Fork) und führt sie
+an einem Join zusammen (`shop-service.md` §7). Drei Probleme hatte die Engine dabei:
+
+1. Der Join (BARRIER) hatte als Schlüssel nur die Instanz (`msg.instanceId`, bei REST leer). Zwei
+   gleichzeitige Anfragen teilten sich also eine Barriere; war ein Zweig einer Anfrage langsamer,
+   paarte der Join Tokens verschiedener Anfragen.
+2. Endete ein Zweig mit einer Fehler-Antwort (z. B. `Kunde.READ` → 404), warteten die Tokens der
+   anderen Zweige derselben Anfrage für immer am Join (die Barriere blieb im Speicher).
+3. Der Hub der REST-Routen hing die Anfrage an die Token-ID des Start-Tokens. Nach dem Fork behält
+   eine Kopie diese ID; endete sie am Join (Grund `joined`), antwortete der Hub zu früh mit 500.
+
+**Lösung: ein Fall (Case) je Anfrage.** `Case` (`packages/engine/src/host.ts`) ist ein Objekt, das ein
+Token von außen beim Start bekommt (`CoreHost.outside(payload, { case })`); alle Kopien des Tokens
+(Fork, Ausgänge von Boxen, Fehlerausgänge) behalten es. Die REST-Route startet je Anfrage einen Fall
+(Id = Token-ID der Anfrage). Die Engine zählt die laufenden Tokens des Falls.
+
+- **Join:** eine Barriere nimmt nur Tokens derselben Instanz **und** desselben Falls
+  (Schlüssel `instanceId` + Fall). Tokens zweier Anfragen treffen sich nie. Die Liste des Joins hat
+  die Reihenfolge der eingehenden Drähte (Reihenfolge der `SequenceFlow`s im Prozess, d. h. im XMI);
+  der Editor zeigt sie als Typ `[A, B, …]` am Ausgang des Joins. `joinMode = LATEST` bleibt ohne Fall
+  (neuester Wert je Instanz, wie bisher).
+- **Fehler in einem Zweig:** warten **alle** laufenden Tokens eines Falls an Joins, kann kein Join
+  mehr voll werden (die anderen Tokens des Falls sind beendet, z. B. an der Antwort 404). Dann enden
+  die wartenden Tokens (Grund `aborted`, Text „join …: the other tokens of the case ended; the join
+  cannot complete“), und ihre Barrieren gehen weg. Das gilt für jeden Fall, nicht nur für REST. Ein
+  Zweig, der nach der Antwort weiterarbeitet (Hintergrund), stört nicht: er läuft, also wartet nicht
+  alles. Der `timeout` am Join bleibt als Frist für Joins ohne Fall.
+- **Antwort nach Fork/Join:** der Griff der Anfrage (`msg.restReply`) steht in der Nachricht; jede
+  Kopie des Tokens hat ihn, der Join gibt die Nachricht des letzten Tokens weiter. Die erste Antwort
+  gewinnt. Endet der **letzte** Token des Falls ohne Antwort, ruft die Engine `Case.onEnd`; der Hub
+  antwortet dann 500 („the flow failed“, wenn ein Token des Falls mit unbehandeltem Fehler endete,
+  sonst „the flow ended without an answer“). Das Ereignis `token-ended` nutzt der Hub nicht mehr.
+- **Zustand:** `engine.status()` (auch `GET /api/engine`) nennt je Deployment `joins`: die Tokens, die
+  an einem Join (BARRIER) warten (nur wenn es welche gibt).
+- Grenze: ein Token, das eine Box mit neuer ID verlässt, ohne dass das alte Token endet, hält den Fall
+  offen (dann greift nur die Frist der Anfrage, 504). DB-Box, Holen, Setzen, Neu, Skript und Weichen
+  geben die ID weiter; Instanz-Boxen mit Fall sind nicht getestet.
+
+Tests: `packages/engine-rest/test/rest.test.ts` („REST with fork and join“: sechs gleichzeitige
+Anfragen mit langsamem und schnellem Zweig, je die eigene Antwort; 404 in einem Zweig, danach keine
+Barriere; Fehler und Ende ohne Antwort in einem Zweig → 500, nicht 504),
+`packages/server/test/shop-service.test.ts` (sieben gleichzeitige POSTs: fünf Bestellungen mit
+verschiedenen Kunden, Lieferanten und Bestellern, eine 404, eine 422; jede Antwort und jede Zeile der
+Datenbank passt zu ihrer Anfrage; danach `joins` = 0).

@@ -155,6 +155,9 @@ Kern führt sie für jede Aktivität aus (`engine/src/associations.ts`):
   der Felder nicht (`any`); ein Eingang mit `target = payload` ändert den Wert hinter dem Draht, ohne dass
   die strenge Typprüfung es sieht. Die Node-RED-Übersetzung (m2t) liest `dataInputAssociations` beim
   `DdsrServiceTask` weiter als Parameter des Aufrufs.
+- Die Unterstützung bleibt in der Engine, die Shop-Flows nutzen sie seit 05.12. nicht mehr
+  (Entscheidung Product Owner: keine verborgenen Daten auf den Drähten): sie führen die Werte sichtbar
+  über Fork, Join, „Holen“ und „Neu“ (`shop-service.md` §7, Fälle je Anfrage: `wires-and-messaging.md` §10).
 
 ### 3.5 `InstanceSourceConnector` und `Connector` (je EClass einer Instanzquelle)
 

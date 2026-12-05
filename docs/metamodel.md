@@ -257,7 +257,10 @@ Box hat keinen klaren Auslöser. Darum zwei Knoten, die das Token auslöst (`Tas
 - `ops:GetTask` („Holen“): ein Eingang, ein Ausgang. Das Token geht mit dem Wert am Pfad seines
   Werts weiter. Typen: Ausgang = Typ des letzten Features des Pfads, `[*]` sobald ein Feature auf
   dem Pfad mehrwertig ist (dann die Werte aller Elemente, in Reihenfolge, Listen flach; Elemente
-  ohne Wert fallen weg). Leerer Pfad: der Wert selbst.
+  ohne Wert fallen weg). Leerer Pfad: der Wert selbst. **Eine Zahl als Schritt** (`0`, `1`, …; seit
+  05.12.) auf einer Liste nimmt das Element an dieser Stelle (0: das erste), z. B. `1` nach einem Join:
+  der Wert seines zweiten Eingangs (Editor: Typ dieses Eingangs; der Join hat den Typ `[A, B, …]`).
+  Ein Feature-Name ist nie eine Zahl.
 - `ops:SetTask` („Setzen“): das Token geht mit einer **Kopie** seines Werts weiter, in der die
   Eigenschaft am Pfad den neuen Wert hat (der Wert des Tokens bleibt gleich; kopiert werden die
   Objekte auf dem Pfad, der Rest wird geteilt). Neuer Wert: `expression` (OCL `self` = Wert, oder
@@ -336,8 +339,9 @@ from the EClass.
 - `ops:FieldAssignment`: `feature` (`EObject`, the `EStructuralFeature` of the class,
   `href="nsURI#//Class/feature"`) and `value` (`flow:FormalExpression`, role VALUE; OCL `self` = the
   value of the token, or JavaScript `msg`, `payload`, `instance`).
-- Settable features: attributes and containment references that are changeable, not derived, not
-  transient. A feature without a field keeps its default value (the value of a new EObject of the
+- Settable features: attributes, containment references and (since 2026-12-05) cross references (e.g.
+  `Bestellung.kunde` = an object that a DB box read), that are changeable, not derived, not
+  transient. Not the container side of a containment. A feature without a field keeps its default value (the value of a new EObject of the
   class). A required feature (lowerBound ≥ 1, no default value) without a field: validation error.
   Also errors: no class, an abstract class, a field for a feature that the class does not have,
   two fields for one feature. A class whose package is not loaded: a warning (no checks; the engine

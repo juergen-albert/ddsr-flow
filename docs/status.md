@@ -308,6 +308,16 @@ Prozessdaten; „Bestellung bauen“ setzt Referenzen auf die gelesenen Objekte,
 `shop-bestellung-lesen`: 404 über den Fehlerausgang statt Weiche. Editor: READ-Ausgang `Klasse` bzw. `Klasse[*]`, alle
 drei Flows „no problems“. Tests 904 grün, 1 übersprungen; `try.sh` gibt dieselben Antworten. Nicht am Pi.
 
+**05.12. (relational-mapping): sichtbarer Datenfluss mit Fork/Join; Fall je Anfrage.** Entscheidung Product Owner:
+keine verborgenen Daten auf den Drähten. `shop-bestellung-anlegen`: Fork in vier Zweige (drei mal „Holen“ des Schlüssels
+→ READ FIRST, ein Zweig trägt die Anfrage), Join `[Kunde, Lieferant, Besteller, Anfrage]`, „Neu: Bestellung“ statt
+Script; `shop-lieferant-bestellungen`: Fork/Join + „Holen“ Schritt `1`. Keine Datenassoziationen mehr in den Shop-Flows
+(Engine-Unterstützung bleibt). Engine: `Case` je REST-Anfrage – Join paart nur Tokens desselben Falls, warten alle
+Tokens eines Falls an Joins, enden sie (keine Barriere bleibt), 500 erst am Ende des Falls; `status().joins`
+(`wires-and-messaging.md` §10). Klein: READ mit einzelnem Wert als Parameter, CREATE nimmt Objekt ohne `eClass`,
+„Neu“ setzt Querverweise, „Holen“ mit Zahl als Listen-Index, Editor-Typ des Joins `[A, B, …]`. Tests 911 grün,
+1 übersprungen; `try.sh` gibt dieselben Antworten; 7 parallele POSTs je mit eigener Antwort. Nicht am Pi.
+
 ## 3. Entscheidungen (Markus, 16.11.) – Kurzfassung
 
 Details in `concept.md` Abschnitt 6.
