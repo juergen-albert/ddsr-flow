@@ -7,6 +7,7 @@
 // the code does not bring is parsed from its .ecore (checked too) and added.
 import { checkDigest } from '@ddsr-flow/bundle-trust';
 import type { EditorModule, ServerBundle } from '../bundle-loader';
+import { storePackages } from '../editor-bundles';
 import { parseEcore } from '../models';
 import { registerSharedLibraries } from './shared-libs';
 
@@ -41,5 +42,6 @@ export async function importRemoteEditor(b: ServerBundle, shared?: Record<string
     const pkg = parseEcore(text, m.url);
     if (!known.has(pkg.getNsURI())) mod.editorBundle.epackages = [...(mod.editorBundle.epackages ?? []), pkg];
   }
+  for (const p of mod.editorBundle.epackages ?? []) if (p.getNsURI()) storePackages.add(p.getNsURI()!);
   return mod;
 }
