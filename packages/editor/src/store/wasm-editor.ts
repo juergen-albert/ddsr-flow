@@ -15,6 +15,7 @@ import type { EditorContribution } from '@ddsr-flow/engine';
 import type { EditorModule, ServerBundle } from '../bundle-loader';
 import { editorPackages, type OutHandle, type PortEnd, type ShapeDef, type Size } from '../editor-bundles';
 import { parseEcore } from '../models';
+import { at } from '../base';
 
 /** What the server tells of an active WASM bundle (GET /api/bundles: wasm). */
 export interface WasmInfo {
@@ -106,7 +107,7 @@ const classKeyOfNode = (n: FlowNode): string => {
 export async function wasmEditorModule(b: ServerBundle & { wasm: WasmInfo }): Promise<EditorModule> {
   const packages: EPackage[] = [];
   for (const m of b.models ?? []) {
-    const r = await fetch(m.url, { cache: 'no-store' });
+    const r = await fetch(at(m.url), { cache: 'no-store' });
     if (!r.ok) throw new Error(`GET ${m.url}: HTTP ${r.status}`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     await checkDigest(bytes, m.sha256, `${b.id} ${m.url.split('/').pop()}`);

@@ -5,6 +5,7 @@ import { reactive } from 'vue';
 import type { EObject } from '@emfts/core';
 import { brokerFor, type FlowNode } from '@ddsr-flow/model/core';
 import { refName } from '@ddsr-flow/catalog';
+import { at } from './base';
 
 export interface LiveValue { value: unknown; at: number; source: 'read' | 'push' }
 export interface LiveState {
@@ -29,7 +30,7 @@ function streamUrl(n: FlowNode): string {
     url: b.url, contract, implementationId: id, transport: String(b.transport ?? 'REST'),
     ...(b.callBase ? { callBase: b.callBase } : {}), ...(b.mqttUrl ? { mqttUrl: b.mqttUrl } : {}),
   });
-  return `/api/live?${q}`;
+  return at(`/api/live?${q}`);
 }
 
 /** Opens streams for these instances, closes the others. */

@@ -5,6 +5,7 @@
 import { EPackageRegistry, type EClass, type EObject, type EStructuralFeature } from '@emfts/core';
 import { UimodelFactory, UimodelPackage, type FormView, type WidgetComponent } from '@emfts/uimodel-composer';
 import { parseEcore, registerPackages } from '../models';
+import { at } from '../base';
 
 void UimodelPackage.eINSTANCE; // the composer's metamodel must exist before its factory is used
 const ui = UimodelFactory.eINSTANCE;
@@ -25,7 +26,7 @@ export function ensurePackage(nsUri: string): Promise<boolean> {
   let p = loading.get(nsUri);
   if (!p) {
     p = (async () => {
-      const r = await fetch(`/api/forms/models?nsUri=${encodeURIComponent(nsUri)}`);
+      const r = await fetch(at(`/api/forms/models?nsUri=${encodeURIComponent(nsUri)}`));
       if (!r.ok) return false;
       registerPackages(parseEcore(await r.text(), `${nsUri}.ecore`));
       return true;

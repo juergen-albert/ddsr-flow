@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { at } from '../base';
 // One page: its values from the server, then live (SSE /api/pages/…/events). One value (keep
 // LAST): a read-only form; many: a table (newest first) with the time, the instance and the
 // chosen fields (else the features of the class, else the keys of the values).
@@ -20,7 +21,7 @@ const cls = ref<EClass>();
 let source: EventSource | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
-const base = computed(() => `/api/pages/${encodeURIComponent(props.deployment)}/${encodeURIComponent(props.element)}`);
+const base = computed(() => at(`/api/pages/${encodeURIComponent(props.deployment)}/${encodeURIComponent(props.element)}`));
 
 function take(p: Page): void {
   page.value = p;

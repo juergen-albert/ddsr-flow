@@ -9,9 +9,10 @@ import { checkDigest } from '@ddsr-flow/bundle-trust';
 import type { EditorModule, ServerBundle } from '../bundle-loader';
 import { parseEcore } from '../models';
 import { registerSharedLibraries } from './shared-libs';
+import { at } from '../base';
 
 const bytesOf = async (url: string): Promise<Uint8Array> => {
-  const r = await fetch(url, { cache: 'no-store' });
+  const r = await fetch(at(url), { cache: 'no-store' });
   if (!r.ok) throw new Error(`GET ${url}: HTTP ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
 };

@@ -1,4 +1,5 @@
 // Client of the bundle store of the server (packages/server/src/store/routes.ts).
+import { at } from '../base';
 export type TrustLevel = 'core' | 'trusted' | 'restricted';
 
 /**
@@ -83,7 +84,7 @@ export function setAdminToken(token: string): void {
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = adminToken();
   const headers: Record<string, string> = { ...(init.body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) };
-  const r = await fetch(`/api/bundles${path}`, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
+  const r = await fetch(at(`/api/bundles${path}`), { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
   const body = await r.json().catch(() => ({})) as { error?: string; needs?: string[] };
   if (r.status === 409 && body.needs) throw new GrantNeeded(body.error ?? 'permissions needed', body.needs);
   if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);

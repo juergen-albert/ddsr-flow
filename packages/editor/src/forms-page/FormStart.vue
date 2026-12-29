@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { at } from '../base';
 // One form start: GET the form, load the package of its class, render the form (UI model of the
 // shown fields, FormViewComposer, FormField), POST the submission. The answer of the server: the
 // errors per field (422), or what the flow gave back (a result, an error, or "received").
@@ -32,7 +33,7 @@ const answer = ref<Answer>();
 const rev = ref(0);
 provide(FIELD_ERRORS, errors);
 
-const base = computed(() => `/api/forms/start/${encodeURIComponent(props.deployment)}/${encodeURIComponent(props.element)}`);
+const base = computed(() => at(`/api/forms/start/${encodeURIComponent(props.deployment)}/${encodeURIComponent(props.element)}`));
 
 async function load(): Promise<void> {
   problem.value = '';

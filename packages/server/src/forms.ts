@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { HubError, type FormsHub, type PageSnapshot } from '@ddsr-flow/engine-forms';
 import { localModelText } from '@ddsr-flow/messaging';
+import { sendPage } from './page.js';
 
 /** The env var that opens the forms and pages for other hosts (LAN). Off until there is a login. */
 export const FORMS_LAN_ENV = 'DDSR_FLOW_FORMS_LAN';
@@ -35,6 +36,8 @@ export interface FormsRouteOptions {
   hub: () => FormsHub | undefined;
   /** The editor build (forms.html), if there is one. */
   editorDir: () => string | undefined;
+  /** The prefix the server is served below ('' at the root), for the page's <base href>. */
+  basePath?: string;
   /** The local payload models (DDSR_FLOW_MODELS). */
   modelPaths: () => string[];
   /** Open for other hosts (default: env DDSR_FLOW_FORMS_LAN=1). */
@@ -147,7 +150,7 @@ export function formsRoutes(app: Express, o: FormsRouteOptions): void {
     const dir = o.editorDir();
     const file = dir ? join(dir, 'forms.html') : undefined;
     if (!file || !existsSync(file)) return res.status(404).type('text/plain').send('the form page is not built (pnpm -r build)');
-    res.sendFile(file);
+    sendPage(res, file, o.basePath ?? '');
   };
   app.get(['/forms', '/forms/*', '/pages', '/pages/*'], page);
 }

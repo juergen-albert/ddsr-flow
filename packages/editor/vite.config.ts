@@ -17,6 +17,8 @@ export default defineConfig({
     dedupe: ['vue'],
   },
   server: { port: Number(process.env.VITE_PORT ?? 5190), proxy: { '/api': api } },
+  // relative assets: the server sets <base href> to the prefix it is served below (base.ts)
+  base: './',
   build: {
     outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 4000,
     rollupOptions: {

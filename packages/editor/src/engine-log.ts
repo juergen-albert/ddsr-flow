@@ -3,6 +3,7 @@
 // (exception, unhandled), and the active instances of its boxes. View state
 // next to the model, like live.ts.
 import { shallowRef } from 'vue';
+import { at } from './base';
 
 export type LogLevelName = 'debug' | 'info' | 'warn' | 'error';
 export const LEVELS: LogLevelName[] = ['debug', 'info', 'warn', 'error'];
@@ -114,7 +115,7 @@ export class EngineLog {
   private last = 0;
   private boot?: number;
 
-  constructor(readonly deployment: string, base = '/api') {
+  constructor(readonly deployment: string, base = at('/api')) {
     if (typeof EventSource === 'undefined') return;
     const q = new URLSearchParams({ deployment, type: LOG_TYPES });
     const s = (this.source = new EventSource(`${base}/engine/events?${q}`));

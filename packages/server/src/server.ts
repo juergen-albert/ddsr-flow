@@ -61,7 +61,8 @@
 //   GET    /api/relational/mappings|mapping|proposal  the mapping sets of the bundle relational for the editor:
 //                                        the files, the description of one (classes against tables, findings),
 //                                        the proposal from its domain (relational.ts)
-//   GET    /                             the editor (@ddsr-flow/editor build), when present
+//   GET    /                             the editor (@ddsr-flow/editor build), when present, with <base href> for
+//                                        the prefix it is served below (DDSR_FLOW_BASE_PATH, page.ts)
 import http from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -77,6 +78,7 @@ import { STATE_STORE } from '@ddsr-flow/engine-states';
 import { FileStateStore } from '@ddsr-flow/engine-states/file-store';
 import { FORMS_HUB, FormsHub, formClassKeys } from '@ddsr-flow/engine-forms';
 import { formsRoutes } from './forms.js';
+import { basePathOf, sendPage } from './page.js';
 import { REST_HUB, RestHub } from '@ddsr-flow/engine-rest';
 import { DATABASES, FileMappingSource, FileMaskSource, MAPPING_SOURCE, MASK_SOURCE, SqliteDatabases } from '@ddsr-flow/engine-relational';
 import { restRoutes } from './rest.js';
@@ -102,6 +104,8 @@ export interface ServerOptions {
   catalogCheck?: boolean;
   /** Directory of the editor build; default the dist of @ddsr-flow/editor, false: no editor. */
   editorDir?: string | false;
+  /** The prefix the editor is served below, e.g. /api/flow/app behind a gateway that takes it off; default env DDSR_FLOW_BASE_PATH, else ''. */
+  basePath?: string;
   /** How the engine bundles (DDSR, Node-RED) are loaded: tsm (default; env FLOW_BUNDLES) or plain. */
   bundles?: 'tsm' | 'plain';
   /** Bundles the server does not load (package name or its last part; env FLOW_BUNDLES_WITHOUT, comma-separated). */
@@ -381,14 +385,20 @@ export class FlowServer {
     const app = express();
     const editor = this.options.editorDir === false ? undefined : this.options.editorDir ?? defaultEditorDir();
     // before the other body parsers: the forms have their own limit
-    formsRoutes(app, { hub: () => this.forms, editorDir: () => editor, modelPaths: () => this.modelPaths() });
+    const basePath = basePathOf(this.options.basePath ?? process.env.DDSR_FLOW_BASE_PATH);
+    formsRoutes(app, { hub: () => this.forms, editorDir: () => editor, modelPaths: () => this.modelPaths(), basePath });
     // the REST routes of the flows: own limit, the body is read after the access check
     restRoutes(app, { hub: () => this.rest });
     relationalRoutes(app, { dir: () => this.relationalDir });
     app.use(express.text({ type: ['application/xml', 'text/xml', 'text/plain'], limit: '5mb' }));
     app.use(express.json({ limit: '1mb' }));
     this.routes(app);
-    if (editor) app.use(express.static(editor));
+    if (editor) {
+      // the editor's page with <base href> for the prefix (page.ts); the assets as they are
+      const index = join(editor, 'index.html');
+      app.get(['/', '/index.html'], (_req, res, next) => (existsSync(index) ? sendPage(res, index, basePath) : next()));
+      app.use(express.static(editor, { index: false }));
+    }
     this.http = http.createServer(app);
     await this.runtime.start(this.http, { userDir: join(this.options.dataDir, 'node-red'), logLevel: this.options.logLevel, onLog: this.options.onLog });
     const mode = this.options.bundles ?? (process.env.FLOW_BUNDLES === 'plain' ? 'plain' : 'tsm');

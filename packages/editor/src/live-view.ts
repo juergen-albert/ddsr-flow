@@ -4,6 +4,7 @@
 import { shallowRef, triggerRef } from 'vue';
 import { applyLive, emptyLive, type EngineEvent, type LiveState } from '@ddsr-flow/engine/live';
 import { noteFlow, snapshotFlows, type InstanceFlows } from './live-overlay.js';
+import { at } from './base';
 
 type Seq = EngineEvent & { seq: number };
 
@@ -23,7 +24,7 @@ export class LiveView {
   /** Events that came before the snapshot. */
   private queue: Seq[] | undefined = [];
 
-  constructor(readonly deployment: string, private readonly base = '/api') {
+  constructor(readonly deployment: string, private readonly base = at('/api')) {
     this.state.value = emptyLive(deployment);
     if (typeof EventSource === 'undefined') return;
     const s = (this.source = new EventSource(`${base}/engine/events?${new URLSearchParams({ deployment })}`));

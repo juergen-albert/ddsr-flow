@@ -4,6 +4,7 @@ import type { CatalogModel } from '@ddsr-flow/catalog';
 import type { RedNodeDef } from './red.js';
 import type { ServerBundle } from './bundle-loader.js';
 import type { EffectiveTag, TagNode, TagRequest, TagTarget } from './tags.js';
+import { at } from './base';
 
 /** A stored model; a deployed engine model also says whether it runs now (and why not). */
 export interface StoredFlow { name: string; deployed: boolean; engine?: boolean; running?: boolean; error?: string }
@@ -25,7 +26,7 @@ export class ApiError extends Error {
 }
 
 export class Api {
-  constructor(private readonly base = '/api', private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
+  constructor(private readonly base = at('/api'), private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
 
   private async json<T>(path: string, init?: RequestInit): Promise<T> {
     const r = await this.fetcher(`${this.base}${path}`, init);
