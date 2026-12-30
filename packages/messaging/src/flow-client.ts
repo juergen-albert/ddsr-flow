@@ -54,8 +54,8 @@ export class FlowClient {
 
   constructor(readonly options: FlowClientOptions) {
     this.catalogStore = sharedCatalogStore({ url: options.url, fetcher: options.fetcher ?? brokerAccess().fetcher, log: options.log });
-    // the calls go without the login: options.fetcher, not the one of the catalog
-    this.rest = new Broker({ url: options.url, callBase: options.callBase, fetcher: options.fetcher, store: this.catalogStore });
+    // the calls carry the login only to the services of DDSR_SERVICES, not as the catalog does
+    this.rest = new Broker({ url: options.url, callBase: options.callBase, fetcher: options.fetcher ?? brokerAccess().serviceFetcher, store: this.catalogStore });
     this.messaging = new Messaging({
       brokerUrl: options.url, events: options.events ?? 'none', mqttUrl: options.mqttUrl,
       callBrokerUrl: options.callBrokerUrl, originLabel: options.originLabel, fetcher: options.fetcher, log: options.log,

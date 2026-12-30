@@ -339,7 +339,7 @@ export class Messaging {
     const label = `${contract}.${operation} of ${impl}`;
     const settings = this.options.restStream ?? {};
     return new RestStream({
-      label, url, fetcher: this.options.fetcher, log: this.log, // a service call: without the login
+      label, url, fetcher: this.options.fetcher ?? brokerAccess().serviceFetcher, log: this.log, // a service call
       init: { ...init, headers: { ...(init.headers as Record<string, string>), accept: 'text/event-stream' } },
       delivery: delivery === 'STREAM' ? 'STREAM' : 'BROADCAST',
       overflow: String(t.operation.returnValue?.overflow ?? 'DISCARD_OLDEST'),

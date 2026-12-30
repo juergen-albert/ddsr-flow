@@ -169,3 +169,49 @@ it('reads the environment of the process once', () => {
   resetBrokerAccess();
   expect(brokerAccess()).toBe(brokerAccess());
 });
+
+describe('calls of services (DDSR_SERVICES)', () => {
+  const ANNOUNCED = 'http://localhost:9090/api/notes';
+  const INSIDE = 'http://gateway.test:9090/notes';
+  const env = { ...LOGIN, DDSR_SERVICES: `${ANNOUNCED}=${INSIDE}\n http://plain.test/svc/` };
+
+  it('go to the address this process reaches, with the token', async () => {
+    const net = fakeNet();
+    const { serviceFetcher } = accessFromEnv(env, net.fetcher);
+    await serviceFetcher!(`${ANNOUNCED}/notify?title=a%20b`, { method: 'POST' });
+    await serviceFetcher!('http://plain.test/svc/state');
+    expect(net.auth(`${INSIDE}/notify?title=a%20b`)).toEqual(['Bearer T1']);
+    expect(net.auth('http://plain.test/svc/state')).toEqual(['Bearer T1']);
+  });
+
+  it.each([
+    `${ANNOUNCED}-other/notify`,
+    `${ANNOUNCED}/../admin`,
+    `${ANNOUNCED}/%2e%2e/admin`,
+    'http://evil.test/api/notes/notify',
+    `${BROKER}/catalog/`,
+  ])('leave %s as it is, without the token', async (url) => {
+    const net = fakeNet();
+    await accessFromEnv(env, net.fetcher).serviceFetcher!(url);
+    expect(net.calls).toEqual([{ url, auth: null }]);
+  });
+
+  it('do not follow a redirect', async () => {
+    let redirect: string | undefined;
+    const inner = (async (url: string, init?: RequestInit) => {
+      if (url === TOKEN) return new Response(JSON.stringify({ access_token: 'T1', expires_in: 300 }));
+      redirect = init?.redirect;
+      return new Response('');
+    }) as typeof fetch;
+    await accessFromEnv(env, inner).serviceFetcher!(`${ANNOUNCED}/notify`);
+    expect(redirect).toBe('error');
+  });
+
+  it('need a login and valid addresses', () => {
+    expect(accessFromEnv(LOGIN).serviceFetcher).toBeUndefined();
+    expect(() => accessFromEnv({ DDSR_SERVICES: ANNOUNCED })).toThrow(/needs the login/);
+    for (const bad of ['notes', 'ftp://a/b', 'http://a=b=c', 'http://u:p@a/b', 'http://a/b?x']) {
+      expect(() => accessFromEnv({ ...LOGIN, DDSR_SERVICES: bad })).toThrow(/DDSR_SERVICES/);
+    }
+  });
+});

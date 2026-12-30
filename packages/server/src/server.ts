@@ -359,7 +359,7 @@ export class FlowServer {
   broker(url: string, callBase?: string): Broker {
     const key = `${url}|${callBase ?? ''}`;
     let b = this.brokers.get(key);
-    if (!b) this.brokers.set(key, (b = new Broker({ url, callBase, store: sharedCatalogStore({ url, fetcher: brokerAccess().fetcher }) })));
+    if (!b) this.brokers.set(key, (b = new Broker({ url, callBase, fetcher: brokerAccess().serviceFetcher, store: sharedCatalogStore({ url, fetcher: brokerAccess().fetcher }) })));
     return b;
   }
 
