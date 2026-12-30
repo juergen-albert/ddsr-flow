@@ -22,7 +22,10 @@ export interface BrokerAccess {
   readonly defaults?: BrokerDefaults;
   /** fetch with the token for the configured broker; undefined: no login is configured. */
   readonly fetcher?: typeof fetch;
-  /** The name of the certificate (CN): the segment of the reply topics the MQTT broker lets this client read. */
+  /**
+   * The name of the certificate (CN): the segment of the reply topics the MQTT broker lets this client
+   * read. @ddsr/transport-mqtt writes it with _ for . there, and so must the broker's rule.
+   */
   readonly consumer?: string;
   /** The certificate for the configured MQTT broker; undefined for every other URL. */
   tlsFor(url: string): TlsOptions | undefined;

@@ -23,7 +23,9 @@ Wer einen Flow bearbeitet, kann jede Broker-URL eintragen. Deshalb:
   Anbieters (`FlowProvider`). Aufrufe von Diensten gehen ohne ihn.
 - Änderungen an Tags brauchen die Anmeldung dessen, der sie macht; der Server leiht seine nicht aus.
 - Das Zertifikat gilt nur für Host und Port von `DDSR_MQTT_URL`.
-- Sein Name (CN) ist das Segment der Antwort-Topics (`…/res/<CN>/…`), das der Broker freigeben kann.
+- Sein Name (CN) ist das Segment der Antwort-Topics, das der Broker freigeben kann. `@ddsr/transport-mqtt`
+  schreibt dabei `_` für `.` (auch für `/`, `+`, `#`, `*` und Leerzeichen): Aus `flow.own.1` wird
+  `…/res/flow_own_1/…`, und so muss es in der Freigabe stehen.
 
 ## Was der MQTT-Broker erlauben muss
 
